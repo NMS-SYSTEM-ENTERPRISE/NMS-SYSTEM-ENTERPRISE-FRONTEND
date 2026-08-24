@@ -25,7 +25,7 @@ const settingsMenuItems = [
       { label: 'Single Sign-On', path: '/settings/user/single-sign-on' },
     ],
   },
-  /*
+
   {
     icon: 'mdi:cog',
     label: 'System Settings',
@@ -59,7 +59,7 @@ const settingsMenuItems = [
       { label: 'Rules', path: '/settings/compliance/rules' },
     ],
   },
-  */
+
   {
     icon: 'mdi:radio',
     label: 'Discovery Settings',
@@ -70,7 +70,7 @@ const settingsMenuItems = [
       { label: 'Add Device Manually', path: '/settings/discovery/manual-add' },
     ],
   },
-  /*
+
   {
     icon: 'mdi:monitor',
     label: 'Monitor Settings',
@@ -190,7 +190,6 @@ const settingsMenuItems = [
     label: 'Integration',
     path: '/settings/integration',
   },
-  */
 ];
 
 const SettingsSidebar = () => {
@@ -278,10 +277,11 @@ const SettingsSidebar = () => {
             {item.subItems ? (
               <>
                 <button
-                  className={`${styles.menuButton} ${pathname.startsWith(item.path)
+                  className={`${styles.menuButton} ${
+                    pathname.startsWith(item.path)
                       ? styles.menuButtonActive
                       : ''
-                    }`}
+                  }`}
                   onClick={() => toggleSection(item.path)}
                   title={isCollapsed ? item.label : ''}
                 >
@@ -311,7 +311,8 @@ const SettingsSidebar = () => {
                         key={subItem.path}
                         to={subItem.path}
                         className={({ isActive }) =>
-                          `${styles.subMenuItem} ${isActive ? styles.subMenuItemActive : ''
+                          `${styles.subMenuItem} ${
+                            isActive ? styles.subMenuItemActive : ''
                           }`
                         }
                       >
@@ -329,7 +330,8 @@ const SettingsSidebar = () => {
               <NavLink
                 to={item.path}
                 className={({ isActive }) =>
-                  `${styles.menuButton} ${isActive ? styles.menuButtonActive : ''
+                  `${styles.menuButton} ${
+                    isActive ? styles.menuButtonActive : ''
                   }`
                 }
                 title={isCollapsed ? item.label : ''}

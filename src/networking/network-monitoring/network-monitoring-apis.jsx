@@ -7,8 +7,8 @@ export const getNetworkDashboard = async () => {
   return response.data;
 };
 
-export const getAllDevices = async () => {
-  const response = await authApi.get(`${BASE_URL}/devices`);
+export const getAllDevices = async (params = {}) => {
+  const response = await authApi.get(`${BASE_URL}/devices`, { params });
   return response.data;
 };
 
@@ -43,6 +43,11 @@ export const getSloPortfolio = async () => {
 
 export const getSloDetail = async (sloId) => {
   const response = await authApi.get(`${BASE_URL}/slo/${sloId}`);
+  return response.data;
+};
+
+export const getSlaReport = async (params = {}) => {
+  const response = await authApi.get(`${BASE_URL}/sla/report`, { params });
   return response.data;
 };
 
@@ -101,10 +106,7 @@ export const getOverallFlowAnalysis = async () => {
 // ALERTS (FAULT MANAGEMENT) APIS
 // ==========================================
 
-export const getAlerts = async ({ activeOnly = false, severity = null } = {}) => {
-  const params = {};
-  if (activeOnly) params.active_only = true;
-  if (severity) params.severity = severity;
+export const getAlerts = async (params = {}) => {
   const response = await authApi.get(`${BASE_URL}/alerts`, { params });
   return response.data;
 };

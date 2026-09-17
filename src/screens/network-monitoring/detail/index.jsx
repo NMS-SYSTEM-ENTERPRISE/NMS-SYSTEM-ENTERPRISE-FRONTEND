@@ -1,4 +1,5 @@
 'use client';
+import CCTVDetail from '@/components/features/networkmonitoring/detail-dashboards/CCTVDetail';
 import CloudDetail from '@/components/features/networkmonitoring/detail-dashboards/CloudDetail';
 import NetworkDetail from '@/components/features/networkmonitoring/detail-dashboards/NetworkDetail';
 import NetworkInterface from '@/components/features/networkmonitoring/detail-dashboards/NetworkInterface';
@@ -24,7 +25,10 @@ const NetworkMonitoringDetail = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
-  const decodedCategory = decodeURIComponent(category);
+  let decodedCategory = decodeURIComponent(category);
+  if (decodedCategory === 'ServerApps') {
+    decodedCategory = 'Server & Apps';
+  }
   const decodedDeviceId = decodeURIComponent(deviceId); // Now the IP address
 
   // Generate storage key for tab persistence
@@ -111,8 +115,8 @@ const NetworkMonitoringDetail = () => {
         [
           'Device Name',
           deviceData?.frontend_data?.identity?.description ||
-            deviceData?.device_name ||
-            'N/A',
+          deviceData?.device_name ||
+          'N/A',
         ],
         ['Device IP', decodedDeviceId],
         [
@@ -123,8 +127,8 @@ const NetworkMonitoringDetail = () => {
           'Last Polled',
           formatPollTime(
             deviceData?.last_polled_at ||
-              deviceData?.last_updated ||
-              deviceData?.timestamp
+            deviceData?.last_updated ||
+            deviceData?.timestamp
           ),
         ],
         ['Export Date', new Date().toLocaleString('en-GB')],
@@ -236,6 +240,8 @@ const NetworkMonitoringDetail = () => {
         return <NetworkDetail data={deviceData} />;
       case 'Cloud':
         return <CloudDetail data={deviceData} />;
+      case 'CCTV':
+        return <CCTVDetail data={deviceData} />;
       case 'UPS':
         return <UPSDetail data={deviceData} />;
       default:
@@ -247,9 +253,9 @@ const NetworkMonitoringDetail = () => {
 
   // Format the last updated time safely
   const formatPollTime = (dateString) => {
-    if (!dateString) return new Date().toLocaleString('en-GB');
+    if (!dateString) return '-';
     const d = new Date(dateString);
-    if (isNaN(d.getTime())) return new Date().toLocaleString('en-GB');
+    if (isNaN(d.getTime())) return '-';
     return d
       .toLocaleString('en-GB', {
         day: '2-digit',
@@ -264,8 +270,8 @@ const NetworkMonitoringDetail = () => {
 
   const lastPollTime = formatPollTime(
     deviceData?.last_polled_at ||
-      deviceData?.last_updated ||
-      deviceData?.timestamp
+    deviceData?.last_updated ||
+    deviceData?.timestamp
   );
 
   return (
@@ -279,11 +285,11 @@ const NetworkMonitoringDetail = () => {
           <div className={styles.deviceInfoContainer}>
             <div className={styles.deviceNameWrapper}>
               <span className={styles.deviceName}>
-                {deviceData?.frontend_data?.identity?.description?.substring(
-                  0,
-                  30
-                ) ||
-                  deviceData?.device_name ||
+                {deviceData?.device_name ||
+                  deviceData?.frontend_data?.identity?.name ||
+                  (deviceData?.frontend_data?.identity?.description !== 'none'
+                    ? deviceData?.frontend_data?.identity?.description?.substring(0, 30)
+                    : null) ||
                   decodedDeviceId}
               </span>
             </div>

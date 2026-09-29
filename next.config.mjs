@@ -2,6 +2,7 @@
 const nextConfig = {
   output: "standalone",
   /* config options here */
+  output: 'standalone',
   reactCompiler: true,
   devIndicators: {
     buildActivity: false,

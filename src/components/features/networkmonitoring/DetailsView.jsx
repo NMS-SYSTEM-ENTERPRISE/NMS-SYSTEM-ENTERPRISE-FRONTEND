@@ -51,9 +51,13 @@ const AccordionRow = ({
 
   const handleDetailClick = (e) => {
     e.stopPropagation();
+    let urlCategory = category;
+    if (category === 'Server & Apps') {
+      urlCategory = 'ServerApps';
+    }
     const path = ROUTE_PATHS.NET_WORK_MONITORING_DETAIL.replace(
       ':category',
-      encodeURIComponent(category)
+      encodeURIComponent(urlCategory)
     ).replace(':deviceId', encodeURIComponent(item.ip));
     router.push(path);
   };
@@ -295,17 +299,21 @@ const AccordionRow = ({
           </span>
         </div>
 
-        {/* Col 3: CPU or Battery */}
+        {/* Col 3: CPU or Battery or Uptime */}
         <div className={styles.metricSlot}>
           {category === 'UPS' ? (
             item.upsMetrics &&
-            item.upsMetrics.battery_charge_percent !== undefined ? (
+              item.upsMetrics.battery_charge_percent !== undefined ? (
               renderGauge('BATT', item.upsMetrics.battery_charge_percent)
             ) : item.battery !== undefined ? (
               renderGauge('BATT', item.battery)
             ) : (
               <span className={styles.rowSub}>-</span>
             )
+          ) : category === 'CCTV' ? (
+            <span className={styles.rowSub} style={{ fontSize: '13px', color: 'var(--color-text-primary)', fontWeight: 600 }}>
+              {item.uptime || '-'}
+            </span>
           ) : item.cpu !== undefined ? (
             renderGauge('CPU', item.cpu)
           ) : (
@@ -313,17 +321,21 @@ const AccordionRow = ({
           )}
         </div>
 
-        {/* Col 4: Memory or Load */}
+        {/* Col 4: Memory or Load or Latency */}
         <div className={styles.metricSlot}>
           {category === 'UPS' ? (
             item.upsMetrics &&
-            item.upsMetrics.output_load_percent !== undefined ? (
+              item.upsMetrics.output_load_percent !== undefined ? (
               renderGauge('LOAD', item.upsMetrics.output_load_percent)
             ) : item.load !== undefined ? (
               renderGauge('LOAD', item.load)
             ) : (
               <span className={styles.rowSub}>-</span>
             )
+          ) : category === 'CCTV' ? (
+            <span className={styles.rowSub} style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+              <strong style={{ color: 'var(--color-text-primary)' }}>{item.latency !== undefined ? `${item.latency} ms` : '-'}</strong>
+            </span>
           ) : item.memory !== undefined ? (
             renderGauge('MEM', item.memory)
           ) : (
@@ -331,12 +343,12 @@ const AccordionRow = ({
           )}
         </div>
 
-        {/* Col 5: Disk/Network or Voltage/Chart */}
+        {/* Col 5: Disk/Network or Voltage or Bandwidth */}
         <div className={styles.metricSlot}>
           {category === 'UPS' ? (
             item.upsMetrics &&
-            item.upsMetrics.input_voltage !== undefined &&
-            item.upsMetrics.output_voltage !== undefined ? (
+              item.upsMetrics.input_voltage !== undefined &&
+              item.upsMetrics.output_voltage !== undefined ? (
               <span
                 className={styles.rowSub}
                 style={{
@@ -355,21 +367,26 @@ const AccordionRow = ({
             ) : (
               <span className={styles.rowSub}>-</span>
             )
+          ) : category === 'CCTV' || item.bandwidthIn ? (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px',
+                fontSize: '12px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#10b981' }}>
+                <Icon icon="mdi:arrow-down-thick" width={14} height={14} />
+                <span style={{ color: 'var(--color-text-primary)', fontWeight: 600 }}>{item.bandwidthIn || '0 Mbps'}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#3b82f6' }}>
+                <Icon icon="mdi:arrow-up-thick" width={14} height={14} />
+                <span style={{ color: 'var(--color-text-primary)', fontWeight: 600 }}>{item.bandwidthOut || '0 Mbps'}</span>
+              </div>
+            </div>
           ) : item.disk !== undefined ? (
             renderGauge('DISK', item.disk)
-          ) : item.bandwidthIn ? (
-            <span
-              className={styles.rowSub}
-              style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}
-            >
-              <strong style={{ color: 'var(--color-text-primary)' }}>
-                {item.bandwidthIn}
-              </strong>{' '}
-              /{' '}
-              <strong style={{ color: 'var(--color-text-primary)' }}>
-                {item.bandwidthOut}
-              </strong>
-            </span>
           ) : (
             <span className={styles.rowSub}>-</span>
           )}
@@ -412,22 +429,17 @@ const AccordionRow = ({
               <div className={styles.detailsGrid}>
                 <DetailCard
                   label="Device Type"
-                  value={item.type || 'Unknown'}
+                  value={item.type || 'N/A'}
                   icon="mdi:devices"
                 />
                 <DetailCard
                   label="IP Address"
-                  value={item.ip || '192.168.1.10'}
+                  value={item.ip || 'N/A'}
                   icon="mdi:ip-network"
                 />
                 <DetailCard
-                  label="Location"
-                  value="Data Center A"
-                  icon="mdi:map-marker"
-                />
-                <DetailCard
                   label="Uptime"
-                  value={item.uptime || '12d 4h'}
+                  value={item.uptime || 'N/A'}
                   icon="mdi:clock-outline"
                 />
               </div>
@@ -458,46 +470,104 @@ const AccordionRow = ({
               )}
             </div>
 
-            {/* Section 2: Performance & Resources */}
-            <div className={styles.detailSection}>
-              <h4 className={styles.sectionTitle}>Performance Metrics</h4>
-              <div className={styles.detailsGrid}>
-                {item.disk !== undefined && (
+            {/* Section 1.5: CCTV Details (Only shown for CCTV devices) */}
+            {item.cctvMetrics && (
+              <div className={styles.detailSection}>
+                <h4 className={styles.sectionTitle}>CCTV Information</h4>
+                <div className={styles.detailsGrid}>
                   <DetailCard
-                    label="Disk Usage"
-                    value={`${item.disk}%`}
-                    icon="mdi:harddisk"
-                    subValue={
-                      <div
-                        style={{
-                          height: 4,
-                          width: '100%',
-                          background: 'var(--color-bg-tertiary)',
-                          borderRadius: 2,
-                          marginTop: 4,
-                        }}
-                      >
+                    label="Camera Model"
+                    value={item.cctvMetrics.model || 'N/A'}
+                    icon="mdi:cctv"
+                  />
+                  <DetailCard
+                    label="Vendor"
+                    value={item.cctvMetrics.vendor || 'N/A'}
+                    icon="mdi:domain"
+                  />
+                  <DetailCard
+                    label="Camera Type"
+                    value={item.cctvMetrics.type || 'N/A'}
+                    icon="mdi:shape"
+                  />
+                  <DetailCard
+                    label="Serial Number"
+                    value={item.cctvMetrics.serial_number || 'N/A'}
+                    icon="mdi:barcode"
+                  />
+                </div>
+                {item.cctvMetrics.firmware && (
+                  <div
+                    style={{
+                      marginTop: '12px',
+                      padding: '12px',
+                      background: 'var(--color-bg-tertiary)',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      color: 'var(--color-text-secondary)',
+                      border: '1px solid var(--color-border)',
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontWeight: 600,
+                        color: 'var(--color-text-primary)',
+                        display: 'block',
+                        marginBottom: '4px',
+                      }}
+                    >
+                      Firmware & Build Data
+                    </span>
+                    {item.cctvMetrics.firmware}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Section 2: Performance & Resources */}
+            {(item.disk !== undefined || item.bandwidthIn || item.bandwidthOut) && (
+              <div className={styles.detailSection}>
+                <h4 className={styles.sectionTitle}>Performance Metrics</h4>
+                <div className={styles.detailsGrid}>
+                  {item.disk !== undefined && (
+                    <DetailCard
+                      label="Disk Usage"
+                      value={`${item.disk}%`}
+                      icon="mdi:harddisk"
+                      subValue={
                         <div
                           style={{
-                            width: `${item.disk}%`,
-                            background: getProgressBarColor(item.disk),
-                            height: '100%',
+                            height: 4,
+                            width: '100%',
+                            background: 'var(--color-bg-tertiary)',
                             borderRadius: 2,
+                            marginTop: 4,
                           }}
-                        />
-                      </div>
-                    }
-                  />
-                )}
-                <DetailCard
-                  label="Network Traffic"
-                  value="1.2 GB/s"
-                  icon="mdi:access-point-network"
-                  subValue="In: 800MB | Out: 400MB"
-                />
-                {/* Placeholder for more specific metrics */}
+                        >
+                          <div
+                            style={{
+                              width: `${item.disk}%`,
+                              background: getProgressBarColor(item.disk),
+                              height: '100%',
+                              borderRadius: 2,
+                            }}
+                          />
+                        </div>
+                      }
+                    />
+                  )}
+                  {(item.bandwidthIn || item.bandwidthOut) && (
+                    <DetailCard
+                      label="Network Traffic"
+                      value={item.bandwidthIn ? item.bandwidthIn : item.bandwidthOut}
+                      icon="mdi:access-point-network"
+                      subValue={`In: ${item.bandwidthIn || '0 Mbps'} | Out: ${item.bandwidthOut || '0 Mbps'}`}
+                    />
+                  )}
+                  {/* Placeholder for more specific metrics */}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Section 3: Status & Groups */}
             <div className={styles.detailSection}>
@@ -547,20 +617,32 @@ export const DetailsView = ({
   config,
   data,
   getProgressBarColor,
+  metadata,
+  filters,
+  setFilters,
 }) => {
-  // Pagination State
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(50);
+  // Server-Side Pagination Logic
+  const total = metadata?.total !== undefined ? metadata.total : data.length;
+  const limit = metadata?.limit !== undefined ? metadata.limit : (filters?.limit || 100);
+  const skip = metadata?.skip !== undefined ? metadata.skip : (filters?.skip || 0);
 
-  // Pagination Logic
-  const totalPages = Math.ceil(data.length / itemsPerPage) || 1;
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const paginatedData = data.slice(startIndex, startIndex + itemsPerPage);
+  const currentPage = metadata?.current_page || Math.floor(skip / limit) + 1;
+  const totalPages = metadata?.pages || Math.ceil(total / limit) || 1;
+  const startIndex = skip;
+
+  // Data is already paginated by backend
+  const paginatedData = data;
 
   const handlePageChange = (newPage) => {
     if (newPage >= 1 && newPage <= totalPages) {
-      setCurrentPage(newPage);
+      const newSkip = (newPage - 1) * limit;
+      setFilters((prev) => ({ ...prev, skip: newSkip }));
     }
+  };
+
+  const handleLimitChange = (e) => {
+    const val = e?.target?.value !== undefined ? e.target.value : e;
+    setFilters((prev) => ({ ...prev, limit: Number(val), skip: 0 }));
   };
 
   // Ensure accordions are closed by default
@@ -592,18 +674,27 @@ export const DetailsView = ({
         </h2>
         {/* Quick Filter Stats */}
         <div className={styles.detailsStats}>
-          <span className={`${styles.statBadge} ${styles.statBadgeUp}`}>
+          <button
+            className={`${styles.statBadge} ${styles.statBadgeUp} ${filters?.status === 'UP' ? styles.statBadgeActive : ''}`}
+            onClick={() => setFilters(prev => ({ ...prev, status: 'UP', skip: 0 }))}
+          >
             <Icon icon="mdi:check-circle" width={16} height={16} />
             {data.filter((d) => d.status === 'Up').length} Up
-          </span>
-          <span className={`${styles.statBadge} ${styles.statBadgeDown}`}>
+          </button>
+          <button
+            className={`${styles.statBadge} ${styles.statBadgeDown} ${filters?.status === 'DOWN' ? styles.statBadgeActive : ''}`}
+            onClick={() => setFilters(prev => ({ ...prev, status: 'DOWN', skip: 0 }))}
+          >
             <Icon icon="mdi:alert-circle" width={16} height={16} />
             {data.filter((d) => d.status === 'Down').length} Down
-          </span>
-          <span className={`${styles.statBadge} ${styles.statBadgeTotal}`}>
+          </button>
+          <button
+            className={`${styles.statBadge} ${styles.statBadgeTotal} ${!filters?.status ? styles.statBadgeActive : ''}`}
+            onClick={() => setFilters(prev => ({ ...prev, status: undefined, skip: 0 }))}
+          >
             <Icon icon="mdi:database" width={16} height={16} />
             {data.length} Total
-          </span>
+          </button>
         </div>
       </div>
 
@@ -620,6 +711,12 @@ export const DetailsView = ({
               <span>Battery Level</span>
               <span>Load Capacity</span>
               <span>Voltage (In / Out)</span>
+            </>
+          ) : category === 'CCTV' ? (
+            <>
+              <span>Uptime</span>
+              <span>Latency</span>
+              <span>Bandwidth (In / Out)</span>
             </>
           ) : (
             <>
@@ -712,11 +809,8 @@ export const DetailsView = ({
           <div className={styles.paginationRight}>
             <SelectComponent
               className={styles.paginationSelect}
-              value={itemsPerPage}
-              onChange={(val) => {
-                setItemsPerPage(val);
-                setCurrentPage(1);
-              }}
+              value={limit}
+              onChange={handleLimitChange}
               options={[
                 { value: 10, label: '10 / page' },
                 { value: 50, label: '50 / page' },
@@ -724,9 +818,9 @@ export const DetailsView = ({
               ]}
             />
             <span className={styles.paginationCount}>
-              {data.length === 0 ? 0 : startIndex + 1} -{' '}
-              {Math.min(startIndex + itemsPerPage, data.length)} of{' '}
-              {data.length} items
+              {total === 0 ? 0 : startIndex + 1} -{' '}
+              {Math.min(startIndex + paginatedData.length, total)} of{' '}
+              {total} items
             </span>
           </div>
         </div>

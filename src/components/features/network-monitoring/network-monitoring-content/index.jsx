@@ -15,6 +15,9 @@ export const NetworkMonitoringContent = () => {
   const {
     activeCategory,
     setActiveCategory,
+    activeGroup,
+    setActiveGroup,
+    availableGroups,
     viewMode,
     isCollapsed,
     setIsCollapsed,
@@ -26,19 +29,31 @@ export const NetworkMonitoringContent = () => {
     getProgressBarColor,
     filters,
     setFilters,
+    metadata,
     handleCloseFilterSidebar,
+    groupCounts,
+    searchQuery,
   } = useNetworkMonitoring();
 
   const hasData = filteredData && filteredData.length > 0;
+
+  // Only show the massive "No Telemetry Data Found" if they haven't applied any filters
+  const hasActiveFilters = Object.keys(filters || {}).length > 0 || !!activeGroup || !!searchQuery;
 
   return (
     <div className={sharedStyles.networkMonitoring}>
       <LeftSidebar
         activeCategory={activeCategory}
         setActiveCategory={setActiveCategory}
+        activeGroup={activeGroup}
+        setActiveGroup={setActiveGroup}
+        availableGroups={availableGroups}
         isCollapsed={isCollapsed}
         setIsCollapsed={setIsCollapsed}
         showFilterSidebar={showFilterSidebar}
+        filteredData={filteredData}
+        setFilters={setFilters}
+        groupCounts={groupCounts}
       />
 
       <div className={sharedStyles.mainContentWrapper}>
@@ -47,7 +62,7 @@ export const NetworkMonitoringContent = () => {
         <div className={clsx(sharedStyles.contentArea, viewMode === 'details' && sharedStyles.contentAreaNoPadding)}>
           {isLoading ? (
             <NetworkMonitoringSkeleton />
-          ) : !hasData ? (
+          ) : !hasData && !hasActiveFilters ? (
             <NoDataFound
               title="No Telemetry Data Found"
               description={`There is currently no active telemetry or device data available for the '${activeCategory}' category.`}
@@ -59,6 +74,9 @@ export const NetworkMonitoringContent = () => {
               config={currentConfig}
               data={filteredData}
               getProgressBarColor={getProgressBarColor}
+              metadata={metadata}
+              filters={filters}
+              setFilters={setFilters}
             />
           ) : (
             <DashboardView

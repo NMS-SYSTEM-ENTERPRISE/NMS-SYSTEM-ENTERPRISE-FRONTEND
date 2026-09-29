@@ -32,7 +32,7 @@ export const NetPathContent = () => {
     isLoading,
   } = useNetPath();
 
-  const [expandedGroups, setExpandedGroups] = useState({});
+  const [expandedGroups, setExpandedGroups] = useState(null);
 
   const groupedPaths = useMemo(() => {
     const groups = {};
@@ -105,20 +105,21 @@ export const NetPathContent = () => {
           </Button>
         </div>
 
-        <div className={sharedStyles.sidebarNav}>
-          {/* Search */}
-          {isSidebarOpen && (
-            <div className={sharedStyles.sidebarSearch}>
-              <Input
-                type="text"
-                placeholder="Search paths..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                icon={<Icon icon="mdi:magnify" />}
-              />
-            </div>
-          )}
+        {/* Search - Full Width & Integrated */}
+        {isSidebarOpen && (
+          <div className={sharedStyles.sidebarSearch}>
+            <Input
+              type="text"
+              placeholder="Search paths..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              icon={<Icon icon="mdi:magnify" />}
+              className={sharedStyles.integratedSearchInput}
+            />
+          </div>
+        )}
 
+        <div className={sharedStyles.sidebarNav}>
           {/* Path List with Tree Structure - Grouped by Category */}
           <div
             className={sharedStyles.treeChildren}
@@ -165,7 +166,7 @@ export const NetPathContent = () => {
               </div>
             ) : (
               Object.entries(groupedPaths).map(([groupName, paths]) => {
-                const isExpanded = expandedGroups[groupName] !== false; // Default true
+                const isExpanded = expandedGroups === groupName; // Accordion style, default all collapsed
 
                 return (
                   <div
@@ -174,12 +175,9 @@ export const NetPathContent = () => {
                   >
                     {/* Group Root Node */}
                     <div
-                      className={sharedStyles.treeRoot}
+                      className={`${sharedStyles.treeRoot} ${isExpanded ? sharedStyles.treeRootActive : ''}`}
                       onClick={() =>
-                        setExpandedGroups((prev) => ({
-                          ...prev,
-                          [groupName]: !isExpanded,
-                        }))
+                        setExpandedGroups((prev) => (prev === groupName ? null : groupName))
                       }
                       style={{ cursor: 'pointer' }}
                     >
@@ -194,40 +192,37 @@ export const NetPathContent = () => {
                         width={18}
                       />
                       <span className={sharedStyles.rootLabel}>
-                        {groupName}
+                        {groupName.replace(/_/g, ' ').toUpperCase()}
                       </span>
                     </div>
 
                     {/* Group Children */}
-                    {isExpanded && (
-                      <div className={sharedStyles.treeChildren}>
+                    {isExpanded && isSidebarOpen && (
+                      <div
+                        className={`${sharedStyles.treeChildren} ${sharedStyles.customScrollbar}`}
+                        style={{ maxHeight: '220px', overflowY: 'auto', overflowX: 'hidden' }}
+                      >
                         {paths.map((path) => (
                           <div
                             key={path.id}
-                            className={`${sharedStyles.navItem} ${
-                              activePathId === path.id
-                                ? sharedStyles.navItemActive
-                                : ''
-                            }`}
+                            className={`${sharedStyles.navItem} ${activePathId === path.id
+                              ? sharedStyles.navItemActive
+                              : ''
+                              }`}
                             onClick={() => setActivePathId(path.id)}
                             title={!isSidebarOpen ? path.name : ''}
                           >
                             <div className={sharedStyles.treeBranch} />
 
                             <div className={sharedStyles.itemIconWrapper}>
-                              {isSidebarOpen ? (
+                              <div className={!isSidebarOpen ? sharedStyles.collapsedIcon : ''}>
                                 <Icon
                                   icon={getNodeIcon(path.type || '')}
-                                  width={16}
-                                  className={`${sharedStyles[`avatar_${path.status}`]}`}
+                                  width={isSidebarOpen ? 16 : 22}
+                                  className={sharedStyles[`avatar_${path.status}`]}
+                                  style={{ background: 'transparent', border: 'none' }}
                                 />
-                              ) : (
-                                <div
-                                  className={`${sharedStyles.avatarText} ${sharedStyles[`avatar_${path.status}`]}`}
-                                >
-                                  {getPathInitials(path.name)}
-                                </div>
-                              )}
+                              </div>
                             </div>
 
                             <div className={sharedStyles.navContent}>

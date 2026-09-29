@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/skeleton-loaders/network-topology-skeleton';
 import { useNetworkTopology } from '@/hooks/network-topology';
 import { useCytoscape } from '@/hooks/network-topology/useCytoscape';
+import { isNodeInViewMode } from '@/utils/network-topology/utils';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -247,7 +248,7 @@ export const NetworkTopologyContent = () => {
       resetFocus(cyRef.current);
     }
 
-    await refreshTopology();
+    await refreshTopology(true);
   };
 
   const handleExportPNG = () => {
@@ -334,9 +335,8 @@ export const NetworkTopologyContent = () => {
     return (
       <div key={node?.name || node?.id} className={styles.treeNode}>
         <div
-          className={`${styles.treeNodeLabel} ${
-            isDevice ? styles.treeNodeDevice : ''
-          } ${focusedNode === node?.id ? styles.treeNodeFocused : ''}`}
+          className={`${styles.treeNodeLabel} ${isDevice ? styles.treeNodeDevice : ''
+            } ${focusedNode === node?.id ? styles.treeNodeFocused : ''}`}
           onClick={handleNodeClick}
         >
           {hasChildren && (
@@ -352,9 +352,8 @@ export const NetworkTopologyContent = () => {
             icon={getNodeIcon(node?.type)}
             width={16}
             height={16}
-            className={`${styles.treeNodeIcon} ${
-              isDevice ? getStatusColor(node.status) : ''
-            }`}
+            className={`${styles.treeNodeIcon} ${isDevice ? getStatusColor(node.status) : ''
+              }`}
           />
           <span className={styles.treeNodeText}>{node?.name}</span>
           {isDevice && node.ip && (
@@ -392,25 +391,118 @@ export const NetworkTopologyContent = () => {
     return null;
   };
 
-  const currentTopologyData = useMemo(
-    () => filterTree(topologyData?.views?.[viewMode], searchQuery),
-    [topologyData, viewMode, searchQuery]
-  );
+  const currentTopologyData = useMemo(() => {
+    let viewData = topologyData?.views?.[viewMode] || topologyData?.views?.all;
+    if (!viewData) return null;
+
+    if (viewData.children && topologyData?.devices) {
+      const deviceMap = new Map(topologyData.devices.map(d => [d.id, d]));
+      const groupedChildren = {};
+      const ungroupedChildren = [];
+
+      const processNodes = (nodes) => {
+        const result = [];
+        nodes.forEach(node => {
+          // If the node is already a group from the backend, keep it intact
+          if (node.type === 'group' || node.children?.length > 0) {
+            result.push({
+              ...node,
+              children: processNodes(node.children || [])
+            });
+            return;
+          }
+
+          const deviceDetail = deviceMap.get(node.id);
+          const groupName = (deviceDetail?.group && deviceDetail.group.length > 0)
+            ? deviceDetail.group[0]
+            : null;
+
+          // Ensure we are filtering out nodes that don't match the active view tab
+          if (!isNodeInViewMode(deviceDetail || node, viewMode)) {
+            return;
+          }
+
+          if (groupName) {
+            if (!groupedChildren[groupName]) {
+              groupedChildren[groupName] = [];
+            }
+            groupedChildren[groupName].push({
+              ...node,
+              ...deviceDetail, // enrich with full device detail
+              label: node.name || deviceDetail?.name || deviceDetail?.label
+            });
+          } else {
+            ungroupedChildren.push({
+              ...node,
+              ...deviceDetail,
+              label: node.name || deviceDetail?.name || deviceDetail?.label
+            });
+          }
+        });
+        return result;
+      };
+
+      const existingGroups = processNodes(viewData.children);
+
+      const newGroupNodes = Object.keys(groupedChildren).sort().map(gName => ({
+        id: `group-by-${gName}`,
+        name: gName.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()), // Format name nicely
+        type: 'group',
+        children: groupedChildren[gName]
+      }));
+
+      viewData = {
+        ...viewData,
+        children: [...existingGroups, ...newGroupNodes, ...ungroupedChildren]
+      };
+    }
+
+    return filterTree(viewData, searchQuery);
+  }, [topologyData, viewMode, searchQuery]);
 
   const selectedConnections = useMemo(() => {
-    if (!selectedDevice || !topologyData?.devices) return [];
-    return (selectedDevice.connections || [])
-      .map((deviceId) =>
-        topologyData?.devices.find((device) => device.id === deviceId)
-      )
+    if (!selectedDevice || !topologyData?.views) return [];
+
+    // Find all devices
+    let allDevices = [];
+    if (topologyData?.devices) {
+      allDevices = topologyData.devices;
+    } else {
+      const collectNodes = (node) => {
+        if (!node) return;
+        if (node.id && !node.id.startsWith('view-')) {
+          allDevices.push(node);
+        }
+        (node.children || []).forEach(collectNodes);
+      };
+      collectNodes(topologyData?.views?.[viewMode] || topologyData?.views?.all);
+    }
+
+    const deviceMap = new Map(allDevices.map(d => [d.id, d]));
+
+    // Find connections
+    let connectedDeviceIds = new Set(selectedDevice.connections || []);
+
+    if (topologyData?.connections && Array.isArray(topologyData.connections)) {
+      topologyData.connections.forEach(conn => {
+        if (conn.source === selectedDevice.id) {
+          connectedDeviceIds.add(conn.target);
+        } else if (conn.target === selectedDevice.id) {
+          connectedDeviceIds.add(conn.source);
+        }
+      });
+    }
+
+    return Array.from(connectedDeviceIds)
+      .map(deviceId => deviceMap.get(deviceId))
       .filter(Boolean)
-      .map((device) => ({
+      .map(device => ({
         target: device.label || device.name,
         type: device.type,
         ip: device.ip,
         status: device.status,
       }));
-  }, [selectedDevice, topologyData]);
+  }, [selectedDevice, topologyData, viewMode]);
 
   const summary = topologyData?.summary || {};
   const currentViewHasDevices =
@@ -493,31 +585,28 @@ export const NetworkTopologyContent = () => {
           <div className={styles.viewTabs}>
             <Button
               variant="outline"
-              className={`${styles.viewTab} ${
-                viewMode === 'network_switch' ? styles.viewTabActive : ''
-              }`}
-              onClick={() => setViewMode('network_switch')}
-              title="Network Switches View"
+              className={`${styles.viewTab} ${viewMode === 'network' ? styles.viewTabActive : ''
+                }`}
+              onClick={() => setViewMode('network')}
+              title="Network View"
             >
               <Icon icon="mdi:lan" width={20} height={20} />
             </Button>
             <Button
               variant="outline"
-              className={`${styles.viewTab} ${
-                viewMode === 'server' ? styles.viewTabActive : ''
-              }`}
-              onClick={() => setViewMode('server')}
-              title="Servers View"
+              className={`${styles.viewTab} ${viewMode === 'sdn' ? styles.viewTabActive : ''
+                }`}
+              onClick={() => setViewMode('sdn')}
+              title="SDN View"
             >
               <Icon icon="mdi:server-network" width={20} height={20} />
             </Button>
             <Button
               variant="outline"
-              className={`${styles.viewTab} ${
-                viewMode === 'ups' ? styles.viewTabActive : ''
-              }`}
-              onClick={() => setViewMode('ups')}
-              title="UPS View"
+              className={`${styles.viewTab} ${viewMode === 'cloud' ? styles.viewTabActive : ''
+                }`}
+              onClick={() => setViewMode('cloud')}
+              title="Cloud View"
             >
               <Icon icon="mdi:battery-charging" width={20} height={20} />
             </Button>
@@ -651,33 +740,42 @@ export const NetworkTopologyContent = () => {
           </div>
 
           {/* Cytoscape Container */}
-          <div ref={containerRef} className={styles.cytoscape}>
-            {showTopologySkeleton && <TopologyCanvasSkeleton />}
-            {!isLoadingTopology && topologyError && (
-              <div className={styles.canvasState}>
-                <Icon icon="mdi:alert-circle-outline" width={32} height={32} />
-                <span>{topologyError}</span>
-              </div>
-            )}
-            {!isLoadingTopology && !topologyError && !currentViewHasDevices && (
-              <div
-                style={{
-                  display: 'flex',
-                  width: '100%',
-                  height: '100%',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                }}
-              >
-                <div style={{ maxWidth: '400px' }}>
-                  <NoDataFound
-                    title="Topology Empty"
-                    description="Try adjusting your filters or switching views to map devices."
-                    icon="mdi:sitemap-outline"
-                  />
+          <div className={styles.cytoscape}>
+            {/* 
+              IMPORTANT: Cytoscape needs an empty, dedicated DOM node. 
+              React children must not be inside containerRef because Cytoscape mutates its children.
+            */}
+            <div ref={containerRef} style={{ position: 'absolute', inset: 0, zIndex: 1 }} />
+
+            <div style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none' }}>
+              {showTopologySkeleton && <TopologyCanvasSkeleton />}
+              {!isLoadingTopology && topologyError && (
+                <div className={styles.canvasState} style={{ pointerEvents: 'auto' }}>
+                  <Icon icon="mdi:alert-circle-outline" width={32} height={32} />
+                  <span>{topologyError}</span>
                 </div>
-              </div>
-            )}
+              )}
+              {!isLoadingTopology && !topologyError && !currentViewHasDevices && (
+                <div
+                  style={{
+                    display: 'flex',
+                    width: '100%',
+                    height: '100%',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    pointerEvents: 'auto'
+                  }}
+                >
+                  <div style={{ maxWidth: '400px' }}>
+                    <NoDataFound
+                      title="Topology Empty"
+                      description="Try adjusting your filters or switching views to map devices."
+                      icon="mdi:sitemap-outline"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Info Panel */}

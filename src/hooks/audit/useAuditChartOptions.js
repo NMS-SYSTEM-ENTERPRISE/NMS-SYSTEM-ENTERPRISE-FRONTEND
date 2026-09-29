@@ -20,7 +20,7 @@ const COLOR_TOKEN_MAP = {
 
 const resolveColor = (token) => getCssVar(COLOR_TOKEN_MAP[token]) || (token === 'muted' ? '#374151' : '#06b6d4');
 
-export const useAuditChartOptions = (auditEvents = [], analyticsData = null) => {
+export const useAuditChartOptions = (auditEvents = [], analyticsData = null, totalEventsApi = 0, successCountApi = 0, failureCountApi = 0) => {
   return useMemo(() => {
     const bg = getCssVar('--audit-content-bg') || getCssVar('--color-bg-primary') || '#0b0f19';
     const border = getCssVar('--color-border') || 'rgba(255,255,255,0.1)';
@@ -262,21 +262,21 @@ export const useAuditChartOptions = (auditEvents = [], analyticsData = null) => 
       return getSparklineOption(data, colorToken);
     }
 
-    const totalLogs = analyticsData ? analyticsData.total_events : (auditEvents.length || 1);
+    const totalLogs = analyticsData ? analyticsData.total_events : (totalEventsApi || 1);
     const legendData = pieData.map(item => ({
       label: item.name,
       colorToken: item.colorToken,
       percent: Math.round((item.value / totalLogs) * 100) + '%'
     }));
 
-    const totalEvents = analyticsData ? analyticsData.total_events : auditEvents.length;
-    const failures = auditEvents.filter(e => e.status === 'Failed').length;
-    const successRate = totalEvents > 0 ? (((totalEvents - failures) / totalEvents) * 100).toFixed(1) + '%' : '100%';
+    const totalEvents = analyticsData ? analyticsData.total_events : totalEventsApi;
+    const failures = failureCountApi !== undefined ? failureCountApi : auditEvents.filter(e => e.status === 'Failed').length;
+    const successes = successCountApi !== undefined ? successCountApi : Math.max(0, totalEvents - failures);
 
     const summaryMetrics = [
       { id: 'total', label: 'TOTAL EVENTS', value: totalEvents.toLocaleString(), colorToken: 'sky', sparkMin: 0.8, sparkMax: 1.2 },
-      { id: 'success', label: 'SUCCESS RATE', value: successRate, colorToken: 'green', sparkMin: 95, sparkMax: 100 },
-      { id: 'failures', label: 'FAILURES', value: failures.toString(), colorToken: 'danger', sparkMin: 0, sparkMax: Math.max(failures, 5) },
+      { id: 'success', label: 'SUCCESSFUL LOGS', value: successes.toLocaleString(), colorToken: 'green', sparkMin: 95, sparkMax: 100 },
+      { id: 'failures', label: 'FAILURES', value: failures.toLocaleString(), colorToken: 'danger', sparkMin: 0, sparkMax: Math.max(failures, 5) },
     ];
 
     return {
@@ -289,5 +289,5 @@ export const useAuditChartOptions = (auditEvents = [], analyticsData = null) => 
       legendData,
       summaryMetrics,
     };
-  }, [auditEvents, analyticsData]);
+  }, [auditEvents, analyticsData, totalEventsApi, successCountApi, failureCountApi]);
 };

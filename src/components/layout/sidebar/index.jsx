@@ -73,6 +73,12 @@ const menuGroups = [
         badge: null,
       },
       {
+        icon: 'lucide:file-bar-chart',
+        label: 'SLA Reports',
+        path: '/sla',
+        badge: null,
+      },
+      {
         icon: 'lucide:layers',
         label: 'Event Monitor',
         path: '/trap-explorer',
@@ -168,14 +174,19 @@ export const Sidebar = () => {
 
         if (!isMounted) return;
 
-        const alertsArray = Array.isArray(alertsRes?.alerts) ? alertsRes.alerts : Array.isArray(alertsRes?.data?.items) ? alertsRes.data.items : Array.isArray(alertsRes?.data) ? alertsRes.data : Array.isArray(alertsRes?.items) ? alertsRes.items : (Array.isArray(alertsRes) ? alertsRes : []);
-        const activeAlerts = alertsArray.filter(
+        const getArray = (res) => {
+          if (Array.isArray(res)) return res;
+          if (res?.items && Array.isArray(res.items)) return res.items;
+          if (res?.data && Array.isArray(res.data)) return res.data;
+          return [];
+        };
+
+        const activeAlerts = getArray(alertsRes).filter(
           (a) => a.is_active
         ).length;
         setAlertCount(activeAlerts);
 
-        const ticketsArray = Array.isArray(ticketsRes?.tickets) ? ticketsRes.tickets : Array.isArray(ticketsRes?.data?.items) ? ticketsRes.data.items : Array.isArray(ticketsRes?.data) ? ticketsRes.data : Array.isArray(ticketsRes?.items) ? ticketsRes.items : (Array.isArray(ticketsRes) ? ticketsRes : []);
-        const activeTickets = ticketsArray.filter(
+        const activeTickets = getArray(ticketsRes).filter(
           (t) => t.status === 'Open' || t.status === 'In Progress'
         ).length;
         setTicketCount(activeTickets);

@@ -1,0 +1,231 @@
+/* Templates screen — local styles (shared styles live in ../shared/ncm.module.css) */
+
+/* Lifecycle step indicator (subheader, right) */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+  font-size: var(--font-xs, 12px);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.step:hover {
+  border-color: var(--color-chart-cyan);
+}
+
+.stepOk {
+  color: var(--color-success);
+  border-color: rgba(34, 197, 94, 0.45);
+}
+
+.stepWarn {
+  color: var(--color-warning);
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.stepBad {
+  color: var(--color-danger);
+  border-color: rgba(239, 68, 68, 0.5);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.stepTodo {
+  color: var(--color-text-muted);
+  border-style: dashed;
+}
+
+.stepArrow {
+  color: var(--color-text-muted);
+  flex: none;
+}
+
+/* Toolbar above a tab's table */
+.tabToolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 32px;
+}
+
+.tabToolbarEnd {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.typeCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.problemList {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.problemList li + li {
+  margin-top: 2px;
+}
+
+.inlineChips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+/* Version editor: content left, defined variables right */
+.editorGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 14px;
+  min-width: min(900px, 86vw);
+}
+
+.editor {
+  font-family: 'JetBrains Mono', 'Fira Code', Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+  min-height: 52vh;
+  white-space: pre;
+  overflow: auto;
+  tab-size: 2;
+  resize: vertical;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 56vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  min-width: 0;
+}
+
+.sideTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: var(--font-xs, 11px);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  margin-top: 4px;
+}
+
+.varItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+  font-size: var(--font-xs, 12px);
+  text-align: left;
+  cursor: pointer;
+}
+
+.varItem:hover {
+  border-color: var(--color-chart-cyan);
+}
+
+.varName {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: 'JetBrains Mono', 'Fira Code', Menlo, monospace;
+}
+
+.varType {
+  flex: none;
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+/* Test tab: inputs left, output right */
+.testGrid {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.testInputs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.oneCol.oneCol {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.output {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.outputHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-height: 32px;
+}
+
+.outputEmpty {
+  border: 1px dashed var(--color-border);
+  border-radius: 6px;
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: var(--font-sm, 13px);
+}
+
+.emptyLine {
+  color: var(--color-text-muted);
+  font-size: var(--font-sm, 13px);
+}
+
+@media (max-width: 1350px) {
+  .testGrid,
+  .editorGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editorGrid {
+    min-width: min(560px, 86vw);
+  }
+  .side {
+    max-height: 220px;
+  }
+}

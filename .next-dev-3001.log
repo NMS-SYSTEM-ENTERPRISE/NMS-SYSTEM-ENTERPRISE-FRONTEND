@@ -1,0 +1,908 @@
+▲ Next.js 16.1.4 (Turbopack)
+- Local:         http://localhost:3001
+- Network:       http://0.0.0.0:3001
+
+✓ Starting...
+✓ Ready in 518ms
+ GET /ncm 200 in 1850ms (compile: 1613ms, render: 237ms)
+ GET /ncm/credentials 200 in 246ms (compile: 178ms, render: 68ms)
+ GET /ncm/devices 200 in 288ms (compile: 211ms, render: 77ms)
+ GET /ncm/backups 200 in 202ms (compile: 155ms, render: 47ms)
+ GET /ncm/backups?tab=schedules 200 in 46ms (compile: 2ms, render: 43ms)
+ GET /ncm/schedules 307 in 73ms (compile: 23ms, render: 50ms)
+ GET /ncm/drift 200 in 88ms (compile: 47ms, render: 41ms)
+ GET /ncm/compliance 200 in 276ms (compile: 214ms, render: 62ms)
+ GET /ncm/templates 200 in 169ms (compile: 117ms, render: 52ms)
+ GET /ncm/deployments 200 in 152ms (compile: 87ms, render: 65ms)
+ GET /ncm/rollback 200 in 96ms (compile: 45ms, render: 51ms)
+ GET / 200 in 96ms (compile: 75ms, render: 21ms)
+ GET /ncm/devices 200 in 74ms (compile: 4ms, render: 70ms)
+⚠ Cross origin request detected from 192.168.10.38 to /_next/* resource. In a future major version of Next.js, you will need to explicitly configure "allowedDevOrigins" in next.config to allow this.
+Read more: https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins
+✓ Compiled in 414ms
+ GET /ncm/devices 200 in 187ms (compile: 39ms, render: 148ms)
+ GET /ncm/devices 200 in 61ms (compile: 4ms, render: 57ms)
+ GET /ncm 200 in 17ms (compile: 3ms, render: 14ms)
+ GET /ncm/credentials 200 in 19ms (compile: 4ms, render: 15ms)
+ GET /ncm/devices 200 in 22ms (compile: 4ms, render: 18ms)
+ GET /ncm/backups 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /ncm/drift 200 in 18ms (compile: 3ms, render: 15ms)
+ GET /ncm/compliance 200 in 18ms (compile: 2ms, render: 15ms)
+ GET /ncm/templates 200 in 19ms (compile: 4ms, render: 16ms)
+ GET /ncm/deployments 200 in 19ms (compile: 3ms, render: 16ms)
+ GET /ncm/rollback 200 in 15ms (compile: 3ms, render: 12ms)
+ GET /ncm 200 in 14ms (compile: 3ms, render: 10ms)
+ GET /ncm/devices 200 in 14ms (compile: 2ms, render: 11ms)
+ GET /ncm 200 in 13ms (compile: 1937µs, render: 12ms)
+ GET /ncm/devices 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /ncm 200 in 15ms (compile: 3ms, render: 12ms)
+ GET /ncm/credentials 200 in 17ms (compile: 3ms, render: 14ms)
+ GET /ncm 200 in 13ms (compile: 2ms, render: 11ms)
+✓ Compiled in 501ms
+⚠ Fast Refresh had to perform a full reload when ./src/networking/ncm/ncm-apis.jsx changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET /ncm 200 in 166ms (compile: 45ms, render: 121ms)
+✓ Compiled in 284ms
+✓ Compiled in 159ms
+ GET /ncm/backups 200 in 62ms (compile: 43ms, render: 19ms)
+ GET /ncm 200 in 143ms (compile: 32ms, render: 111ms)
+ GET /ncm/devices?ncm_status=ACTIVE 200 in 180ms (compile: 41ms, render: 139ms)
+ GET /ncm/devices?ncm_status=BACKUP_FAILED,ERROR 200 in 58ms (compile: 2ms, render: 56ms)
+ GET /ncm/credentials 200 in 57ms (compile: 39ms, render: 18ms)
+ GET /ncm/devices 200 in 15ms (compile: 4ms, render: 11ms)
+ GET /ncm 200 in 80ms (compile: 3ms, render: 77ms)
+ GET /ncm/credentials 200 in 16ms (compile: 3ms, render: 13ms)
+ GET /ncm/devices 200 in 14ms (compile: 3ms, render: 12ms)
+ GET /ncm/credentials 200 in 14ms (compile: 2ms, render: 11ms)
+ GET /ncm/devices 200 in 13ms (compile: 2ms, render: 11ms)
+✓ Compiled in 454ms
+✓ Compiled in 312ms
+ GET /ncm/devices 200 in 190ms (compile: 41ms, render: 150ms)
+ GET /ncm/credentials 200 in 19ms (compile: 3ms, render: 15ms)
+ GET /ncm 200 in 17ms (compile: 4ms, render: 14ms)
+ GET /ncm/devices?ncm_status=ACTIVE 200 in 15ms (compile: 2ms, render: 13ms)
+ GET /ncm 200 in 15ms (compile: 3ms, render: 12ms)
+ GET /ncm/devices?ncm_status=BACKUP_FAILED%2CERROR 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /ncm/backups 200 in 17ms (compile: 3ms, render: 14ms)
+ GET /ncm/backups?tab=schedules 200 in 13ms (compile: 1965µs, render: 11ms)
+ GET /ncm/backups?tab=versions 200 in 18ms (compile: 4ms, render: 13ms)
+ GET /ncm/rollback?device=106&version=48 200 in 73ms (compile: 45ms, render: 28ms)
+ GET /ncm/devices 200 in 15ms (compile: 2ms, render: 13ms)
+ GET /ncm/backups 200 in 22ms (compile: 2ms, render: 20ms)
+✓ Compiled in 31ms
+ GET /ncm/devices 200 in 50ms (compile: 36ms, render: 14ms)
+✓ Compiled in 182ms
+✓ Compiled in 23ms
+✓ Compiled in 120ms
+ GET /ncm/backups 200 in 179ms (compile: 39ms, render: 140ms)
+ GET /ncm/backups?tab=schedules 200 in 51ms (compile: 4ms, render: 47ms)
+ GET /ncm 200 in 135ms (compile: 39ms, render: 96ms)
+ GET /ncm/devices 200 in 167ms (compile: 42ms, render: 125ms)
+ GET /ncm/devices 200 in 74ms (compile: 3ms, render: 70ms)
+ GET /ncm/backups 200 in 16ms (compile: 2ms, render: 13ms)
+ GET /ncm/credentials 200 in 57ms (compile: 36ms, render: 21ms)
+ GET /ncm/devices 200 in 15ms (compile: 3ms, render: 12ms)
+ GET /ncm/backups 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /ncm/backups?tab=schedules 200 in 16ms (compile: 3ms, render: 13ms)
+ GET /ncm/backups?tab=versions 200 in 18ms (compile: 3ms, render: 15ms)
+ GET /ncm/credentials 200 in 16ms (compile: 3ms, render: 13ms)
+ GET /ncm 200 in 16ms (compile: 3ms, render: 13ms)
+ GET /ncm/credentials 200 in 18ms (compile: 5ms, render: 13ms)
+ GET /ncm/devices 200 in 18ms (compile: 3ms, render: 15ms)
+ GET /ncm/backups 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /ncm/backups?tab=schedules 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /ncm/backups?tab=versions 200 in 13ms (compile: 3ms, render: 11ms)
+ GET /ncm/backups?tab=schedules 200 in 15ms (compile: 3ms, render: 13ms)
+ GET /ncm/backups?tab=versions 200 in 16ms (compile: 3ms, render: 13ms)
+✓ Compiled in 422ms
+✓ Compiled in 393ms
+✓ Compiled in 268ms
+✓ Compiled in 156ms
+✓ Compiled in 89ms
+✓ Compiled in 13ms
+ GET /ncm 200 in 168ms (compile: 37ms, render: 131ms)
+ GET /ncm/backups 200 in 149ms (compile: 33ms, render: 116ms)
+ GET /ncm/backups?tab=schedules 200 in 47ms (compile: 2ms, render: 45ms)
+ GET /ncm/devices 200 in 151ms (compile: 31ms, render: 120ms)
+ GET /ncm/backups?tab=versions 200 in 56ms (compile: 3ms, render: 53ms)
+○ Compiling /developer-documentation ...
+ GET /developer-documentation 200 in 4.5s (compile: 4.4s, render: 15ms)
+ GET /settings 200 in 66ms (compile: 51ms, render: 15ms)
+ GET /ncm 200 in 16ms (compile: 3ms, render: 13ms)
+ GET /ncm/credentials 200 in 57ms (compile: 39ms, render: 18ms)
+ GET /ncm/backups 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /ncm/drift 200 in 60ms (compile: 45ms, render: 15ms)
+ GET /ncm/backups?device=182 200 in 16ms (compile: 3ms, render: 13ms)
+ GET /ncm/drift 200 in 16ms (compile: 3ms, render: 13ms)
+ GET /ncm/backups 200 in 14ms (compile: 3ms, render: 11ms)
+✓ Compiled in 131ms
+✓ Compiled in 102ms
+ GET /ncm/backups 200 in 158ms (compile: 42ms, render: 116ms)
+ GET /ncm/drift 200 in 57ms (compile: 39ms, render: 18ms)
+✓ Compiled in 157ms
+ GET /ncm/drift 200 in 153ms (compile: 38ms, render: 114ms)
+ GET /ncm/drift 200 in 44ms (compile: 3ms, render: 41ms)
+ GET /network-monitoring 200 in 612ms (compile: 598ms, render: 14ms)
+ GET /ncm 200 in 50ms (compile: 37ms, render: 13ms)
+ GET /ncm/drift 200 in 19ms (compile: 5ms, render: 15ms)
+ GET /ncm/drift 200 in 47ms (compile: 4ms, render: 43ms)
+✓ Compiled in 139ms
+✓ Compiled in 87ms
+ GET /ncm/drift 200 in 160ms (compile: 44ms, render: 117ms)
+ GET /ncm/compliance 200 in 58ms (compile: 42ms, render: 16ms)
+✓ Compiled in 23ms
+✓ Compiled in 282ms
+✓ Compiled in 275ms
+ GET /ncm/compliance 200 in 172ms (compile: 53ms, render: 118ms)
+ GET /ncm/compliance 200 in 43ms (compile: 3ms, render: 40ms)
+✓ Compiled in 362ms
+✓ Compiled in 245ms
+ GET /ncm/compliance 200 in 153ms (compile: 41ms, render: 112ms)
+ GET /ncm/backups?tab=schedules 200 in 166ms (compile: 50ms, render: 116ms)
+ GET /ncm/compliance 200 in 56ms (compile: 5ms, render: 51ms)
+✓ Compiled in 321ms
+✓ Compiled in 273ms
+ GET /ncm/compliance 200 in 167ms (compile: 46ms, render: 121ms)
+ GET /ncm/backups 200 in 176ms (compile: 53ms, render: 124ms)
+✓ Compiled in 370ms
+✓ Compiled in 324ms
+⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ GET /ncm/compliance 200 in 164ms (compile: 37ms, render: 127ms)
+ GET /ncm/compliance 200 in 143ms (compile: 33ms, render: 110ms)
+ GET /ncm/compliance 200 in 41ms (compile: 2ms, render: 39ms)
+ GET /ncm/templates 200 in 71ms (compile: 53ms, render: 18ms)
+⚠ Fast Refresh had to perform a full reload when ./src/screens/ncm/shared/ncm.module.css changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET /ncm/templates 200 in 164ms (compile: 43ms, render: 122ms)
+✓ Compiled in 410ms
+ GET /ncm/compliance 200 in 200ms (compile: 71ms, render: 129ms)
+ GET /ncm/compliance 200 in 18ms (compile: 3ms, render: 15ms)
+ GET /ncm/templates 200 in 13ms (compile: 3ms, render: 10ms)
+✓ Compiled in 30ms
+⚠ Fast Refresh had to perform a full reload when ./src/networking/ncm/ncm-apis.jsx changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET /ncm/templates 200 in 162ms (compile: 34ms, render: 127ms)
+✓ Compiled in 384ms
+⚠ Fast Refresh had to perform a full reload when ./src/screens/ncm/templates/index.jsx changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+⨯ ReferenceError: useMemo is not defined
+    at Templates (src/screens/ncm/templates/index.jsx:86:21)
+  84 |   );
+  85 |   const allTemplates = listState.data?.items || [];
+> 86 |   const templates = useMemo(() => {
+     |                     ^
+  87 |     const q = search.toLowerCase();
+  88 |     return allTemplates
+  89 |       .filter((t) => activeFilter === '' || String(t.active) === activeFilter) {
+  digest: '1140323093'
+}
+ GET /ncm/templates 200 in 176ms (compile: 37ms, render: 139ms)
+⨯ ReferenceError: useMemo is not defined
+    at Templates (src/screens/ncm/templates/index.jsx:86:21)
+  84 |   );
+  85 |   const allTemplates = listState.data?.items || [];
+> 86 |   const templates = useMemo(() => {
+     |                     ^
+  87 |     const q = search.toLowerCase();
+  88 |     return allTemplates
+  89 |       .filter((t) => activeFilter === '' || String(t.active) === activeFilter) {
+  digest: '1140323093'
+}
+ GET /ncm/templates 200 in 54ms (compile: 3ms, render: 51ms)
+✓ Compiled in 261ms
+⚠ Fast Refresh had to perform a full reload due to a runtime error.
+⚠ Fast Refresh had to perform a full reload when ./src/screens/ncm/templates/index.jsx changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ GET /ncm/templates 200 in 155ms (compile: 35ms, render: 121ms)
+ GET /ncm/templates 200 in 35ms (compile: 2ms, render: 32ms)
+✓ Compiled in 257ms
+⚠ Fast Refresh had to perform a full reload when ./src/screens/ncm/shared/ncm.module.css changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET /ncm/templates 200 in 154ms (compile: 39ms, render: 115ms)
+ GET /ncm/templates 200 in 48ms (compile: 2ms, render: 46ms)
+ GET /ncm/templates 200 in 145ms (compile: 35ms, render: 111ms)
+ GET /ncm/deployments 200 in 174ms (compile: 63ms, render: 112ms)
+ GET /ncm/templates 200 in 51ms (compile: 3ms, render: 48ms)
+ GET /ncm/compliance 200 in 57ms (compile: 42ms, render: 15ms)
+ GET /ncm/drift 200 in 52ms (compile: 39ms, render: 14ms)
+ GET /ncm/compliance 200 in 14ms (compile: 2ms, render: 11ms)
+ GET /ncm/templates 200 in 13ms (compile: 3ms, render: 11ms)
+ GET /ncm/deployments 200 in 17ms (compile: 4ms, render: 13ms)
+ GET /ncm/templates 200 in 15ms (compile: 2ms, render: 13ms)
+ GET /ncm/deployments 200 in 17ms (compile: 4ms, render: 13ms)
+ GET /ncm 200 in 59ms (compile: 41ms, render: 17ms)
+ GET /ncm 200 in 25ms (compile: 4ms, render: 21ms)
+ GET /ncm/credentials 200 in 58ms (compile: 42ms, render: 16ms)
+✓ Compiled in 539ms
+⚠ Fast Refresh had to perform a full reload when ./src/screens/ncm/shared/components.jsx changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+⚠ Fast Refresh had to perform a full reload when ./src/screens/ncm/shared/components.jsx changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET /ncm/credentials 200 in 158ms (compile: 34ms, render: 125ms)
+ GET /ncm/credentials 200 in 42ms (compile: 2ms, render: 40ms)
+✓ Compiled in 15ms
+✓ Compiled in 377ms
+ GET /ncm 200 in 143ms (compile: 44ms, render: 99ms)
+ GET /ncm/credentials 200 in 144ms (compile: 33ms, render: 111ms)
+ GET /ncm/devices 200 in 172ms (compile: 42ms, render: 131ms)
+ GET /ncm/backups 200 in 136ms (compile: 41ms, render: 95ms)
+ GET /ncm/backups?tab=schedules 200 in 45ms (compile: 1985µs, render: 43ms)
+ GET /ncm/drift 200 in 127ms (compile: 35ms, render: 92ms)
+ GET /ncm/compliance 200 in 163ms (compile: 37ms, render: 126ms)
+ GET /ncm/templates 200 in 134ms (compile: 36ms, render: 98ms)
+ GET /ncm/deployments 200 in 143ms (compile: 37ms, render: 106ms)
+ GET /ncm/rollback 200 in 185ms (compile: 59ms, render: 126ms)
+⨯ ./src/screens/ncm/devices/index.jsx:47:1
+Module not found: Can't resolve './devices.module.css'
+[0m [90m 45 |[39m } [36mfrom[39m [32m'../shared/ncm-utils'[39m[33m;[39m
+ [90m 46 |[39m [36mimport[39m styles [36mfrom[39m [32m'../shared/ncm.module.css'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 47 |[39m [36mimport[39m local [36mfrom[39m [32m'./devices.module.css'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 48 |[39m
+ [90m 49 |[39m [36mconst[39m [33mEMPTY_FILTERS[39m [33m=[39m {
+ [90m 50 |[39m   search[33m:[39m [32m''[39m[33m,[39m[0m
+
+
+
+Import trace:
+  Server Component:
+    ./src/screens/ncm/devices/index.jsx
+    ./src/app/ncm/devices/page.js
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/screens/ncm/devices/index.jsx:47:1
+Module not found: Can't resolve './devices.module.css'
+[0m [90m 45 |[39m } [36mfrom[39m [32m'../shared/ncm-utils'[39m[33m;[39m
+ [90m 46 |[39m [36mimport[39m styles [36mfrom[39m [32m'../shared/ncm.module.css'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 47 |[39m [36mimport[39m local [36mfrom[39m [32m'./devices.module.css'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 48 |[39m
+ [90m 49 |[39m [36mconst[39m [33mEMPTY_FILTERS[39m [33m=[39m {
+ [90m 50 |[39m   search[33m:[39m [32m''[39m[33m,[39m[0m
+
+
+
+Import trace:
+  Server Component:
+    ./src/screens/ncm/devices/index.jsx
+    ./src/app/ncm/devices/page.js
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/screens/ncm/devices/index.jsx:47:1
+Module not found: Can't resolve './devices.module.css'
+[0m [90m 45 |[39m } [36mfrom[39m [32m'../shared/ncm-utils'[39m[33m;[39m
+ [90m 46 |[39m [36mimport[39m styles [36mfrom[39m [32m'../shared/ncm.module.css'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 47 |[39m [36mimport[39m local [36mfrom[39m [32m'./devices.module.css'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 48 |[39m
+ [90m 49 |[39m [36mconst[39m [33mEMPTY_FILTERS[39m [33m=[39m {
+ [90m 50 |[39m   search[33m:[39m [32m''[39m[33m,[39m[0m
+
+
+
+Import trace:
+  Server Component:
+    ./src/screens/ncm/devices/index.jsx
+    ./src/app/ncm/devices/page.js
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/screens/ncm/devices/index.jsx:47:1
+Module not found: Can't resolve './devices.module.css'
+[0m [90m 45 |[39m } [36mfrom[39m [32m'../shared/ncm-utils'[39m[33m;[39m
+ [90m 46 |[39m [36mimport[39m styles [36mfrom[39m [32m'../shared/ncm.module.css'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 47 |[39m [36mimport[39m local [36mfrom[39m [32m'./devices.module.css'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 48 |[39m
+ [90m 49 |[39m [36mconst[39m [33mEMPTY_FILTERS[39m [33m=[39m {
+ [90m 50 |[39m   search[33m:[39m [32m''[39m[33m,[39m[0m
+
+
+
+Import trace:
+  Server Component:
+    ./src/screens/ncm/devices/index.jsx
+    ./src/app/ncm/devices/page.js
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/screens/ncm/devices/index.jsx:47:1
+Module not found: Can't resolve './devices.module.css'
+[0m [90m 45 |[39m } [36mfrom[39m [32m'../shared/ncm-utils'[39m[33m;[39m
+ [90m 46 |[39m [36mimport[39m styles [36mfrom[39m [32m'../shared/ncm.module.css'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 47 |[39m [36mimport[39m local [36mfrom[39m [32m'./devices.module.css'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 48 |[39m
+ [90m 49 |[39m [36mconst[39m [33mEMPTY_FILTERS[39m [33m=[39m {
+ [90m 50 |[39m   search[33m:[39m [32m''[39m[33m,[39m[0m
+
+
+
+Import trace:
+  Server Component:
+    ./src/screens/ncm/devices/index.jsx
+    ./src/app/ncm/devices/page.js
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/screens/ncm/devices/index.jsx:47:1
+Module not found: Can't resolve './devices.module.css'
+[0m [90m 45 |[39m } [36mfrom[39m [32m'../shared/ncm-utils'[39m[33m;[39m
+ [90m 46 |[39m [36mimport[39m styles [36mfrom[39m [32m'../shared/ncm.module.css'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 47 |[39m [36mimport[39m local [36mfrom[39m [32m'./devices.module.css'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 48 |[39m
+ [90m 49 |[39m [36mconst[39m [33mEMPTY_FILTERS[39m [33m=[39m {
+ [90m 50 |[39m   search[33m:[39m [32m''[39m[33m,[39m[0m
+
+
+
+Import trace:
+  Server Component:
+    ./src/screens/ncm/devices/index.jsx
+    ./src/app/ncm/devices/page.js
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/screens/ncm/devices/index.jsx:47:1
+Module not found: Can't resolve './devices.module.css'
+[0m [90m 45 |[39m } [36mfrom[39m [32m'../shared/ncm-utils'[39m[33m;[39m
+ [90m 46 |[39m [36mimport[39m styles [36mfrom[39m [32m'../shared/ncm.module.css'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 47 |[39m [36mimport[39m local [36mfrom[39m [32m'./devices.module.css'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 48 |[39m
+ [90m 49 |[39m [36mconst[39m [33mEMPTY_FILTERS[39m [33m=[39m {
+ [90m 50 |[39m   search[33m:[39m [32m''[39m[33m,[39m[0m
+
+
+
+Import trace:
+  Server Component:
+    ./src/screens/ncm/devices/index.jsx
+    ./src/app/ncm/devices/page.js
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+⨯ ./src/screens/ncm/devices/index.jsx:47:1
+Module not found: Can't resolve './devices.module.css'
+[0m [90m 45 |[39m } [36mfrom[39m [32m'../shared/ncm-utils'[39m[33m;[39m
+ [90m 46 |[39m [36mimport[39m styles [36mfrom[39m [32m'../shared/ncm.module.css'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 47 |[39m [36mimport[39m local [36mfrom[39m [32m'./devices.module.css'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 48 |[39m
+ [90m 49 |[39m [36mconst[39m [33mEMPTY_FILTERS[39m [33m=[39m {
+ [90m 50 |[39m   search[33m:[39m [32m''[39m[33m,[39m[0m
+
+
+
+Import trace:
+  Server Component:
+    ./src/screens/ncm/devices/index.jsx
+    ./src/app/ncm/devices/page.js
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+✓ Compiled in 38ms
+ GET /ncm/credentials 200 in 19ms (compile: 3ms, render: 16ms)
+ GET /ncm/devices 200 in 188ms (compile: 78ms, render: 110ms)
+ GET /ncm/devices?ncm_status=BACKUP_FAILED,ERROR 200 in 45ms (compile: 3ms, render: 42ms)
+ GET /ncm/devices 200 in 35ms (compile: 3ms, render: 32ms)
+ GET /ncm/compliance 200 in 171ms (compile: 67ms, render: 104ms)
+ GET /ncm/compliance?device=1 200 in 44ms (compile: 3ms, render: 40ms)
+ GET /ncm/compliance?tab=results 200 in 39ms (compile: 2ms, render: 37ms)
+ GET /ncm/devices 200 in 219ms (compile: 115ms, render: 104ms)
+ GET /ncm/devices?ncm_status=ACTIVE 200 in 175ms (compile: 48ms, render: 127ms)
+✓ Compiled in 139ms
+ GET /ncm/compliance 200 in 194ms (compile: 68ms, render: 126ms)
+✓ Compiled in 224ms
+⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ GET /ncm/credentials 200 in 149ms (compile: 31ms, render: 119ms)
+ GET /ncm/devices 200 in 51ms (compile: 3ms, render: 48ms)
+ GET /ncm/devices 200 in 39ms (compile: 4ms, render: 36ms)
+ GET /ncm/templates 200 in 176ms (compile: 67ms, render: 109ms)
+ GET /ncm/deployments 200 in 231ms (compile: 110ms, render: 121ms)
+ GET /ncm 200 in 246ms (compile: 60ms, render: 187ms)
+ GET /ncm 200 in 63ms (compile: 3ms, render: 60ms)
+ GET /ncm/credentials 200 in 141ms (compile: 36ms, render: 106ms)
+ GET /ncm/drift 200 in 179ms (compile: 74ms, render: 106ms)
+✓ Compiled in 260ms
+ GET /ncm 200 in 17ms (compile: 3ms, render: 14ms)
+ GET /ncm 200 in 25ms (compile: 2ms, render: 23ms)
+ GET /ncm/backups 200 in 185ms (compile: 69ms, render: 116ms)
+ GET /ncm/backups?tab=schedules 200 in 47ms (compile: 2ms, render: 44ms)
+ GET /ncm/backups?device=106 200 in 40ms (compile: 9ms, render: 30ms)
+ GET /ncm/compliance 200 in 165ms (compile: 61ms, render: 105ms)
+ GET /ncm/backups?device=106 200 in 36ms (compile: 2ms, render: 33ms)
+ GET /ncm/backups?tab=schedules 200 in 40ms (compile: 3ms, render: 37ms)
+✓ Compiled in 568ms
+✓ Compiled in 624ms
+ GET /ncm/devices?ncm_status=BACKUP_FAILED%2CERROR 200 in 18ms (compile: 3ms, render: 15ms)
+ GET /ncm 200 in 56ms (compile: 40ms, render: 16ms)
+ GET /ncm/credentials 200 in 14ms (compile: 2ms, render: 11ms)
+ GET /ncm 200 in 17ms (compile: 3ms, render: 15ms)
+ GET /ncm/credentials 200 in 15ms (compile: 2ms, render: 13ms)
+✓ Compiled in 26ms
+ GET /ncm/devices 200 in 52ms (compile: 36ms, render: 15ms)
+ GET /ncm/backups 200 in 68ms (compile: 55ms, render: 14ms)
+ GET /ncm/backups 200 in 154ms (compile: 3ms, render: 151ms)
+✓ Compiled in 975ms
+ GET /ncm/backups 200 in 16ms (compile: 3ms, render: 13ms)
+ GET /ncm/drift 200 in 54ms (compile: 35ms, render: 19ms)
+ GET /ncm/compliance 200 in 57ms (compile: 37ms, render: 21ms)
+ GET /ncm/templates 200 in 46ms (compile: 34ms, render: 12ms)
+ GET /ncm/deployments 200 in 85ms (compile: 66ms, render: 20ms)
+ GET /ncm/rollback 200 in 80ms (compile: 60ms, render: 20ms)
+ GET /ncm 200 in 40ms (compile: 27ms, render: 13ms)
+✓ Compiled in 1574ms
+⚠ Fast Refresh had to perform a full reload when ./src/screens/ncm/deployments/index.jsx changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET /ncm 200 in 102ms (compile: 3ms, render: 99ms)
+ GET /ncm 200 in 50ms (compile: 3ms, render: 47ms)
+ GET /ncm 200 in 30ms (compile: 3ms, render: 28ms)
+ GET /ncm/credentials 200 in 151ms (compile: 34ms, render: 117ms)
+ GET /ncm/drift 200 in 58ms (compile: 2ms, render: 55ms)
+ GET /ncm/drift?device=67&status=DRIFT_DETECTED 200 in 41ms (compile: 2ms, render: 38ms)
+ GET /ncm/credentials 200 in 25ms (compile: 3ms, render: 21ms)
+ GET /ncm/deployments 200 in 217ms (compile: 62ms, render: 156ms)
+ GET /ncm/rollback 200 in 192ms (compile: 53ms, render: 139ms)
+ GET /ncm/deployments?template=1 200 in 68ms (compile: 3ms, render: 64ms)
+ GET /ncm/rollback?device=1&version=1 200 in 56ms (compile: 2ms, render: 54ms)
+ GET /ncm/deployments?job=1 200 in 39ms (compile: 2ms, render: 36ms)
+ GET /ncm/devices 200 in 13ms (compile: 2ms, render: 10ms)
+✓ Compiled in 855ms
+ GET /ncm 200 in 164ms (compile: 48ms, render: 116ms)
+ GET /ncm/credentials 200 in 37ms (compile: 2ms, render: 35ms)
+ GET /ncm/devices 200 in 64ms (compile: 2ms, render: 62ms)
+ GET /ncm/backups 200 in 33ms (compile: 2ms, render: 31ms)
+ GET /ncm/backups?tab=schedules 200 in 45ms (compile: 3ms, render: 43ms)
+ GET /ncm/drift 200 in 37ms (compile: 3ms, render: 34ms)
+ GET /ncm/compliance 200 in 62ms (compile: 3ms, render: 59ms)
+ GET /ncm/templates 200 in 57ms (compile: 3ms, render: 54ms)
+ GET /ncm/deployments 200 in 44ms (compile: 2ms, render: 42ms)
+ GET /ncm/rollback 200 in 49ms (compile: 1960µs, render: 47ms)
+ GET /ncm/deployments?job=1 200 in 37ms (compile: 1935µs, render: 35ms)
+ GET /ncm/devices 200 in 57ms (compile: 4ms, render: 53ms)
+ GET /ncm 200 in 21ms (compile: 4ms, render: 16ms)
+ GET /ncm/credentials 200 in 18ms (compile: 3ms, render: 15ms)
+ GET /ncm/devices 200 in 25ms (compile: 4ms, render: 21ms)
+ GET /ncm/backups 200 in 20ms (compile: 3ms, render: 17ms)
+ GET /ncm/drift 200 in 28ms (compile: 6ms, render: 22ms)
+ GET /ncm 200 in 56ms (compile: 4ms, render: 52ms)
+ GET /ncm/credentials 200 in 46ms (compile: 2ms, render: 44ms)
+ GET /ncm/devices 200 in 49ms (compile: 3ms, render: 46ms)
+ GET /ncm/devices?ncm_status=ERROR 200 in 40ms (compile: 2ms, render: 38ms)
+ GET /ncm/backups 200 in 39ms (compile: 2ms, render: 37ms)
+ GET /ncm/backups?tab=versions 200 in 37ms (compile: 2ms, render: 35ms)
+ GET /ncm/backups?tab=schedules 200 in 46ms (compile: 2ms, render: 44ms)
+ GET /ncm/backups?device=67 200 in 37ms (compile: 1991µs, render: 35ms)
+ GET /ncm/schedules 307 in 42ms (compile: 2ms, render: 39ms)
+ GET /ncm/drift 200 in 35ms (compile: 2ms, render: 33ms)
+ GET /ncm/drift?device=67 200 in 54ms (compile: 2ms, render: 51ms)
+ GET /ncm/drift?status=DRIFT_DETECTED 200 in 43ms (compile: 3ms, render: 40ms)
+ GET /ncm/compliance 200 in 65ms (compile: 3ms, render: 62ms)
+ GET /ncm/compliance?device=67 200 in 85ms (compile: 3ms, render: 82ms)
+ GET /ncm/compliance?tab=results 200 in 36ms (compile: 2ms, render: 34ms)
+ GET /ncm/compliance?status=NON_COMPLIANT 200 in 34ms (compile: 2ms, render: 32ms)
+ GET /ncm/templates 200 in 22ms (compile: 2ms, render: 20ms)
+ GET /ncm/templates?template=12 200 in 35ms (compile: 1868µs, render: 33ms)
+ GET /ncm/deployments 200 in 27ms (compile: 2ms, render: 24ms)
+ GET /ncm/deployments?template=12 200 in 34ms (compile: 1877µs, render: 32ms)
+ GET /ncm/deployments?job=1 200 in 40ms (compile: 2ms, render: 38ms)
+ GET /ncm/rollback 200 in 57ms (compile: 2ms, render: 55ms)
+ GET /ncm/rollback?device=67&version=16 200 in 52ms (compile: 3ms, render: 49ms)
+ GET /ncm/rollback?job=1 200 in 38ms (compile: 2ms, render: 36ms)
+ GET /ncm/schedules 307 in 49ms (compile: 3ms, render: 45ms)
+✓ Compiled in 859ms
+✓ Compiled in 409ms
+✓ Compiled in 334ms
+ GET /ncm 200 in 136ms (compile: 35ms, render: 102ms)
+ GET /ncm/backups?tab=schedules 200 in 161ms (compile: 33ms, render: 128ms)
+ GET /ncm/drift 200 in 51ms (compile: 5ms, render: 46ms)
+ GET /ncm/drift?status=NO_DRIFT 200 in 34ms (compile: 2ms, render: 32ms)
+ GET /ncm/compliance?tab=results&status=COMPLIANT 200 in 161ms (compile: 46ms, render: 115ms)
+ GET /ncm 200 in 40ms (compile: 3ms, render: 37ms)
+ GET /ncm/schedules 307 in 71ms (compile: 2ms, render: 68ms)
+ GET /ncm/backups?tab=schedules 200 in 82ms (compile: 13ms, render: 69ms)
+ GET /ncm/backups?tab=schedules 200 in 102ms (compile: 2ms, render: 100ms)
+ GET /ncm/compliance?status=ERROR 200 in 177ms (compile: 62ms, render: 115ms)
+ GET /ncm/compliance?tab=results&status=NON_COMPLIANT 200 in 38ms (compile: 3ms, render: 35ms)
+ GET /ncm/drift?status=DRIFT_DETECTED 200 in 40ms (compile: 2ms, render: 37ms)
+ GET /ncm/credentials 200 in 24ms (compile: 4ms, render: 20ms)
+ GET /ncm 200 in 19ms (compile: 3ms, render: 16ms)
+ GET /ncm/credentials 200 in 19ms (compile: 3ms, render: 16ms)
+ GET /ncm/devices 200 in 19ms (compile: 5ms, render: 14ms)
+ GET /ncm/backups 200 in 20ms (compile: 3ms, render: 16ms)
+ GET /ncm/drift 200 in 22ms (compile: 5ms, render: 17ms)
+ GET /ncm/compliance 200 in 20ms (compile: 3ms, render: 16ms)
+ GET /ncm/templates 200 in 18ms (compile: 4ms, render: 14ms)
+ GET /ncm/deployments 200 in 18ms (compile: 3ms, render: 15ms)
+ GET /ncm/rollback 200 in 22ms (compile: 4ms, render: 18ms)
+ GET /ncm 200 in 19ms (compile: 3ms, render: 16ms)
+ GET /ncm/credentials 200 in 16ms (compile: 3ms, render: 13ms)
+ GET /ncm/devices 200 in 16ms (compile: 3ms, render: 14ms)
+ GET /ncm/backups 200 in 19ms (compile: 3ms, render: 16ms)
+✓ Compiled in 52ms
+✓ Compiled in 53ms
+✓ Compiled in 21ms
+✓ Compiled in 36ms
+✓ Compiled in 42ms
+ GET /ncm 200 in 149ms (compile: 39ms, render: 110ms)
+ GET /reports 200 in 254ms (compile: 198ms, render: 56ms)
+ GET /ncm 200 in 27ms (compile: 4ms, render: 22ms)
+ GET /ncm 200 in 47ms (compile: 3ms, render: 44ms)
+ GET /ncm/credentials 200 in 59ms (compile: 43ms, render: 16ms)
+ GET /ncm/devices 200 in 54ms (compile: 36ms, render: 18ms)
+ GET /ncm/backups 200 in 67ms (compile: 48ms, render: 19ms)
+ GET /ncm/drift 200 in 55ms (compile: 38ms, render: 17ms)
+ GET /ncm/compliance 200 in 46ms (compile: 30ms, render: 16ms)
+ GET /ncm/templates 200 in 57ms (compile: 35ms, render: 22ms)
+ GET /ncm/deployments 200 in 56ms (compile: 33ms, render: 23ms)
+ GET /ncm/rollback 200 in 48ms (compile: 34ms, render: 14ms)
+ GET /ncm 200 in 15ms (compile: 5ms, render: 10ms)
+ GET /ncm/credentials 200 in 26ms (compile: 4ms, render: 22ms)
+ GET /ncm/devices 200 in 13ms (compile: 3ms, render: 10ms)
+ GET /ncm/backups 200 in 25ms (compile: 4ms, render: 21ms)
+ GET /ncm/drift 200 in 15ms (compile: 3ms, render: 12ms)
+ GET /ncm/compliance 200 in 14ms (compile: 3ms, render: 11ms)
+ GET /ncm/drift 200 in 13ms (compile: 3ms, render: 11ms)
+ GET /ncm/compliance 200 in 13ms (compile: 3ms, render: 10ms)
+ GET /ncm/templates 200 in 14ms (compile: 3ms, render: 10ms)
+ GET /ncm/deployments 200 in 19ms (compile: 3ms, render: 16ms)
+ GET /ncm/templates 200 in 13ms (compile: 3ms, render: 11ms)
+✓ Compiled in 765ms
+✓ Compiled in 231ms
+✓ Compiled in 1223ms
+ GET /ncm 200 in 235ms (compile: 32ms, render: 203ms)
+⚠ Fast Refresh had to perform a full reload when ./src/screens/ncm/deployments/index.jsx changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET /ncm/devices 200 in 218ms (compile: 29ms, render: 189ms)
+ GET /ncm/backups 200 in 218ms (compile: 30ms, render: 189ms)
+ GET /ncm/drift 200 in 211ms (compile: 35ms, render: 176ms)
+ GET /ncm/compliance 200 in 215ms (compile: 29ms, render: 186ms)
+ GET /ncm/templates 200 in 229ms (compile: 30ms, render: 199ms)
+ GET /ncm/deployments 200 in 244ms (compile: 32ms, render: 212ms)
+ GET /ncm/rollback 200 in 275ms (compile: 52ms, render: 224ms)
+ GET /ncm/schedules 307 in 196ms (compile: 43ms, render: 154ms)
+ GET /ncm/credentials 200 in 216ms (compile: 30ms, render: 186ms)
+ GET /ncm/templates 200 in 45ms (compile: 3ms, render: 42ms)
+ GET /ncm/changes 404 in 632ms (compile: 580ms, render: 52ms)
+ GET /ncm/jobs 404 in 30ms (compile: 3ms, render: 26ms)
+ GET /ncm/settings 404 in 38ms (compile: 3ms, render: 35ms)
+ GET /ncm/compliance/policies 404 in 28ms (compile: 3ms, render: 25ms)
+ GET /ncm/devices/106 404 in 42ms (compile: 4ms, render: 37ms)
+ GET /ncm 200 in 23ms (compile: 4ms, render: 19ms)
+✓ Compiled in 312ms
+⚠ Fast Refresh had to perform a full reload when ./src/screens/ncm/shared/hooks.js changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+⚠ Fast Refresh had to perform a full reload when ./src/screens/ncm/shared/hooks.js changed. Read more: https://nextjs.org/docs/messages/fast-refresh-reload
+ GET /ncm 200 in 271ms (compile: 57ms, render: 214ms)
+ GET /ncm 200 in 39ms (compile: 2ms, render: 36ms)
+ GET /ncm/devices?ncm_status=BACKUP_FAILED%2CERROR 200 in 64ms (compile: 49ms, render: 15ms)
+ GET /ncm 200 in 19ms (compile: 3ms, render: 16ms)
+ GET /ncm/settings 404 in 16ms (compile: 5ms, render: 11ms)
+ GET /ncm/settings 404 in 42ms (compile: 4ms, render: 38ms)
+ GET / 200 in 50ms (compile: 30ms, render: 20ms)
+ GET /dashboard 200 in 277ms (compile: 262ms, render: 15ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /ncm 200 in 14ms (compile: 3ms, render: 11ms)
+ GET /ncm/devices 200 in 15ms (compile: 3ms, render: 12ms)
+ GET /ncm/changes 404 in 20ms (compile: 4ms, render: 16ms)
+ GET /ncm/changes 404 in 39ms (compile: 4ms, render: 36ms)
+ GET /ncm/devices 200 in 195ms (compile: 3ms, render: 193ms)
+ GET /ncm/changes 404 in 14ms (compile: 4ms, render: 10ms)
+ GET /ncm/changes 404 in 39ms (compile: 8ms, render: 31ms)
+ GET /ncm/devices 200 in 38ms (compile: 2ms, render: 35ms)
+ GET /ncm/compliance 200 in 66ms (compile: 42ms, render: 24ms)
+ GET /ncm/devices 200 in 13ms (compile: 3ms, render: 11ms)
+ GET /ncm/changes 404 in 17ms (compile: 3ms, render: 14ms)
+ GET /ncm/changes 404 in 40ms (compile: 4ms, render: 37ms)
+ GET / 200 in 15ms (compile: 2ms, render: 13ms)
+ GET /dashboard 200 in 15ms (compile: 2ms, render: 13ms)
+ GET /dashboard 200 in 20ms (compile: 1999µs, render: 18ms)
+ GET /ncm 200 in 16ms (compile: 3ms, render: 13ms)
+ GET /ncm 200 in 48ms (compile: 3ms, render: 46ms)
+ GET /ncm/devices 200 in 47ms (compile: 4ms, render: 43ms)
+ GET /ncm/drift 200 in 254ms (compile: 50ms, render: 204ms)
+ GET /ncm/compliance 200 in 100ms (compile: 3ms, render: 97ms)
+ GET /ncm/templates 200 in 277ms (compile: 37ms, render: 240ms)
+ GET /ncm/credentials 200 in 236ms (compile: 40ms, render: 197ms)
+ GET /ncm/deployments 200 in 234ms (compile: 35ms, render: 199ms)
+ GET /ncm/rollback 200 in 252ms (compile: 34ms, render: 218ms)
+ GET /ncm/backups 200 in 240ms (compile: 38ms, render: 202ms)
+✓ Compiled in 94ms
+ GET /ncm 200 in 25ms (compile: 3ms, render: 22ms)
+ GET /ncm 200 in 21ms (compile: 2ms, render: 19ms)
+ GET /ncm 200 in 18ms (compile: 2ms, render: 16ms)
+ GET /ncm 200 in 17ms (compile: 2ms, render: 15ms)
+ GET /ncm/backups 307 in 277ms (compile: 118ms, render: 160ms)
+ GET /ncm/backups?device=12 307 in 47ms (compile: 2ms, render: 45ms)
+ GET /ncm/backups?device=12&version=5 307 in 37ms (compile: 2ms, render: 35ms)
+ GET /ncm/backups?state=DRIFT 307 in 57ms (compile: 2ms, render: 55ms)
+ GET /ncm/backups?state=NO_BACKUP 307 in 35ms (compile: 2ms, render: 32ms)
+ GET /ncm/backups?state=NO_BASELINE 307 in 42ms (compile: 2ms, render: 40ms)
+ GET /ncm/backups?state=OK 307 in 42ms (compile: 2ms, render: 40ms)
+ GET /ncm/backups?tab=schedules 307 in 35ms (compile: 2ms, render: 33ms)
+ GET /ncm/backups?device=abc 307 in 48ms (compile: 3ms, render: 45ms)
+ GET /ncm/drift 307 in 288ms (compile: 130ms, render: 159ms)
+ GET /ncm/drift?device=7 307 in 46ms (compile: 4ms, render: 42ms)
+ GET /ncm/drift?status=DRIFT_DETECTED 307 in 43ms (compile: 3ms, render: 40ms)
+ GET /ncm/deployments 307 in 266ms (compile: 121ms, render: 145ms)
+ GET /ncm/deployments?job=33 307 in 39ms (compile: 3ms, render: 36ms)
+ GET /ncm/deployments?template=4 307 in 41ms (compile: 2ms, render: 39ms)
+ GET /ncm/rollback 307 in 263ms (compile: 119ms, render: 144ms)
+ GET /ncm/rollback?job=9 307 in 50ms (compile: 3ms, render: 47ms)
+ GET /ncm/rollback?device=12&version=5&deployment=33 307 in 36ms (compile: 2ms, render: 34ms)
+ GET /ncm/rollback?device=12 307 in 48ms (compile: 2ms, render: 46ms)
+ GET /ncm/rollback?device=12&version=5 307 in 49ms (compile: 2ms, render: 46ms)
+ GET /ncm/schedules 307 in 39ms (compile: 3ms, render: 36ms)
+✓ Compiled in 7ms
+ GET /ncm 200 in 20ms (compile: 3ms, render: 17ms)
+ GET /ncm/changes 404 in 16ms (compile: 5ms, render: 10ms)
+ GET /ncm/changes 404 in 45ms (compile: 10ms, render: 35ms)
+ GET / 200 in 14ms (compile: 3ms, render: 11ms)
+ GET /dashboard 200 in 18ms (compile: 3ms, render: 15ms)
+ GET /dashboard 200 in 17ms (compile: 4ms, render: 12ms)
+ GET /ncm 200 in 20ms (compile: 4ms, render: 16ms)
+ GET /ncm/settings 404 in 17ms (compile: 4ms, render: 13ms)
+ GET /ncm/settings 404 in 54ms (compile: 6ms, render: 47ms)
+ GET / 200 in 15ms (compile: 3ms, render: 12ms)
+ GET /dashboard 200 in 17ms (compile: 4ms, render: 13ms)
+ GET /dashboard 200 in 18ms (compile: 2ms, render: 15ms)
+ GET /ncm 200 in 52ms (compile: 3ms, render: 50ms)
+ GET /ncm/backups 307 in 73ms (compile: 3ms, render: 71ms)
+ GET /ncm/backups?tab=schedules 307 in 59ms (compile: 3ms, render: 56ms)
+ GET /ncm/schedules 307 in 53ms (compile: 3ms, render: 50ms)
+ GET /ncm/drift 307 in 45ms (compile: 3ms, render: 42ms)
+ GET /ncm/deployments 307 in 215ms (compile: 43ms, render: 172ms)
+ GET /ncm/rollback 307 in 42ms (compile: 3ms, render: 40ms)
+ GET /ncm/backups?device=67 307 in 34ms (compile: 2ms, render: 32ms)
+✓ Compiled in 138ms
+ GET /dashboard 200 in 36ms (compile: 22ms, render: 14ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 17ms (compile: 2ms, render: 15ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1774µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1844µs, render: 10ms)
+ GET /dashboard 200 in 18ms (compile: 1747µs, render: 16ms)
+ GET /dashboard 200 in 12ms (compile: 1996µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1797µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1919µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1920µs, render: 10ms)
+ GET /dashboard 200 in 16ms (compile: 1738µs, render: 14ms)
+ GET /dashboard 200 in 12ms (compile: 1903µs, render: 10ms)
+ GET /dashboard 200 in 11ms (compile: 1823µs, render: 10ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 11ms (compile: 1886µs, render: 9ms)
+ GET /dashboard 200 in 25ms (compile: 2ms, render: 22ms)
+ GET /dashboard 200 in 16ms (compile: 2ms, render: 14ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 11ms (compile: 1774µs, render: 9ms)
+ GET /dashboard 200 in 14ms (compile: 1844µs, render: 12ms)
+ GET /dashboard 200 in 11ms (compile: 1890µs, render: 9ms)
+ GET /dashboard 200 in 12ms (compile: 1940µs, render: 10ms)
+ GET /dashboard 200 in 16ms (compile: 1954µs, render: 14ms)
+ GET /dashboard 200 in 11ms (compile: 1974µs, render: 9ms)
+ GET /dashboard 200 in 11ms (compile: 1844µs, render: 9ms)
+ GET /dashboard 200 in 11ms (compile: 1858µs, render: 9ms)
+ GET /dashboard 200 in 11ms (compile: 1874µs, render: 9ms)
+ GET /dashboard 200 in 23ms (compile: 1772µs, render: 21ms)
+ GET /dashboard 200 in 13ms (compile: 3ms, render: 10ms)
+ GET /dashboard 200 in 11ms (compile: 1928µs, render: 9ms)
+ GET /dashboard 200 in 11ms (compile: 1737µs, render: 9ms)
+ GET /dashboard 200 in 11ms (compile: 1997µs, render: 9ms)
+ GET /dashboard 200 in 20ms (compile: 1871µs, render: 18ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 11ms (compile: 1811µs, render: 9ms)
+ GET /dashboard 200 in 11ms (compile: 1914µs, render: 9ms)
+ GET /dashboard 200 in 11ms (compile: 1766µs, render: 9ms)
+ GET /dashboard 200 in 23ms (compile: 2ms, render: 20ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1872µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1867µs, render: 10ms)
+ GET /dashboard 200 in 21ms (compile: 2ms, render: 19ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1956µs, render: 10ms)
+ GET /dashboard 200 in 11ms (compile: 1766µs, render: 10ms)
+ GET /dashboard 200 in 11ms (compile: 1885µs, render: 10ms)
+ GET /dashboard 200 in 16ms (compile: 1927µs, render: 15ms)
+ GET /dashboard 200 in 12ms (compile: 1872µs, render: 10ms)
+ GET /dashboard 200 in 11ms (compile: 1765µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1979µs, render: 10ms)
+ GET /dashboard 200 in 11ms (compile: 1837µs, render: 9ms)
+ GET /dashboard 200 in 23ms (compile: 3ms, render: 20ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /dashboard 200 in 20ms (compile: 1927µs, render: 18ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1933µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1968µs, render: 10ms)
+ GET /dashboard 200 in 23ms (compile: 4ms, render: 19ms)
+ GET /dashboard 200 in 14ms (compile: 3ms, render: 12ms)
+ GET /dashboard 200 in 20ms (compile: 4ms, render: 16ms)
+ GET /dashboard 200 in 14ms (compile: 3ms, render: 11ms)
+ GET /dashboard 200 in 18ms (compile: 4ms, render: 15ms)
+ GET /dashboard 200 in 18ms (compile: 2ms, render: 16ms)
+ GET /dashboard 200 in 14ms (compile: 3ms, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 1975µs, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 17ms (compile: 2ms, render: 15ms)
+ GET /dashboard 200 in 12ms (compile: 1918µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1923µs, render: 10ms)
+ GET /dashboard 200 in 11ms (compile: 1800µs, render: 9ms)
+ GET /dashboard 200 in 12ms (compile: 1946µs, render: 10ms)
+ GET /dashboard 200 in 16ms (compile: 1911µs, render: 14ms)
+ GET /dashboard 200 in 11ms (compile: 1950µs, render: 9ms)
+ GET /dashboard 200 in 11ms (compile: 1899µs, render: 9ms)
+ GET /dashboard 200 in 12ms (compile: 1814µs, render: 10ms)
+ GET /dashboard 200 in 11ms (compile: 1845µs, render: 9ms)
+ GET /dashboard 200 in 17ms (compile: 1920µs, render: 15ms)
+ GET /dashboard 200 in 12ms (compile: 1885µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1849µs, render: 10ms)
+ GET /dashboard 200 in 11ms (compile: 1923µs, render: 9ms)
+ GET /dashboard 200 in 11ms (compile: 1849µs, render: 10ms)
+ GET /dashboard 200 in 16ms (compile: 1892µs, render: 14ms)
+ GET /dashboard 200 in 12ms (compile: 1907µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1992µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1965µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 18ms (compile: 2ms, render: 16ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 1958µs, render: 11ms)
+ GET /dashboard 200 in 21ms (compile: 2ms, render: 19ms)
+ GET /dashboard 200 in 13ms (compile: 1840µs, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /ncm/schedules 200 in 358ms (compile: 104ms, render: 254ms)
+ GET /ncm/backups?tab=schedules 307 in 70ms (compile: 7ms, render: 63ms)
+ GET /dashboard 200 in 108ms (compile: 5ms, render: 103ms)
+ GET /ncm/schedules 200 in 47ms (compile: 3ms, render: 44ms)
+ GET /dashboard 200 in 93ms (compile: 5ms, render: 88ms)
+ GET /dashboard 200 in 19ms (compile: 3ms, render: 16ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 18ms (compile: 2ms, render: 16ms)
+ GET /dashboard 200 in 19ms (compile: 3ms, render: 15ms)
+ GET /dashboard 200 in 17ms (compile: 3ms, render: 14ms)
+ GET /dashboard 200 in 29ms (compile: 3ms, render: 26ms)
+ GET /dashboard 200 in 16ms (compile: 2ms, render: 14ms)
+ GET /dashboard 200 in 17ms (compile: 3ms, render: 14ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /dashboard 200 in 13ms (compile: 3ms, render: 11ms)
+ GET /ncm/changes 200 in 717ms (compile: 662ms, render: 55ms)
+ GET /dashboard 200 in 17ms (compile: 4ms, render: 13ms)
+ GET /dashboard 200 in 13ms (compile: 1796µs, render: 11ms)
+ GET /dashboard 200 in 23ms (compile: 2ms, render: 21ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 12ms (compile: 1788µs, render: 11ms)
+ GET /dashboard 200 in 12ms (compile: 1678µs, render: 10ms)
+ GET /dashboard 200 in 13ms (compile: 1746µs, render: 11ms)
+ GET /dashboard 200 in 21ms (compile: 2ms, render: 19ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 14ms (compile: 1729µs, render: 12ms)
+ GET /ncm/jobs?tab=deployments 200 in 647ms (compile: 571ms, render: 76ms)
+ GET /dashboard 200 in 100ms (compile: 4ms, render: 96ms)
+ GET /dashboard 200 in 17ms (compile: 3ms, render: 14ms)
+ GET /ncm/jobs?tab=restores 200 in 56ms (compile: 1664µs, render: 54ms)
+ GET /ncm/devices 200 in 73ms (compile: 9ms, render: 65ms)
+ GET /dashboard 200 in 103ms (compile: 7ms, render: 95ms)
+ GET /ncm/compliance 200 in 54ms (compile: 8ms, render: 46ms)
+ GET /dashboard 200 in 80ms (compile: 4ms, render: 76ms)
+ GET /ncm/templates 200 in 60ms (compile: 8ms, render: 52ms)
+ GET /dashboard 200 in 87ms (compile: 4ms, render: 83ms)
+ GET /dashboard 200 in 74ms (compile: 4ms, render: 70ms)
+ GET /ncm/credentials 200 in 61ms (compile: 10ms, render: 52ms)
+ GET /ncm 200 in 63ms (compile: 9ms, render: 54ms)
+ GET /dashboard 200 in 89ms (compile: 4ms, render: 85ms)
+ GET /dashboard 200 in 16ms (compile: 4ms, render: 12ms)
+ GET /dashboard 200 in 12ms (compile: 1906µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1989µs, render: 10ms)
+ GET /dashboard 200 in 18ms (compile: 1972µs, render: 16ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /dashboard 200 in 12ms (compile: 1836µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1893µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1768µs, render: 10ms)
+ GET /dashboard 200 in 19ms (compile: 1810µs, render: 17ms)
+ GET /dashboard 200 in 12ms (compile: 1907µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1943µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1898µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1810µs, render: 10ms)
+ GET /dashboard 200 in 18ms (compile: 2ms, render: 16ms)
+ GET /dashboard 200 in 12ms (compile: 1997µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1974µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1915µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1763µs, render: 10ms)
+ GET /dashboard 200 in 18ms (compile: 2ms, render: 16ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 21ms (compile: 2ms, render: 19ms)
+ GET /dashboard 200 in 15ms (compile: 3ms, render: 13ms)
+ GET /dashboard 200 in 18ms (compile: 6ms, render: 12ms)
+ GET /dashboard 200 in 21ms (compile: 1996µs, render: 19ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /dashboard 200 in 15ms (compile: 3ms, render: 12ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 21ms (compile: 2ms, render: 18ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 1889µs, render: 11ms)
+ GET /dashboard 200 in 15ms (compile: 2ms, render: 12ms)
+ GET /dashboard 200 in 19ms (compile: 2ms, render: 17ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /dashboard 200 in 13ms (compile: 1967µs, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 1980µs, render: 11ms)
+ GET /dashboard 200 in 14ms (compile: 1980µs, render: 12ms)
+ GET /dashboard 200 in 18ms (compile: 2ms, render: 16ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 18ms (compile: 4ms, render: 14ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 19ms (compile: 2ms, render: 16ms)
+ GET /dashboard 200 in 15ms (compile: 2ms, render: 12ms)
+ GET /dashboard 200 in 15ms (compile: 2ms, render: 12ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /dashboard 200 in 14ms (compile: 3ms, render: 12ms)
+ GET /dashboard 200 in 20ms (compile: 2ms, render: 17ms)
+ GET /dashboard 200 in 15ms (compile: 3ms, render: 12ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 15ms (compile: 3ms, render: 12ms)
+ GET /dashboard 200 in 14ms (compile: 3ms, render: 12ms)
+ GET /dashboard 200 in 20ms (compile: 2ms, render: 17ms)
+ GET /dashboard 200 in 27ms (compile: 3ms, render: 24ms)
+ GET /dashboard 200 in 15ms (compile: 3ms, render: 12ms)
+ GET /dashboard 200 in 15ms (compile: 3ms, render: 12ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /dashboard 200 in 21ms (compile: 2ms, render: 18ms)
+ GET /dashboard 200 in 14ms (compile: 3ms, render: 12ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /dashboard 200 in 17ms (compile: 2ms, render: 15ms)
+ GET /dashboard 200 in 20ms (compile: 2ms, render: 18ms)
+ GET /dashboard 200 in 15ms (compile: 3ms, render: 12ms)
+ GET /dashboard 200 in 14ms (compile: 3ms, render: 12ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 14ms (compile: 3ms, render: 11ms)
+ GET /dashboard 200 in 17ms (compile: 2ms, render: 15ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 12ms)
+ GET /dashboard 200 in 15ms (compile: 3ms, render: 12ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 21ms (compile: 2ms, render: 18ms)
+ GET /dashboard 200 in 14ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 14ms (compile: 3ms, render: 11ms)
+ GET /dashboard 200 in 14ms (compile: 3ms, render: 11ms)
+ GET /dashboard 200 in 20ms (compile: 2ms, render: 18ms)
+ GET /dashboard 200 in 15ms (compile: 3ms, render: 12ms)
+ GET /dashboard 200 in 14ms (compile: 3ms, render: 12ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 1924µs, render: 11ms)
+ GET /dashboard 200 in 17ms (compile: 2ms, render: 15ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 18ms (compile: 2ms, render: 16ms)
+ GET /dashboard 200 in 13ms (compile: 1943µs, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 18ms (compile: 2ms, render: 16ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1942µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1973µs, render: 10ms)
+ GET /dashboard 200 in 13ms (compile: 1929µs, render: 11ms)
+ GET /dashboard 200 in 17ms (compile: 1891µs, render: 15ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 1919µs, render: 10ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)
+ GET /dashboard 200 in 21ms (compile: 2ms, render: 18ms)
+ GET /dashboard 200 in 13ms (compile: 2ms, render: 11ms)
+ GET /dashboard 200 in 12ms (compile: 2ms, render: 10ms)

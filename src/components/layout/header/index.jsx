@@ -30,6 +30,55 @@ const pageMap = {
   '/reports': { label: 'Report Builder', icon: 'lucide:bar-chart-3' },
   '/settings': { label: 'System Settings', icon: 'lucide:settings' },
   '/settings/my-account': { label: 'My Account', icon: 'mdi:account-circle' },
+  '/ncm': { label: 'Network Config (NCM)', icon: 'lucide:file-cog' },
+  '/ncm/devices': {
+    label: 'Network Config (NCM) · Devices',
+    icon: 'lucide:server',
+  },
+  '/ncm/devices/[id]': {
+    label: 'Network Config (NCM) · Device',
+    icon: 'lucide:server',
+  },
+  '/ncm/changes': {
+    label: 'Network Config (NCM) · Changes',
+    icon: 'lucide:git-compare',
+  },
+  '/ncm/compliance': {
+    label: 'Network Config (NCM) · Compliance',
+    icon: 'lucide:shield-check',
+  },
+  '/ncm/compliance/policies': {
+    label: 'Network Config (NCM) · Compliance Policies',
+    icon: 'lucide:clipboard-check',
+  },
+  '/ncm/jobs': {
+    label: 'Network Config (NCM) · Jobs',
+    icon: 'lucide:list-checks',
+  },
+  '/ncm/jobs/deploy/new': {
+    label: 'Network Config (NCM) · New Deployment',
+    icon: 'lucide:rocket',
+  },
+  '/ncm/jobs/restore/new': {
+    label: 'Network Config (NCM) · New Restore',
+    icon: 'lucide:history',
+  },
+  '/ncm/templates': {
+    label: 'Network Config (NCM) · Config Templates',
+    icon: 'lucide:file-code',
+  },
+  '/ncm/schedules': {
+    label: 'Network Config (NCM) · Backup Schedules',
+    icon: 'lucide:calendar-clock',
+  },
+  '/ncm/credentials': {
+    label: 'Network Config (NCM) · Credential Profiles',
+    icon: 'lucide:key-round',
+  },
+  '/ncm/settings': {
+    label: 'Network Config (NCM) · NCM Settings',
+    icon: 'lucide:settings-2',
+  },
 };
 
 export const Header = () => {
@@ -47,10 +96,13 @@ export const Header = () => {
   const [currentPage, setCurrentPage] = useState({ label: '', icon: '' });
 
   useEffect(() => {
-    const pageInfo = pageMap[pathname] || {
-      label: 'Dashboard',
-      icon: 'lucide:layout-dashboard',
-    };
+    const pageInfo = pageMap[pathname] ||
+      (/^\/ncm\/devices\/[^/]+$/.test(pathname || '') &&
+        pageMap['/ncm/devices/[id]']) ||
+      (pathname?.startsWith('/ncm/') && pageMap['/ncm']) || {
+        label: 'Dashboard',
+        icon: 'lucide:layout-dashboard',
+      };
     setCurrentPage(pageInfo);
   }, [pathname]);
 
@@ -84,19 +136,19 @@ export const Header = () => {
   const userData = {
     name: currentUser
       ? [currentUser.first_name, currentUser.last_name]
-        .filter(Boolean)
-        .join(' ') ||
-      currentUser.username ||
-      'User'
+          .filter(Boolean)
+          .join(' ') ||
+        currentUser.username ||
+        'User'
       : 'Guest User',
     email: currentUser?.email || '',
     role: 'Administrator', // Could be mapped from permissions if available later
     initials: currentUser
       ? (
-        currentUser.first_name?.[0] ||
-        currentUser.username?.[0] ||
-        'U'
-      ).toUpperCase()
+          currentUser.first_name?.[0] ||
+          currentUser.username?.[0] ||
+          'U'
+        ).toUpperCase()
       : 'G',
     status: 'online', // Keep online status for aesthetics
   };

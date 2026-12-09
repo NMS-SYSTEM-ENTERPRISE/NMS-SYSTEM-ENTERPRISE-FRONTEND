@@ -1,0 +1,70 @@
+/* Compliance screen: local layout helpers (shared styles live in ../shared/ncm.module.css) */
+
+/* Subheader search box: fixed width so the filters don't jump */
+.search {
+  width: 240px;
+  flex: none;
+}
+
+/* Results: the table fills the page body down to the footer and scrolls inside */
+.tableFill {
+  flex: 1 1 0;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+}
+
+.tableFill > .grow.grow {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
+/* "By device": failing / passing rule names as small pills */
+.rulePills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 560px;
+}
+
+.rulePill {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: help;
+}
+
+/* Device cell as a button ("show only this device") */
+.cellButton {
+  display: block;
+  max-width: 260px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cellButton:hover {
+  text-decoration: underline;
+}
+
+/* Footer pager */
+.pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.pagerSelect {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+  font-size: var(--font-xs, 12px);
+}

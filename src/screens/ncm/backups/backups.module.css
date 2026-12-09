@@ -1,0 +1,82 @@
+/* Configuration Backups screen — local styles (shared styles live in ../shared/ncm.module.css) */
+
+/* Compact bulk-job status in the footer: "Backing up 12/105 [====    ] 3 changed 1 failed" */
+.jobStat {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+  font-size: var(--font-xs, 12px);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.jobStat:hover {
+  border-color: var(--color-chart-cyan);
+}
+
+.miniTrack {
+  width: 72px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--color-bg-primary, rgba(127, 127, 127, 0.2));
+  overflow: hidden;
+  flex: none;
+}
+
+.miniBar {
+  height: 100%;
+  background: var(--color-chart-cyan);
+  transition: width 0.4s ease;
+}
+
+/* Baseline policy group in the subheader */
+.policyGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Device list rows: denser than the default list item (100–300 devices) */
+div.deviceItem {
+  padding: 7px 10px;
+  gap: 8px;
+}
+
+.deviceItem input[type='checkbox'] {
+  flex: none;
+  cursor: pointer;
+}
+
+.listHeadEnd {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: normal;
+}
+
+/* Bulk job results modal */
+.jobSummary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: var(--font-sm, 13px);
+}
+
+.jobSummaryEnd {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 8px;
+}
+
+.jobTrack {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-bg-tertiary);
+  overflow: hidden;
+}

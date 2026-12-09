@@ -1,0 +1,36 @@
+/* Backup schedules tab — local styles (shared styles live in ../shared/ncm.module.css) */
+
+/* The schedules table panel fills the page body down to the footer */
+div.fullPanel {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 320px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.searchField {
+  width: 240px;
+  flex: none;
+}
+
+.targetCell {
+  max-width: 360px;
+  white-space: normal;
+}
+
+.reasons {
+  max-width: 280px;
+  white-space: normal;
+}
+
+.previewHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.previewTable {
+  margin-top: 8px;
+}

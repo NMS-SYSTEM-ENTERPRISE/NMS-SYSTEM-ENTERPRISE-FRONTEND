@@ -1,0 +1,336 @@
+/* Deployments + Rollback (job history screens). Shared styles live in ../shared/ncm.module.css */
+
+/* Full-height table panel: fills the page body, the table scrolls inside */
+.tableArea.tableArea {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 320px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.tableArea > :first-child {
+  border: none;
+  border-radius: 0;
+}
+
+.tableFoot {
+  flex: none;
+  padding: 6px 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.truncNote {
+  flex: none;
+  padding: 6px 12px;
+  font-size: 11px;
+  color: var(--color-warning);
+  border-top: 1px solid var(--color-border);
+}
+
+.subFilter {
+  width: 230px;
+  flex: none;
+}
+
+.chipCount {
+  opacity: 0.75;
+}
+
+.chipRunning {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-chart-cyan);
+  animation: jobsPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes jobsPulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* ── Stage stepper (job detail) ── */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  min-width: 0;
+}
+
+.stepBar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-bg-tertiary);
+}
+
+.stepLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stepDone .stepBar {
+  background: var(--color-success);
+}
+.stepDone {
+  color: var(--color-text-secondary);
+}
+
+.stepNow .stepBar {
+  background: var(--color-chart-cyan);
+}
+.stepNow {
+  color: var(--color-chart-cyan);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.stepFail .stepBar {
+  background: var(--color-danger);
+}
+.stepFail {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.stepSkip .stepBar {
+  background: var(--color-text-muted);
+  opacity: 0.35;
+}
+
+/* ── Detail modal ── */
+.detailHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.detailHeadEnd {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.errorBox {
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.08);
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: var(--font-sm, 13px);
+  color: var(--color-text-primary);
+  word-break: break-word;
+}
+
+.errorBox strong {
+  color: var(--color-danger);
+  margin-right: 6px;
+}
+
+.varTable {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 12px;
+  font-family: 'JetBrains Mono', 'Fira Code', Menlo, monospace;
+  font-size: 12px;
+}
+
+.varTable span:nth-child(odd) {
+  color: var(--color-text-muted);
+}
+
+.sectionTitle {
+  font-size: var(--font-xs, 12px);
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sectionTitle > :last-child:not(:first-child) {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: normal;
+}
+
+/* ── Guided flows (new deployment / new rollback) ── */
+.wizardSteps {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.wizardStep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-xs, 12px);
+  cursor: default;
+}
+
+.wizardStep:not(:disabled) {
+  cursor: pointer;
+}
+
+.wizardStepNum {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-tertiary);
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.wizardStepActive {
+  border-color: var(--color-chart-cyan);
+  color: var(--color-chart-cyan);
+}
+
+.wizardStepActive .wizardStepNum {
+  background: var(--color-chart-cyan);
+  color: var(--color-bg-primary);
+}
+
+.wizardStepDone {
+  color: var(--color-text-secondary);
+}
+
+.wizardStepDone .wizardStepNum {
+  color: var(--color-success);
+}
+
+.wizardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 260px;
+  max-height: calc(100vh - 260px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-right: 2px;
+}
+
+.wizardFoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.wizardFootNote {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-xs, 12px);
+  color: var(--color-text-muted);
+}
+
+.factRow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* Preview: per-device results left, selected device's config / diff right */
+.previewSplit {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+}
+
+.previewList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: calc(100vh - 380px);
+  min-height: 120px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.previewDetail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pickList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: calc(100vh - 470px);
+  min-height: 120px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-right: 2px;
+}
+
+.pickItem {
+  text-align: left;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+}
+
+.pickItem:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Confirmation dialog: scrollable list of targets */
+.reviewList {
+  margin: 0;
+  padding: 8px 10px 8px 26px;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg-tertiary);
+  font-size: var(--font-sm, 13px);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.reviewList li span {
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 900px) {
+  .previewSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

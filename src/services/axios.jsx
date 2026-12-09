@@ -39,8 +39,10 @@ const createAxiosInstance = (baseURL) => {
 
 const API_URLS = {
   auth: BASE_URLS.AUTH_API,
+  ncm: BASE_URLS.NCM_API,
 };
 
 const authApi = createAxiosInstance(API_URLS.auth);
+const ncmApi = createAxiosInstance(API_URLS.ncm);
 
-export { authApi };
+export { authApi, ncmApi };

@@ -123,6 +123,13 @@ const menuGroups = [
         path: '/reports',
         badge: null,
       },
+
+      {
+        icon: 'lucide:file-cog',
+        label: 'Network Config (NCM)',
+        path: '/ncm',
+        badge: null,
+      },
     ],
   },
   {

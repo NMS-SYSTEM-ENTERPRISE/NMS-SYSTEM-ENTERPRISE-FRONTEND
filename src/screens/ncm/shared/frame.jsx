@@ -115,7 +115,7 @@ export const NcmPage = ({
 
   const bp = breakpointOf(width);
   const navCollapsed =
-    navPref === 'collapsed' || (navPref !== 'expanded' && !bpAtLeast('l', bp));
+    navPref === 'collapsed' || (navPref !== 'expanded' && !bpAtLeast('m', bp));
   const ctx = useMemo(
     () => ({ bp, width, density: density || 'compact', setDensity }),
     [bp, width, density, setDensity]
@@ -251,11 +251,6 @@ export const NcmPage = ({
             {showFooter && (
               <footer className={styles.pageFooter}>
                 <div className={styles.pageFooterStatus}>{footer?.status}</div>
-                {footer?.actions && (
-                  <div className={styles.pageFooterActions}>
-                    {footer.actions}
-                  </div>
-                )}
                 <div className={styles.pageFooterRight}>
                   <NcmJobTracker onRetryBulkBackup={onRetryBulkBackup} />
                   {footer?.note && (
@@ -273,6 +268,12 @@ export const NcmPage = ({
                     </span>
                   )}
                 </div>
+                {/* Refresh / run buttons sit in the bottom-right corner */}
+                {footer?.actions && (
+                  <div className={styles.pageFooterActions}>
+                    {footer.actions}
+                  </div>
+                )}
               </footer>
             )}
           </div>

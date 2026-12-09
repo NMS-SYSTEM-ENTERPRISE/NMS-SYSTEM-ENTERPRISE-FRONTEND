@@ -10,8 +10,8 @@ div.fullPanel {
 }
 
 .searchField {
-  width: 240px;
-  flex: none;
+  flex: 0 1 280px;
+  min-width: 180px;
 }
 
 .targetCell {

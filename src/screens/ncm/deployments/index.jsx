@@ -36,6 +36,7 @@ import {
   FormRow,
   IconButton,
   NcmPage,
+  PageTabs,
   SearchBox,
   StatusBadge,
   useConfirm,
@@ -43,6 +44,7 @@ import {
   useLoader,
   usePolling,
 } from '../shared/components';
+import { JOB_TABS } from '../shared/nav';
 import {
   JOB_TERMINAL,
   errorMessage,
@@ -856,9 +858,10 @@ const Deployments = () => {
 
   return (
     <NcmPage
-      title="Deployments"
-      icon="lucide:rocket"
-      description="Push a template's ACTIVE version to enrolled devices. Every job validates, takes a pre-deployment backup, locks the device, applies and saves, then verifies with a post-deployment backup."
+      title="Jobs"
+      icon="lucide:list-checks"
+      tabs={<PageTabs tabs={JOB_TABS} value="deployments" />}
+      description="Deployments push a template's ACTIVE version to enrolled devices. Every job validates, takes a pre-deployment backup, locks the device, applies and saves, then verifies with a post-deployment backup."
       actions={
         <Button variant="primary" onClick={() => setWizard({})}>
           <Icon icon="lucide:plus" width={16} /> New deployment

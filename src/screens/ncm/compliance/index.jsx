@@ -157,16 +157,19 @@ const TABS = [
   },
 ];
 
-const Compliance = () => {
+/** One Compliance screen: Policies tab (rules) + Results tab (which devices pass/fail).
+ *  Opens on Results; ?tab=policies opens Policies. */
+const Compliance = ({ defaultTab = 'results' }) => {
   const searchParams = useSearchParams();
-  // Deep links: /ncm/compliance?device=ID (that device's results), ?tab=results&status=…
+  // Deep links: /ncm/compliance?device=ID (that device's results), ?tab=results|policies&status=…
   const urlDevice = Number(searchParams.get('device')) || null;
+  const urlTab = searchParams.get('tab');
   const [tab, setTab] = useState(
-    urlDevice ||
-      searchParams.get('tab') === 'results' ||
-      searchParams.get('status') != null
+    urlDevice || urlTab === 'results' || searchParams.get('status') != null
       ? 'results'
-      : 'policies'
+      : urlTab === 'policies'
+        ? 'policies'
+        : defaultTab
   );
   const [resultsFilter, setResultsFilter] = useState(() =>
     urlDevice || searchParams.get('status') != null
@@ -728,7 +731,7 @@ const PoliciesTab = ({
                 </span>
               </div>
               <DataTable
-                className={styles.fillTable}
+                className={clsx(styles.fillTable, styles.fitTable)}
                 columns={[
                   { key: 'name', label: 'Rule' },
                   { key: 'check', label: 'Check' },

@@ -320,6 +320,7 @@ const DeviceEnrollment = () => {
   const columns = [
     {
       key: 'select',
+      width: 44,
       label: (
         <input
           type="checkbox"
@@ -330,12 +331,12 @@ const DeviceEnrollment = () => {
         />
       ),
     },
-    { key: 'device_name', label: 'Device', sortable: true },
-    { key: 'vendor', label: 'Vendor / Platform', sortable: true },
+    { key: 'device_name', label: 'Device', sortable: true, width: 170 },
+    { key: 'vendor', label: 'Vendor / Platform', sortable: true, width: 130 },
     { key: 'device_group', label: 'Group', sortable: true },
     { key: 'ncm_status', label: 'NCM Status', sortable: true },
     { key: 'capability_status', label: 'Capability', sortable: true },
-    { key: 'credential_profile_name', label: 'Credentials' },
+    { key: 'credential_profile_name', label: 'Credentials', width: 150 },
     { key: 'last_backup_at', label: 'Last Backup', sortable: true },
     { key: 'actions', label: '', align: 'right' },
   ];
@@ -523,7 +524,7 @@ const DeviceEnrollment = () => {
 
   return (
     <NcmPage
-      title="Device Enrollment"
+      title="Devices"
       icon="lucide:server"
       description="Bring inventory devices under configuration management: test access, enroll with credentials, or auto-enroll by trying credential profiles in order."
       actions={

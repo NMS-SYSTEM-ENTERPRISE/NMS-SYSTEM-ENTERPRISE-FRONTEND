@@ -30,8 +30,8 @@
 }
 
 .subFilter {
-  width: 230px;
-  flex: none;
+  flex: 0 1 220px;
+  min-width: 160px;
 }
 
 .chipCount {

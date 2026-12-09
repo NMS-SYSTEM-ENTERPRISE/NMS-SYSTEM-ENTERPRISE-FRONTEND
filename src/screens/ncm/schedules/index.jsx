@@ -762,7 +762,7 @@ const BackupSchedules = ({ tabs }) => {
 
   return (
     <NcmPage
-      title="Configuration Backups"
+      title="Backup Schedules"
       icon="lucide:archive"
       description="Automatic backups of enrolled devices: all, one device, a group, or by type / vendor / group / IP. Times in IST."
       actions={

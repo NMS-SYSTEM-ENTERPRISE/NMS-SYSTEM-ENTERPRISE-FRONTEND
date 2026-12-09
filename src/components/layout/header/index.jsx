@@ -47,10 +47,6 @@ const pageMap = {
     label: 'Network Config (NCM) · Compliance',
     icon: 'lucide:shield-check',
   },
-  '/ncm/compliance/policies': {
-    label: 'Network Config (NCM) · Compliance Policies',
-    icon: 'lucide:clipboard-check',
-  },
   '/ncm/jobs': {
     label: 'Network Config (NCM) · Jobs',
     icon: 'lucide:list-checks',
@@ -75,9 +71,13 @@ const pageMap = {
     label: 'Network Config (NCM) · Credential Profiles',
     icon: 'lucide:key-round',
   },
-  '/ncm/settings': {
-    label: 'Network Config (NCM) · NCM Settings',
-    icon: 'lucide:settings-2',
+  '/ncm/routing': {
+    label: 'Network Config (NCM) · Routing',
+    icon: 'lucide:route',
+  },
+  '/ncm/sflow': {
+    label: 'Network Config (NCM) · sFlow',
+    icon: 'lucide:activity',
   },
 };
 

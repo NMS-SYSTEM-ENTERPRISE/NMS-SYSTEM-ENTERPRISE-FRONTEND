@@ -94,7 +94,7 @@ export const ageShort = (value) => {
 
 /* ── Staleness (§0.10) ─────────────────────────────────────────────────────── */
 
-/** One stale threshold for all NCM (one missed nightly run). Moves to NCM Settings later. */
+/** One stale threshold for all NCM (one missed nightly run). */
 export const NCM_STALE_HOURS = 26;
 
 /**
@@ -743,7 +743,13 @@ export const plural = (n, one, many = `${one}s`) =>
   `${n} ${n === 1 ? one : many}`;
 
 /** Count badge text (max "99+"). */
-export const countText = (n) => (n == null ? '' : n > 99 ? '99+' : String(n));
+// Real counts (309, 1,250); only very large ones are shortened (12k)
+export const countText = (n) =>
+  n == null
+    ? ''
+    : n >= 10000
+      ? `${Math.floor(n / 1000)}k`
+      : Number(n).toLocaleString('en-IN');
 
 /* ── Link contract (§3.5) — pure href builders ─────────────────────────────── */
 
@@ -777,13 +783,13 @@ export const NCM_HREF = {
   compliance: (filters = {}) => `/ncm/compliance${qs(filters)}`,
   complianceRule: (ruleId) =>
     `/ncm/compliance${qs({ tab: 'results', view: 'rule', rule_id: ruleId })}`,
-  policies: (filters = {}) => `/ncm/compliance/policies${qs(filters)}`,
+  policies: (filters = {}) => `/ncm/compliance${qs({ tab: 'policies', ...filters })}`,
   credentialDevices: (profileId) =>
     `/ncm/devices${qs({ credential_profile_id: profileId })}`,
   credential: (profileId) => `/ncm/credentials${qs({ profile: profileId })}`,
   schedule: (id) => `/ncm/schedules${qs({ id })}`,
   templates: (filters = {}) => `/ncm/templates${qs(filters)}`,
-  settings: () => '/ncm/settings',
+  settings: () => '/ncm/changes?baseline_policy=1',
 };
 
 /** Compare deep-link value (§0.30): "12:381..12:395" (deviceId:versionId..deviceId:versionId). */

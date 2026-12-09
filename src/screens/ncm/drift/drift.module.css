@@ -79,9 +79,9 @@
 }
 
 .groupSelect {
-  width: 200px;
-  height: 38px;
-  flex: none;
+  flex: 0 1 200px;
+  min-width: 150px;
+  height: 32px;
 }
 
 @media (max-width: 1100px) {

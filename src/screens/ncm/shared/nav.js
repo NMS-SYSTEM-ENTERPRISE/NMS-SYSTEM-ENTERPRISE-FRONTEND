@@ -56,11 +56,6 @@ export const NCM_NAV = [
         icon: 'lucide:file-code',
       },
       {
-        path: '/ncm/compliance/policies',
-        label: 'Compliance Policies',
-        icon: 'lucide:clipboard-check',
-      },
-      {
         path: '/ncm/schedules',
         label: 'Backup Schedules',
         icon: 'lucide:calendar-clock',
@@ -71,14 +66,37 @@ export const NCM_NAV = [
         icon: 'lucide:key-round',
       },
       {
-        path: '/ncm/settings',
-        label: 'NCM Settings',
-        icon: 'lucide:settings-2',
+        path: '/ncm/routing',
+        label: 'Routing',
+        icon: 'lucide:route',
+      },
+      {
+        path: '/ncm/sflow',
+        label: 'sFlow',
+        icon: 'lucide:activity',
       },
     ],
   },
 ];
 export const NCM_TABS = NCM_NAV.flatMap((g) => g.items);
+
+/** Tabs of the Jobs page (/ncm/jobs): each tab is its own URL. */
+export const JOB_TABS = [
+  {
+    key: 'deployments',
+    label: 'Deployments',
+    icon: 'lucide:rocket',
+    href: '/ncm/jobs?tab=deployments',
+    hint: 'Template pushes to devices',
+  },
+  {
+    key: 'restores',
+    label: 'Rollbacks',
+    icon: 'lucide:history',
+    href: '/ncm/jobs?tab=restores',
+    hint: 'Restores of a backup or of the state before a deployment',
+  },
+];
 
 /** Nav item active for a pathname: the longest matching path (or alias) wins. */
 export const activeNavPath = (pathname) => {

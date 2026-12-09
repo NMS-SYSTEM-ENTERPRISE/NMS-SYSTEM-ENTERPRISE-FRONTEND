@@ -1,7 +1,11 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { listDriftResultsApi, runDriftApi } from '@/networking/ncm/ncm-apis';
+import {
+  getBaselinePolicyApi,
+  listDriftResultsApi,
+  runDriftApi,
+} from '@/networking/ncm/ncm-apis';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -20,6 +24,7 @@ import {
 } from '../shared/components';
 import { errorMessage, formatDateTime, timeAgo } from '../shared/ncm-utils';
 import styles from '../shared/ncm.module.css';
+import { BaselinePolicyDialog, POLICY_TEXT } from './baseline-policy';
 import dr from './drift.module.css';
 
 /** Status chips (client-side filter on the latest result per device). */
@@ -74,6 +79,11 @@ const DriftDetection = () => {
   const [running, setRunning] = useState(null); // device id | 'all'
   const [confirmAll, setConfirmAll] = useState(false);
   const [history, setHistory] = useState(null); // { deviceId, rows, error }
+  // Baseline policy (opened from the header; /ncm/settings links here with ?baseline_policy=1)
+  const policyState = useLoader(() => getBaselinePolicyApi(), []);
+  const [policyOpen, setPolicyOpen] = useState(
+    searchParams.get('baseline_policy') === '1'
+  );
 
   // One request: the latest result of every device. Search / status / group filter locally.
   const latest = useLoader(
@@ -321,10 +331,23 @@ const DriftDetection = () => {
 
   return (
     <NcmPage
-      title="Drift Detection"
+      title="Changes"
       icon="lucide:git-compare"
-      description="Latest backup vs. baseline (known-good) config, checked after every backup that finds a change. Accept an intended change by setting the new version as baseline in Config Backups."
+      description="Latest backup vs. baseline (known-good) config, checked after every backup that finds a change. Accept an intended change by setting the new version as baseline in the device's Versions tab."
       actions={
+        <>
+        <Button
+          variant="secondary"
+          onClick={() => setPolicyOpen(true)}
+          title={
+            policyState.data
+              ? `Baseline policy: ${policyState.data.label}. Click to change.`
+              : 'Baseline policy'
+          }
+        >
+          <Icon icon="lucide:flag" width={15} /> Baseline:{' '}
+          {POLICY_TEXT[policyState.data?.policy]?.short || '…'}
+        </Button>
         <Button
           variant="primary"
           title="Compare the latest stored backup of every enrolled device with its baseline now (background). It does not take new backups: use Back up all in Config Backups to fetch fresh configurations."
@@ -338,6 +361,7 @@ const DriftDetection = () => {
           />{' '}
           Check all
         </Button>
+        </>
       }
       subheader={
         <div className={styles.subheaderEnd}>
@@ -621,6 +645,12 @@ const DriftDetection = () => {
         confirmLabel="Check all"
         onConfirm={runAll}
         onClose={() => setConfirmAll(false)}
+      />
+      <BaselinePolicyDialog
+        isOpen={policyOpen}
+        onClose={() => setPolicyOpen(false)}
+        info={policyState.data}
+        onChanged={() => policyState.reload(true)}
       />
     </NcmPage>
   );

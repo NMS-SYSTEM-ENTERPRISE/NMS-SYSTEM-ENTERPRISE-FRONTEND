@@ -128,6 +128,9 @@ export const getBulkBackupJobApi = (jobId) =>
  *  change_reason, origin }], total, limit, offset, since, until, generated_at } */
 export const listConfigChangesApi = (params = {}) =>
   data(ncmApi.get('backups/changes', { params: csvParams(params) }));
+/** → { policy, label, options: [{ value, label }], storage_available, note?, updated_at, updated_by } */
+export const getBaselinePolicyApi = () =>
+  data(ncmApi.get('backups/baseline-policy'));
 /** body: { policy: 'KEEP_FIRST' | 'LATEST', apply_to_existing } */
 export const setBaselinePolicyApi = (body) =>
   data(ncmApi.put('backups/baseline-policy', body));
@@ -205,6 +208,8 @@ export const listComplianceResultsApi = (params) =>
 // ── Configuration templates ─────────────────────────────────────────────────
 export const listTemplatesApi = (params) =>
   data(ncmApi.get('templates', { params: cleanParams(params) }));
+/** One template by id (disabled ones too); 404 when it does not exist. */
+export const getTemplateApi = (id) => data(ncmApi.get(`templates/${id}`));
 export const createTemplateApi = (body) => data(ncmApi.post('templates', body));
 export const updateTemplateApi = (body) => data(ncmApi.put('templates', body));
 export const deleteTemplateApi = (id) => data(ncmApi.delete(`templates/${id}`));
@@ -269,3 +274,60 @@ export const listRollbacksApi = (params) =>
 export const getRollbackApi = (jobId) => data(ncmApi.get(`rollbacks/${jobId}`));
 export const cancelRollbackApi = (jobId) =>
   data(ncmApi.post(`rollbacks/${jobId}/cancel`));
+
+// ── Routing: jump hosts, route policies, device routing ─────────────────────
+export const listJumpHostsApi = (params) =>
+  data(ncmApi.get('jump-hosts', { params: cleanParams(params) }));
+export const getJumpHostApi = (id) => data(ncmApi.get(`jump-hosts/${id}`));
+export const createJumpHostApi = (body) => data(ncmApi.post('jump-hosts', body));
+export const updateJumpHostApi = (id, body) =>
+  data(ncmApi.put(`jump-hosts/${id}`, body));
+export const deleteJumpHostApi = (id) =>
+  data(ncmApi.delete(`jump-hosts/${id}`, { params: { cascade: true } }));
+export const testJumpHostApi = (id) =>
+  data(ncmApi.post(`jump-hosts/${id}/test`));
+
+export const listRoutePoliciesApi = (params) =>
+  data(ncmApi.get('routing/policies', { params: cleanParams(params) }));
+export const getRoutePolicyApi = (id) =>
+  data(ncmApi.get(`routing/policies/${id}`));
+export const createRoutePolicyApi = (body) =>
+  data(ncmApi.post('routing/policies', body));
+export const updateRoutePolicyApi = (id, body) =>
+  data(ncmApi.put(`routing/policies/${id}`, body));
+export const deleteRoutePolicyApi = (id) =>
+  data(ncmApi.delete(`routing/policies/${id}`, { params: { cascade: true } }));
+export const addPolicyJumpHostApi = (policyId, jumpHostId, orderNum = 0) =>
+  data(
+    ncmApi.post(`routing/policies/${policyId}/jump-hosts`, {
+      jump_host_id: jumpHostId,
+      order_num: orderNum,
+    })
+  );
+export const removePolicyJumpHostApi = (policyId, jumpHostId) =>
+  data(ncmApi.delete(`routing/policies/${policyId}/jump-hosts/${jumpHostId}`));
+
+export const listDeviceRoutingApi = (params) =>
+  data(ncmApi.get('routing/devices', { params: cleanParams(params) }));
+export const updateDeviceRoutingApi = (body) =>
+  data(ncmApi.put('routing/devices', body));
+export const previewDeviceRouteApi = (deviceId) =>
+  data(ncmApi.get(`routing/devices/${deviceId}/route`));
+
+// ── sFlow (Aruba CX) ─────────────────────────────────────────────────────────
+export const listSflowDevicesApi = () =>
+  data(ncmApi.get('sflow/supported-devices'));
+export const listSflowStatusApi = (params) =>
+  data(ncmApi.get('sflow/status', { params: cleanParams(params) }));
+export const getSflowStatusApi = (deviceId) =>
+  data(ncmApi.get(`sflow/status/${deviceId}`));
+export const discoverSflowApi = (deviceId) =>
+  data(ncmApi.post(`sflow/discover/${deviceId}`));
+/** One device; dry_run=true previews (no change), false applies + verifies + saves. */
+export const configureSflowApi = (body) =>
+  data(ncmApi.post('sflow/configure', body));
+export const configureSflowBulkApi = (body) =>
+  data(ncmApi.post('sflow/configure/bulk', body));
+export const listSflowJobsApi = (params) =>
+  data(ncmApi.get('sflow/jobs', { params: cleanParams(params) }));
+export const getSflowJobApi = (id) => data(ncmApi.get(`sflow/job/${id}`));

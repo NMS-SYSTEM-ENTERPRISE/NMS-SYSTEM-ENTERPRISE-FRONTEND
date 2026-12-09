@@ -9,6 +9,7 @@ import {
   createTemplateVersionApi,
   deleteTemplateApi,
   deleteTemplateVariableApi,
+  getTemplateApi,
   getTemplateVersionApi,
   listTemplateVariablesApi,
   listTemplateVersionsApi,
@@ -164,7 +165,26 @@ const Templates = () => {
 
   // All templates once (they are few); search / status filter locally
   const listState = useLoader(() => listTemplatesApi({ page_size: 500 }), []);
-  const allTemplates = listState.data?.items || [];
+  // A linked template (?template=ID) that the list does not hold is fetched on its own
+  const [linkedTemplate, setLinkedTemplate] = useState(null);
+  const listLoaded = Boolean(listState.data);
+  const listHasUrlTemplate = (listState.data?.items || []).some(
+    (t) => t.id === urlTemplate
+  );
+  useEffect(() => {
+    if (!urlTemplate || !listLoaded || listHasUrlTemplate) return;
+    getTemplateApi(urlTemplate)
+      .then(setLinkedTemplate)
+      .catch((e) =>
+        toast.error(errorMessage(e, `Template #${urlTemplate} not found`))
+      );
+  }, [urlTemplate, listLoaded, listHasUrlTemplate]);
+  const allTemplates = useMemo(() => {
+    const items = listState.data?.items || [];
+    return linkedTemplate && !items.some((t) => t.id === linkedTemplate.id)
+      ? [linkedTemplate, ...items]
+      : items;
+  }, [listState.data, linkedTemplate]);
   const activeCount = allTemplates.filter((t) => t.active).length;
   const templates = useMemo(() => {
     const q = search.toLowerCase();
@@ -420,7 +440,7 @@ const Templates = () => {
 
   return (
     <NcmPage
-      title="Configuration Templates"
+      title="Config Templates"
       icon="lucide:file-code"
       description="Jinja2 configuration templates with typed variables: define variables → save a version → promote it → test → deploy."
       actions={

@@ -1,0 +1,104 @@
+.unusedNote {
+  margin: -4px 0 8px;
+}
+
+.bulkBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  border: 1px solid var(--color-chart-cyan);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-chart-cyan) 8%, transparent);
+}
+
+.full {
+  grid-column: 1 / -1;
+}
+
+.steps {
+  display: flex;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+}
+
+.steps > li {
+  flex: 1 1 0;
+  padding: 5px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.12));
+  opacity: 0.6;
+}
+
+.steps > li.stepOn {
+  opacity: 1;
+  border-color: var(--color-chart-cyan);
+  background: color-mix(in srgb, var(--color-chart-cyan) 10%, transparent);
+}
+
+.resultList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 46vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.resultRow {
+  display: flex;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.12));
+  border-radius: 6px;
+}
+
+.resultDevice {
+  flex: 0 0 200px;
+  min-width: 0;
+}
+
+.resultBody {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cmds {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.25);
+  font-family: var(--ncm-font-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.dl {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 6px 12px;
+  margin: 0;
+}
+
+.dl dt {
+  color: var(--color-text-secondary, #9aa4b2);
+}
+
+.dl dd {
+  margin: 0;
+  min-width: 0;
+  word-break: break-word;
+}
+
+/* Filter row inside the page body: natural height (shared .subheaderEnd grows in flex) */
+.filterRow.filterRow {
+  flex: none;
+  margin-left: 0;
+}

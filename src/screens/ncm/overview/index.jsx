@@ -340,14 +340,14 @@ const NcmOverview = () => {
       done: (sch?.total || 0) > 0,
     },
     {
-      path: '/ncm/backups',
+      path: '/ncm/changes?baseline_policy=1',
       icon: 'lucide:archive',
       title: 'Baselines',
       text: 'Automatic: the first backup of a device becomes its baseline.',
       done: (bt?.devices || 0) > 0 && !bt?.no_baseline,
     },
     {
-      path: '/ncm/compliance',
+      path: '/ncm/compliance?tab=policies',
       icon: 'lucide:shield-check',
       title: 'Compliance',
       text: 'Define required / forbidden config rules and evaluate them.',
@@ -368,7 +368,7 @@ const NcmOverview = () => {
 
   return (
     <NcmPage
-      title="Network Configuration Management"
+      title="Overview"
       icon="lucide:file-cog"
       description="Start here: what needs attention now, the state of the estate, and the latest changes. Click any number to open the filtered list."
       footer={{
@@ -709,7 +709,7 @@ const NcmOverview = () => {
                       <button
                         type="button"
                         className={styles.linkButton}
-                        onClick={() => go('/ncm/compliance')}
+                        onClick={() => go('/ncm/compliance?tab=policies')}
                       >
                         Define a policy and evaluate it →
                       </button>

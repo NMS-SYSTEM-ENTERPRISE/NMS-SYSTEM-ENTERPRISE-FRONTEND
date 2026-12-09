@@ -48,6 +48,7 @@ import {
   FormRow,
   IconButton,
   NcmPage,
+  PageTabs,
   SearchBox,
   StatusBadge,
   useConfirm,
@@ -55,6 +56,7 @@ import {
   useLoader,
   usePolling,
 } from '../shared/components';
+import { JOB_TABS } from '../shared/nav';
 import {
   JOB_TERMINAL,
   errorMessage,
@@ -282,8 +284,9 @@ const RollbackRecovery = () => {
 
   return (
     <NcmPage
-      title="Rollback & Recovery"
-      icon="lucide:history"
+      title="Jobs"
+      icon="lucide:list-checks"
+      tabs={<PageTabs tabs={JOB_TABS} value="restores" />}
       description="Restore a device to a stored backup or undo a deployment. The current configuration is always backed up first; the device is locked, the target is applied and saved, then verified."
       actions={
         <Button variant="primary" onClick={() => setWizard({})}>
@@ -512,6 +515,12 @@ const RollbackDetail = ({
         </dd>
         <dt>Change</dt>
         <dd>{job.change_summary || <ChangeCell job={job} />}</dd>
+        {job.change_reason && (
+          <>
+            <dt>Reason / ticket</dt>
+            <dd>{job.change_reason}</dd>
+          </>
+        )}
         <dt>Requested</dt>
         <dd>
           {job.requested_by} · {formatDateTime(job.created_at)}
@@ -577,6 +586,7 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
   const [previewing, setPreviewing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [changeReason, setChangeReason] = useState('');
   const seq = useRef(0);
 
   const versionsState = useLoader(
@@ -649,12 +659,14 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
               device_id: deviceId,
               source_type: 'DEPLOYMENT_PRE_BACKUP',
               deployment_job_id: depJobId,
+              change_reason: changeReason.trim() || null,
               async_execution: true,
             }
           : {
               device_id: deviceId,
               source_type: 'VERSION',
               target_config_version_id: versionId,
+              change_reason: changeReason.trim() || null,
               async_execution: true,
             }
       );
@@ -887,10 +899,22 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
               {previewValid && preview.will_change && (
                 <>
                   <DiffView diff={preview.diff} />
+                  <FormRow
+                    label="Change reason / ticket"
+                    hint="Saved on the rollback job"
+                  >
+                    <input
+                      className={styles.input}
+                      value={changeReason}
+                      placeholder="e.g. CHG-1234 — revert failed VLAN change"
+                      onChange={(e) => setChangeReason(e.target.value)}
+                    />
+                  </FormRow>
                   <div className={styles.notice}>
-                    Lines of {tLabel} are re-applied. On most platforms commands
-                    added after that backup are not removed automatically —
-                    check the verification result afterwards.
+                    The red (−) lines are removed and {tLabel} is re-applied, then
+                    a new backup verifies the result. Removal works on Aruba,
+                    Cisco, Arista and HP; login / SSH / management lines are never
+                    removed (their old values are re-applied instead).
                   </div>
                 </>
               )}
@@ -927,13 +951,14 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
         isOpen={confirming}
         title={`Restore ${tLabel} on ${deviceNames[deviceId]?.name || `device #${deviceId}`}`}
         message={`Roll the configuration of ${dev} back to ${tLabel}${targetVersion ? ` (${formatDateTime(targetVersion.collected_at)})` : ''}.`}
-        warning={`This pushes configuration to ${dev} and saves it. Commands added after ${tLabel} may stay on the device.`}
+        warning={`This changes the configuration of ${dev} and saves it: lines added after ${tLabel} are removed and ${tLabel} is re-applied.`}
         changes={[
           mode === 'DEPLOYMENT'
             ? `Restore point: pre-deployment backup of deployment #${depJobId} (${tLabel})`
             : `Restore point: backup ${tLabel}${targetVersion ? ` · ${prettySource(targetVersion.source)}` : ''}`,
           previewValid &&
             `Change vs ${cLabel} (newest backup): +${preview.lines_added} / −${preview.lines_removed} lines — the diff you reviewed`,
+          changeReason.trim() && `Reason / ticket: ${changeReason.trim()}`,
           'A backup of the current configuration is taken first, so this rollback can be undone',
           'The device is locked, the configuration is applied and saved, then verified with a new backup',
         ]}

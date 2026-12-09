@@ -1,0 +1,103 @@
+.grow {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.bulkBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  border: 1px solid var(--color-chart-cyan);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-chart-cyan) 8%, transparent);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 0 0;
+}
+
+.modeCards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.modeCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.12));
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.modeCard > svg {
+  margin-top: 2px;
+  flex: none;
+}
+
+.modeCardOn {
+  border-color: var(--color-chart-cyan);
+  background: color-mix(in srgb, var(--color-chart-cyan) 8%, transparent);
+}
+
+.chain {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chainItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.12));
+  border-radius: 6px;
+}
+
+.chainNum {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--color-chart-cyan) 20%, transparent);
+}
+
+.chainMain {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.chainAdd {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.chainAdd > select {
+  flex: 1 1 auto;
+}
+
+.chainInline {
+  white-space: normal;
+}
+
+/* Filter row inside the page body: natural height (shared .subheaderEnd grows in flex) */
+.filterRow.filterRow {
+  flex: none;
+  margin-left: 0;
+}

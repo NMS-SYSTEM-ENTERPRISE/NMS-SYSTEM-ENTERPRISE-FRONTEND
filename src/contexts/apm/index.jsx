@@ -112,27 +112,21 @@ export const ApmProvider = ({ children }) => {
   }, [filters, pagination.page, pagination.limit]);
 
   const filteredServices = useMemo(() => {
-<<<<<<< HEAD
     const servicesArray = Array.isArray(servicesData?.services) ? servicesData.services : Array.isArray(servicesData?.data) ? servicesData.data : (Array.isArray(servicesData) ? servicesData : []);
+    const q = (filters.search || searchQuery || '').toLowerCase();
     return servicesArray.filter((service) => {
-      const matchesSearch = (service.name || '')
-        .toLowerCase()
-        .includes((filters.search || searchQuery).toLowerCase());
+      const matchesSearch =
+        !q ||
+        (service.name || '').toLowerCase().includes(q) ||
+        (service.framework || '').toLowerCase().includes(q);
       const matchesStatus =
         !filters.status || service.status === filters.status;
       const matchesLanguage =
         !filters.language || service.language === filters.language;
       const matchesType = !filters.type || (service.type || service.framework) === filters.type;
       return matchesSearch && matchesStatus && matchesLanguage && matchesType;
-=======
-    return servicesData.filter((service) => {
-      if (!searchQuery && !filters.search) return true;
-      const q = (filters.search || searchQuery).toLowerCase();
-      return (service.name || '').toLowerCase().includes(q) ||
-        (service.framework || '').toLowerCase().includes(q);
->>>>>>> 7ec616c32c168e665416e7b159fb4018672cc920
     });
-  }, [servicesData, filters.search, searchQuery]);
+  }, [servicesData, filters, searchQuery]);
 
   const filteredTraces = useMemo(() => {
     const tracesArray = Array.isArray(tracesData?.traces) ? tracesData.traces : Array.isArray(tracesData?.data) ? tracesData.data : (Array.isArray(tracesData) ? tracesData : []);

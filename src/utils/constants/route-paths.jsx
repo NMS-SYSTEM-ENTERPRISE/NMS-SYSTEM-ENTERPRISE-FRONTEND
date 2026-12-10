@@ -109,5 +109,8 @@ export const ROUTE_PATHS = {
   SETTINGS_USER_PASSWORD_SETTINGS: '/settings/user/password-settings',
   SETTINGS_USER_LDAP_SERVER: '/settings/user/ldap-server',
   SETTINGS_USER_SINGLE_SIGN_ON: '/settings/user/single-sign-on',
+  // Multi-Tenant Management
+  SETTINGS_ORGANIZATION: '/settings/organization',
+  SETTINGS_LICENSE: '/settings/license',
   NOT_FOUND: '*',
 };

@@ -5,6 +5,7 @@ import { fetchTicketsApi } from '@/networking/network-monitoring/ticketing-apis'
 import { Icon } from '@iconify/react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { useDeploymentMode } from '@/hooks/use-deployment-mode';
 import styles from './styles.module.css';
 
 const menuGroups = [
@@ -169,14 +170,19 @@ export const Sidebar = () => {
 
   const [alertCount, setAlertCount] = useState(0);
   const [ticketCount, setTicketCount] = useState(0);
+  // Client servers: show only the modules included in the license
+  const { modules, isModuleEnabled, isPathAllowed } = useDeploymentMode();
+  const alertsOn = isModuleEnabled('alerts');
+  const ticketingOn = isModuleEnabled('ticketing');
 
   useEffect(() => {
     let isMounted = true;
     const fetchCounts = async () => {
       try {
+        // Skip modules the license does not include (their APIs answer 403)
         const [alertsRes, ticketsRes] = await Promise.all([
-          getAlerts({ activeOnly: true }),
-          fetchTicketsApi({ limit: 100 }),
+          alertsOn ? getAlerts({ activeOnly: true }) : [],
+          ticketingOn ? fetchTicketsApi({ limit: 100 }) : [],
         ]);
 
         if (!isMounted) return;
@@ -208,10 +214,15 @@ export const Sidebar = () => {
       isMounted = false;
       clearInterval(interval);
     };
-  }, []);
+  }, [alertsOn, ticketingOn]);
 
   const getDynamicMenuGroups = () => {
-    return menuGroups.map((group) => {
+    const licensed = modules
+      ? menuGroups
+          .map((group) => ({ ...group, items: group.items.filter((item) => isPathAllowed(item.path)) }))
+          .filter((group) => group.items.length > 0)
+      : menuGroups;
+    return licensed.map((group) => {
       if (group.id !== 'management') return group;
 
       return {

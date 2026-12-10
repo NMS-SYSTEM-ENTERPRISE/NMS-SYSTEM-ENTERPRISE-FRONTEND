@@ -2,8 +2,13 @@
 import { NavLink } from '@/components/ui/nav-link';
 import { Icon } from '@iconify/react';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useDeploymentMode } from '@/hooks/use-deployment-mode';
 import styles from './styles.module.css';
+
+const MULTI_TENANT_PATH = '/settings/multi-tenant';
+// Client servers: no tenant administration, only this server's license
+const CLIENT_LICENSE_ITEM = { icon: 'mdi:key-variant', label: 'License', path: '/settings/license-info' };
 
 const settingsMenuItems = [
   { icon: 'mdi:account', label: 'My Account', path: '/settings/my-account' },
@@ -23,6 +28,15 @@ const settingsMenuItems = [
       { label: 'Password Settings', path: '/settings/user/password-settings' },
       { label: 'LDAP Server Settings', path: '/settings/user/ldap-server' },
       { label: 'Single Sign-On', path: '/settings/user/single-sign-on' },
+    ],
+  },
+  {
+    icon: 'mdi:office-building',
+    label: 'Multi-Tenant Management',
+    path: '/settings/multi-tenant',
+    subItems: [
+      { label: 'Organizations', path: '/settings/organization' },
+      { label: 'Licenses', path: '/settings/license' },
     ],
   },
 
@@ -197,6 +211,22 @@ const SettingsSidebar = () => {
   const [expandedSections, setExpandedSections] = useState({});
   const [searchTerm, setSearchTerm] = useState('');
   const [isCollapsed, setIsCollapsed] = useState(true);
+  const { isClient, modules, isPathAllowed } = useDeploymentMode();
+
+  const menuItems = useMemo(() => {
+    if (!isClient) return settingsMenuItems;
+    return settingsMenuItems
+      .map((item) => (item.path === MULTI_TENANT_PATH ? CLIENT_LICENSE_ITEM : item))
+      .map((item) => {
+        if (!modules) return item;
+        // Hide settings of modules the license does not include
+        if (!item.subItems) return isPathAllowed(item.path) ? item : null;
+        const subItems = item.subItems.filter((sub) => isPathAllowed(sub.path));
+        return subItems.length && isPathAllowed(item.path) ? { ...item, subItems } : null;
+      })
+      .filter(Boolean);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isClient, modules]);
 
   const toggleSection = (path) => {
     // If sidebar is collapsed, expanding a section should open the sidebar
@@ -216,7 +246,7 @@ const SettingsSidebar = () => {
   // Auto-expand sections that contain the current path
   useEffect(() => {
     const newExpanded = {};
-    settingsMenuItems.forEach((item) => {
+    menuItems.forEach((item) => {
       if (item.subItems) {
         const isActive = item.subItems.some((sub) =>
           pathname.startsWith(sub.path)
@@ -227,7 +257,7 @@ const SettingsSidebar = () => {
       }
     });
     setExpandedSections(newExpanded);
-  }, [pathname]);
+  }, [pathname, menuItems]);
 
   const filterItems = (items) => {
     if (!searchTerm) return items;
@@ -242,7 +272,7 @@ const SettingsSidebar = () => {
     });
   };
 
-  const filteredItems = filterItems(settingsMenuItems);
+  const filteredItems = filterItems(menuItems);
 
   return (
     <div

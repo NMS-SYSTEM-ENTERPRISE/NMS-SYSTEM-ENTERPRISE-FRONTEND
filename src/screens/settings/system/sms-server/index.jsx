@@ -4,8 +4,7 @@ import { useState } from 'react';
 import styles from '../../shared-settings-styles.module.css';
 const SMSServerSettings = () => {
   const [settings, setSettings] = useState({
-    smsGatewayUrl:
-      'http://10.20.40.146:5000/send_sms?recipient=$$number$$&message=$$m',
+    smsGatewayUrl: '',
     useProxyServer: false,
   });
   return (

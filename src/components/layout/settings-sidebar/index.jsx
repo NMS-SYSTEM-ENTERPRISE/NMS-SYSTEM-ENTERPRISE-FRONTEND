@@ -6,9 +6,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
 import styles from './styles.module.css';
 
-const MULTI_TENANT_PATH = '/settings/multi-tenant';
-// Client servers: no tenant administration, only this server's license
-const CLIENT_LICENSE_ITEM = { icon: 'mdi:key-variant', label: 'License', path: '/settings/license-info' };
 
 const settingsMenuItems = [
   { icon: 'mdi:account', label: 'My Account', path: '/settings/my-account' },
@@ -30,15 +27,8 @@ const settingsMenuItems = [
       { label: 'Single Sign-On', path: '/settings/user/single-sign-on' },
     ],
   },
-  {
-    icon: 'mdi:office-building',
-    label: 'Multi-Tenant Management',
-    path: '/settings/multi-tenant',
-    subItems: [
-      { label: 'Organizations', path: '/settings/organization' },
-      { label: 'Licenses', path: '/settings/license' },
-    ],
-  },
+  // This server's license (clients and projects are managed in the SNR License Portal)
+  { icon: 'mdi:key-variant', label: 'License', path: '/settings/license-info' },
 
   {
     icon: 'mdi:cog',
@@ -216,7 +206,6 @@ const SettingsSidebar = () => {
   const menuItems = useMemo(() => {
     if (!isClient) return settingsMenuItems;
     return settingsMenuItems
-      .map((item) => (item.path === MULTI_TENANT_PATH ? CLIENT_LICENSE_ITEM : item))
       .map((item) => {
         if (!modules) return item;
         // Hide settings of modules the license does not include

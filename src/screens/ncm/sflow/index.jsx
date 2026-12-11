@@ -36,7 +36,7 @@ import local from './sflow.module.css';
 
 // Flow collector = the NMS server this UI is served from (management server or client server)
 const DEFAULTS = {
-  collector_ip: typeof window !== 'undefined' && window.location?.hostname ? window.location.hostname : '192.168.10.38',
+  collector_ip: typeof window !== 'undefined' && window.location?.hostname ? window.location.hostname : '',
   collector_port: 6343,
   sampling_rate: 4096,
   polling_interval: 30,

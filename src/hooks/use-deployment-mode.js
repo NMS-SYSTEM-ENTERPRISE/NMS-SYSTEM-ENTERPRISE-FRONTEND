@@ -6,9 +6,9 @@ import { moduleForPath } from '@/utils/constants/license-modules';
 
 /**
  * Deployment of the API this UI talks to, from the public GET /license/status.
- *   isClient  — client server installed with a license key (multi-tenant admin pages hidden,
- *               "License" page shows this server's license)
- *   isCentral — management server (Organizations / Licenses administration)
+ *   isClient  — customer server: licensed (setup wizard, limits, licensed modules only)
+ *   isCentral — SNR's own server: not licensed, everything enabled
+ *   Clients, projects and licenses are managed in the SNR License Portal, not here.
  * One request per page load, shared by every component; refresh() reloads it.
  */
 let cache = null; // { data, at }

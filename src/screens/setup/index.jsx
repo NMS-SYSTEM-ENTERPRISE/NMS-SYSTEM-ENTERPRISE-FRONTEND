@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import { snrLogo } from '@/resources/images/logo';
 import { licenseInfoApiService } from '@/services/license-info-api';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
-import { apiError, copyToClipboard, formatDate, formatDateTime } from '@/components/features/settings/multi-tenant/utils';
+import { apiError, copyToClipboard, formatDate, formatDateTime } from '@/components/features/settings/license-info/utils';
 import styles from './styles.module.css';
 
 /**
@@ -426,7 +426,7 @@ const SetupScreen = () => {
       return (
         <div className={styles.panel}>
           <h2 className={styles.title}>No activation needed</h2>
-          <p className={styles.lead}>This is the SNR management server. Customer licenses are issued with the SNR License Generator.</p>
+          <p className={styles.lead}>This is SNR's own server: it needs no license. Clients, projects and licenses are managed in the SNR License Portal.</p>
           <div className={styles.actions}>
             <span />
             <button type="button" className={styles.primary} onClick={goToApp}>
@@ -550,7 +550,7 @@ const SetupScreen = () => {
                 <b>{offline ? 'Take request.req to SNR' : 'Your request goes to SNR'}</b>
                 <span>
                   {offline
-                    ? 'A small file bound to this server\'s Hardware ID: copy it to USB (or email it from any PC).'
+                    ? `A small file bound to this server's Hardware ID: email it to ${status?.snr_email || 'SNR'} from any PC, or hand it over on USB.`
                     : 'As request.req, bound to this server\'s Hardware ID, by email.'}
                 </span>
               </div>
@@ -812,8 +812,8 @@ const SetupScreen = () => {
                   : request.project_code
                     ? project?.organization?.email
                       ? `Next: reply to SNR's installation email (sent to ${project.organization.email}) with this request.req attached; it was saved to your Downloads folder (use the button to save it again). The license is made automatically and license.lic comes back to that address within a few minutes: import it below. No email on this computer? Send it from any PC, or hand it to SNR on USB.`
-                      : 'Next: send request.req to SNR (email it from any PC, or on USB). SNR returns license.lic: import it below.'
-                    : `${email?.error || 'The request has not been sent.'} Send it again, or download request.req and email it to SNR.`}
+                      : `Next: send request.req to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''} (email it from any PC, or on USB). SNR returns license.lic: import it below.`
+                    : `${email?.error || 'The request has not been sent.'} Send it again, or download request.req and email it to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''}.`}
               </p>
               <div className={styles.requestActions}>
                 {project?.online && (

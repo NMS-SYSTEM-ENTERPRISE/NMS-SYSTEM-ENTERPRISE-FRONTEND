@@ -9,9 +9,9 @@ import { Button } from '@/components/ui/button';
 import { licenseInfoApiService } from '@/services/license-info-api';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
 import sharedStyles from '@/screens/settings/shared-settings-styles.module.css';
-import styles from '@/components/features/settings/multi-tenant/styles.module.css';
-import { StatusBadge, UsageMeter } from '@/components/features/settings/multi-tenant/common';
-import { apiError, formatDate, formatDateTime } from '@/components/features/settings/multi-tenant/utils';
+import styles from '@/components/features/settings/license-info/styles.module.css';
+import { StatusBadge, UsageMeter } from '@/components/features/settings/license-info/common';
+import { apiError, formatDate, formatDateTime } from '@/components/features/settings/license-info/utils';
 
 const USAGE = [
   { key: 'devices', label: 'Devices', icon: 'mdi:router-network' },
@@ -95,7 +95,7 @@ export const LicenseInfoContent = () => {
         <div className={sharedStyles.formPageContent}>
           <div className={styles.titleBlock}>
             <h1 className={styles.title}>License</h1>
-            <p className={styles.subtitle}>This is the SNR management server: license limits are not enforced here.</p>
+            <p className={styles.subtitle}>This is SNR's own server: license limits are not enforced here. Client licenses are managed in the SNR License Portal.</p>
           </div>
           <div className={styles.infoNote}>
             <Icon icon="mdi:information-outline" width={18} style={{ flexShrink: 0 }} />

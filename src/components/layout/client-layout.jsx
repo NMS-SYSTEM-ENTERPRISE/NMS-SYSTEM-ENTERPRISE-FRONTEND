@@ -13,13 +13,21 @@ import { useEffect } from 'react';
 export default function ClientLayout({ children }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { isPathAllowed, status } = useDeploymentMode();
+  const { isPathAllowed, status, refresh } = useDeploymentMode();
   const isSetup = pathname === '/setup';
   // A client server without a usable license (first run, expired or wrong key) opens the setup wizard
   const setupRequired = status?.deployment_mode === 'client' && status?.active === false;
   useEffect(() => {
-    if (setupRequired && !isSetup) router.replace('/setup');
-  }, [setupRequired, isSetup, router]);
+    if (!setupRequired || isSetup) return undefined;
+    // Confirm with a fresh status first: right after activation the cached one is out of date
+    let cancelled = false;
+    refresh().then((d) => {
+      if (!cancelled && d?.deployment_mode === 'client' && d?.active === false) router.replace('/setup');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [setupRequired, isSetup, router, refresh]);
   const isSettings = pathname?.startsWith('/settings');
   const isCustomDashboard =
     pathname?.includes('/dashboard/custom') ||

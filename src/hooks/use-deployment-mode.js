@@ -33,6 +33,8 @@ const load = (force = false) => {
   return inflight;
 };
 
+const refreshStatus = () => load(true); // stable: safe in effect dependency lists
+
 export const useDeploymentMode = () => {
   const [status, setStatus] = useState(cache?.data || null);
 
@@ -62,6 +64,6 @@ export const useDeploymentMode = () => {
     modules,
     isModuleEnabled,
     isPathAllowed,
-    refresh: () => load(true),
+    refresh: refreshStatus,
   };
 };

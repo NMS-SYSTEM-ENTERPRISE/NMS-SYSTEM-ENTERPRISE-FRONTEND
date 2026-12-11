@@ -102,8 +102,6 @@ export const OrganizationFormModal = ({ isOpen, organization, onClose, onSaved }
     }
   };
 
-  const tenantDb = form.organization_code ? `nms_tenant_${form.organization_code.toLowerCase()}` : null;
-
   return (
     <Modal
       isOpen={isOpen}
@@ -132,9 +130,7 @@ export const OrganizationFormModal = ({ isOpen, organization, onClose, onSaved }
               helpText={
                 isEdit
                   ? 'The code cannot be changed.'
-                  : tenantDb
-                    ? `Client database: ${tenantDb}`
-                    : 'Optional — generated as ORG_### if empty.'
+                  : 'Optional — generated as ORG_### if empty. Shown in license keys.'
               }
             >
               <Input

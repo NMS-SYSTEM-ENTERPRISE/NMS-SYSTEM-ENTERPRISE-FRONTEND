@@ -7,7 +7,7 @@ const LICENSES = '/licenses/licenses';
 
 /**
  * License API (management server, Multi-Tenant - Licenses)
- * One license per organization; the license key is what the client installer asks for.
+ * One license per organization (validity, modules, limits, servers). Servers get signed license files from the SNR License Generator.
  */
 export const licenseApiService = {
   /** params: { page, page_size (≤100), status (ACTIVE|EXPIRED|REVOKED|SUSPENDED), organization_id, search }

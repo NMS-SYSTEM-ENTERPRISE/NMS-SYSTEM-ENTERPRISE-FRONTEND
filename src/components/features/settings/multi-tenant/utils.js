@@ -56,6 +56,14 @@ const STATUS_TONES = {
   EXPIRED: 'danger',
   INACTIVE: 'muted',
   DISCONNECTED: 'danger',
+  ONLINE: 'success',
+  IDLE: 'warning',
+  OFFLINE: 'danger',
+  NEVER: 'muted',
+  TRIAL: 'warning',
+  GRACE: 'warning',
+  READ_ONLY: 'danger',
+  TRIAL_ENDED: 'danger',
 };
 export const statusTone = (status) => STATUS_TONES[String(status || '').toUpperCase()] || 'muted';
 

@@ -568,3 +568,9 @@
   .searchBox, .filterSelect, .filterSelectWide { max-width: none; width: 100%; flex: 1 1 100%; }
   .resultCount { margin-left: 0; }
 }
+
+.link {
+  color: var(--color-accent-blue);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+}

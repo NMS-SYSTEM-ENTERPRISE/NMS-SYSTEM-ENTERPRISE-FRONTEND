@@ -42,6 +42,14 @@ export const organizationApiService = {
     return response.data;
   },
 
+  /** Remove a client installation: frees its license slot; that server stops being licensed. */
+  removeInstallation: async (organizationId, installationPk, reason) => {
+    const response = await organizationApi.delete(`${ADMIN}/${organizationId}/installations/${installationPk}`, {
+      params: reason ? { reason } : {},
+    });
+    return response.data;
+  },
+
   /** data: { action: 'approve' | 'reject', rejected_reason? } */
   approveOrRejectOrganization: async (organizationId, data) => {
     const response = await organizationApi.post(`${ADMIN}/${organizationId}/approve`, data);

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import clsx from 'clsx';
+import Link from 'next/link';
 import { Icon } from '@iconify/react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -14,10 +15,17 @@ import { apiError, formatDate, formatDateTime } from '@/components/features/sett
 
 const USAGE = [
   { key: 'devices', label: 'Devices', icon: 'mdi:router-network' },
-  { key: 'users', label: 'Users', icon: 'mdi:account-multiple-outline' },
-  { key: 'concurrent_sessions', label: 'Concurrent sessions', icon: 'mdi:monitor-account' },
-  { key: 'installations', label: 'Installations', icon: 'mdi:server-network' },
+  { key: 'users', label: 'Users / logins', icon: 'mdi:account-multiple-outline' },
+  { key: 'client_pcs', label: 'Client PCs signed in', icon: 'mdi:monitor-account' },
+  { key: 'concurrent_sessions', label: 'Concurrent sessions', icon: 'mdi:account-clock-outline' },
 ];
+const STATUS_TEXT = {
+  TRIAL: 'Free trial',
+  ACTIVE: 'License active',
+  GRACE: 'License expired — grace period',
+  READ_ONLY: 'License expired — read-only',
+  TRIAL_ENDED: 'Free trial ended',
+};
 
 const Detail = ({ label, children }) => (
   <div className={styles.detailItem}>
@@ -32,6 +40,9 @@ export const LicenseInfoContent = () => {
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [newKey, setNewKey] = useState('');
+  const [newKeyName, setNewKeyName] = useState('');
+  const [installing, setInstalling] = useState(false);
 
   const load = useCallback(
     async (force = false) => {
@@ -40,7 +51,7 @@ export const LicenseInfoContent = () => {
       try {
         const [data] = await Promise.all([licenseInfoApiService.getInfo(force), force ? refreshStatus() : null]);
         setInfo(data);
-        if (force) toast.success('License reloaded from the management server');
+        if (force) toast.success('License verified');
       } catch (err) {
         setError(apiError(err, 'Could not load the license details'));
       } finally {
@@ -54,9 +65,28 @@ export const LicenseInfoContent = () => {
     load(false);
   }, [load]);
 
+  const installNewKey = async () => {
+    setInstalling(true);
+    try {
+      const res = await licenseInfoApiService.installKey(newKey);
+      toast.success(`License imported: valid until ${formatDate(res.valid_until)}`);
+      setNewKey('');
+      setNewKeyName('');
+      load(true);
+    } catch (err) {
+      toast.error(apiError(err, 'The license could not be imported'));
+    } finally {
+      setInstalling(false);
+    }
+  };
+
   const active = info ? info.active : status?.active;
   const message = info?.message || status?.message;
   const daysLeft = info?.days_remaining ?? status?.days_remaining;
+  const licStatus = info?.status || status?.status;
+  const trial = info?.trial || status?.trial;
+  const isTrial = licStatus === 'TRIAL';
+  const expired = licStatus === 'GRACE' || licStatus === 'READ_ONLY';
   const enabledModules = (info?.modules || []).filter((m) => m.enabled).length;
 
   if (isCentral || info?.enforced === false) {
@@ -65,11 +95,11 @@ export const LicenseInfoContent = () => {
         <div className={sharedStyles.formPageContent}>
           <div className={styles.titleBlock}>
             <h1 className={styles.title}>License</h1>
-            <p className={styles.subtitle}>This is the management server: license limits are not enforced here.</p>
+            <p className={styles.subtitle}>This is the SNR management server: license limits are not enforced here.</p>
           </div>
           <div className={styles.infoNote}>
             <Icon icon="mdi:information-outline" width={18} style={{ flexShrink: 0 }} />
-            <span>Client licenses are managed in Settings › Multi-Tenant Management › Licenses.</span>
+            <span>Customer licenses are issued with the SNR License Generator; Settings › Licenses shows the records.</span>
           </div>
         </div>
       </div>
@@ -82,7 +112,7 @@ export const LicenseInfoContent = () => {
         <div className={styles.pageHeader}>
           <div className={styles.titleBlock}>
             <h1 className={styles.title}>License</h1>
-            <p className={styles.subtitle}>The license of this server, issued by your NMS administrator.</p>
+            <p className={styles.subtitle}>The license of this server (license.lic from SNR), verified on this server.</p>
           </div>
           <Button variant="secondary" onClick={() => load(true)} disabled={loading}>
             <span className={styles.btnIconLabel}>
@@ -97,30 +127,31 @@ export const LicenseInfoContent = () => {
           <div className={styles.cardHeader}>
             <div className={styles.keyRow}>
               <Icon
-                icon={active ? 'mdi:shield-check' : 'mdi:shield-alert'}
+                icon={isTrial ? 'mdi:timer-sand' : active && !expired ? 'mdi:shield-check' : 'mdi:shield-alert'}
                 width={28}
-                style={{ color: active ? 'var(--color-success)' : 'var(--color-danger)' }}
+                style={{ color: active && !expired ? (isTrial ? 'var(--color-warning)' : 'var(--color-success)') : 'var(--color-danger)' }}
               />
               <div className={styles.cellStack}>
                 <span className={styles.cellPrimary} style={{ fontSize: 'var(--font-lg)' }}>
-                  {active == null ? 'Checking license…' : active ? 'License active' : 'License not valid'}
+                  {active == null ? 'Checking license…' : STATUS_TEXT[licStatus] || (active ? 'License active' : 'License not valid')}
                 </span>
                 <span className={styles.cellMuted}>
-                  {active && daysLeft != null ? `${daysLeft} days remaining` : message || ' '}
+                  {isTrial
+                    ? `${trial?.days_remaining} day(s) left — until ${formatDateTime(trial?.ends_at)}`
+                    : active && !expired && daysLeft != null
+                      ? `${daysLeft} days remaining`
+                      : message || ' '}
                 </span>
               </div>
             </div>
-            {info?.status && <StatusBadge status={active ? info.status : 'EXPIRED'} label={active ? undefined : 'Not valid'} />}
+            {licStatus && <StatusBadge status={active ? licStatus : 'EXPIRED'} label={active ? undefined : 'Not valid'} />}
           </div>
-          {!active && message && (
-            <div className={styles.formError}>
-              {message}
-            </div>
-          )}
-          {active && daysLeft != null && daysLeft <= 30 && (
-            <div className={styles.infoNote} style={{ borderColor: 'var(--color-warning)' }}>
-              <Icon icon="mdi:calendar-alert" width={18} style={{ color: 'var(--color-warning)', flexShrink: 0 }} />
-              <span>The license expires in {daysLeft} days. Contact your administrator to renew it.</span>
+          {(!active || expired || isTrial || info?.warning) && message && (
+            <div className={!active || expired ? styles.formError : styles.infoNote}>
+              {message}{' '}
+              <Link href="/setup" className={styles.link}>
+                {isTrial || !active ? 'Activate' : 'Request a renewal'}
+              </Link>
             </div>
           )}
           <div className={styles.detailGrid}>
@@ -133,8 +164,10 @@ export const LicenseInfoContent = () => {
                 status?.organization_code
               )}
             </Detail>
-            <Detail label="License key">
-              <span className={styles.code}>{info?.license_key || '—'}</span>
+            <Detail label="Site">{info?.organization?.site}</Detail>
+            <Detail label="Hardware ID">{info?.hardware_id ? <span className={styles.code}>{info.hardware_id}</span> : null}</Detail>
+            <Detail label="Servers on this license">
+              {info?.servers_allowed ? `${info.servers_listed} of ${info.servers_allowed} in use` : null}
             </Detail>
             <Detail label="Valid from">{formatDate(info?.valid_from)}</Detail>
             <Detail label="Valid until">{formatDate(info?.valid_until || status?.valid_until)}</Detail>
@@ -142,17 +175,71 @@ export const LicenseInfoContent = () => {
               {info?.session_idle_timeout_minutes ? `${info.session_idle_timeout_minutes} min` : '—'}
             </Detail>
             <Detail label="Last checked">{formatDateTime(info?.checked_at)}</Detail>
+            <Detail label="Installation">{info?.installation_id ? <span className={styles.code}>{info.installation_id}</span> : null}</Detail>
+            <Detail label="License ID">{info?.license_id ? <span className={styles.code}>{info.license_id}</span> : null}</Detail>
+            <Detail label="License imported">{formatDateTime(info?.installed_at)}</Detail>
+            <Detail label="License agreement">
+              {info?.agreement?.version
+                ? `v${info.agreement.version} accepted by ${info.agreement.accepted_by || '—'} on ${formatDate(info.agreement.accepted_at)}`
+                : '—'}
+            </Detail>
           </div>
         </div>
 
         {error && <div className={styles.formError}>{error}</div>}
+
+        {/* Renewal: install a new key from SNR (same server) */}
+        <div className={styles.card}>
+          <div className={styles.cardHeader}>
+            <h4 className={styles.sectionTitle}>Import license</h4>
+            <Link href="/setup" className={styles.link}>
+              Request a new license / renewal
+            </Link>
+          </div>
+          <p className={styles.cellMuted} style={{ margin: 0 }}>
+            For a renewal, more devices/users/client PCs or other modules, send a new request; SNR emails a new license.lic
+            for this server ({info?.hardware_id || '—'}). Import it here.
+          </p>
+          <label className={styles.keyRow} style={{ cursor: 'pointer', gap: 8 }}>
+            <Icon icon="mdi:file-upload-outline" width={18} />
+            <span className={styles.link}>{newKeyName || 'Choose license.lic…'}</span>
+            <input
+              type="file"
+              accept=".lic,text/plain"
+              hidden
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file || file.size > 50000) return;
+                setNewKeyName(file.name);
+                setNewKey(await file.text());
+              }}
+            />
+          </label>
+          <textarea
+            className={clsx(styles.textarea, styles.code)}
+            rows={3}
+            spellCheck={false}
+            placeholder="…or paste the content of license.lic"
+            value={newKey}
+            onChange={(e) => {
+              setNewKey(e.target.value);
+              setNewKeyName('');
+            }}
+          />
+          <div className={styles.formFooter}>
+            <Button variant="primary" onClick={installNewKey} disabled={installing || newKey.trim().length < 20}>
+              {installing ? 'Checking…' : 'Import license'}
+            </Button>
+          </div>
+        </div>
 
         {/* Usage */}
         {info?.usage && (
           <div className={styles.card}>
             <h4 className={styles.sectionTitle}>Usage</h4>
             <div className={styles.grid4}>
-              {USAGE.map((u) => {
+              {USAGE.filter((u) => info.usage[u.key]).map((u) => {
                 const v = info.usage[u.key] || {};
                 return (
                   <div key={u.key} className={styles.summaryBox} style={{ flexDirection: 'column', alignItems: 'stretch' }}>

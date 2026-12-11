@@ -163,7 +163,7 @@ export const LicenseFormModal = ({ isOpen, license, organization, onClose, onSav
   };
 
   const copyKey = async () => {
-    if (await copyToClipboard(issued.license_key)) toast.success('License key copied');
+    if (await copyToClipboard(issued.license_key)) toast.success('License ID copied');
   };
 
   const sendEmail = async () => {
@@ -194,14 +194,14 @@ export const LicenseFormModal = ({ isOpen, license, organization, onClose, onSav
   // ── Success step ──────────────────────────────────────────
   if (issued) {
     return (
-      <Modal isOpen={isOpen} onClose={onClose} title="License issued" className={styles.modalWide}>
+      <Modal isOpen={isOpen} onClose={onClose} title="License created" className={styles.modalWide}>
         <div className={styles.form}>
           <div className={styles.infoNote}>
             <Icon icon="mdi:check-circle" width={18} style={{ color: 'var(--color-success)', flexShrink: 0 }} />
             <span>
-              Share this key with <b>{orgLabel || 'the organization'}</b>. The client enters it in the installer
-              (Windows or Linux); the installer checks the license, registers the machine and its database
-              (<span className={styles.code}>nms_tenant_…</span>) is created automatically.
+              License for <b>{orgLabel || 'the organization'}</b> created. Email the install steps: each server
+              the customer installs emails a license request (request.req); approve it with the SNR License Generator,
+              which emails that server's license.lic.
             </span>
           </div>
           {issued.settings?.installation_email && (
@@ -213,12 +213,12 @@ export const LicenseFormModal = ({ isOpen, license, organization, onClose, onSav
               />
               <span>
                 {issued.settings.installation_email.sent
-                  ? `License key and install steps were emailed to ${issued.settings.installation_email.to}.`
+                  ? `Install steps were emailed to ${issued.settings.installation_email.to}.`
                   : `The email was not sent: ${issued.settings.installation_email.message} Use “Email install steps” to retry.`}
               </span>
             </div>
           )}
-          <FormField label="License key">
+          <FormField label="License ID">
             <div className={styles.summaryBox}>
               <span className={clsx(styles.code, styles.keyText)} style={{ flex: 1, fontSize: 'var(--font-sm)' }}>
                 {issued.license_key}

@@ -203,14 +203,14 @@ export const LicenseContent = () => {
             <button
               type="button"
               className={styles.iconBtn}
-              title="Email license key and install steps"
+              title="Email install steps"
               disabled={emailingId === row.id}
               onClick={() => sendEmail(row)}
             >
               <Icon icon={emailingId === row.id ? 'mdi:loading' : 'mdi:email-send-outline'} width={16} />
             </button>
             {(row.status === 'ACTIVE' || row.status === 'EXPIRED') && (
-              <button type="button" className={clsx(styles.iconBtn, styles.iconBtnDanger)} title="Suspend" onClick={() => askStatus(row, 'SUSPENDED')}>
+              <button type="button" className={clsx(styles.iconBtn, styles.iconBtnDanger)} title="Suspend (no new keys are issued)" onClick={() => askStatus(row, 'SUSPENDED')}>
                 <Icon icon="mdi:pause" width={16} />
               </button>
             )}
@@ -220,7 +220,7 @@ export const LicenseContent = () => {
               </button>
             )}
             {row.status !== 'REVOKED' && (
-              <button type="button" className={clsx(styles.iconBtn, styles.iconBtnDanger)} title="Revoke" onClick={() => askRevoke(row)}>
+              <button type="button" className={clsx(styles.iconBtn, styles.iconBtnDanger)} title="Revoke (no new keys are issued; keys already on servers work until they expire)" onClick={() => askRevoke(row)}>
                 <Icon icon="mdi:block-helper" width={14} />
               </button>
             )}
@@ -241,14 +241,17 @@ export const LicenseContent = () => {
             <div className={styles.titleBlock}>
               <h1 className={styles.title}>Licenses</h1>
               <p className={styles.subtitle}>
-                One license per organization: limits, modules and validity. The client installer asks for the license key.
+                Records of the licenses issued to customers. Requests are approved with the SNR License Generator
+                (it emails license.lic to the customer and records it here).
               </p>
             </div>
-            <Button variant="primary" onClick={() => setForm({ open: true, license: null })}>
-              <span className={styles.btnIconLabel}>
-                <Icon icon="mdi:key-plus" width={16} /> Issue License
-              </span>
-            </Button>
+            <div className={styles.keyRow}>
+              <Button variant="secondary" onClick={() => setForm({ open: true, license: null })}>
+                <span className={styles.btnIconLabel}>
+                  <Icon icon="mdi:key-plus" width={16} /> New License
+                </span>
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -337,6 +340,7 @@ export const LicenseContent = () => {
           />
         </div>
       </div>
+
 
       <LicenseFormModal
         isOpen={form.open}

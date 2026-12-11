@@ -7,11 +7,19 @@ import { ModuleNotLicensed } from '@/components/layout/module-not-licensed';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
 import SettingsSidebar from '@/components/layout/settings-sidebar';
 import { Sidebar } from '@/components/layout/sidebar';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 
 export default function ClientLayout({ children }) {
   const pathname = usePathname();
-  const { isPathAllowed } = useDeploymentMode();
+  const router = useRouter();
+  const { isPathAllowed, status } = useDeploymentMode();
+  const isSetup = pathname === '/setup';
+  // A client server without a usable license (first run, expired or wrong key) opens the setup wizard
+  const setupRequired = status?.deployment_mode === 'client' && status?.active === false;
+  useEffect(() => {
+    if (setupRequired && !isSetup) router.replace('/setup');
+  }, [setupRequired, isSetup, router]);
   const isSettings = pathname?.startsWith('/settings');
   const isCustomDashboard =
     pathname?.includes('/dashboard/custom') ||
@@ -21,6 +29,10 @@ export default function ClientLayout({ children }) {
   const isDeveloperDocumentation =
     pathname === '/developer-documentation' ||
     pathname?.startsWith('/developer-documentation/');
+
+  if (isSetup || (setupRequired && !isManual && !isDeveloperDocumentation)) {
+    return <main style={{ width: '100vw', minHeight: '100vh' }}>{isSetup ? children : null}</main>;
+  }
 
   if (isLogin || isManual || isDeveloperDocumentation) {
     return (

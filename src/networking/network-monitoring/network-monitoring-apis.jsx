@@ -1,4 +1,5 @@
 import { authApi } from '@/services/axios';
+import { BASE_URLS } from '@/services/config/base-urls';
 
 const BASE_URL = '/network-monitoring';
 
@@ -126,9 +127,7 @@ export const acknowledgeAlert = async (alertId, { acknowledged, incidentRef = nu
 };
 
 export const ALERTS_WEBSOCKET_URL =
-  typeof window !== 'undefined'
-    ? `ws://${window.location.hostname}:8005/api/v1/network-monitoring/alerts/stream`
-    : '';
+  typeof window !== 'undefined' ? `${BASE_URLS.WS_ROOT}/api/v1/network-monitoring/alerts/stream` : '';
 
 // ==========================================
 // TRAPS (SNMP) APIS
@@ -159,9 +158,7 @@ export const acknowledgeTrap = async (trapId, acknowledged) => {
 };
 
 export const TRAPS_WEBSOCKET_URL =
-  typeof window !== 'undefined'
-    ? `ws://${window.location.hostname}:8005/api/v1/network-monitoring/traps/stream`
-    : '';
+  typeof window !== 'undefined' ? `${BASE_URLS.WS_ROOT}/api/v1/network-monitoring/traps/stream` : '';
 
 // ==========================================
 // FLOW (TRAFFIC ANALYSIS) APIS

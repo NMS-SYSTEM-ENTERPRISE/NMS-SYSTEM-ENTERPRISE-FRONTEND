@@ -30,6 +30,8 @@ const BASE_URLS = {
   AUTH_API,
   // NCM (Network Configuration Management) lives on the V2 portal of the same server
   NCM_API: `${API_ROOT}/api/v2/ncm/`,
+  // Live streams (WebSocket) on the same API address: http -> ws, https -> wss
+  WS_ROOT: API_ROOT.replace(/^http/, 'ws'),
 };
 
 export { BASE_URLS };

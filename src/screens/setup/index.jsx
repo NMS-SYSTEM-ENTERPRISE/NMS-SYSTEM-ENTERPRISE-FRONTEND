@@ -30,6 +30,22 @@ const STEPS = [
   { key: 'done', label: 'Ready', icon: 'mdi:check-decagram-outline' },
 ];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// Project codes from SNR: P-XXXXXC (5 characters + a check character, Luhn mod 32 - same rule as the License
+// Portal and the backend). A mistyped or made-up code is refused here, before anything is sent.
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const projectCodeValid = (code) => {
+  const body = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (body.length !== 7 || body[0] !== 'P' || [...body.slice(1)].some((c) => !CODE_CHARS.includes(c))) return false;
+  let total = 0;
+  let factor = 1;
+  for (const ch of [...body.slice(1)].reverse()) {
+    const addend = factor * CODE_CHARS.indexOf(ch);
+    factor = factor === 1 ? 2 : 1;
+    total += Math.floor(addend / 32) + (addend % 32);
+  }
+  return total % 32 === 0;
+};
 const digits = (v) => v.replace(/\D/g, '').slice(0, 7);
 
 const saveText = (text, name) => {
@@ -61,6 +77,10 @@ const SetupScreen = () => {
   const [modules, setModules] = useState({});
   const [needs, setNeeds] = useState({ max_devices: '', max_users: '', max_client_pcs: '' });
   const [notes, setNotes] = useState('');
+  const [reviewing, setReviewing] = useState(false); // Back from "Import your license": details shown read-only
+  useEffect(() => {
+    if (step === 1 || step >= 3) setReviewing(false);
+  }, [step]);
   const [kind, setKind] = useState('subscription'); // subscription | project (SNR already has the details)
   const [projectCode, setProjectCode] = useState('');
   const [sending, setSending] = useState(false);
@@ -81,6 +101,12 @@ const SetupScreen = () => {
   const edition = status?.edition || 'both'; // saas | offline | both (set when the package was built)
   const offline = edition === 'offline';
   const project = status?.project; // from project.snr (installation email): details already known
+  // This server can reach the SNR portal (address in the package): a request with the project code goes there
+  // directly (no password on this server); else the client emails request.req from their own mailbox.
+  const pendingCode = status?.request?.project_code;
+  const onlineHere = Boolean(project?.online || (offline && status?.portal_online && pendingCode));
+  const notFound = status?.online_result?.not_found && status.online_result.request_id === status?.request?.request_id
+    ? status.online_result.error : '';
   const [projectText, setProjectText] = useState('');
   const [importingProject, setImportingProject] = useState(false);
   const projectFileRef = useRef(null);
@@ -233,7 +259,7 @@ const SetupScreen = () => {
 
   // Waiting for the license (step 3) on a project server: try SNR again every minute, quietly
   useEffect(() => {
-    if (step !== 3 || !project?.online || status?.activated) return undefined;
+    if (step !== 3 || !onlineHere || notFound || status?.activated) return undefined;
     let busy = false;
     const t = setInterval(async () => {
       if (busy || document.hidden) return;
@@ -245,6 +271,8 @@ const SetupScreen = () => {
           await refresh();
           setAutoDone(true);
           setStep(4);
+        } else if (res.not_found) {
+          await refresh();   // SNR has no project with this code: stop trying, show it
         }
       } catch {
         /* still not reachable: the next try comes in a minute */
@@ -253,7 +281,7 @@ const SetupScreen = () => {
       }
     }, 60000);
     return () => clearInterval(t);
-  }, [step, project, status?.activated, refresh]);
+  }, [step, onlineHere, notFound, status?.activated, refresh]);
 
   const canContinueAgreement = agreement && readToEnd && accepted && acceptedBy.trim().length >= 2 && !savingAgreement;
   const selectedModules = Object.keys(modules).filter((k) => modules[k]);
@@ -268,7 +296,14 @@ const SetupScreen = () => {
     !sending;
 
   const canSendProject =
-    (Boolean(project?.code) || projectCode.trim().length >= 3) && (!org.email.trim() || EMAIL_RE.test(org.email.trim())) && !sending;
+    (project?.code ? !org.email.trim() || EMAIL_RE.test(org.email.trim())
+      : projectCodeValid(projectCode) && (!org.email.trim() || EMAIL_RE.test(org.email.trim()))) && !sending;
+
+  // Tells the client why "Request license" is still disabled
+  const projectMissing = project?.code || sending ? ''
+    : !projectCodeValid(projectCode) ? 'Enter a valid project code'
+    : org.email.trim() && !EMAIL_RE.test(org.email.trim()) ? 'Check the email address (or leave it empty)'
+    : '';
 
   const sendProjectRequest = async (e) => {
     e?.preventDefault();
@@ -292,10 +327,26 @@ const SetupScreen = () => {
         setStep(4);
         return;
       }
-      // No connection to SNR (or not issued yet): the file flow. Save request.req for email / USB.
-      saveText(res.request_file, 'request.req');
-      if (res.online && !res.online.activated) toast.error(res.online.error || 'SNR could not be reached');
-      else toast.success('request.req saved: send it to SNR');
+      if (res.online?.not_found) {
+        // The portal answered at once: no project with this code. Stay here so the code can be corrected.
+        setRequestError(res.online.error);
+        await refresh();
+        return;
+      }
+      if (res.online?.reachable) {
+        toast.success('Request received by SNR: the license is installed here as soon as SNR issues it');
+        await refresh();
+        setStep(3);
+        return;
+      }
+      if (res.email?.sent) {
+        // Emailed to SNR by this server: SNR issues the license and emails license.lic back
+        toast.success(`License request sent to SNR (${res.email.to}). license.lic comes back by email: import it here.`);
+      } else {
+        // Neither online nor email worked: the file flow. Save request.req for email / USB.
+        saveText(res.request_file, 'request.req');
+        toast.success(`request.req saved: email it to SNR${status?.snr_email ? ` (${status.snr_email})` : ''} from your own email`);
+      }
       await refresh();
       setStep(3);
     } catch (err) {
@@ -315,7 +366,10 @@ const SetupScreen = () => {
         setResult(res.online?.state || res.state || null);
         await refresh();
         setStep(4);
-      } else toast.error(res.error || 'SNR could not be reached');
+      } else {
+        toast.error(res.error || 'SNR could not be reached');
+        if (res.not_found) await refresh();
+      }
     } catch (err) {
       toast.error(apiError(err, 'SNR could not be reached'));
     } finally {
@@ -339,7 +393,10 @@ const SetupScreen = () => {
         notes: notes.trim() || null,
       });
       if (res.email?.sent) toast.success(`License request sent to SNR (${res.email.to})`);
-      else saveText(res.request_file, 'request.req');
+      else {
+        saveText(res.request_file, 'request.req');
+        toast.success(`request.req saved: email it to SNR${status?.snr_email ? ` (${status.snr_email})` : ''} from your own email`);
+      }
       await refresh();
       setStep(3);
     } catch (err) {
@@ -347,6 +404,26 @@ const SetupScreen = () => {
     } finally {
       setSending(false);
     }
+  };
+
+  // Back from the request screen: show the details of the stored request again (changing them and
+  // sending makes a new request that replaces this one)
+  const editRequest = (readOnly = false) => {
+    if (request) {
+      const o = request.organization || {};
+      setOrg((s) => Object.fromEntries(Object.keys(s).map((k) => [k, o[k] ?? s[k] ?? ''])));
+      if (request.project_code) {
+        setKind('project');
+        setProjectCode(request.project_code);
+      }
+      const r = request.requested || {};
+      setNeeds((s) => Object.fromEntries(Object.keys(s).map((k) => [k, r[k] != null ? String(r[k]) : s[k]])));
+      if (request.modules?.length) setModules(Object.fromEntries(request.modules.map((k) => [k, true])));
+      if (request.notes) setNotes(request.notes);
+    }
+    setRequestError('');
+    setReviewing(readOnly);
+    setStep(2);
   };
 
   const resend = async () => {
@@ -401,7 +478,7 @@ const SetupScreen = () => {
 
   const enabledModules = useMemo(() => (result?.modules || []).filter((m) => m.enabled), [result]);
   const licensed = status?.active && status?.activated && !['GRACE', 'READ_ONLY'].includes(status?.status) && !result;
-  const currentStep = licensed ? 4 : step ?? 1;
+  const currentStep = licensed ? 4 : reviewing ? 3 : step ?? 1; // viewing an earlier step: progress stays at "Import"
   const goToApp = () => refresh().finally(() => router.replace('/'));
 
   const renderBody = () => {
@@ -444,6 +521,12 @@ const SetupScreen = () => {
             <Icon icon="mdi:check-circle" width={44} />
           </div>
           <h2 className={styles.title}>This server is licensed</h2>
+          {status?.warning && status?.message && (
+            <div className={styles.alertWarn}>
+              <Icon icon="mdi:alert-outline" width={18} />
+              <span>{status.message}</span>
+            </div>
+          )}
           <p className={styles.lead}>
             Licensed to <b>{status.organization_name || status.organization_code}</b>
             {status.valid_until ? <> until <b>{formatDate(status.valid_until)}</b></> : null}.
@@ -481,6 +564,22 @@ const SetupScreen = () => {
           <pre ref={textRef} className={styles.agreementText} onScroll={onAgreementScroll} tabIndex={0}>
             {agreement ? agreement.text : 'Loading…'}
           </pre>
+          {reviewing ? (
+            <>
+              <p className={styles.note}>
+                Accepted{status?.agreement?.accepted_by ? <> by <b>{status.agreement.accepted_by}</b></> : null}
+                {status?.agreement?.accepted_at ? <> on {formatDateTime(status.agreement.accepted_at)}</> : null}
+                {status?.agreement?.version ? <> (version {status.agreement.version})</> : null}.
+              </p>
+              <div className={styles.actions}>
+                <span />
+                <button type="button" className={styles.primary} onClick={() => setStep(3)}>
+                  Continue <Icon icon="mdi:arrow-right" />
+                </button>
+              </div>
+            </>
+          ) : (
+          <>
           <label className={clsx(styles.checkbox, !readToEnd && styles.disabled)}>
             <input type="checkbox" checked={accepted} disabled={!readToEnd} onChange={(e) => setAccepted(e.target.checked)} />
             <span>
@@ -505,6 +604,8 @@ const SetupScreen = () => {
               {savingAgreement ? <Icon icon="mdi:loading" className={styles.spin} /> : null} I agree <Icon icon="mdi:arrow-right" />
             </button>
           </div>
+          </>
+          )}
         </div>
       );
     }
@@ -617,8 +718,14 @@ const SetupScreen = () => {
         </div>
       );
       return (
-        <form className={styles.panel} onSubmit={sendRequest}>
-          <h2 className={styles.title}>Your details</h2>
+        <form className={styles.panel} onSubmit={(e) => { if (reviewing) { e.preventDefault(); setStep(3); return; } sendRequest(e); }}>
+          <h2 className={styles.title}>{reviewing ? 'Details of your request' : 'Your details'}</h2>
+          {reviewing && (
+            <p className={styles.lead}>
+              This is what was sent to SNR with request <b>{request?.request_id}</b>. Nothing can be changed here; click <b>Continue</b> to go back.
+            </p>
+          )}
+          <fieldset disabled={reviewing} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           {edition === 'both' && (
           <div className={styles.kindSwitch} role="tablist">
             <button type="button" role="tab" aria-selected={kind === 'subscription'} className={clsx(styles.kindOption, kind === 'subscription' && styles.kindOptionOn)} onClick={() => setKind('subscription')}>
@@ -643,8 +750,10 @@ const SetupScreen = () => {
                     </>
                   ) : (
                     <>
-                      Click <b>Create request.req</b>; it is bound to this server&apos;s Hardware ID (<b className={styles.mono}>{status?.hardware_id}</b>).
-                      Send it back to SNR (reply to the installation email, or on USB).
+                      Click <b>Request license</b>: the request (bound to this server&apos;s Hardware ID <b className={styles.mono}>{status?.hardware_id}</b>)
+                      {status?.portal_online || status?.request_mail_configured
+                        ? ' goes to SNR by itself. Only if that is not possible, request.req is saved for you to send.'
+                        : ' is saved as request.req: email it to SNR from your own email (reply to the installation email).'}
                     </>
                   )}
                 </p>
@@ -677,8 +786,37 @@ const SetupScreen = () => {
             ) : (
               <>
                 <p className={styles.lead}>
-                  Import the project file <b>project.snr</b> from SNR&apos;s installation email: your details are then filled in for you.
+                  Enter the <b>project code</b> from SNR&apos;s installation email and click <b>Request license</b>.{' '}
+                  {status?.portal_online || status?.request_mail_configured
+                    ? 'This server sends the request to SNR by itself; only if that is not possible, request.req is saved for you to send.'
+                    : 'request.req is saved on this computer: email it to SNR from your own email (reply to the installation email). The license comes back by email.'}
                 </p>
+                <div className={styles.grid2}>
+                  <div className={styles.field}>
+                    <label htmlFor="project-code">Project code *</label>
+                    <input id="project-code" className={clsx(styles.input, styles.mono)} value={projectCode} maxLength={40} placeholder="P-XXXXXX"
+                      autoFocus aria-invalid={projectCode.trim().length >= 3 && !projectCodeValid(projectCode)}
+                      style={projectCode.trim().length >= 3 && !projectCodeValid(projectCode) ? { borderColor: '#dc2626' } : undefined}
+                      onChange={(e) => setProjectCode(e.target.value.toUpperCase())} />
+                    {projectCode.trim().length >= 3 && !projectCodeValid(projectCode) && (
+                      <span style={{ color: '#dc2626', fontSize: 12, marginTop: 4 }}>
+                        Not a valid project code. Check it in the installation email from SNR (it looks like P-XXXXXX).
+                      </span>
+                    )}
+                    {projectCodeValid(projectCode) && (
+                      <span style={{ color: '#16a34a', fontSize: 12, marginTop: 4 }}>
+                        Code format is correct. SNR checks that the project exists when the request arrives.
+                      </span>
+                    )}
+                  </div>
+                  {field('contact_person', 'Contact person', { maxLength: 255 })}
+                  {field('email', 'Email (optional: only used to tell you if the code is wrong)', { type: 'email', maxLength: 255 })}
+                </div>
+                <p className={styles.note} style={{ marginTop: 4 }}>
+                  The license is sent to the email SNR registered for this project. You do not need to give it again.
+                </p>
+                <details className={styles.note}>
+                  <summary>Have the project file (project.snr)? Import it instead</summary>
                 <div
                   className={styles.dropZone}
                   role="button"
@@ -695,16 +833,6 @@ const SetupScreen = () => {
                   <b>Drop project.snr here, or click to choose it</b>
                   <input ref={projectFileRef} type="file" accept=".snr,.txt" hidden onChange={(e) => onProjectFile(e.target.files?.[0])} />
                 </div>
-                <details className={styles.note}>
-                  <summary>No project file? Enter the project code instead</summary>
-                  <div className={styles.grid2}>
-                    <div className={styles.field}>
-                      <label htmlFor="project-code">Project code</label>
-                      <input id="project-code" className={clsx(styles.input, styles.mono)} value={projectCode} maxLength={40} placeholder="P-XXXXX"
-                        onChange={(e) => setProjectCode(e.target.value.toUpperCase())} />
-                    </div>
-                    {field('contact_person', 'Contact person', { maxLength: 255 })}
-                  </div>
                 </details>
               </>
             )
@@ -740,6 +868,7 @@ const SetupScreen = () => {
           </div>
           </>
           )}
+          </fieldset>
           {requestError && (
             <div className={styles.alertError}>
               <Icon icon="mdi:alert-circle-outline" width={18} />
@@ -747,17 +876,28 @@ const SetupScreen = () => {
             </div>
           )}
           <div className={styles.actions}>
-            <button type="button" className={styles.secondary} disabled={sending} onClick={() => setStep(1)}>
-              <Icon icon="mdi:arrow-left" /> Back
-            </button>
-            <button type="submit" className={styles.primary} disabled={kind === 'project' ? !canSendProject : !canSendRequest}>
-              {sending ? (
+            {reviewing ? <span /> : (
+              <button type="button" className={styles.secondary} disabled={sending} onClick={() => setStep(1)}>
+                <Icon icon="mdi:arrow-left" /> Back
+              </button>
+            )}
+            {!reviewing && kind === 'project' && step === 2 && projectMissing && (
+              <span style={{ marginLeft: 'auto', marginRight: 12, alignSelf: 'center', color: '#b45309', fontSize: 13 }}>
+                {projectMissing}
+              </span>
+            )}
+            <button type="submit" className={styles.primary} disabled={!reviewing && (kind === 'project' ? !canSendProject : !canSendRequest)}>
+              {reviewing ? (
+                <>
+                  Continue <Icon icon="mdi:arrow-right" />
+                </>
+              ) : sending ? (
                 <>
                   <Icon icon="mdi:loading" className={styles.spin} /> Sending…
                 </>
               ) : (
                 <>
-                  {kind === 'project' ? (project?.online ? 'Activate' : 'Create request.req') : 'Send license request'}{' '}
+                  {kind === 'project' ? (project?.online ? 'Activate' : 'Request license') : 'Send license request'}{' '}
                   <Icon icon={kind === 'project' ? (project?.online ? 'mdi:shield-check-outline' : 'mdi:file-download-outline') : 'mdi:send'} />
                 </>
               )}
@@ -771,7 +911,13 @@ const SetupScreen = () => {
       const email = request?.email;
       return (
         <form className={styles.panel} onSubmit={installLicense}>
-          <h2 className={styles.title}>{project?.online && request?.project_code ? 'Waiting for the license from SNR' : 'Import your license'}</h2>
+          <h2 className={styles.title}>{onlineHere && request?.project_code && !notFound ? 'Waiting for the license from SNR' : 'Import your license'}</h2>
+          {notFound && (
+            <div className={styles.alertWarn} style={{ borderColor: '#dc2626', color: '#991b1b', background: '#fef2f2' }}>
+              <Icon icon="mdi:alert-circle-outline" width={18} />
+              <span>{notFound} Click <b>New request</b> below.</span>
+            </div>
+          )}
           {(stage === 'invalid' || ['GRACE', 'READ_ONLY', 'REMOVED'].includes(status?.status)) && status?.message && (
             <div className={styles.alertWarn}>
               <Icon icon="mdi:alert-outline" width={18} />
@@ -786,17 +932,21 @@ const SetupScreen = () => {
                   <b>{request.request_id}</b> · {request.organization?.name || (request.project_code ? `Project ${request.project_code}` : '')}
                   {request.organization?.site ? ` (${request.organization.site})` : ''} · {formatDateTime(request.created_at)}
                 </div>
-                {project?.online && request.project_code ? (
+                {notFound ? (
+                  <span className={styles.badgeWarn}>
+                    <Icon icon="mdi:alert-circle-outline" width={14} /> Code not found
+                  </span>
+                ) : onlineHere && request.project_code ? (
                   <span className={styles.badgeWarn}>
                     <Icon icon="mdi:shield-sync-outline" width={14} /> Retrying automatically
-                  </span>
-                ) : offline ? (
-                  <span className={styles.badgeWarn}>
-                    <Icon icon="mdi:email-arrow-right-outline" width={14} /> Send to SNR
                   </span>
                 ) : email?.sent ? (
                   <span className={styles.badgeOk}>
                     <Icon icon="mdi:email-check-outline" width={14} /> Sent to SNR
+                  </span>
+                ) : !status?.request_mail_configured ? (
+                  <span className={styles.badgeWarn}>
+                    <Icon icon="mdi:email-arrow-right-outline" width={14} /> Send to SNR
                   </span>
                 ) : (
                   <span className={styles.badgeWarn}>
@@ -807,29 +957,44 @@ const SetupScreen = () => {
               <p className={styles.note}>
                 {email?.sent
                   ? `Sent to ${email.to} on ${formatDateTime(email.at)}. SNR sends license.lic back${request.organization?.email ? ` to ${request.organization.email}` : ''}.`
-                  : request.project_code && project?.online
-                    ? 'SNR could not be reached from this server yet. It keeps trying by itself every minute while this page is open (and every 5 minutes in the background): the license is installed automatically and the login screen opens. Click Activate online to try now. Only if this server can never reach SNR: send request.req to SNR and import the license.lic you get back below.'
+                  : notFound
+                    ? 'SNR has no project with this code, so nothing was issued.'
+                  : request.project_code && onlineHere
+                    ? status?.online_result?.reachable
+                      ? 'SNR received this request. The license is installed here by itself as soon as SNR issues it (this page checks every minute), then the login screen opens.'
+                      : 'SNR could not be reached from this server yet. It keeps trying by itself every minute while this page is open (and every 5 minutes in the background): the license is installed automatically and the login screen opens. Click Activate online to try now. Only if this server can never reach SNR: send request.req to SNR and import the license.lic you get back below.'
+                  : request.project_code && status?.request_mail_configured
+                    ? `${email?.error ? `Not sent yet (${email.error}). ` : ''}Click Send to SNR to email it from this server. Without internet: download request.req and email it to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''} from any PC, or hand it over on USB. SNR returns license.lic: import it below.`
                   : request.project_code
                     ? project?.organization?.email
                       ? `Next: reply to SNR's installation email (sent to ${project.organization.email}) with this request.req attached; it was saved to your Downloads folder (use the button to save it again). The license is made automatically and license.lic comes back to that address within a few minutes: import it below. No email on this computer? Send it from any PC, or hand it to SNR on USB.`
-                      : `Next: send request.req to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''} (email it from any PC, or on USB). SNR returns license.lic: import it below.`
-                    : `${email?.error || 'The request has not been sent.'} Send it again, or download request.req and email it to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''}.`}
+                      : `Next: email request.req (saved in your Downloads folder) to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''} from your own email, from any PC, or hand it over on USB. The license is made automatically and license.lic comes back to your email within a few minutes: import it below.`
+                    : status?.request_mail_configured
+                      ? `${email?.error || 'The request has not been sent.'} Send it again, or download request.req and email it to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''}.`
+                      : `Next: email request.req (saved in your Downloads folder) to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''} from your own email. SNR checks it and license.lic comes back to your email: import it below.`}
               </p>
               <div className={styles.requestActions}>
-                {project?.online && (
+                {onlineHere && !notFound && (
                   <button type="button" className={styles.primary} disabled={activatingOnline} onClick={retryOnline}>
                     <Icon icon={activatingOnline ? 'mdi:loading' : 'mdi:shield-sync-outline'} className={activatingOnline ? styles.spin : undefined} /> Activate online
                   </button>
                 )}
-                {!offline && (
-                  <button type="button" className={styles.secondary} disabled={sending} onClick={resend}>
-                    <Icon icon={sending ? 'mdi:loading' : 'mdi:email-sync-outline'} className={sending ? styles.spin : undefined} /> Send again
+                {status?.request_mail_configured && (
+                  <button type="button" className={email?.sent ? styles.secondary : styles.primary} disabled={sending} onClick={resend}>
+                    <Icon icon={sending ? 'mdi:loading' : 'mdi:email-sync-outline'} className={sending ? styles.spin : undefined} />{' '}
+                    {email?.sent ? 'Send again' : 'Send to SNR'}
                   </button>
                 )}
                 <button type="button" className={styles.secondary} onClick={downloadRequest}>
                   <Icon icon="mdi:download" /> request.req
                 </button>
-                <button type="button" className={styles.link} onClick={() => setStep(2)}>
+                {!onlineHere && !status?.request_mail_configured && status?.snr_email && (
+                  <a className={styles.secondary} style={{ textDecoration: 'none' }}
+                    href={`mailto:${status.snr_email}?subject=${encodeURIComponent(`NMS license request ${request.request_id}${request.project_code ? ` (project ${request.project_code})` : ''}`)}&body=${encodeURIComponent(requestMailBody(request, status))}`}>
+                    <Icon icon="mdi:email-outline" /> Email SNR
+                  </a>
+                )}
+                <button type="button" className={styles.link} onClick={() => editRequest(false)} title="Only if something was wrong (e.g. the project code): makes a new request that replaces this one">
                   New request
                 </button>
               </div>
@@ -969,14 +1134,28 @@ const SetupScreen = () => {
             <h1>Activation</h1>
           </div>
           <ol className={styles.steps}>
-            {STEPS.map((s, i) => (
-              <li key={s.key} className={clsx(styles.step, i === currentStep && styles.stepActive, i < currentStep && styles.stepDone)}>
-                <span className={styles.stepIcon}>
-                  <Icon icon={i < currentStep ? 'mdi:check' : s.icon} width={18} />
-                </span>
-                <span>{s.label}</span>
-              </li>
-            ))}
+            {STEPS.map((s, i) => {
+              // With a request waiting for its license, the agreement and the details can be opened read-only
+              const viewable = Boolean(request) && !licensed && (i === 0 || i === 2 || i === 3) && i !== step;
+              const open = () => {
+                if (i === 0) {
+                  setReviewing(true);
+                  setStep(0);
+                } else if (i === 2) editRequest(true);
+                else setStep(3);
+              };
+              return (
+                <li key={s.key} className={clsx(styles.step, i === (reviewing ? step : currentStep) && styles.stepActive, i < currentStep && i !== (reviewing ? step : -1) && styles.stepDone)}
+                  {...(viewable ? { role: 'button', tabIndex: 0, title: i === 3 ? 'Back to the license import' : 'View (read-only)', onClick: open,
+                    onKeyDown: (e) => (e.key === 'Enter' || e.key === ' ') && open(), style: { cursor: 'pointer' } } : {})}>
+                  <span className={styles.stepIcon}>
+                    <Icon icon={i < currentStep ? 'mdi:check' : s.icon} width={18} />
+                  </span>
+                  <span>{s.label}</span>
+                  {viewable && i !== 3 && <Icon icon="mdi:eye-outline" width={15} style={{ marginLeft: 'auto', opacity: 0.8 }} />}
+                </li>
+              );
+            })}
           </ol>
           <div className={styles.railFooter}>
             <Icon icon="mdi:shield-lock-outline" width={16} />
@@ -993,5 +1172,17 @@ const SetupScreen = () => {
     </div>
   );
 };
+
+// Text of the "Email SNR" message (opens in the client's own mail app). A mailto link cannot attach files:
+// the text reminds the client to attach request.req.
+function requestMailBody(request, status) {
+  const lines = ['Hello SNR,', '', 'Please issue the SNR NetMonitor license for this server.', ''];
+  lines.push(`Request: ${request.request_id}`);
+  if (request.project_code) lines.push(`Project code: ${request.project_code}`);
+  if (request.organization?.name) lines.push(`Company: ${request.organization.name}`);
+  if (status?.hardware_id) lines.push(`Hardware ID: ${status.hardware_id}`);
+  lines.push('', 'IMPORTANT: attach the file request.req (saved in your Downloads folder) before you send this email.', '', 'Thank you');
+  return lines.join('\n');
+}
 
 export default SetupScreen;

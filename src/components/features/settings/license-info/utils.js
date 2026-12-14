@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react';
 /** Readable message from an API error (axios interceptor rejects with response.data). */
 export const apiError = (err, fallback = 'Something went wrong') => {
   if (!err) return fallback;
+  // A server error with a plain-text body (e.g. "Internal Server Error")
+  if (typeof err === 'string') return `${fallback}: the server reported an error (see /var/log/nms/nms-api-error.log).`;
+  if (err.code === 'ECONNABORTED') return `${fallback}: the server took too long to answer. Wait a minute and try again.`;
   const { detail } = err;
   if (typeof detail === 'string') return detail;
   if (Array.isArray(detail) && detail.length) {

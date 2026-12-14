@@ -31,6 +31,18 @@ const STEPS = [
 ];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Boxes to tick when accepting the agreement (the server sends the current list; this one is the fallback)
+const DEFAULT_CONFIRMATIONS = [
+  {
+    key: 'terms',
+    label: 'I have read and agree to the license agreement, and I am authorized to accept it on behalf of my organization.',
+  },
+  {
+    key: 'license',
+    label: "I understand that the license is bound to this server's hardware (Hardware ID) and that this server sends its license request and status reports to SNR.",
+  },
+];
+
 // Project codes from SNR: P-XXXXXC (5 characters + a check character, Luhn mod 32 - same rule as the License
 // Portal and the backend). A mistyped or made-up code is refused here, before anything is sent.
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -66,8 +78,7 @@ const SetupScreen = () => {
   const [agreement, setAgreement] = useState(null);
   const [agreementError, setAgreementError] = useState('');
   const [readToEnd, setReadToEnd] = useState(false);
-  const [accepted, setAccepted] = useState(false);
-  const [acceptedBy, setAcceptedBy] = useState('');
+  const [confirmed, setConfirmed] = useState({}); // key -> ticked
   const [savingAgreement, setSavingAgreement] = useState(false);
   const textRef = useRef(null);
 
@@ -107,41 +118,6 @@ const SetupScreen = () => {
   const onlineHere = Boolean(project?.online || (offline && status?.portal_online && pendingCode));
   const notFound = status?.online_result?.not_found && status.online_result.request_id === status?.request?.request_id
     ? status.online_result.error : '';
-  const [projectText, setProjectText] = useState('');
-  const [importingProject, setImportingProject] = useState(false);
-  const projectFileRef = useRef(null);
-
-  // The person accepting the agreement: prefilled from the project's contact
-  useEffect(() => {
-    const who = project?.organization?.contact_person;
-    if (who) setAcceptedBy((v) => v || who);
-  }, [project]);
-
-  const importProject = async (text) => {
-    const value = (text ?? projectText).trim();
-    if (!value) return;
-    setImportingProject(true);
-    setRequestError('');
-    try {
-      await licenseInfoApiService.importProject(value);
-      setProjectText('');
-      await refresh();
-      toast.success('Project file imported');
-    } catch (err) {
-      setRequestError(apiError(err, 'This is not a valid project file (project.snr)'));
-    } finally {
-      setImportingProject(false);
-    }
-  };
-
-  const onProjectFile = async (file) => {
-    if (!file) return;
-    if (file.size > 20000) {
-      setRequestError('This file is too large to be a project file (project.snr).');
-      return;
-    }
-    importProject(await file.text());
-  };
 
   useEffect(() => {
     if (edition === 'offline') setKind('project');
@@ -193,9 +169,8 @@ const SetupScreen = () => {
       await licenseInfoApiService.acceptAgreement({
         accept_agreement: true,
         agreement_version: agreement.version,
-        accepted_by: acceptedBy.trim(),
+        confirmations: confirmations.filter((c) => confirmed[c.key]).map((c) => c.key),
       });
-      setOrg((o) => ({ ...o, contact_person: o.contact_person || acceptedBy.trim() }));
       await refresh();
       if (project?.online && !status?.activated) {
         // Project server that can reach SNR: get and install the license right away, then go to the login
@@ -283,7 +258,9 @@ const SetupScreen = () => {
     return () => clearInterval(t);
   }, [step, onlineHere, notFound, status?.activated, refresh]);
 
-  const canContinueAgreement = agreement && readToEnd && accepted && acceptedBy.trim().length >= 2 && !savingAgreement;
+  const confirmations = agreement?.confirmations?.length ? agreement.confirmations : DEFAULT_CONFIRMATIONS;
+  const allConfirmed = confirmations.every((c) => confirmed[c.key]);
+  const canContinueAgreement = agreement && readToEnd && allConfirmed && !savingAgreement;
   const selectedModules = Object.keys(modules).filter((k) => modules[k]);
   const canSendRequest =
     org.name.trim().length >= 2 &&
@@ -350,7 +327,15 @@ const SetupScreen = () => {
       await refresh();
       setStep(3);
     } catch (err) {
-      setRequestError(apiError(err, 'Could not create the license request'));
+      // The server may have finished the request after the page stopped waiting: then go on with it
+      const before = status?.request?.request_id;
+      const now = await refresh().catch(() => null);
+      if (now?.request?.request_id && now.request.request_id !== before) {
+        toast.success('License request created: download request.req on the next page and email it to SNR');
+        setStep(3);
+      } else {
+        setRequestError(apiError(err, 'Could not create the license request'));
+      }
     } finally {
       setSending(false);
     }
@@ -400,7 +385,15 @@ const SetupScreen = () => {
       await refresh();
       setStep(3);
     } catch (err) {
-      setRequestError(apiError(err, 'Could not create the license request'));
+      // The server may have finished the request after the page stopped waiting: then go on with it
+      const before = status?.request?.request_id;
+      const now = await refresh().catch(() => null);
+      if (now?.request?.request_id && now.request.request_id !== before) {
+        toast.success('License request created: download request.req on the next page and email it to SNR');
+        setStep(3);
+      } else {
+        setRequestError(apiError(err, 'Could not create the license request'));
+      }
     } finally {
       setSending(false);
     }
@@ -478,7 +471,8 @@ const SetupScreen = () => {
 
   const enabledModules = useMemo(() => (result?.modules || []).filter((m) => m.enabled), [result]);
   const licensed = status?.active && status?.activated && !['GRACE', 'READ_ONLY'].includes(status?.status) && !result;
-  const currentStep = licensed ? 4 : reviewing ? 3 : step ?? 1; // viewing an earlier step: progress stays at "Import"
+  // Still checking the server (step not known yet): no step is shown as done or current
+  const currentStep = licensed ? 4 : reviewing ? 3 : step ?? -1; // viewing an earlier step: progress stays at "Import"
   const goToApp = () => refresh().finally(() => router.replace('/'));
 
   const renderBody = () => {
@@ -580,23 +574,19 @@ const SetupScreen = () => {
             </>
           ) : (
           <>
-          <label className={clsx(styles.checkbox, !readToEnd && styles.disabled)}>
-            <input type="checkbox" checked={accepted} disabled={!readToEnd} onChange={(e) => setAccepted(e.target.checked)} />
-            <span>
-              I have read and agree to the license agreement on behalf of my organization.
-              {!readToEnd && <em className={styles.hint}> Scroll to the end of the agreement to accept it.</em>}
-            </span>
-          </label>
-          <div className={styles.field}>
-            <label htmlFor="accepted-by">Your full name</label>
-            <input
-              id="accepted-by"
-              className={styles.input}
-              value={acceptedBy}
-              maxLength={255}
-              placeholder="Name of the person accepting"
-              onChange={(e) => setAcceptedBy(e.target.value)}
-            />
+          {!readToEnd && <p className={styles.hint}>Scroll to the end of the agreement to accept it.</p>}
+          <div className={styles.confirmations}>
+            {confirmations.map((c) => (
+              <label key={c.key} className={clsx(styles.checkbox, !readToEnd && styles.disabled)}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(confirmed[c.key])}
+                  disabled={!readToEnd}
+                  onChange={(e) => setConfirmed((v) => ({ ...v, [c.key]: e.target.checked }))}
+                />
+                <span>{c.label}</span>
+              </label>
+            ))}
           </div>
           <div className={styles.actions}>
             <span />
@@ -809,31 +799,12 @@ const SetupScreen = () => {
                       </span>
                     )}
                   </div>
-                  {field('contact_person', 'Contact person', { maxLength: 255 })}
-                  {field('email', 'Email (optional: only used to tell you if the code is wrong)', { type: 'email', maxLength: 255 })}
                 </div>
                 <p className={styles.note} style={{ marginTop: 4 }}>
-                  The license is sent to the email SNR registered for this project. You do not need to give it again.
+                  SNR already has your company, contact and email from the project: nothing else to fill in. The license is sent to the
+                  email SNR registered for this project. This server&apos;s details (Hardware ID, server name, IP addresses) are added to
+                  the request automatically.
                 </p>
-                <details className={styles.note}>
-                  <summary>Have the project file (project.snr)? Import it instead</summary>
-                <div
-                  className={styles.dropZone}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => projectFileRef.current?.click()}
-                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && projectFileRef.current?.click()}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    onProjectFile(e.dataTransfer.files?.[0]);
-                  }}
-                >
-                  <Icon icon={importingProject ? 'mdi:loading' : 'mdi:briefcase-upload-outline'} width={28} className={importingProject ? styles.spin : undefined} />
-                  <b>Drop project.snr here, or click to choose it</b>
-                  <input ref={projectFileRef} type="file" accept=".snr,.txt" hidden onChange={(e) => onProjectFile(e.target.files?.[0])} />
-                </div>
-                </details>
               </>
             )
           ) : (

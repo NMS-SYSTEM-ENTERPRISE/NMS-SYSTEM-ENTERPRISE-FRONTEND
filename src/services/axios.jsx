@@ -29,7 +29,9 @@ const createAxiosInstance = (baseURL) => {
     (error) =>
       Promise.reject(
         (error.response && error.response.data) || {
-          message: 'Something went wrong',
+          // No answer from the server: say whether it timed out (code kept for callers)
+          message: error.code === 'ECONNABORTED' ? 'The server took too long to answer' : 'Something went wrong',
+          code: error.code,
         }
       )
   );

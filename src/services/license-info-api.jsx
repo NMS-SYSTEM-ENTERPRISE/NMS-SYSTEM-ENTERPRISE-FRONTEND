@@ -12,7 +12,8 @@ import { authApi } from './axios';
  *   POST license/request/send      send the request again
  *   GET  license/request/file      download request.req
  *   POST license/key               import license.lic from SNR (verified on this server)
- * Setup calls are open while the server is not usable; in the trial or licensed they need a signed-in user.
+ * Setup calls are open until a license is installed (first run, trial, trial ended); once licensed they need a
+ * signed-in user. license/status leaves out contact details and the request when licensed and not signed in.
  */
 export const licenseInfoApiService = {
   getStatus: async (refresh = false) =>

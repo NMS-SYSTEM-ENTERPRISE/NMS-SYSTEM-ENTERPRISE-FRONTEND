@@ -988,7 +988,8 @@ const SetupScreen = () => {
                 <button type="button" className={styles.secondary} onClick={downloadRequest}>
                   <Icon icon="mdi:download" /> request.req
                 </button>
-                {!onlineHere && !status?.request_mail_configured && status?.snr_email && (
+                {/* Shown whenever the request has not reached SNR yet (also when the online try or this server's own email failed) */}
+                {status?.snr_email && !email?.sent && !(onlineHere && status?.online_result?.reachable) && (
                   <a className={styles.secondary} style={{ textDecoration: 'none' }}
                     href={`mailto:${status.snr_email}?subject=${encodeURIComponent(`NMS license request ${request.request_id}${request.project_code ? ` (project ${request.project_code})` : ''}`)}&body=${encodeURIComponent(requestMailBody(request, status))}`}>
                     <Icon icon="mdi:email-outline" /> Email SNR

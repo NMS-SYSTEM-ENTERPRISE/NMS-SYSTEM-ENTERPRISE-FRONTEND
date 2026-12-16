@@ -37,9 +37,13 @@ export const reDiscoverProfileApi = async (id) => {
 };
 
 export const uploadCsvApi = async (formData) => {
-  return authApi.post('/discovery-settings/discovery-profile/upload-csv', formData, {
+  return authApi.post(DISCOVERY_PROFILE_ENDPOINTS.UPLOAD_CSV, formData, {
     headers: {
       'Content-Type': 'multipart/form-data',
     },
   });
 };
+
+// Device types discovery detects (choices for the profile's group-by-type rules)
+export const deviceTypesApi = async () =>
+  authApi.get(DISCOVERY_PROFILE_ENDPOINTS.DEVICE_TYPES);

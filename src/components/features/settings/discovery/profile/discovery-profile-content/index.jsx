@@ -129,6 +129,7 @@ export const DiscoveryProfileContent = () => {
 
       {showScheduleModal && (
         <ScheduleModal
+          profile={selectedProfile}
           profileName={selectedProfile?.name}
           onClose={closeScheduleModal}
           onSave={handleSaveSchedule}

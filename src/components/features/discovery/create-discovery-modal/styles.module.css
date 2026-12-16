@@ -181,3 +181,40 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Group by device type: [type] [group] [x] */
+.ruleRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: var(--gap-sm);
+  align-items: center;
+}
+
+.ruleRemove,
+.ruleAdd {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--font-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.ruleRemove {
+  padding: 8px;
+}
+
+.ruleAdd {
+  align-self: flex-start;
+  padding: 6px 12px;
+}
+
+.ruleRemove:hover,
+.ruleAdd:hover {
+  border-color: var(--color-chart-cyan);
+  color: var(--color-text-primary);
+}

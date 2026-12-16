@@ -47,7 +47,7 @@ export const DiscoveryTypeSelector = ({
           <Input
             value={otherValue || ''}
             onChange={(e) => onOtherChange(e.target.value)}
-            placeholder="Enter custom device type"
+            placeholder="Enter custom device type (e.g. CCTV, UPS, Switch)"
             error={error}
           />
         </div>

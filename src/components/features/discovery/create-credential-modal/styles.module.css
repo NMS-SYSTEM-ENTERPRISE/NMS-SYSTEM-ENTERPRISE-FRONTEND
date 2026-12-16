@@ -165,3 +165,9 @@
     grid-template-columns: 1fr;
   }
 }
+
+.helpText {
+  font-size: var(--font-xs);
+  color: var(--color-text-muted);
+  margin: 0;
+}

@@ -6,21 +6,55 @@ import { Icon } from '@iconify/react';
 import { useState } from 'react';
 import styles from './styles.module.css';
 
-export const ScheduleModal = ({ profileName, onClose, onSave }) => {
+// YYYY-MM-DD of a date in the browser's local zone
+const toLocalDay = (value) => {
+  const d = value ? new Date(value) : new Date();
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+const FREQUENCIES = ['hourly', 'daily', 'weekly', 'monthly'];
+
+export const ScheduleModal = ({ profile, profileName, onClose, onSave }) => {
+  // Start from the profile's saved schedule when it has a recurring one
+  const savedFreq = (profile?.schedule_type || '').toLowerCase();
+  const hasSaved = FREQUENCIES.includes(savedFreq);
   const [scheduleData, setScheduleData] = useState({
-    enabled: true,
-    frequency: 'daily',
-    time: '02:00',
-    dayOfWeek: '1',
-    dayOfMonth: '1',
-    interval: '6',
-    startDate: new Date().toISOString().split('T')[0],
-    endDate: '',
+    enabled: hasSaved || !profile,
+    frequency: hasSaved ? savedFreq : 'daily',
+    time: profile?.schedule_time || '02:00',
+    dayOfWeek: String(profile?.schedule_day_of_week ?? '1'),
+    dayOfMonth: String(profile?.schedule_day_of_month ?? '1'),
+    interval:
+      savedFreq === 'hourly' && profile?.schedule_interval
+        ? String(Math.max(1, Math.round(profile.schedule_interval / 60)))
+        : '6',
+    startDate: hasSaved && profile?.start_date ? toLocalDay(profile.start_date) : toLocalDay(),
+    endDate: hasSaved && profile?.end_date ? toLocalDay(profile.end_date) : '',
     runImmediately: false,
   });
+  const [error, setError] = useState('');
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (scheduleData.enabled) {
+      const hours = parseInt(scheduleData.interval, 10);
+      const dom = parseInt(scheduleData.dayOfMonth, 10);
+      if (scheduleData.frequency === 'hourly' && (Number.isNaN(hours) || hours < 1 || hours > 23)) {
+        setError('Run Every must be between 1 and 23 hours.');
+        return;
+      }
+      if (scheduleData.frequency === 'monthly' && (Number.isNaN(dom) || dom < 1 || dom > 31)) {
+        setError('Day of Month must be between 1 and 31.');
+        return;
+      }
+      if (scheduleData.endDate && scheduleData.startDate && scheduleData.endDate < scheduleData.startDate) {
+        setError('End Date must be on or after Start Date.');
+        return;
+      }
+    }
+    setError('');
     onSave(scheduleData);
   };
 
@@ -231,7 +265,8 @@ export const ScheduleModal = ({ profileName, onClose, onSave }) => {
                       ][parseInt(scheduleData.dayOfWeek)]
                     } at ${scheduleData.time}`}
                   {scheduleData.frequency === 'monthly' &&
-                    `Runs monthly on day ${scheduleData.dayOfMonth} at ${scheduleData.time}`}
+                    `Runs monthly on day ${scheduleData.dayOfMonth} at ${scheduleData.time}` +
+                      (parseInt(scheduleData.dayOfMonth, 10) > 28 ? ' (last day in shorter months)' : '')}
                 </p>
                 <p className={styles.summaryDates}>
                   Starting from {scheduleData.startDate}
@@ -256,6 +291,14 @@ export const ScheduleModal = ({ profileName, onClose, onSave }) => {
               </div>
             </>
           )}
+
+          {!scheduleData.enabled && (
+            <p className={styles.summaryDates}>
+              Without a schedule the profile runs once. Use Re-Discover to run it again.
+            </p>
+          )}
+
+          {error && <p style={{ color: 'var(--color-danger, #e5484d)' }}>{error}</p>}
 
           <div className={styles.modal_footer}>
             <Button type="button" onClick={onClose}>

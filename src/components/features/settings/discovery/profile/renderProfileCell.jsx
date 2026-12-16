@@ -2,6 +2,33 @@ import { Badge } from '@/components/ui/badge';
 import { Icon } from '@iconify/react';
 import styles from '@/screens/settings/shared-settings-styles.module.css';
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// Human-readable schedule, e.g. "Every 6 h", "Daily 02:00", "Weekly Mon 02:00"
+const describeSchedule = (profile) => {
+  const type = profile.schedule_type || 'Once';
+  const time = profile.schedule_time || '';
+  switch (type) {
+    case 'Hourly': {
+      const hours = Math.max(1, Math.round((profile.schedule_interval || 60) / 60));
+      return hours === 1 ? 'Every hour' : `Every ${hours} h`;
+    }
+    case 'Daily':
+      return `Daily ${time}`.trim();
+    case 'Weekly': {
+      const day = WEEKDAYS[profile.schedule_day_of_week];
+      return `Weekly ${day || ''} ${time}`.replace(/\s+/g, ' ').trim();
+    }
+    case 'Monthly':
+      return `Monthly${profile.schedule_day_of_month ? ` day ${profile.schedule_day_of_month}` : ''} ${time}`.trim();
+    case 'Custom':
+    case 'Periodic':
+      return profile.schedule_interval ? `Every ${profile.schedule_interval} min` : type;
+    default:
+      return 'Once';
+  }
+};
+
 export const renderProfileCell = (
   profile,
   col,
@@ -25,7 +52,7 @@ export const renderProfileCell = (
       if (profile.cidr_notation) return profile.cidr_notation;
       if (profile.start_ip && profile.end_ip) return `${profile.start_ip} - ${profile.end_ip}`;
       if (profile.start_ip) return profile.start_ip;
-      if (profile.csv_file_path) return profile.csv_file_path;
+      if (profile.csv_file_path) return `CSV: ${profile.csv_file_path.split('/').pop()}`;
       return profile.host || <span style={{ opacity: 0.5 }}>N/A</span>;
     case 'type':
       const dType = profile.type || profile.discovery_type;
@@ -70,21 +97,23 @@ export const renderProfileCell = (
           {st}
         </Badge>
       );
-    case 'scheduler':
-      if (profile.schedule_type) {
-        if (profile.schedule_type !== 'Once' && profile.schedule_interval) {
-          return (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <Icon icon="mdi:clock-outline" width={14} height={14} />
-              <span>{profile.schedule_interval}m</span>
-            </div>
-          );
-        }
-        return <span>{profile.schedule_type}</span>;
-      }
-      return profile.scheduler ? (
-        <Icon icon="mdi:activity" width={18} height={18} />
-      ) : <span style={{ opacity: 0.5 }}>-</span>;
+    case 'scheduler': {
+      const label = describeSchedule(profile);
+      const next = profile.next_run_at ? new Date(profile.next_run_at) : null;
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <Icon icon="mdi:clock-outline" width={14} height={14} />
+            <span>{label}</span>
+          </div>
+          {next && profile.status === 'Scheduled' && (
+            <span style={{ opacity: 0.7, fontSize: '0.85em' }} title={next.toString()}>
+              Next: {next.toLocaleString()}
+            </span>
+          )}
+        </div>
+      );
+    }
     case 'groups':
       const groupsList = Array.isArray(profile.groups) ? profile.groups : (profile.groups ? [profile.groups] : []);
       return (

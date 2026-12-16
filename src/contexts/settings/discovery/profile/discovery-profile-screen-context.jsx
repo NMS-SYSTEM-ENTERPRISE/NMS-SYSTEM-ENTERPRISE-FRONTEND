@@ -167,35 +167,37 @@ export const DiscoveryProfileScreenProvider = ({ children }) => {
     async (scheduleData) => {
       if (!selectedProfile) return;
 
-      let schedule_type = 'Once';
-      let schedule_interval = 0;
+      // Dates are local (IST) days: start at 00:00, end at 23:59:59
+      const localDate = (day, time) => (day ? new Date(`${day}T${time}`).toISOString() : null);
+
+      let payload = {
+        id: selectedProfile.id,
+        schedule_type: 'Once',
+        schedule_interval: null,
+        schedule_time: null,
+        schedule_day_of_week: null,
+        schedule_day_of_month: null,
+        start_date: null,
+        end_date: null,
+        run_immediately: scheduleData.runImmediately || false,
+      };
 
       if (scheduleData.enabled) {
-        schedule_type =
-          scheduleData.frequency.charAt(0).toUpperCase() + scheduleData.frequency.slice(1);
-
-        if (scheduleData.frequency === 'hourly') {
-          schedule_interval = parseInt(scheduleData.interval, 10) * 60;
-        } else if (scheduleData.frequency === 'daily') {
-          schedule_interval = 24 * 60;
-        } else if (scheduleData.frequency === 'weekly') {
-          schedule_interval = 7 * 24 * 60;
-        } else if (scheduleData.frequency === 'monthly') {
-          schedule_interval = 30 * 24 * 60;
-        }
+        const freq = scheduleData.frequency;
+        payload = {
+          ...payload,
+          schedule_type: freq.charAt(0).toUpperCase() + freq.slice(1),
+          // Only hourly uses an interval (minutes); the others run at a time of day
+          schedule_interval: freq === 'hourly' ? parseInt(scheduleData.interval, 10) * 60 : null,
+          schedule_time: freq === 'hourly' ? null : scheduleData.time || '00:00',
+          schedule_day_of_week: freq === 'weekly' ? parseInt(scheduleData.dayOfWeek, 10) : null,
+          schedule_day_of_month: freq === 'monthly' ? parseInt(scheduleData.dayOfMonth, 10) : null,
+          start_date: localDate(scheduleData.startDate, '00:00:00'),
+          end_date: localDate(scheduleData.endDate, '23:59:59'),
+        };
       }
 
-      const res = await scheduleProfile({
-        id: selectedProfile.id,
-        schedule_type,
-        schedule_interval,
-        schedule_time: scheduleData.time || '00:00',
-        start_date: scheduleData.startDate
-          ? new Date(scheduleData.startDate).toISOString()
-          : null,
-        end_date: scheduleData.endDate ? new Date(scheduleData.endDate).toISOString() : null,
-        run_immediately: scheduleData.runImmediately || false,
-      });
+      const res = await scheduleProfile(payload);
 
       if (res) {
         closeScheduleModal();

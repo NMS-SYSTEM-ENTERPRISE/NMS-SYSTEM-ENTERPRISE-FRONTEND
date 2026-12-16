@@ -17,6 +17,9 @@ const DEVICES_COLUMNS = [
   { key: 'hostname', label: 'HOSTNAME' },
   { key: 'mac_address', label: 'MAC ADDRESS' },
   { key: 'device_type', label: 'DEVICE TYPE' },
+  { key: 'device_group', label: 'GROUP' },
+  { key: 'vendor', label: 'VENDOR' },
+  { key: 'model', label: 'MODEL / FIRMWARE' },
   { key: 'protocol_type', label: 'PROTOCOL' },
   { key: 'status', label: 'STATUS' },
   { key: 'discovered_at', label: 'DISCOVERED AT' },
@@ -58,7 +61,7 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
 
   const handleSelectAll = (checked) => {
     if (checked) {
-      const selectable = devices.filter(d => d.status !== 'Commissioned').map(d => d.id);
+      const selectable = devices.filter(d => d.status !== 'Commissioned' && d.status !== 'Dead').map(d => d.id);
       setSelectedIds(selectable);
     } else {
       setSelectedIds([]);
@@ -85,7 +88,8 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
   const renderCell = (row, col) => {
     switch (col.key) {
       case 'select':
-        if (row.status === 'Commissioned') return null; // Only uncommissioned can be selected
+        // Only live, uncommissioned devices can be selected
+        if (row.status === 'Commissioned' || row.status === 'Dead') return null;
         return (
           <Checkbox
             checked={selectedIds.includes(row.id)}
@@ -98,9 +102,22 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
         return <Badge variant={variant} dot>{st}</Badge>;
       case 'discovered_at':
         return <span className={styles.tableMuted}>{row.discovered_at ? new Date(row.discovered_at).toLocaleString() : '-'}</span>;
+      case 'device_type':
+        return row.classified_type || row.device_type || <span className={styles.tableMuted}>N/A</span>;
+      case 'device_group':
+        // The group commission gives it (profile rule for its type, else the default group)
+        return row.classified_group || <span className={styles.tableMuted}>Ungrouped</span>;
+      case 'model': {
+        const parts = [row.model, row.firmware_version].filter(Boolean);
+        return parts.length ? (
+          <span title={row.serial_number ? `Serial: ${row.serial_number}` : undefined}>{parts.join(' / ')}</span>
+        ) : (
+          <span className={styles.tableMuted}>N/A</span>
+        );
+      }
       case 'hostname':
       case 'mac_address':
-      case 'device_type':
+      case 'vendor':
         return row[col.key] || <span className={styles.tableMuted}>N/A</span>;
       case 'protocol_type':
         return (
@@ -117,7 +134,7 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
 
   if (!profile) return null;
 
-  const selectableCount = devices.filter(d => d.status !== 'Commissioned').length;
+  const selectableCount = devices.filter(d => d.status !== 'Commissioned' && d.status !== 'Dead').length;
   const isAllSelected = selectableCount > 0 && selectedIds.length === selectableCount;
 
   return (

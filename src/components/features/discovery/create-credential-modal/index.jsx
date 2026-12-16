@@ -13,6 +13,7 @@ import styles from './styles.module.css';
 
 const CREDENTIAL_TYPES = [
   'Ping',
+  'SNMP v1',
   'SNMP v2c',
   'SNMP v3',
   'SSH',
@@ -23,7 +24,28 @@ const CREDENTIAL_TYPES = [
   'HTTP/HTTPS',
 ];
 
-const AUTH_TYPES = ['SNMP v3', 'SSH', 'Telnet', 'WMI'];
+// Username and password required / optional (HTTP pages may need no login)
+const AUTH_TYPES = ['SNMP v3', 'SSH', 'Telnet', 'WMI', 'VMware', 'IPMI'];
+const OPTIONAL_AUTH_TYPES = ['HTTP/HTTPS'];
+const COMMUNITY_TYPES = ['SNMP v1', 'SNMP v2c'];
+// Port each type uses unless set; '' = none (Ping) or "try 443, then 80" (HTTP/HTTPS)
+const DEFAULT_PORTS = {
+  Ping: '',
+  'SNMP v1': '161',
+  'SNMP v2c': '161',
+  'SNMP v3': '161',
+  SSH: '22',
+  Telnet: '23',
+  WMI: '135',
+  VMware: '443',
+  IPMI: '623',
+  'HTTP/HTTPS': '',
+};
+// Types the discovery engine cannot log in with yet
+const NOT_USED_BY_DISCOVERY = {
+  WMI: 'WMI is not used by discovery yet: Windows hosts are found by ping (add a Ping credential) or by SSH/HTTP.',
+  IPMI: 'IPMI is not used by discovery yet.',
+};
 
 export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
   const {
@@ -50,7 +72,10 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
     authProtocol: 'SHA',
     privProtocol: 'AES',
     privPassword: '',
-    port: '161',
+    port:
+      credential?.port !== undefined && credential?.port !== null && credential?.port !== 0
+        ? String(credential.port)
+        : DEFAULT_PORTS[credential?.type || 'Ping'] ?? '',
     groups: Array.isArray(credential?.groups)
       ? credential.groups.map((g) => g.id || g)
       : [],
@@ -139,7 +164,7 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
       name: required('Credential Name is required'),
       type: required('Credential Type is required'),
       community_string: (value, values) =>
-        values.type === 'SNMP v2c'
+        COMMUNITY_TYPES.includes(values.type)
           ? required('Community String is required')(value)
           : null,
       username: (value, values) =>
@@ -158,7 +183,14 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
     useFormValidation(formData, validationRules, { isActive: true });
 
   const updateField = (field, value) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData((prev) => {
+      const next = { ...prev, [field]: value };
+      // A new type brings its own port, unless the user typed a different one
+      if (field === 'type' && (prev.port === '' || prev.port === (DEFAULT_PORTS[prev.type] ?? ''))) {
+        next.port = DEFAULT_PORTS[value] ?? '';
+      }
+      return next;
+    });
     revalidateField(field);
   };
 
@@ -179,6 +211,8 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
       auth_protocol: formData.authProtocol,
       priv_protocol: formData.privProtocol,
       priv_password: formData.privPassword,
+      // 0 = the protocol's default port (the engine applies it)
+      port: Number.parseInt(formData.port, 10) || 0,
       tag_ids: formData.tags,
       group_ids: Array.isArray(formData.groups) ? formData.groups : [],
     };
@@ -237,11 +271,11 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
               <Input
                 value={formData.port}
                 onChange={(e) => updateField('port', e.target.value)}
-                placeholder="161"
+                placeholder={formData.type === 'HTTP/HTTPS' ? '443, then 80' : 'Default'}
               />
             </FormField>
 
-            <FormField label="Community String" required={formData.type === 'SNMP v2c'}>
+            <FormField label="Community String" required={COMMUNITY_TYPES.includes(formData.type)}>
               <Input
                 type="password"
                 value={formData.community_string}
@@ -252,9 +286,13 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
               />
             </FormField>
 
-            {AUTH_TYPES.includes(formData.type) && (
+            {NOT_USED_BY_DISCOVERY[formData.type] && (
+              <p className={styles.helpText}>{NOT_USED_BY_DISCOVERY[formData.type]}</p>
+            )}
+
+            {(AUTH_TYPES.includes(formData.type) || OPTIONAL_AUTH_TYPES.includes(formData.type)) && (
               <>
-                <FormField label="Username" required>
+                <FormField label="Username" required={AUTH_TYPES.includes(formData.type)}>
                   <Input
                     value={formData.username}
                     onChange={(e) => updateField('username', e.target.value)}
@@ -264,7 +302,7 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
                   />
                 </FormField>
 
-                <FormField label="Password" required>
+                <FormField label="Password" required={AUTH_TYPES.includes(formData.type)}>
                   <Input
                     type="password"
                     value={formData.password}
@@ -293,6 +331,8 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
                         { value: 'SHA', label: 'SHA' },
                         { value: 'SHA-224', label: 'SHA-224' },
                         { value: 'SHA-256', label: 'SHA-256' },
+                        { value: 'SHA-384', label: 'SHA-384' },
+                        { value: 'SHA-512', label: 'SHA-512' },
                       ]}
                       placeholder="Select auth protocol"
                       isClearable={false}

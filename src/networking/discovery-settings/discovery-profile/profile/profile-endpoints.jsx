@@ -8,4 +8,6 @@ export const DISCOVERY_PROFILE_ENDPOINTS = {
   COMMISSION_DEVICES: 'discovery-settings/discovery_profile/profile/devices/commission',
   GET_LOGS: 'discovery-settings/discovery_profile/profile/{id}/logs',
   REDISCOVER_PROFILE: 'discovery-settings/discovery_profile/profile/{id}/rediscover',
+  UPLOAD_CSV: 'discovery-settings/discovery_profile/profile/upload-csv',
+  DEVICE_TYPES: 'discovery-settings/discovery_profile/profile/device-types',
 };

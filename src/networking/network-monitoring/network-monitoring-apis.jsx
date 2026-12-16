@@ -3,13 +3,29 @@ import { BASE_URLS } from '@/services/config/base-urls';
 
 const BASE_URL = '/network-monitoring';
 
-export const getNetworkDashboard = async () => {
-  const response = await authApi.get(`${BASE_URL}/dashboard`);
+// The API caches GET responses for 60 s; this header asks for fresh data (and refreshes the cache),
+// e.g. right after a device was edited.
+const FRESH = { 'x-force-refresh': 'true' };
+
+export const getNetworkDashboard = async ({ fresh = false } = {}) => {
+  const response = await authApi.get(`${BASE_URL}/dashboard`, { headers: fresh ? FRESH : undefined });
   return response.data;
 };
 
-export const getAllDevices = async (params = {}) => {
-  const response = await authApi.get(`${BASE_URL}/devices`, { params });
+export const getAllDevices = async (params = {}, { fresh = false } = {}) => {
+  const response = await authApi.get(`${BASE_URL}/devices`, { params, headers: fresh ? FRESH : undefined });
+  return response.data;
+};
+
+// Device edit: current name, type, group and SNMP polling interval, plus the allowed choices
+export const getDeviceSettings = async (deviceIp) => {
+  const response = await authApi.get(`${BASE_URL}/devices/${deviceIp}/settings`, { headers: FRESH });
+  return response.data;
+};
+
+// Only the fields given are changed: { display_name, device_type, device_group, polling_interval }
+export const updateDeviceSettings = async (deviceIp, changes) => {
+  const response = await authApi.patch(`${BASE_URL}/devices/${deviceIp}`, changes);
   return response.data;
 };
 

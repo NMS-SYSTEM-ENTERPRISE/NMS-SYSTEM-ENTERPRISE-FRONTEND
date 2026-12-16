@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import styles from './styles.module.css';
 
 import { useState } from 'react';
+import { DeviceEditModal } from './DeviceEditModal';
+import { useNetworkMonitoring } from '@/hooks/network-monitoring';
 
 // --- Sub-Components ---
 
@@ -46,6 +48,7 @@ const AccordionRow = ({
   onToggle,
   getProgressBarColor,
   config,
+  onEdit,
 }) => {
   const router = useRouter();
 
@@ -392,8 +395,20 @@ const AccordionRow = ({
           )}
         </div>
 
-        {/* Col 6: Actions (Monitor Link + Expand) */}
+        {/* Col 6: Actions (Edit + Monitor Link + Expand) */}
         <div className={styles.rowAction}>
+          <button
+            type="button"
+            className={styles.actionBtn}
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(item.ip);
+            }}
+            title="Edit name, type, group and polling interval"
+            aria-label={`Edit device ${item.ip}`}
+          >
+            <Icon icon="mdi:pencil-outline" width={16} height={16} />
+          </button>
           <div
             className={`${styles.actionBtn} ${styles.dashboardBtn}`}
             onClick={(e) => {
@@ -645,6 +660,10 @@ export const DetailsView = ({
     setFilters((prev) => ({ ...prev, limit: Number(val), skip: 0 }));
   };
 
+  // Device edit form (one at a time); after saving, the list reloads with fresh data
+  const { refreshDevices } = useNetworkMonitoring();
+  const [editIp, setEditIp] = useState(null);
+
   // Ensure accordions are closed by default
   const [expandedIds, setExpandedIds] = useState(() => new Set());
 
@@ -744,6 +763,7 @@ export const DetailsView = ({
                 onToggle={() => toggleRow(rowId)}
                 getProgressBarColor={getProgressBarColor}
                 config={config}
+                onEdit={setEditIp}
               />
             );
           })}
@@ -825,6 +845,12 @@ export const DetailsView = ({
           </div>
         </div>
       </div>
+      <DeviceEditModal
+        deviceIp={editIp}
+        isOpen={!!editIp}
+        onClose={() => setEditIp(null)}
+        onSaved={refreshDevices}
+      />
     </div>
   );
 };

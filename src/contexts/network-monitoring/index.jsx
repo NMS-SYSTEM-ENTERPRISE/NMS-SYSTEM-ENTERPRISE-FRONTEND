@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useMemo, useState, useEffect } from 'react';
+import { createContext, useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import { CATEGORY_CONFIGS } from '@/utils/constants/network-monitoring';
 import { getProgressBarColor } from '@/utils/dummy-data/network-monitoring';
 import { getAllDevices, getNetworkDashboard } from '@/networking/network-monitoring/network-monitoring-apis';
@@ -10,10 +10,11 @@ export const NetworkMonitoringContext = createContext(null);
 export const NetworkMonitoringProvider = ({ children }) => {
   const [activeCategory, setActiveCategory] = useState('Network');
   const [activeGroup, setActiveGroup] = useState(null);
-  const [availableGroups, setAvailableGroups] = useState({
-    Network: ['Network Switch', 'core switch'],
-    UPS: ['UPS-Group']
-  });
+  // Groups per category, from the API's stats (the user's own group names)
+  const [availableGroups, setAvailableGroups] = useState({});
+  // Bumped after a device edit: reload without the loading skeleton and bypass the API cache
+  const [reloadKey, setReloadKey] = useState(0);
+  const freshReload = useRef(false);
   const [viewMode, setViewMode] = useState('details');
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilterSidebar, setShowFilterSidebar] = useState(false);
@@ -32,7 +33,9 @@ export const NetworkMonitoringProvider = ({ children }) => {
 
   useEffect(() => {
     const fetchData = async () => {
-      setIsLoading(true);
+      const fresh = freshReload.current;
+      freshReload.current = false;
+      if (!fresh) setIsLoading(true);
       try {
         let apiCategory = activeCategory;
         if (activeCategory === 'Server & Apps') apiCategory = 'Server';
@@ -55,8 +58,8 @@ export const NetworkMonitoringProvider = ({ children }) => {
         };
 
         const [devicesRes, dashboardRes] = await Promise.all([
-          getAllDevices(params),
-          getNetworkDashboard()
+          getAllDevices(params, { fresh }),
+          getNetworkDashboard({ fresh })
         ]);
 
         const rawDevices = Array.isArray(devicesRes) ? devicesRes : (devicesRes.items || devicesRes.data || []);
@@ -148,10 +151,15 @@ export const NetworkMonitoringProvider = ({ children }) => {
     };
 
     fetchData();
-    // In a real app, you might want to set up an interval to refresh this data
+    // Live list: reload every 60 s (the API caches for the same time)
     const interval = setInterval(fetchData, 60000); // refresh every 60s
     return () => clearInterval(interval);
-  }, [activeCategory, activeGroup, searchQuery, filters]);
+  }, [activeCategory, activeGroup, searchQuery, filters, reloadKey]);
+
+  const refreshDevices = useCallback(() => {
+    freshReload.current = true;
+    setReloadKey((k) => k + 1);
+  }, []);
 
   const filteredData = useMemo(() => {
     return devicesData;
@@ -218,6 +226,7 @@ export const NetworkMonitoringProvider = ({ children }) => {
     getProgressBarColor,
     handleCloseFilterSidebar,
     handleResetFilters,
+    refreshDevices,
   };
 
   return (

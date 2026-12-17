@@ -1,3 +1,6 @@
+// sessionStorage key: the device list URL (category, group) a device page was opened from
+export const LIST_URL_KEY = 'nms-device-list-url';
+
 export const CATEGORY_CONFIGS = {
   'Server & Apps': {
     icon: 'mdi:server',
@@ -83,6 +86,13 @@ export const CATEGORY_CONFIGS = {
       'Alerts',
     ],
   },
+  // Devices whose type is not known yet (or Printer): set the type with the device's Edit button
+  Other: {
+    icon: 'mdi:devices',
+    color: 'var(--color-text-secondary)',
+    detailColumns: ['DEVICE', 'STATUS', 'IP', 'TYPE', 'UPTIME', 'LATENCY'],
+    dashboardWidgets: ['Health Overview'],
+  },
   /*
   SDN: {
     icon: 'mdi:network',
@@ -118,7 +128,6 @@ export const CATEGORY_CONFIGS = {
   Container: { ... },
   Interface: { ... },
   'WAN Link': { ... },
-  Other: { ... },
   */
 };
 

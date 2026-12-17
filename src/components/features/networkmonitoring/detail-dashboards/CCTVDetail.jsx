@@ -1,252 +1,338 @@
 import styles from '@/screens/network-monitoring/detail/styles.module.css';
 import * as echarts from 'echarts';
+import { Activity, Cable, Camera, Cpu, Network, Timer, Video } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { MdDragIndicator } from 'react-icons/md';
 import 'react-grid-layout/css/styles.css';
 import { Responsive, WidthProvider } from 'react-grid-layout/legacy';
-import { MdDragIndicator } from 'react-icons/md';
 import 'react-resizable/css/styles.css';
 
+import { getDeviceHistory } from '@/networking/network-monitoring/network-monitoring-apis';
+import { HISTORY_HOURS, hasValues, timeAxis, timePoints, timeTooltip } from '@/utils/network-monitoring/history-chart';
 import {
   buildResponsiveLayouts,
   GRID_BREAKPOINTS,
   GRID_COLS,
 } from '@/utils/network-monitoring/build-responsive-layouts';
+import { formatLatency } from '@/utils/network-monitoring/format-latency';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
 const LG_LAYOUT = [
-  { i: 'hardware_specs', x: 0, y: 0, w: 6, h: 4 },
-  { i: 'bandwidth', x: 6, y: 0, w: 6, h: 4 },
-  { i: 'uptime', x: 0, y: 4, w: 4, h: 3 },
-  { i: 'interface_status', x: 4, y: 4, w: 8, h: 3 },
+  { i: 'camera', x: 0, y: 0, w: 6, h: 4 },
+  { i: 'status', x: 6, y: 0, w: 3, h: 4 },
+  { i: 'cpu', x: 9, y: 0, w: 3, h: 4 },
+  { i: 'network', x: 0, y: 4, w: 6, h: 4 },
+  { i: 'streams', x: 6, y: 4, w: 6, h: 4 },
+  { i: 'latency', x: 0, y: 8, w: 6, h: 3 },
+  { i: 'cpuHistory', x: 6, y: 8, w: 6, h: 3 },
+  { i: 'ports', x: 0, y: 11, w: 12, h: 3 },
 ];
 
 const initialLayouts = buildResponsiveLayouts(LG_LAYOUT);
 
+const STATUS_COLORS = { UP: '#10b981', DOWN: '#ef4444' };
+const PORT_STATUS_COLORS = { up: '#10b981', down: '#ef4444', lowerLayerDown: '#ef4444', notPresent: '#ef4444' };
+const NOT_REPORTED = 'Not reported by the camera';
+const NO_CAMERA_DATA = 'The camera has not sent its details yet: they appear after its next SNMP poll';
+
+const GAUGE = {
+  type: 'gauge',
+  startAngle: 180,
+  endAngle: 0,
+  radius: '90%',
+  center: ['50%', '75%'],
+  min: 0,
+  max: 100,
+  splitNumber: 4,
+  axisLine: { lineStyle: { width: 14, color: [[0.6, '#10b981'], [0.85, '#f59e0b'], [1, '#ef4444']] } },
+  pointer: { icon: 'path://M12.8,0.7l12,40.1H0.7L12.8,0.7z', length: '12%', width: 12, offsetCenter: [0, '-60%'], itemStyle: { color: 'auto' } },
+  axisTick: { show: false },
+  splitLine: { show: false },
+  axisLabel: { distance: -40, color: '#9ca3af', fontSize: 10 },
+  detail: { fontSize: 22, offsetCenter: [0, '15%'], valueAnimation: true, formatter: '{value}%', color: 'inherit', fontWeight: 'bold' },
+};
+
+// points: [[time, value], ...] from timePoints (a null point is a gap)
+const lineOption = (points, name, color, unit, max) => ({
+  grid: { left: 48, right: 16, top: 16, bottom: 28 },
+  tooltip: timeTooltip(unit),
+  xAxis: timeAxis(HISTORY_HOURS),
+  yAxis: { type: 'value', min: 0, max, axisLabel: { color: '#9ca3af', formatter: `{value} ${unit}` }, splitLine: { lineStyle: { color: '#1f2937' } } },
+  series: [{ name, type: 'line', data: points, showSymbol: false, connectNulls: false, lineStyle: { color, width: 2 }, areaStyle: { color, opacity: 0.12 } }],
+});
+
+const InfoRow = ({ label, value }) => (
+  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '16px', borderBottom: '1px solid #1f2937', paddingBottom: '8px' }}>
+    <span style={{ color: '#9ca3af', fontSize: '0.9rem', whiteSpace: 'nowrap' }}>{label}</span>
+    <span style={{ color: '#f3f4f6', fontWeight: 500, fontSize: '0.85rem', textAlign: 'right', wordBreak: 'break-word' }}>{value ?? '-'}</span>
+  </div>
+);
+
+// Only the rows with a value: a camera that does not report a field shows no empty line for it
+const InfoRows = ({ rows }) => {
+  const shown = rows.filter(([, value]) => value != null && value !== '');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '16px', height: 'calc(100% - 50px)', overflowY: 'auto' }}>
+      {shown.map(([label, value]) => (
+        <InfoRow key={label} label={label} value={value} />
+      ))}
+    </div>
+  );
+};
+
+const TH = { padding: '8px 4px', fontWeight: 500 };
+const TD = { padding: '8px 4px' };
+
+const Empty = ({ text = NOT_REPORTED }) => (
+  <div style={{ height: 'calc(100% - 50px)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b7280', fontSize: '0.85rem', padding: '16px', textAlign: 'center' }}>
+    {text}
+  </div>
+);
+
+const WidgetTitle = ({ icon: Icon, title, color }) => (
+  <div className={styles.cardHeader}>
+    <div style={{ display: 'flex', alignItems: 'center' }}>
+      <div className={`${styles.dragController} drag-handle`}>
+        <MdDragIndicator />
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', marginLeft: '8px' }}>
+        <div
+          className={styles.widgetIconBox}
+          style={{
+            color,
+            background: `rgba(${parseInt(color.slice(1, 3), 16)}, ${parseInt(color.slice(3, 5), 16)}, ${parseInt(color.slice(5, 7), 16)}, 0.1)`,
+            marginRight: '8px',
+          }}
+        >
+          <Icon size={16} />
+        </div>
+        <h3 className={styles.widgetTitle}>{title}</h3>
+      </div>
+    </div>
+  </div>
+);
+
+// GET /network-monitoring/devices/{ip} (+ /history): every value is what the camera reports
+// or what the NMS measured (ping); null: not reported, shown as '-'
 const CCTVDetail = ({ data }) => {
-  const bandwidthRef = useRef(null);
-  const interfaceRef = useRef(null);
-
+  const cpuGaugeRef = useRef(null);
+  const latencyRef = useRef(null);
+  const cpuHistoryRef = useRef(null);
   const chartsRef = useRef({});
-
   const [layouts, setLayouts] = useState(initialLayouts);
+  const [history, setHistory] = useState([]);
+
+  const frontendData = data?.frontend_data || {};
+  const identity = frontendData.identity || {};
+  const sysInfo = frontendData.system_information || {};
+  const perf = frontendData.performance_metrics || {};
+  const camera = frontendData.camera || {};
+  const hasCamera = Boolean(frontendData.camera);
+  const network = camera.network || {};
+  const streams = camera.streams || [];
+  const ports = frontendData.interfaces || [];
+  const cpu = perf.cpu_load_percent ?? camera.cpu_percent ?? null;
+  const statusColor = STATUS_COLORS[identity.status] || '#64748b';
 
   useEffect(() => {
-    const commonTooltip = {
-      trigger: 'axis',
-      backgroundColor: 'rgba(0, 0, 0, 0.8)',
-      borderColor: '#333',
-      textStyle: { color: '#fff' },
+    if (!data?.device_ip) return;
+    getDeviceHistory(data.device_ip, HISTORY_HOURS)
+      .then((rows) => setHistory(rows || []))
+      .catch(() => setHistory([]));
+  }, [data?.device_ip, data?.last_polled_at]);
+
+  const latencies = timePoints(history, 'latency_ms');
+  const cpuValues = timePoints(history, 'cpu_load_percent');
+  const hasLatency = hasValues(latencies);
+  const hasCpuHistory = hasValues(cpuValues);
+  const pings = history.filter((h) => h.status);
+  const availability = pings.length
+    ? +((pings.filter((h) => h.status === 'UP').length / pings.length) * 100).toFixed(1)
+    : null;
+  const historyKey = `${history.length}:${history.length ? history[history.length - 1].time : ''}`;
+
+  useEffect(() => {
+    const draw = (key, ref, option) => {
+      if (!ref.current) return;
+      const chart = echarts.getInstanceByDom(ref.current) || echarts.init(ref.current);
+      chart.setOption(option, true);
+      chartsRef.current[key] = chart;
     };
-
-    const commonGrid = {
-      left: '3%',
-      right: '4%',
-      bottom: '3%',
-      containLabel: true,
-    };
-
-    const perf = data?.frontend_data?.performance_metrics || {};
-    let bIn = 0;
-    let bOut = 0;
-
-    if (perf.total_bandwidth_in) {
-      bIn = parseFloat(perf.total_bandwidth_in.replace(/[^\d.-]/g, '')) || 0;
+    if (cpu != null) {
+      draw('cpuGauge', cpuGaugeRef, { series: [{ ...GAUGE, name: 'CPU', data: [{ value: +Number(cpu).toFixed(1) }] }] });
     }
-    if (perf.total_bandwidth_out) {
-      bOut = parseFloat(perf.total_bandwidth_out.replace(/[^\d.-]/g, '')) || 0;
-    }
+    if (hasLatency) draw('latency', latencyRef, lineOption(latencies, 'Latency', '#f59e0b', 'ms'));
+    if (hasCpuHistory) draw('cpuHistory', cpuHistoryRef, lineOption(cpuValues, 'CPU', '#06b6d4', '%', 100));
 
-    if (bandwidthRef.current) {
-      chartsRef.current.bandwidth = echarts.init(bandwidthRef.current);
-      chartsRef.current.bandwidth.setOption({
-        tooltip: {
-          trigger: 'axis',
-          axisPointer: { type: 'shadow' },
-          backgroundColor: 'rgba(0, 0, 0, 0.8)',
-          borderColor: '#333',
-          textStyle: { color: '#fff' },
-        },
-        grid: commonGrid,
-        legend: { data: ['Traffic In (Mbps)', 'Traffic Out (Mbps)'], textStyle: { color: '#ccc' }, top: 0 },
-        xAxis: { type: 'category', data: ['Current Traffic'], axisLine: { lineStyle: { color: '#374151' } }, axisLabel: { color: '#9ca3af' } },
-        yAxis: { type: 'value', name: 'Mbps', splitLine: { lineStyle: { color: '#374151', type: 'dashed' } }, axisLabel: { color: '#9ca3af' } },
-        series: [
-          {
-            name: 'Traffic In (Mbps)',
-            type: 'bar',
-            barWidth: '20%',
-            itemStyle: { color: '#10b981', borderRadius: [4, 4, 0, 0] },
-            data: [bIn]
-          },
-          {
-            name: 'Traffic Out (Mbps)',
-            type: 'bar',
-            barWidth: '20%',
-            itemStyle: { color: '#3b82f6', borderRadius: [4, 4, 0, 0] },
-            data: [bOut]
-          }
-        ]
-      });
-    }
-
-    const ifaces = data?.frontend_data?.interface_summary || {};
-    const up = ifaces.interfaces_up || 0;
-    const down = ifaces.interfaces_down || 0;
-
-    if (interfaceRef.current) {
-      chartsRef.current.interfaces = echarts.init(interfaceRef.current);
-      chartsRef.current.interfaces.setOption({
-        tooltip: { formatter: '{a} <br/>{b} : {c}' },
-        legend: { bottom: '0', textStyle: { color: '#ccc' } },
-        series: [
-          {
-            name: 'Interfaces',
-            type: 'pie',
-            radius: ['50%', '70%'],
-            center: ['50%', '45%'],
-            avoidLabelOverlap: false,
-            label: { show: false, position: 'center' },
-            labelLine: { show: false },
-            data: [
-              { value: up, name: 'Up', itemStyle: { color: '#10b981' } },
-              { value: down, name: 'Down', itemStyle: { color: '#ef4444' } }
-            ]
-          }
-        ]
-      });
-    }
-
-    const handleResize = () => {
-      Object.values(chartsRef.current).forEach(chart => chart && chart.resize());
-    };
+    const handleResize = () => Object.values(chartsRef.current).forEach((chart) => chart && chart.resize());
     window.addEventListener('resize', handleResize);
-
     return () => {
       window.removeEventListener('resize', handleResize);
-      Object.values(chartsRef.current).forEach(chart => chart && chart.dispose());
+      Object.values(chartsRef.current).forEach((chart) => chart && chart.dispose());
+      chartsRef.current = {};
     };
-  }, [data]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cpu, historyKey, hasLatency, hasCpuHistory]);
 
-  const onLayoutChange = (newLayout, allLayouts) => {
+  const onLayoutChange = (currentLayout, allLayouts) => {
     setLayouts(allLayouts);
-    setTimeout(() => {
-      Object.values(chartsRef.current).forEach(chart => chart && chart.resize());
-    }, 200);
+    setTimeout(() => Object.values(chartsRef.current).forEach((chart) => chart && chart.resize()), 300);
   };
 
-  const cctv = data?.frontend_data?.cctv_metrics || null;
-  const sysInfo = data?.frontend_data?.system_information || {};
+  const mac = network.mac_address || ports.find((p) => p.mac_address)?.mac_address;
 
   return (
-    <div className={styles.detailContainer}>
-      <ResponsiveGridLayout
-        className="layout"
-        layouts={layouts}
-        breakpoints={GRID_BREAKPOINTS}
-        cols={GRID_COLS}
-        rowHeight={100}
-        margin={[16, 16]}
-        containerPadding={[0, 0]}
-        compactType="vertical"
-        onLayoutChange={onLayoutChange}
-        draggableHandle=".drag-handle"
-        isResizable={true}
-      >
-        {/* Hardware Specs */}
-        <div key="hardware_specs" className={styles.widgetCard}>
-          <div className={`${styles.widgetHeader} drag-handle`}>
-            <span>Camera Specifications</span>
-            <MdDragIndicator className={styles.dragIcon} />
+    <ResponsiveGridLayout
+      className="layout"
+      layouts={layouts}
+      breakpoints={GRID_BREAKPOINTS}
+      cols={GRID_COLS}
+      rowHeight={100}
+      margin={[16, 16]}
+      containerPadding={[0, 0]}
+      compactType="vertical"
+      onLayoutChange={onLayoutChange}
+      draggableHandle=".drag-handle"
+    >
+      <div key="camera" className={styles.widgetCard}>
+        <WidgetTitle icon={Camera} title="Camera Information" color="#3b82f6" />
+        {!hasCamera ? (
+          <Empty text={NO_CAMERA_DATA} />
+        ) : (
+          <InfoRows
+            rows={[
+              ['Camera name', camera.name],
+              ['Model', camera.model],
+              ['Manufacturer', camera.manufacturer],
+              ['Device class', camera.device_class],
+              ['Serial number', camera.serial_number],
+              ['Firmware', camera.firmware || camera.software_version],
+              ['Hardware version', camera.hardware_version],
+              ['Video channels', camera.video_channels],
+              ['Camera clock', camera.device_time],
+            ]}
+          />
+        )}
+      </div>
+
+      <div key="status" className={styles.widgetCard}>
+        <WidgetTitle icon={Activity} title="Status" color="#8b5cf6" />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px', alignItems: 'center', justifyContent: 'center', height: 'calc(100% - 50px)' }}>
+          <div style={{ padding: '8px 20px', borderRadius: '20px', border: `1px solid ${statusColor}`, color: statusColor, fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: statusColor }} />
+            {identity.status || 'UNKNOWN'}
           </div>
-          <div className={styles.widgetBody} style={{ padding: '16px', overflowY: 'auto' }}>
-            {cctv ? (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-                <div>
-                  <div style={{ color: 'var(--color-text-secondary)', fontSize: '12px', marginBottom: '4px' }}>Vendor</div>
-                  <div style={{ fontWeight: 'bold', fontSize: '16px' }}>{cctv.vendor || 'N/A'}</div>
-                </div>
-                <div>
-                  <div style={{ color: 'var(--color-text-secondary)', fontSize: '12px', marginBottom: '4px' }}>Model</div>
-                  <div style={{ fontWeight: 'bold', fontSize: '16px' }}>{cctv.model || 'N/A'}</div>
-                </div>
-                <div>
-                  <div style={{ color: 'var(--color-text-secondary)', fontSize: '12px', marginBottom: '4px' }}>Type</div>
-                  <div style={{ fontWeight: 'bold', fontSize: '16px' }}>{cctv.type || 'N/A'}</div>
-                </div>
-                <div>
-                  <div style={{ color: 'var(--color-text-secondary)', fontSize: '12px', marginBottom: '4px' }}>Serial Number</div>
-                  <div style={{ fontWeight: 'bold', fontSize: '16px' }}>{cctv.serial_number || 'N/A'}</div>
-                </div>
-                <div style={{ gridColumn: '1 / -1' }}>
-                  <div style={{ color: 'var(--color-text-secondary)', fontSize: '12px', marginBottom: '4px' }}>Firmware</div>
-                  <div style={{ fontWeight: 'bold', fontSize: '14px', background: 'var(--color-bg-secondary)', padding: '8px', borderRadius: '4px' }}>
-                    {cctv.firmware || 'N/A'}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--color-text-secondary)' }}>
-                No specialized camera metrics available.
-              </div>
-            )}
+          <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <InfoRow label="Latency" value={formatLatency(identity.latency_ms)} />
+            <InfoRow label="Availability (24 h)" value={availability != null ? `${availability}%` : null} />
+            <InfoRow label="Uptime" value={camera.run_time || sysInfo.uptime_days} />
+            <InfoRow label="Group" value={identity.group?.length ? identity.group.join(', ') : 'Ungrouped'} />
           </div>
         </div>
+      </div>
 
-        {/* Bandwidth Usage */}
-        <div key="bandwidth" className={styles.widgetCard}>
-          <div className={`${styles.widgetHeader} drag-handle`}>
-            <span>Bandwidth Analytics</span>
-            <MdDragIndicator className={styles.dragIcon} />
-          </div>
-          <div className={styles.widgetBody}>
-            <div ref={bandwidthRef} style={{ width: '100%', height: '100%' }}></div>
-          </div>
-        </div>
+      <div key="cpu" className={styles.widgetCard}>
+        <WidgetTitle icon={Cpu} title="CPU Utilization" color="#06b6d4" />
+        {cpu == null ? <Empty /> : <div ref={cpuGaugeRef} style={{ height: 'calc(100% - 50px)', width: '100%' }} />}
+      </div>
 
-        {/* Uptime */}
-        <div key="uptime" className={styles.widgetCard}>
-          <div className={`${styles.widgetHeader} drag-handle`}>
-            <span>System Uptime</span>
-            <MdDragIndicator className={styles.dragIcon} />
-          </div>
-          <div className={`${styles.widgetBody} ${styles.widgetBodyCentered}`}>
-            <div className={styles.kpiValue} style={{ color: '#3b82f6', fontSize: '32px' }}>
-              {sysInfo.uptime_days || 'N/A'}
-            </div>
-            <div className={styles.kpiSubtext}>Uptime Duration</div>
-          </div>
-        </div>
+      <div key="network" className={styles.widgetCard}>
+        <WidgetTitle icon={Network} title="Network Settings" color="#ec4899" />
+        <InfoRows
+          rows={[
+            ['IP address', network.ip_address || data?.device_ip],
+            ['Addressing', network.addressing],
+            ['Subnet mask', network.subnet_mask],
+            ['Gateway', network.gateway],
+            ['DNS', [network.dns_primary, network.dns_secondary].filter(Boolean).join(', ')],
+            ['MAC address', mac],
+            ['Max connections', network.max_connections],
+            ['Service ports', (network.ports || []).map((p) => `${p.service} ${p.port}`).join(' · ')],
+          ]}
+        />
+      </div>
 
-        {/* Interface Status */}
-        <div key="interface_status" className={styles.widgetCard}>
-          <div className={`${styles.widgetHeader} drag-handle`}>
-            <span>Interface Status</span>
-            <MdDragIndicator className={styles.dragIcon} />
+      <div key="streams" className={styles.widgetCard}>
+        <WidgetTitle icon={Video} title="Video Streams" color="#6366f1" />
+        {streams.length === 0 ? (
+          <Empty text={hasCamera ? NOT_REPORTED : NO_CAMERA_DATA} />
+        ) : (
+          <div style={{ height: 'calc(100% - 50px)', overflowY: 'auto', padding: '0 16px 16px' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+              <thead>
+                <tr style={{ color: '#9ca3af', textAlign: 'left' }}>
+                  <th style={TH}>Channel</th>
+                  <th style={TH}>Stream</th>
+                  <th style={TH}>Codec</th>
+                  <th style={TH}>Resolution</th>
+                  <th style={TH}>Frame rate</th>
+                  <th style={TH}>Bit rate</th>
+                </tr>
+              </thead>
+              <tbody>
+                {streams.map((st) => (
+                  <tr key={`${st.channel}-${st.stream}`} style={{ borderTop: '1px solid #1f2937', color: '#f3f4f6' }}>
+                    <td style={TD}>{st.channel}</td>
+                    <td style={TD}>{st.stream}</td>
+                    <td style={TD}>{st.codec ?? '-'}</td>
+                    <td style={TD}>{st.resolution ?? '-'}</td>
+                    <td style={TD}>{st.frame_rate != null ? `${st.frame_rate} fps` : '-'}</td>
+                    <td style={TD}>{st.bit_rate_kbps != null ? `${st.bit_rate_kbps} kbit/s` : '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <div className={styles.widgetBody} style={{ display: 'flex', alignItems: 'center', padding: '0 16px' }}>
-            <div ref={interfaceRef} style={{ width: '50%', height: '100%' }}></div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '50%' }}>
-              <div>
-                <div style={{ color: 'var(--color-text-secondary)', fontSize: '12px' }}>Total Interfaces</div>
-                <div style={{ fontSize: '24px', fontWeight: 'bold' }}>{data?.frontend_data?.interface_summary?.total_interfaces || 0}</div>
-              </div>
-              <div style={{ display: 'flex', gap: '24px' }}>
-                <div>
-                  <div style={{ color: '#10b981', fontSize: '12px' }}>Interfaces Up</div>
-                  <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#10b981' }}>{data?.frontend_data?.interface_summary?.interfaces_up || 0}</div>
-                </div>
-                <div>
-                  <div style={{ color: '#ef4444', fontSize: '12px' }}>Interfaces Down</div>
-                  <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#ef4444' }}>{data?.frontend_data?.interface_summary?.interfaces_down || 0}</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        )}
+      </div>
 
-      </ResponsiveGridLayout>
-    </div>
+      <div key="latency" className={styles.widgetCard}>
+        <WidgetTitle icon={Timer} title="Latency (last 24 h)" color="#f59e0b" />
+        {!hasLatency ? <Empty text="No ping replies in the last 24 h" /> : <div ref={latencyRef} style={{ height: 'calc(100% - 50px)', width: '100%' }} />}
+      </div>
+
+      <div key="cpuHistory" className={styles.widgetCard}>
+        <WidgetTitle icon={Cpu} title="CPU (last 24 h)" color="#06b6d4" />
+        {!hasCpuHistory ? <Empty /> : <div ref={cpuHistoryRef} style={{ height: 'calc(100% - 50px)', width: '100%' }} />}
+      </div>
+
+      <div key="ports" className={styles.widgetCard}>
+        <WidgetTitle icon={Cable} title="Network Port & Traffic" color="#10b981" />
+        {ports.length === 0 ? (
+          <Empty />
+        ) : (
+          <div style={{ height: 'calc(100% - 50px)', overflowY: 'auto', padding: '0 16px 16px' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+              <thead>
+                <tr style={{ color: '#9ca3af', textAlign: 'left' }}>
+                  <th style={{ padding: '8px 4px' }}>Port</th>
+                  <th style={{ padding: '8px 4px' }}>Status</th>
+                  <th style={{ padding: '8px 4px' }}>Speed</th>
+                  <th style={{ padding: '8px 4px' }}>In (now)</th>
+                  <th style={{ padding: '8px 4px' }}>Out (now)</th>
+                  <th style={{ padding: '8px 4px' }}>Errors (in / out)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ports.map((p) => (
+                  <tr key={p.index} style={{ borderTop: '1px solid #1f2937', color: '#f3f4f6' }}>
+                    <td style={{ padding: '8px 4px' }}>{p.name || p.description}</td>
+                    <td style={{ padding: '8px 4px', color: PORT_STATUS_COLORS[p.oper_status] || '#64748b' }}>{p.oper_status || '-'}</td>
+                    <td style={{ padding: '8px 4px' }}>{p.speed || '-'}</td>
+                    <td style={{ padding: '8px 4px' }}>{p.in_rate || '-'}</td>
+                    <td style={{ padding: '8px 4px' }}>{p.out_rate || '-'}</td>
+                    <td style={{ padding: '8px 4px', color: '#9ca3af' }}>
+                      {p.in_errors ?? '-'} / {p.out_errors ?? '-'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </ResponsiveGridLayout>
   );
 };
 

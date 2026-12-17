@@ -8,7 +8,8 @@ import UPSDetail from '@/components/features/networkmonitoring/detail-dashboards
 import { NoDataFound } from '@/components/ui/no-data-found';
 import { NetworkMonitoringSkeleton } from '@/components/ui/skeleton-loaders/network-monitoring-skeleton';
 import { getDeviceById } from '@/networking/network-monitoring/network-monitoring-apis';
-import { NETWORK_DETAIL_TABS } from '@/utils/constants/network-monitoring';
+import { LIST_URL_KEY, NETWORK_DETAIL_TABS } from '@/utils/constants/network-monitoring';
+import { ROUTE_PATHS } from '@/utils/constants/route-paths';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { FiArrowLeft, FiDownload, FiMaximize, FiRefreshCw } from 'react-icons/fi';
@@ -30,6 +31,18 @@ const NetworkMonitoringDetail = () => {
     decodedCategory = 'Server & Apps';
   }
   const decodedDeviceId = decodeURIComponent(deviceId); // Now the IP address
+
+  // Back: the list this device was opened from, with its category and group (saved by the
+  // list on click); a page opened directly (new tab, link) goes to its own category's list
+  const handleBack = useCallback(() => {
+    const listUrl = sessionStorage.getItem(LIST_URL_KEY);
+    if (listUrl && listUrl.startsWith(ROUTE_PATHS.NET_WORK_MONITORING)) {
+      router.push(listUrl);
+      return;
+    }
+    const query = decodedCategory === 'Network' ? '' : `?category=${encodeURIComponent(decodedCategory)}`;
+    router.push(`${ROUTE_PATHS.NET_WORK_MONITORING}${query}`);
+  }, [router, decodedCategory]);
 
   // Generate storage key for tab persistence
   const getTabStorageKey = useCallback(() => {
@@ -85,19 +98,31 @@ const NetworkMonitoringDetail = () => {
     }
   };
 
+  // The loader shows on the first load only; every 60 s the data is refreshed in the background
+  // and swapped in place (a failed refresh keeps what is on screen)
   useEffect(() => {
-    const loadInitialData = async () => {
+    let active = true;
+    let inFlight = false;
+    const load = async (background) => {
+      if (inFlight) return;
+      inFlight = true;
       try {
-        setIsLoading(true);
+        if (!background) setIsLoading(true);
         const data = await getDeviceById(decodedDeviceId);
-        setDeviceData(data);
+        if (active) setDeviceData(data);
       } catch (err) {
-        console.error('Error fetching device details:', err);
+        if (active) console.error('Error fetching device details:', err);
       } finally {
-        setIsLoading(false);
+        inFlight = false;
+        if (active && !background) setIsLoading(false);
       }
     };
-    loadInitialData();
+    load(false);
+    const interval = setInterval(() => load(true), 60000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, [decodedDeviceId]);
 
   // Export device data to XLSX
@@ -279,7 +304,7 @@ const NetworkMonitoringDetail = () => {
       {/* Top Header */}
       <div className={styles.dashboardHeader}>
         <div className={styles.titleSection}>
-          <button className={styles.iconBtn} onClick={() => router.back()}>
+          <button className={styles.iconBtn} onClick={handleBack}>
             <FiArrowLeft size={20} />
           </button>
           <div className={styles.deviceInfoContainer}>

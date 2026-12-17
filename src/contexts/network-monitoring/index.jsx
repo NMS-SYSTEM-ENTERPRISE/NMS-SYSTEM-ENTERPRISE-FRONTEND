@@ -3,19 +3,40 @@
 import { createContext, useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import { CATEGORY_CONFIGS } from '@/utils/constants/network-monitoring';
 import { getProgressBarColor } from '@/utils/dummy-data/network-monitoring';
-import { getAllDevices, getNetworkDashboard } from '@/networking/network-monitoring/network-monitoring-apis';
+import { getAllDevices } from '@/networking/network-monitoring/network-monitoring-apis';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 export const NetworkMonitoringContext = createContext(null);
 
+// API status (the latest ping; UNKNOWN: never pinged) -> label
+const STATUS_LABELS = { UP: 'Up', DOWN: 'Down', UNKNOWN: 'Unknown' };
+
+const DEFAULT_CATEGORY = 'Network';
+
 export const NetworkMonitoringProvider = ({ children }) => {
-  const [activeCategory, setActiveCategory] = useState('Network');
-  const [activeGroup, setActiveGroup] = useState(null);
+  // Category and group live in the URL (?category=CCTV&group=...), so the browser's back
+  // from a device page, a reload or a shared link reopens the same list
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlCategory = searchParams.get('category');
+  const activeCategory = CATEGORY_CONFIGS[urlCategory] ? urlCategory : DEFAULT_CATEGORY;
+  const activeGroup = searchParams.get('group') || null;
+  const setListView = useCallback(
+    (category, group) => {
+      const params = new URLSearchParams();
+      if (category !== DEFAULT_CATEGORY) params.set('category', category);
+      if (group) params.set('group', group);
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    },
+    [router, pathname]
+  );
   // Groups per category, from the API's stats (the user's own group names)
   const [availableGroups, setAvailableGroups] = useState({});
   // Bumped after a device edit: reload without the loading skeleton and bypass the API cache
   const [reloadKey, setReloadKey] = useState(0);
   const freshReload = useRef(false);
-  const [viewMode, setViewMode] = useState('details');
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilterSidebar, setShowFilterSidebar] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(true);
@@ -23,7 +44,6 @@ export const NetworkMonitoringProvider = ({ children }) => {
 
   // Real Data State
   const [devicesData, setDevicesData] = useState([]);
-  const [dashboardData, setDashboardData] = useState(null);
   const [groupCounts, setGroupCounts] = useState({});
   const [isLoading, setIsLoading] = useState(true);
   const [metadata, setMetadata] = useState(null);
@@ -32,10 +52,17 @@ export const NetworkMonitoringProvider = ({ children }) => {
   const currentConfig = CATEGORY_CONFIGS[activeCategory];
 
   useEffect(() => {
-    const fetchData = async () => {
+    // A new view (category, group, search, filters) shows the loader once; the 60 s refresh
+    // runs in the background and swaps the rows in place when the answer arrives. Answers
+    // for a view the user already left are dropped.
+    let active = true;
+    let inFlight = false;
+    const fetchData = async (background = false) => {
+      if (inFlight) return;
+      inFlight = true;
       const fresh = freshReload.current;
       freshReload.current = false;
-      if (!fresh) setIsLoading(true);
+      if (!fresh && !background) setIsLoading(true);
       try {
         let apiCategory = activeCategory;
         if (activeCategory === 'Server & Apps') apiCategory = 'Server';
@@ -49,27 +76,18 @@ export const NetworkMonitoringProvider = ({ children }) => {
           paginated: true,
           limit: filters?.limit ? parseInt(filters.limit, 10) : 100,
           skip: filters?.skip ? parseInt(filters.skip, 10) : 0,
-          start_date: filters?.start_date || undefined,
-          end_date: filters?.end_date || undefined,
-          multiple_dates: filters?.multiple_dates || undefined,
-          quick_select: filters?.quick_select || undefined,
-          start_time: filters?.start_time || undefined,
-          end_time: filters?.end_time || undefined,
         };
 
-        const [devicesRes, dashboardRes] = await Promise.all([
-          getAllDevices(params, { fresh }),
-          getNetworkDashboard({ fresh })
-        ]);
+        const devicesRes = await getAllDevices(params, { fresh });
 
-        const rawDevices = Array.isArray(devicesRes) ? devicesRes : (devicesRes.items || devicesRes.data || []);
-        if (devicesRes && !Array.isArray(devicesRes)) {
-          setMetadata({
-            total: devicesRes.total,
-            pages: devicesRes.pages,
-            current_page: devicesRes.current_page
-          });
-        }
+        if (!active) return;
+        const rawDevices = devicesRes.data || [];
+        setMetadata({
+          total: devicesRes.pagination?.total,
+          pages: devicesRes.pagination?.pages,
+          current_page: devicesRes.pagination?.current_page,
+          stats: devicesRes.stats,
+        });
 
         // Map backend API data to match frontend component expected props
         const mappedDevices = rawDevices.map(device => {
@@ -77,26 +95,27 @@ export const NetworkMonitoringProvider = ({ children }) => {
           const i = device.frontend_data.identity || {};
           const s = device.frontend_data.system_information || {};
 
+          // Values the device did not report stay null (shown as '-'), never 0
           return {
             id: device.id,
             name: i.name || device.device_ip,
             description: i.description || '',
             ip: device.device_ip,
-            status: i.status === 'UP' ? 'Up' : 'Down',
+            status: STATUS_LABELS[device.status] || 'Unknown',
             type: s.device_type,
-            category: s.device_category || 'Network',
+            category: s.device_category,
+            nmsHost: Boolean(s.nms_host),
             uptime: s.uptime_days,
             latency: i.latency_ms,
-            tags: i.tags || [],
-            group: i.group || (s.device_group ? [s.device_group] : [s.device_type].filter(Boolean)),
-            cpu: parseFloat(m.cpu_load_percent) || 0,
-            memory: parseFloat(m.memory_consumption_percent) || 0,
+            group: i.group || [],
+            cpu: m.cpu_load_percent ?? null,
+            memory: m.memory_consumption_percent ?? null,
+            disk: m.disk_used_percent ?? null,
             bandwidthIn: m.total_bandwidth_in,
             bandwidthOut: m.total_bandwidth_out,
-            interfaces: device.frontend_data.interfaces || [],
+            bandwidthInBps: m.bandwidth_in_bps ?? null,
+            bandwidthOutBps: m.bandwidth_out_bps ?? null,
             upsMetrics: device.frontend_data.ups_metrics || null,
-            cctvMetrics: device.frontend_data.cctv_metrics || null,
-            raw: device
           };
         });
 
@@ -142,18 +161,22 @@ export const NetworkMonitoringProvider = ({ children }) => {
         }
 
         setDevicesData(mappedDevices);
-        setDashboardData(dashboardRes);
       } catch (error) {
-        console.error("Failed to fetch network monitoring data:", error);
+        // A failed refresh keeps the rows on screen
+        if (active) console.error("Failed to fetch network monitoring data:", error);
       } finally {
-        setIsLoading(false);
+        inFlight = false;
+        if (active) setIsLoading(false);
       }
     };
 
     fetchData();
-    // Live list: reload every 60 s (the API caches for the same time)
-    const interval = setInterval(fetchData, 60000); // refresh every 60s
-    return () => clearInterval(interval);
+    // Live list: refresh every 60 s in the background (the API keeps open views cached and fresh)
+    const interval = setInterval(() => fetchData(true), 60000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, [activeCategory, activeGroup, searchQuery, filters, reloadKey]);
 
   const refreshDevices = useCallback(() => {
@@ -172,21 +195,20 @@ export const NetworkMonitoringProvider = ({ children }) => {
   const handleResetFilters = useCallback(() => {
     setFilters({});
     setSearchQuery('');
-    setActiveGroup(null);
-  }, []);
+    setListView(activeCategory, null);
+  }, [setListView, activeCategory]);
 
   const handleCategoryChange = useCallback((newCategory) => {
-    setActiveCategory(newCategory);
-    setActiveGroup(null);
+    setListView(newCategory, null);
     setSearchQuery('');
     setFilters(prev => ({ ...prev, search: undefined, skip: 0 }));
-  }, []);
+  }, [setListView]);
 
   const handleGroupChange = useCallback((newGroup) => {
-    setActiveGroup(newGroup);
+    setListView(activeCategory, newGroup);
     setSearchQuery('');
     setFilters(prev => ({ ...prev, search: undefined, skip: 0 }));
-  }, []);
+  }, [setListView, activeCategory]);
 
   const dynamicMetadata = useMemo(() => {
     if (!metadata) return null;
@@ -206,8 +228,6 @@ export const NetworkMonitoringProvider = ({ children }) => {
     activeGroup,
     setActiveGroup: handleGroupChange,
     availableGroups,
-    viewMode,
-    setViewMode,
     searchQuery,
     setSearchQuery,
     showFilterSidebar,
@@ -221,7 +241,6 @@ export const NetworkMonitoringProvider = ({ children }) => {
     filteredData,
     metadata: dynamicMetadata,
     isLoading,
-    dashboardData,
     groupCounts,
     getProgressBarColor,
     handleCloseFilterSidebar,

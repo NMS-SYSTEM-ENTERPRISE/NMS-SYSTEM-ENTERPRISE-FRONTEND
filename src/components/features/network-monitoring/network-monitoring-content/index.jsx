@@ -2,7 +2,6 @@
 import clsx from 'clsx';
 
 import CategoryFilterSidebar from '@/components/features/networkmonitoring/CategoryFilterSidebar';
-import DashboardView from '@/components/features/networkmonitoring/DashboardView';
 import { DetailsView } from '@/components/features/networkmonitoring/DetailsView';
 import LeftSidebar from '@/components/features/networkmonitoring/LeftSidebar';
 import { NetworkMonitoringHeader } from '@/components/features/network-monitoring/network-monitoring-header';
@@ -18,14 +17,12 @@ export const NetworkMonitoringContent = () => {
     activeGroup,
     setActiveGroup,
     availableGroups,
-    viewMode,
     isCollapsed,
     setIsCollapsed,
     showFilterSidebar,
     currentConfig,
     filteredData,
     isLoading,
-    dashboardData,
     getProgressBarColor,
     filters,
     setFilters,
@@ -59,7 +56,7 @@ export const NetworkMonitoringContent = () => {
       <div className={sharedStyles.mainContentWrapper}>
         <NetworkMonitoringHeader />
 
-        <div className={clsx(sharedStyles.contentArea, viewMode === 'details' && sharedStyles.contentAreaNoPadding)}>
+        <div className={clsx(sharedStyles.contentArea, sharedStyles.contentAreaNoPadding)}>
           {isLoading ? (
             <NetworkMonitoringSkeleton />
           ) : !hasData && !hasActiveFilters ? (
@@ -68,7 +65,7 @@ export const NetworkMonitoringContent = () => {
               description={`There is currently no active telemetry or device data available for the '${activeCategory}' category.`}
               icon="lucide:activity"
             />
-          ) : viewMode === 'details' ? (
+          ) : (
             <DetailsView
               category={activeCategory}
               config={currentConfig}
@@ -77,13 +74,6 @@ export const NetworkMonitoringContent = () => {
               metadata={metadata}
               filters={filters}
               setFilters={setFilters}
-            />
-          ) : (
-            <DashboardView
-              category={activeCategory}
-              config={currentConfig}
-              data={filteredData}
-              dashboardData={dashboardData}
             />
           )}
         </div>

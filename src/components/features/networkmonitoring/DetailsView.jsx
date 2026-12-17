@@ -4,12 +4,18 @@ import { ROUTE_PATHS } from '@/utils/constants/route-paths';
 import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import styles from './styles.module.css';
+import { formatLatency } from '@/utils/network-monitoring/format-latency';
 
 import { useState } from 'react';
 import { DeviceEditModal } from './DeviceEditModal';
 import { useNetworkMonitoring } from '@/hooks/network-monitoring';
+import { LIST_URL_KEY } from '@/utils/constants/network-monitoring';
+import { batteryColor, loadColor } from '@/utils/network-monitoring/ups-format';
 
 // --- Sub-Components ---
+
+// Row status (the latest ping) -> badge style; Unknown: never pinged
+const STATUS_BADGE = { Up: 'statusBadgeUp', Down: 'statusBadgeDown' };
 
 const MetricBar = ({ label, value, color }) => (
   <div className={styles.metricItem}>
@@ -25,6 +31,14 @@ const MetricBar = ({ label, value, color }) => (
     </div>
   </div>
 );
+
+// Table columns per category: Identity | Type | IP | Status | metrics... | Actions
+const ROW_GRIDS = {
+  UPS: '2fr 60px 1.2fr 100px 1fr 1fr 1.4fr 110px',                 // Battery | Load | Voltage
+  CCTV: '2fr 60px 1.2fr 100px 1fr 1fr 1fr 1.3fr 110px',       // CPU | Latency | Uptime | Traffic
+  default: '2fr 60px 1.2fr 100px 1fr 1fr 1fr 1.3fr 110px',    // CPU | Memory | Disk | Traffic
+};
+const rowGrid = (category) => ROW_GRIDS[category] || ROW_GRIDS.default;
 
 const DetailCard = ({ label, value, icon, subValue }) => (
   <div className={styles.detailCard}>
@@ -62,6 +76,8 @@ const AccordionRow = ({
       ':category',
       encodeURIComponent(urlCategory)
     ).replace(':deviceId', encodeURIComponent(item.ip));
+    // The device page's back button returns to this list (category and group are in its URL)
+    sessionStorage.setItem(LIST_URL_KEY, `${window.location.pathname}${window.location.search}`);
     router.push(path);
   };
 
@@ -91,18 +107,20 @@ const AccordionRow = ({
 
   // Helper for metrics
   // Helper Gauge Component
-  const renderGauge = (label, value) => {
+  // colorOf: value -> colour; CPU/memory/disk by default (high is bad)
+  const renderGauge = (label, value, colorOf = getProgressBarColor) => {
     const size = 48; /* Increased size to fit value neatly */
     const strokeWidth = 4;
     const radius = (size - strokeWidth) / 2;
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (value / 100) * circumference;
-    const color = getProgressBarColor(value);
+    const color = colorOf(value);
 
     return (
       <div
         className={styles.compactMetric}
-        style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: '0' }}
+        style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: '0', width: 'auto' }}
+        title={`${label}: ${value}%`}
       >
         <div
           style={{
@@ -142,12 +160,12 @@ const AccordionRow = ({
           <span
             style={{
               position: 'absolute',
-              fontSize: '12px',
+              fontSize: '11px',
               fontWeight: '700',
               color: '#fff',
             }}
           >
-            {value}
+            {`${Math.round(value)}%`}
           </span>
         </div>
       </div>
@@ -210,8 +228,8 @@ const AccordionRow = ({
       */}
       <div
         className={styles.rowMain}
+        style={{ gridTemplateColumns: rowGrid(category), cursor: 'pointer' }}
         onClick={onToggle}
-        style={{ cursor: 'pointer' }}
       >
         {/* Col 1: Identity */}
         <div
@@ -296,60 +314,56 @@ const AccordionRow = ({
         {/* Col 4: Status */}
         <div className={styles.rowStatus}>
           <span
-            className={`${styles.statusBadge} ${item.status === 'Up' ? styles.statusBadgeUp : styles.statusBadgeDown}`}
+            className={`${styles.statusBadge} ${styles[STATUS_BADGE[item.status]] || styles.statusBadgeUnknown}`}
           >
             {item.status}
           </span>
         </div>
 
-        {/* Col 3: CPU or Battery or Uptime */}
+        {/* Col 5: CPU or Battery */}
         <div className={styles.metricSlot}>
           {category === 'UPS' ? (
             item.upsMetrics &&
               item.upsMetrics.battery_charge_percent !== undefined ? (
-              renderGauge('BATT', item.upsMetrics.battery_charge_percent)
+              renderGauge('BATT', item.upsMetrics.battery_charge_percent, batteryColor)
             ) : item.battery !== undefined ? (
-              renderGauge('BATT', item.battery)
+              renderGauge('BATT', item.battery, batteryColor)
             ) : (
               <span className={styles.rowSub}>-</span>
             )
-          ) : category === 'CCTV' ? (
-            <span className={styles.rowSub} style={{ fontSize: '13px', color: 'var(--color-text-primary)', fontWeight: 600 }}>
-              {item.uptime || '-'}
-            </span>
-          ) : item.cpu !== undefined ? (
+          ) : item.cpu != null ? (
             renderGauge('CPU', item.cpu)
           ) : (
             <span className={styles.rowSub}>-</span>
           )}
         </div>
 
-        {/* Col 4: Memory or Load or Latency */}
+        {/* Col 6: Memory or Load or Latency */}
         <div className={styles.metricSlot}>
           {category === 'UPS' ? (
             item.upsMetrics &&
               item.upsMetrics.output_load_percent !== undefined ? (
-              renderGauge('LOAD', item.upsMetrics.output_load_percent)
+              renderGauge('LOAD', item.upsMetrics.output_load_percent, loadColor)
             ) : item.load !== undefined ? (
-              renderGauge('LOAD', item.load)
+              renderGauge('LOAD', item.load, loadColor)
             ) : (
               <span className={styles.rowSub}>-</span>
             )
           ) : category === 'CCTV' ? (
             <span className={styles.rowSub} style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-              <strong style={{ color: 'var(--color-text-primary)' }}>{item.latency !== undefined ? `${item.latency} ms` : '-'}</strong>
+              <strong style={{ color: 'var(--color-text-primary)' }}>{formatLatency(item.latency)}</strong>
             </span>
-          ) : item.memory !== undefined ? (
+          ) : item.memory != null ? (
             renderGauge('MEM', item.memory)
           ) : (
             <span className={styles.rowSub}>-</span>
           )}
         </div>
 
-        {/* Col 5: Disk/Network or Voltage or Bandwidth */}
-        <div className={styles.metricSlot}>
-          {category === 'UPS' ? (
-            item.upsMetrics &&
+        {/* Col 7+: Voltage (UPS) | Disk or Uptime (CCTV), Traffic */}
+        {category === 'UPS' ? (
+          <div className={styles.metricSlot}>
+            {item.upsMetrics &&
               item.upsMetrics.input_voltage !== undefined &&
               item.upsMetrics.output_voltage !== undefined ? (
               <span
@@ -369,33 +383,39 @@ const AccordionRow = ({
               </span>
             ) : (
               <span className={styles.rowSub}>-</span>
-            )
-          ) : category === 'CCTV' || item.bandwidthIn ? (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '4px',
-                fontSize: '12px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#10b981' }}>
-                <Icon icon="mdi:arrow-down-thick" width={14} height={14} />
-                <span style={{ color: 'var(--color-text-primary)', fontWeight: 600 }}>{item.bandwidthIn || '0 Mbps'}</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#3b82f6' }}>
-                <Icon icon="mdi:arrow-up-thick" width={14} height={14} />
-                <span style={{ color: 'var(--color-text-primary)', fontWeight: 600 }}>{item.bandwidthOut || '0 Mbps'}</span>
-              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className={styles.metricSlot}>
+              {category === 'CCTV' ? (
+                <span className={styles.rowSub} style={{ fontSize: '13px', color: 'var(--color-text-primary)', fontWeight: 600 }}>
+                  {item.uptime || '-'}
+                </span>
+              ) : item.disk != null ? (
+                renderGauge('DISK', item.disk)
+              ) : (
+                <span className={styles.rowSub}>-</span>
+              )}
             </div>
-          ) : item.disk !== undefined ? (
-            renderGauge('DISK', item.disk)
-          ) : (
-            <span className={styles.rowSub}>-</span>
-          )}
-        </div>
+            <div className={styles.metricSlot}>
+              {item.bandwidthIn || item.bandwidthOut ? (
+                <>
+                  <span className={styles.trafficValue} title="Inbound">
+                    <Icon icon="mdi:arrow-down-thick" width={13} height={13} color="#10b981" /> {item.bandwidthIn || '-'}
+                  </span>
+                  <span className={styles.trafficValue} title="Outbound">
+                    <Icon icon="mdi:arrow-up-thick" width={13} height={13} color="#3b82f6" /> {item.bandwidthOut || '-'}
+                  </span>
+                </>
+              ) : (
+                <span className={styles.rowSub}>-</span>
+              )}
+            </div>
+          </>
+        )}
 
-        {/* Col 6: Actions (Edit + Monitor Link + Expand) */}
+        {/* Last col: Actions (Edit + Monitor Link + Expand) */}
         <div className={styles.rowAction}>
           <button
             type="button"
@@ -485,66 +505,12 @@ const AccordionRow = ({
               )}
             </div>
 
-            {/* Section 1.5: CCTV Details (Only shown for CCTV devices) */}
-            {item.cctvMetrics && (
-              <div className={styles.detailSection}>
-                <h4 className={styles.sectionTitle}>CCTV Information</h4>
-                <div className={styles.detailsGrid}>
-                  <DetailCard
-                    label="Camera Model"
-                    value={item.cctvMetrics.model || 'N/A'}
-                    icon="mdi:cctv"
-                  />
-                  <DetailCard
-                    label="Vendor"
-                    value={item.cctvMetrics.vendor || 'N/A'}
-                    icon="mdi:domain"
-                  />
-                  <DetailCard
-                    label="Camera Type"
-                    value={item.cctvMetrics.type || 'N/A'}
-                    icon="mdi:shape"
-                  />
-                  <DetailCard
-                    label="Serial Number"
-                    value={item.cctvMetrics.serial_number || 'N/A'}
-                    icon="mdi:barcode"
-                  />
-                </div>
-                {item.cctvMetrics.firmware && (
-                  <div
-                    style={{
-                      marginTop: '12px',
-                      padding: '12px',
-                      background: 'var(--color-bg-tertiary)',
-                      borderRadius: '6px',
-                      fontSize: '12px',
-                      color: 'var(--color-text-secondary)',
-                      border: '1px solid var(--color-border)',
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontWeight: 600,
-                        color: 'var(--color-text-primary)',
-                        display: 'block',
-                        marginBottom: '4px',
-                      }}
-                    >
-                      Firmware & Build Data
-                    </span>
-                    {item.cctvMetrics.firmware}
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* Section 2: Performance & Resources */}
-            {(item.disk !== undefined || item.bandwidthIn || item.bandwidthOut) && (
+            {(item.disk != null || item.bandwidthIn || item.bandwidthOut) && (
               <div className={styles.detailSection}>
                 <h4 className={styles.sectionTitle}>Performance Metrics</h4>
                 <div className={styles.detailsGrid}>
-                  {item.disk !== undefined && (
+                  {item.disk != null && (
                     <DetailCard
                       label="Disk Usage"
                       value={`${item.disk}%`}
@@ -576,7 +542,7 @@ const AccordionRow = ({
                       label="Network Traffic"
                       value={item.bandwidthIn ? item.bandwidthIn : item.bandwidthOut}
                       icon="mdi:access-point-network"
-                      subValue={`In: ${item.bandwidthIn || '0 Mbps'} | Out: ${item.bandwidthOut || '0 Mbps'}`}
+                      subValue={`In: ${item.bandwidthIn || '-'} | Out: ${item.bandwidthOut || '-'}`}
                     />
                   )}
                   {/* Placeholder for more specific metrics */}
@@ -594,13 +560,7 @@ const AccordionRow = ({
                     className={styles.tagsContainer}
                     style={{ marginTop: 8 }}
                   >
-                    {item.tags &&
-                      item.tags.map((tag) => (
-                        <span key={tag} className={styles.tagPill}>
-                          {tag}
-                        </span>
-                      ))}
-                    {item.group &&
+                    {item.group?.length > 0 &&
                       item.group.map((g) => (
                         <span
                           key={g}
@@ -610,8 +570,8 @@ const AccordionRow = ({
                           {g}
                         </span>
                       ))}
-                    {!item.tags && !item.group && (
-                      <span className={styles.rowSub}>No tags assigned</span>
+                    {!item.group?.length && (
+                      <span className={styles.rowSub}>No group assigned</span>
                     )}
                   </div>
                 </div>
@@ -638,6 +598,8 @@ export const DetailsView = ({
 }) => {
   // Server-Side Pagination Logic
   const total = metadata?.total !== undefined ? metadata.total : data.length;
+  // Counts of the whole category / group (all pages), before the status filter
+  const stats = metadata?.stats;
   const limit = metadata?.limit !== undefined ? metadata.limit : (filters?.limit || 100);
   const skip = metadata?.skip !== undefined ? metadata.skip : (filters?.skip || 0);
 
@@ -698,21 +660,21 @@ export const DetailsView = ({
             onClick={() => setFilters(prev => ({ ...prev, status: 'UP', skip: 0 }))}
           >
             <Icon icon="mdi:check-circle" width={16} height={16} />
-            {data.filter((d) => d.status === 'Up').length} Up
+            {stats ? stats.online : data.filter((d) => d.status === 'Up').length} Up
           </button>
           <button
             className={`${styles.statBadge} ${styles.statBadgeDown} ${filters?.status === 'DOWN' ? styles.statBadgeActive : ''}`}
             onClick={() => setFilters(prev => ({ ...prev, status: 'DOWN', skip: 0 }))}
           >
             <Icon icon="mdi:alert-circle" width={16} height={16} />
-            {data.filter((d) => d.status === 'Down').length} Down
+            {stats ? stats.offline : data.filter((d) => d.status === 'Down').length} Down
           </button>
           <button
             className={`${styles.statBadge} ${styles.statBadgeTotal} ${!filters?.status ? styles.statBadgeActive : ''}`}
             onClick={() => setFilters(prev => ({ ...prev, status: undefined, skip: 0 }))}
           >
             <Icon icon="mdi:database" width={16} height={16} />
-            {data.length} Total
+            {stats ? stats.total_devices : data.length} Total
           </button>
         </div>
       </div>
@@ -720,7 +682,7 @@ export const DetailsView = ({
       {/* Unified Table Container */}
       <div className={styles.listContainer}>
         {/* Table Header Row */}
-        <div className={styles.tableHeaderRow}>
+        <div className={styles.tableHeaderRow} style={{ gridTemplateColumns: rowGrid(category) }}>
           <span>Identity</span>
           <span>Type</span>
           <span>IP Address</span>
@@ -733,15 +695,17 @@ export const DetailsView = ({
             </>
           ) : category === 'CCTV' ? (
             <>
-              <span>Uptime</span>
+              <span>CPU Load</span>
               <span>Latency</span>
-              <span>Bandwidth (In / Out)</span>
+              <span>Uptime</span>
+              <span>Traffic (In / Out)</span>
             </>
           ) : (
             <>
               <span>CPU Load</span>
               <span>Memory</span>
-              <span>Disk / Network</span>
+              <span>Disk</span>
+              <span>Traffic (In / Out)</span>
             </>
           )}
           <span></span>

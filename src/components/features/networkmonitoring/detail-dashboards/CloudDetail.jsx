@@ -152,11 +152,11 @@ const CloudDetail = () => {
         shape: {
           points: points
         },
-        style: api.style({
+        style: {
           stroke: '#111827',
           lineWidth: 2,
           fill: api.visual('color')
-        })
+        }
       };
     };
 

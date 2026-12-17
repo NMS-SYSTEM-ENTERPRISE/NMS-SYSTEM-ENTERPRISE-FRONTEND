@@ -12,6 +12,8 @@ import {
   GRID_BREAKPOINTS,
   GRID_COLS,
 } from '@/utils/network-monitoring/build-responsive-layouts';
+import { portLoad, portSpeed, portTypeName } from '@/utils/network-monitoring/port-format';
+import { HISTORY_HOURS, timeAxis, timePoints, timeTooltip } from '@/utils/network-monitoring/history-chart';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -48,16 +50,16 @@ const NetworkDetail = ({ data }) => {
   const [layouts, setLayouts] = useState(initialLayouts);
   const [historyData, setHistoryData] = useState([]);
 
-  // Fetch History Data
+  // History of the last HISTORY_HOURS, fetched again whenever the device has a new poll
   useEffect(() => {
     if (data?.device_ip) {
-      getDeviceHistory(data.device_ip)
+      getDeviceHistory(data.device_ip, HISTORY_HOURS)
         .then((history) => {
           setHistoryData(history || []);
         })
         .catch(console.error);
     }
-  }, [data?.device_ip]);
+  }, [data?.device_ip, data?.last_polled_at]);
 
   const initChart = (ref, option) => {
     if (ref.current) {
@@ -117,54 +119,42 @@ const NetworkDetail = ({ data }) => {
     ];
 
 
-    const historyTimes = historyData.map((h) =>
-      new Date(h.time).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    );
-    const latencyData = historyData.map((h) => h.latency_ms || 0);
-    const cpuData = historyData.map((h) => parseFloat(h.cpu_load_percent) || 0);
-    const memoryData = historyData.map(
-      (h) => parseFloat(h.memory_consumption_percent) || 0
-    );
+    // [time, value] at the time each value was measured; a value the device did not report
+    // is null and a stretch without measurements is a gap, never 0
+    const latencyData = timePoints(historyData, 'latency_ms');
+    const packetLossData = timePoints(historyData, 'packet_loss');
+    const cpuData = timePoints(historyData, 'cpu_load_percent');
+    const memoryData = timePoints(historyData, 'memory_consumption_percent');
 
-    // CPU & Memory usage maps latest data to single device over time
-    const topDevicesCPUData = cpuData.map((val, idx) => ({
-      name: historyTimes[idx] || `T-${idx}`,
-      value: val,
-    }));
-    const memoryUsageData = memoryData.map((val, idx) => ({
-      name: historyTimes[idx] || `T-${idx}`,
-      value: val,
-    }));
-
+    // Busiest ports now (rate between the device's two latest SNMP walks), Mbps
+    const busiestPorts = interfaces
+      .filter((p) => p.in_bps != null || p.out_bps != null)
+      .sort((a, b) => (b.in_bps || 0) + (b.out_bps || 0) - (a.in_bps || 0) - (a.out_bps || 0))
+      .slice(0, 6);
+    const toMbps = (bps) => (bps != null ? +(bps / 1e6).toFixed(2) : null);
     const interfaceTrafficData = {
-      categories: historyTimes.slice(-6),
+      categories: busiestPorts.map((p) => p.name || p.description),
       series: [
-        {
-          name: 'In (GB)',
-          data: historyData
-            .slice(-6)
-            .map((h) => parseFloat(h.total_bandwidth_in) || 0),
-          color: '#3b82f6',
-        },
-        {
-          name: 'Out (GB)',
-          data: historyData
-            .slice(-6)
-            .map((h) => parseFloat(h.total_bandwidth_out) || 0),
-          color: '#22c55e',
-        },
+        { name: 'In (Mbps)', data: busiestPorts.map((p) => toMbps(p.in_bps)), color: '#3b82f6' },
+        { name: 'Out (Mbps)', data: busiestPorts.map((p) => toMbps(p.out_bps)), color: '#22c55e' },
       ],
     };
 
-    const downtimeData = [
-      {
-        device: data?.device_ip || 'Device',
-        time: downIfaces > 0 ? `${downIfaces * 5} m` : '0 m',
-      },
-    ];
+    // Time the device did not answer pings in the history window: each DOWN record
+    // lasts until the next record
+    let downSeconds = 0;
+    historyData.forEach((h, idx) => {
+      if (h.status !== 'DOWN') return;
+      const end = historyData[idx + 1] ? new Date(historyData[idx + 1].time) : new Date();
+      downSeconds += Math.max(0, (end - new Date(h.time)) / 1000);
+    });
+    const downMinutes = Math.round(downSeconds / 60);
+    const downtimeData = historyData.length
+      ? [{
+        device: data?.frontend_data?.identity?.name || data?.device_ip,
+        time: downMinutes >= 60 ? `${Math.floor(downMinutes / 60)} h ${downMinutes % 60} m` : `${downMinutes} m`,
+      }]
+      : [];
 
     // 1. Network Device Availability (Donut)
     chartsRef.current.availability = initChart(availabilityRef, {
@@ -218,7 +208,7 @@ const NetworkDetail = ({ data }) => {
       return {
         type: 'polygon',
         shape: { points: points },
-        style: api.style({ stroke: '#1f2937', lineWidth: 1 }),
+        style: { fill: api.visual('color'), stroke: '#1f2937', lineWidth: 1 },
       };
     };
 
@@ -278,8 +268,6 @@ const NetworkDetail = ({ data }) => {
 
           const status = statusMap[statusCode] || 'Unknown';
           const statusColor = statusColors[statusCode] || '#9ca3af';
-          const inPercent = parseFloat(iface.in_percent) || 0;
-          const outPercent = parseFloat(iface.out_percent) || 0;
 
           return `
             <div style="min-width: 200px;">
@@ -288,7 +276,7 @@ const NetworkDetail = ({ data }) => {
               </div>
               <div style="margin: 6px 0;">
                 <span style="color: #9ca3af; min-width: 50px; display: inline-block;">Port:</span>
-                <span style="color: #fff; font-weight: 500;">${iface.description || `Port ${portIdx + 1}`}</span>
+                <span style="color: #fff; font-weight: 500;">${iface.name || iface.description || `Port ${portIdx + 1}`}</span>
               </div>
               <div style="margin: 6px 0;">
                 <span style="color: #9ca3af; min-width: 50px; display: inline-block;">Status:</span>
@@ -311,18 +299,25 @@ const NetworkDetail = ({ data }) => {
               ${iface.port_type
               ? `<div style="margin: 6px 0;">
                 <span style="color: #9ca3af; min-width: 50px; display: inline-block;">Type:</span>
-                <span style="color: #fff;">${iface.port_type}</span>
+                <span style="color: #fff;">${portTypeName(iface.port_type)}</span>
+              </div>`
+              : ''
+            }
+              ${portSpeed(iface)
+              ? `<div style="margin: 6px 0;">
+                <span style="color: #9ca3af; min-width: 50px; display: inline-block;">Speed:</span>
+                <span style="color: #fff;">${portSpeed(iface)}</span>
               </div>`
               : ''
             }
               <div style="margin: 6px 0; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 6px;">
                 <div style="margin: 4px 0;">
                   <span style="color: #9ca3af; min-width: 50px; display: inline-block;">IN:</span>
-                  <span style="color: #3b82f6; font-weight: 500;">${inPercent.toFixed(2)}%</span>
+                  <span style="color: #3b82f6; font-weight: 500;">${portLoad(iface.in_rate, iface.in_percent)}</span>
                 </div>
                 <div style="margin: 4px 0;">
                   <span style="color: #9ca3af; min-width: 50px; display: inline-block;">OUT:</span>
-                  <span style="color: #22c55e; font-weight: 500;">${outPercent.toFixed(2)}%</span>
+                  <span style="color: #22c55e; font-weight: 500;">${portLoad(iface.out_rate, iface.out_percent)}</span>
                 </div>
               </div>
             </div>
@@ -330,17 +325,19 @@ const NetworkDetail = ({ data }) => {
         },
       },
       grid: { top: 20, bottom: 20, left: 20, right: 20 },
+      // Each port centred in its cell (boundaryGap), rows evenly spaced; one spare column
+      // when there is more than one row, because odd rows are shifted half a cell right
       xAxis: {
         show: false,
         type: 'category',
-        data: Array.from({ length: numCols }, (_, i) => i),
-        boundaryGap: false,
+        data: Array.from({ length: numCols + (numRows > 1 ? 1 : 0) }, (_, i) => i),
+        boundaryGap: true,
       },
       yAxis: {
         show: false,
         type: 'category',
         data: Array.from({ length: numRows }, (_, i) => i),
-        boundaryGap: false,
+        boundaryGap: true,
         inverse: true,
       },
       visualMap: {
@@ -360,50 +357,47 @@ const NetworkDetail = ({ data }) => {
       ],
     });
 
-    // 3. Network Device Latency (Bar)
+    // 3. Network Device Latency: one point per ~30 s ping is ~2,800 a day, too many for bars;
+    // a line coloured by threshold (green up to 30 ms, yellow, orange, red above 80 ms)
     chartsRef.current.latency = initChart(latencyRef, {
-      tooltip: commonTooltip,
+      tooltip: timeTooltip('ms', commonTooltip),
       grid: commonGrid,
-      xAxis: {
-        type: 'category',
-        data: historyTimes.length
-          ? historyTimes
-          : Array.from({ length: 50 }, (_, i) => i),
-        axisLabel: { color: '#9ca3af' },
-        axisLine: { lineStyle: { color: '#374151' } },
-      },
+      xAxis: timeAxis(HISTORY_HOURS),
       yAxis: {
         type: 'value',
+        min: 0,
+        minInterval: 1,
         axisLabel: { color: '#9ca3af', formatter: '{value} ms' },
-        splitLine: { show: false },
+        splitLine: { lineStyle: { color: '#374151', type: 'dashed' } },
+      },
+      visualMap: {
+        show: false,
+        dimension: 1,
+        pieces: [
+          { lte: 30, color: '#22c55e' },
+          { gt: 30, lte: 50, color: '#eab308' },
+          { gt: 50, lte: 80, color: '#f97316' },
+          { gt: 80, color: '#ef4444' },
+        ],
       },
       series: [
         {
-          type: 'bar',
+          name: 'Latency',
+          type: 'line',
           data: latencyData,
-          itemStyle: {
-            color: (params) => {
-              if (params.value > 80) return '#ef4444';
-              if (params.value > 50) return '#f97316';
-              if (params.value > 30) return '#eab308';
-              return '#22c55e';
-            },
-          },
-          barCategoryGap: '10%',
+          showSymbol: false,
+          connectNulls: false,
+          lineStyle: { width: 1.5 },
+          areaStyle: { opacity: 0.1 },
         },
       ],
     });
 
     // 4. CPU Usage Over Time (Line instead of Pie to show history correctly)
     chartsRef.current.cpu = initChart(cpuRef, {
-      tooltip: { ...commonTooltip, formatter: '{b}<br/>{a}: {c}%' },
+      tooltip: timeTooltip('%', commonTooltip),
       grid: commonGrid,
-      xAxis: {
-        type: 'category',
-        data: historyTimes,
-        axisLabel: { color: '#9ca3af' },
-        boundaryGap: false,
-      },
+      xAxis: timeAxis(HISTORY_HOURS),
       yAxis: {
         type: 'value',
         max: 100,
@@ -431,14 +425,9 @@ const NetworkDetail = ({ data }) => {
 
     // 5. Memory Usage Over Time (Line instead of Bar to show history)
     chartsRef.current.memory = initChart(memoryRef, {
-      tooltip: { ...commonTooltip, formatter: '{b}<br/>{a}: {c}%' },
+      tooltip: timeTooltip('%', commonTooltip),
       grid: commonGrid,
-      xAxis: {
-        type: 'category',
-        data: historyTimes,
-        axisLabel: { color: '#9ca3af' },
-        boundaryGap: false,
-      },
+      xAxis: timeAxis(HISTORY_HOURS),
       yAxis: {
         type: 'value',
         max: 100,
@@ -488,48 +477,28 @@ const NetworkDetail = ({ data }) => {
       })),
     });
 
-    // 7. Network Interface In/Out Packets (Reusing Traffic for now, or just line)
+    // 7. Packet loss of the pings over time
     chartsRef.current.packets = initChart(packetsRef, {
-      tooltip: commonTooltip,
+      tooltip: timeTooltip('%', commonTooltip),
       grid: commonGrid,
-      xAxis: {
-        type: 'category',
-        data: interfaceTrafficData.categories,
-        axisLabel: { color: '#9ca3af' },
-        boundaryGap: false,
-      },
+      xAxis: timeAxis(HISTORY_HOURS),
       yAxis: {
         type: 'value',
-        axisLabel: { color: '#9ca3af' },
+        min: 0,
+        max: 100,
+        axisLabel: { color: '#9ca3af', formatter: '{value} %' },
         splitLine: { lineStyle: { color: '#374151', type: 'dashed' } },
       },
-      series: interfaceTrafficData.series.map((s, idx) => ({
-        name: s.name,
-        type: 'line',
-        data: s.data,
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            {
-              offset: 0,
-              color:
-                idx === 0
-                  ? 'rgba(59, 130, 246, 0.8)'
-                  : 'rgba(34, 197, 94, 0.8)',
-            },
-            {
-              offset: 1,
-              color:
-                idx === 0
-                  ? 'rgba(59, 130, 246, 0.05)'
-                  : 'rgba(34, 197, 94, 0.05)',
-            },
-          ]),
+      series: [
+        {
+          name: 'Packet loss',
+          type: 'line',
+          data: packetLossData,
+          itemStyle: { color: '#ef4444' },
+          lineStyle: { width: 2 },
+          showSymbol: false,
         },
-        itemStyle: { color: idx === 0 ? '#3b82f6' : '#22c55e' },
-        lineStyle: { width: 2 },
-        showSymbol: false,
-        smooth: true,
-      })),
+      ],
     });
 
     // Attach dynamic stats to refs so they can be read by render function if needed
@@ -739,7 +708,7 @@ const NetworkDetail = ({ data }) => {
             <thead>
               <tr>
                 <th>Device</th>
-                <th>Estimated Downtime</th>
+                <th>Downtime (last 24 h)</th>
               </tr>
             </thead>
             <tbody>
@@ -761,7 +730,7 @@ const NetworkDetail = ({ data }) => {
               <MdDragIndicator />
             </div>
             <h3 className={styles.widgetTitle}>
-              Interface Traffic Utilization
+              Busiest Interfaces (Mbps, now)
             </h3>
           </div>
         </div>
@@ -775,7 +744,7 @@ const NetworkDetail = ({ data }) => {
               <MdDragIndicator />
             </div>
             <h3 className={styles.widgetTitle}>
-              Network Interface In/Out Packets
+              Packet Loss (%)
             </h3>
           </div>
         </div>

@@ -17,7 +17,7 @@ const getSubGroupIcon = (groupName) => {
 
 const formatGroupName = (name) => {
   if (!name) return '';
-  const acronyms = ['anpr', 'ups', 'cctv', 'ip', 'dscl', 'poe', 'sfp', 'tor'];
+  const acronyms = ['anpr', 'ups', 'cctv', 'ip', 'poe', 'sfp', 'tor'];
   return name.split(/[_ ]+/)
     .map(word => acronyms.includes(word.toLowerCase()) ? word.toUpperCase() : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join(' ');
@@ -51,10 +51,7 @@ const LeftSidebar = ({ activeCategory, setActiveCategory, activeGroup, setActive
             <div
               className={`${styles.categoryItem} ${activeCategory === category && !activeGroup ? styles.categoryItemActive : ''
                 }`}
-              onClick={() => {
-                setActiveCategory(category);
-                if (setActiveGroup) setActiveGroup(null);
-              }}
+              onClick={() => setActiveCategory(category)} // also clears the group
               title={isCollapsed ? category : ''}
             >
               <div className={styles.treeBranch} />

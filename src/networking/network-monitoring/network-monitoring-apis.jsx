@@ -7,11 +7,6 @@ const BASE_URL = '/network-monitoring';
 // e.g. right after a device was edited.
 const FRESH = { 'x-force-refresh': 'true' };
 
-export const getNetworkDashboard = async ({ fresh = false } = {}) => {
-  const response = await authApi.get(`${BASE_URL}/dashboard`, { headers: fresh ? FRESH : undefined });
-  return response.data;
-};
-
 export const getAllDevices = async (params = {}, { fresh = false } = {}) => {
   const response = await authApi.get(`${BASE_URL}/devices`, { params, headers: fresh ? FRESH : undefined });
   return response.data;

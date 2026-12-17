@@ -28,8 +28,6 @@ export const NetworkMonitoringHeader = () => {
   const {
     searchQuery,
     setSearchQuery,
-    viewMode,
-    setViewMode,
     filters,
     setFilters,
     handleResetFilters,
@@ -131,32 +129,6 @@ export const NetworkMonitoringHeader = () => {
             </button>
           </div>
 
-          <div className={sharedStyles.viewToggle}>
-            <Button
-              type="button"
-              variant="ghost"
-              className={clsx(
-                sharedStyles.viewToggleBtn,
-                viewMode === 'details' && sharedStyles.viewToggleBtnActive
-              )}
-              onClick={() => setViewMode('details')}
-            >
-              <Icon icon="mdi:format-list-bulleted" width={16} height={16} />
-              Details
-            </Button>
-            {/* <Button
-              type="button"
-              variant="ghost"
-              className={clsx(
-                sharedStyles.viewToggleBtn,
-                viewMode === 'dashboard' && sharedStyles.viewToggleBtnActive
-              )}
-              onClick={() => setViewMode('dashboard')}
-            >
-              <Icon icon="mdi:view-dashboard" width={16} height={16} />
-              Dashboard
-            </Button> */}
-          </div>
         </div>
       </div>
 

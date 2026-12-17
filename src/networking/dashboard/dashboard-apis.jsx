@@ -30,9 +30,10 @@ export const mapDashboardResponse = (data) => ({
     online: data.statistics?.online ?? 0,
     offline: data.statistics?.offline ?? 0,
     unknown: data.statistics?.unknown ?? 0,
+    // The API sends each device once with its status; the Online / Offline tabs are its UP / DOWN rows
     total_devices: data.statistics?.total_devices || [],
-    online_devices: data.statistics?.online_devices || [],
-    offline_devices: data.statistics?.offline_devices || [],
+    online_devices: (data.statistics?.total_devices || []).filter((d) => d.status === 'UP'),
+    offline_devices: (data.statistics?.total_devices || []).filter((d) => d.status === 'DOWN'),
   },
   performance: {
     cpuGroupData: data.performance?.cpu_group_data || [],

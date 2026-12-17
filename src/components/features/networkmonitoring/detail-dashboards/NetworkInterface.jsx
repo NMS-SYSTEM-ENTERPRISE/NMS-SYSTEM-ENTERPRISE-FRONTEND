@@ -10,6 +10,7 @@ import {
 } from 'react-icons/fi';
 import { Tooltip } from 'react-tooltip';
 import 'react-tooltip/dist/react-tooltip.css';
+import { portLoad, portSpeed, portTypeName } from '@/utils/network-monitoring/port-format';
 
 const NetworkInterface = ({ data }) => {
   const [searchInput, setSearchInput] = useState('');
@@ -78,36 +79,27 @@ const NetworkInterface = ({ data }) => {
         ${portData.port_type
         ? `<div style="margin: 6px 0;">
           <span style="color: #9ca3af; min-width: 50px; display: inline-block;">Type:</span>
-          <span style="color: #fff;">${portData.port_type === '6' ? 'Ethernet' : portData.port_type}</span>
+          <span style="color: #fff;">${portTypeName(portData.port_type)}</span>
         </div>`
         : ''
       }
-        ${portData.speed
+        ${portSpeed(portData)
         ? `<div style="margin: 6px 0;">
           <span style="color: #9ca3af; min-width: 50px; display: inline-block;">Speed:</span>
-          <span style="color: #fff;">${portData.speed}</span>
+          <span style="color: #fff;">${portSpeed(portData)}</span>
         </div>`
         : ''
       }
-        ${portData.in_percent || portData.out_percent
-        ? `<div style="margin: 6px 0; border-top: 1px solid rgba(255,255,255,0.15); padding-top: 6px;">
-          ${portData.in_percent
-          ? `<div style="margin: 4px 0;">
+        <div style="margin: 6px 0; border-top: 1px solid rgba(255,255,255,0.15); padding-top: 6px;">
+          <div style="margin: 4px 0;">
             <span style="color: #9ca3af; min-width: 50px; display: inline-block;">IN:</span>
-            <span style="color: #3b82f6; font-weight: 500;">${parseFloat(portData.in_percent).toFixed(2)}%</span>
-          </div>`
-          : ''
-        }
-          ${portData.out_percent
-          ? `<div style="margin: 4px 0;">
+            <span style="color: #3b82f6; font-weight: 500;">${portLoad(portData.in_rate, portData.in_percent)}</span>
+          </div>
+          <div style="margin: 4px 0;">
             <span style="color: #9ca3af; min-width: 50px; display: inline-block;">OUT:</span>
-            <span style="color: #22c55e; font-weight: 500;">${parseFloat(portData.out_percent).toFixed(2)}%</span>
-          </div>`
-          : ''
-        }
-        </div>`
-        : ''
-      }
+            <span style="color: #22c55e; font-weight: 500;">${portLoad(portData.out_rate, portData.out_percent)}</span>
+          </div>
+        </div>
       </div>
     `;
     setTooltipContent(content);
@@ -360,7 +352,7 @@ const NetworkInterface = ({ data }) => {
                 {filteredData.some((r) => r.in_octets) && <th>Traffic In</th>}
                 {filteredData.some((r) => r.out_octets) && <th>Traffic Out</th>}
                 {filteredData.some((r) => r.port_type) && <th>Port Type</th>}
-                {filteredData.some((r) => r.speed) && <th>Speed</th>}
+                {filteredData.some((r) => portSpeed(r)) && <th>Speed</th>}
                 {filteredData.some((r) => r.in_errors != null || r.error != null) && <th>Errors</th>}
                 {filteredData.some((r) => r.in_discards != null || r.discarded != null) && <th>Discarded</th>}
                 {filteredData.some((r) => r.mac_address) && <th>MAC Address</th>}
@@ -403,11 +395,11 @@ const NetworkInterface = ({ data }) => {
                     )}
                     {filteredData.some((r) => r.port_type) && (
                       <td className={styles.textWhite}>
-                        {row.port_type === '6' ? 'Ethernet' : row.port_type === '1' ? 'Other' : row.port_type || '—'}
+                        {portTypeName(row.port_type) || '—'}
                       </td>
                     )}
-                    {filteredData.some((r) => r.speed) && (
-                      <td className={styles.textWhite}>{row.speed || '—'}</td>
+                    {filteredData.some((r) => portSpeed(r)) && (
+                      <td className={styles.textWhite}>{portSpeed(row) || '—'}</td>
                     )}
                     {filteredData.some((r) => r.in_errors != null || r.error != null) && (
                       <td className={styles.textWhite}>{inErrors !== null ? inErrors : '—'}</td>

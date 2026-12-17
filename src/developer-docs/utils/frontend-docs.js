@@ -442,7 +442,7 @@ export const Button = ({
 \`\`\`javascript
 // MetricsChart.jsx
 import { useEffect, useRef } from 'react';
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/echarts';
 
 export const MetricsChart = ({ data, title }) => {
   const chartRef = useRef(null);

@@ -1,5 +1,5 @@
 import styles from '@/screens/network-monitoring/detail/styles.module.css';
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/echarts';
 import { Activity, Cpu, HardDrive, Network, Info, Server, Cable } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { MdMemory, MdDragIndicator } from 'react-icons/md';

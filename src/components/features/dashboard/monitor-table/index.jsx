@@ -1,5 +1,5 @@
 
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/echarts';
 import { useEffect, useRef } from 'react';
 import { Area, AreaChart, Line, LineChart, ResponsiveContainer } from 'recharts';
 import styles from './styles.module.css';

@@ -1,7 +1,7 @@
 import { Modal } from '@/components/ui/modal';
 import { Popup } from '@/components/ui/popup';
 import { Icon } from '@iconify/react';
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/echarts';
 import { useEffect, useRef, useState } from 'react';
 import { TimeRangeSelector } from '../time-range-selector';
 import { Button } from '@/components/ui/button';

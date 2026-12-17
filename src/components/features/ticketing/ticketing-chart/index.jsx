@@ -1,6 +1,6 @@
 'use client';
 
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/echarts';
 import clsx from 'clsx';
 import { useEffect, useRef } from 'react';
 import sharedStyles from '@/components/features/ticketing/shared/styles.module.css';

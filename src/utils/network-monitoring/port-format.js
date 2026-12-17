@@ -21,10 +21,10 @@ export const portLoad = (rate, percent) => {
   return percent != null ? `${rate || '—'} (${percent}%)` : rate;
 };
 
-// Link speed with the port's rated maximum: "10.00 Gbps (max 25.00 Gbps)"; a port without
-// link has no speed, so only its maximum is shown: "No link (max 25.00 Gbps)"
+// The port's real link speed, exactly as the switch reports it (ifHighSpeed): an up port shows
+// its negotiated rate, e.g. "10.00 Gbps"; a down port has no link, which the switch reports as 0,
+// so it shows "0". (This table is only shown for switches, so every row is a real port.)
 export const portSpeed = (port) => {
-  const { speed, max_speed: max } = port || {};
-  if (speed) return max && max !== speed ? `${speed} (max ${max})` : speed;
-  return max ? `No link (max ${max})` : null;
+  if (!port) return null;
+  return port.speed || '0';
 };

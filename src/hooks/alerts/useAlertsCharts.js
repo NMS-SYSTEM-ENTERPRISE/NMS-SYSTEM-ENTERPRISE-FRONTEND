@@ -1,6 +1,6 @@
 'use client';
 
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/echarts';
 import { useEffect, useRef } from 'react';
 import { ALERT_PIE_CHART_DATA, ALERT_POLICY_BAR_DATA } from '@/utils/dummy-data/alerts';
 

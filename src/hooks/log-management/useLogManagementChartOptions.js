@@ -1,6 +1,6 @@
 'use client';
 
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/echarts';
 import { useMemo } from 'react';
 
 const getCssVar = (name) => {

@@ -1,5 +1,5 @@
 import styles from '@/screens/network-monitoring/detail/styles.module.css';
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/echarts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import 'react-grid-layout/css/styles.css';
 import { Responsive, WidthProvider } from 'react-grid-layout/legacy';

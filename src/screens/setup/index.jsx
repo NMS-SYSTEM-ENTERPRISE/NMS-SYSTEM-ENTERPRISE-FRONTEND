@@ -22,6 +22,9 @@ import styles from './styles.module.css';
  *   3. Import license      import license.lic from SNR (verified on this server)
  *   4. Ready
  */
+// Shown while the request has not reached SNR because this server cannot send mail yet
+const NO_MAIL_SERVER = 'This server could not email SNR by itself: it has no mail server yet. Set one in Settings › Mail Server (sign in, the trial is running) and request.req goes to SNR automatically. Or send it yourself now: ';
+
 const STEPS = [
   { key: 'agreement', label: 'License agreement', icon: 'mdi:file-document-check-outline' },
   { key: 'activation', label: 'Activation', icon: 'mdi:shield-key-outline' },
@@ -73,6 +76,8 @@ const SetupScreen = () => {
   const router = useRouter();
   const { status, loading, isCentral, refresh } = useDeploymentMode();
   const [step, setStep] = useState(null);
+  // "Renew / change license" on a licensed server: show the request / import steps instead of "licensed"
+  const [renewing, setRenewing] = useState(false);
 
   // Agreement
   const [agreement, setAgreement] = useState(null);
@@ -250,13 +255,22 @@ const SetupScreen = () => {
           await refresh();   // SNR has no project with this code: stop trying, show it
         }
       } catch {
-        /* still not reachable: the next try comes in a minute */
+        await refresh().catch(() => {});   // not reachable yet, or already licensed meanwhile (status shows it)
       } finally {
         busy = false;
       }
     }, 60000);
     return () => clearInterval(t);
   }, [step, onlineHere, notFound, status?.activated, refresh]);
+
+  // Waiting for the license (step 3): re-read the status each minute. The server may get its license by
+  // itself (online activation in the background) or email request.req once it has a mail server; the page
+  // then shows "licensed" / "Sent to SNR" without a reload
+  useEffect(() => {
+    if (step !== 3 || renewing || status?.activated) return undefined;
+    const t = setInterval(() => { if (!document.hidden) refresh().catch(() => {}); }, 60000);
+    return () => clearInterval(t);
+  }, [step, renewing, status?.activated, refresh]);
 
   const confirmations = agreement?.confirmations?.length ? agreement.confirmations : DEFAULT_CONFIRMATIONS;
   const allConfirmed = confirmations.every((c) => confirmed[c.key]);
@@ -464,6 +478,7 @@ const SetupScreen = () => {
       refresh();
     } catch (err) {
       setKeyError(apiError(err, 'The license could not be imported'));
+      refresh().catch(() => {});   // e.g. the server got its license meanwhile: the page then shows it
     } finally {
       setInstalling(false);
     }
@@ -508,7 +523,7 @@ const SetupScreen = () => {
       );
     }
 
-    if (licensed && step !== 3) {
+    if (licensed && !renewing) {
       return (
         <div className={styles.panel}>
           <div className={styles.successIcon}>
@@ -526,7 +541,7 @@ const SetupScreen = () => {
             {status.valid_until ? <> until <b>{formatDate(status.valid_until)}</b></> : null}.
           </p>
           <div className={styles.actions}>
-            <button type="button" className={styles.secondary} onClick={() => setStep(2)}>
+            <button type="button" className={styles.secondary} onClick={() => { setRenewing(true); setStep(2); }}>
               Renew / change license
             </button>
             <button type="button" className={styles.primary} onClick={goToApp}>
@@ -916,8 +931,8 @@ const SetupScreen = () => {
                     <Icon icon="mdi:email-check-outline" width={14} /> Sent to SNR
                   </span>
                 ) : !status?.request_mail_configured ? (
-                  <span className={styles.badgeWarn}>
-                    <Icon icon="mdi:email-arrow-right-outline" width={14} /> Send to SNR
+                  <span className={styles.badgeWarn} title="This server has no mail server yet, so it could not email SNR">
+                    <Icon icon="mdi:email-off-outline" width={14} /> Not sent: no mail server
                   </span>
                 ) : (
                   <span className={styles.badgeWarn}>
@@ -938,11 +953,11 @@ const SetupScreen = () => {
                     ? `${email?.error ? `Not sent yet (${email.error}). ` : ''}Click Send to SNR to email it from this server. Without internet: download request.req and email it to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''} from any PC, or hand it over on USB. SNR returns license.lic: import it below.`
                   : request.project_code
                     ? project?.organization?.email
-                      ? `Next: reply to SNR's installation email (sent to ${project.organization.email}) with this request.req attached; it was saved to your Downloads folder (use the button to save it again). The license is made automatically and license.lic comes back to that address within a few minutes: import it below. No email on this computer? Send it from any PC, or hand it to SNR on USB.`
-                      : `Next: email request.req (saved in your Downloads folder) to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''} from your own email, from any PC, or hand it over on USB. The license is made automatically and license.lic comes back to your email within a few minutes: import it below.`
+                      ? `${NO_MAIL_SERVER}reply to SNR's installation email (sent to ${project.organization.email}) with this request.req attached; it was saved to your Downloads folder (use the button to save it again). The license is made automatically and license.lic comes back to that address within a few minutes: import it below. No email on this computer? Send it from any PC, or hand it to SNR on USB.`
+                      : `${NO_MAIL_SERVER}email request.req (saved in your Downloads folder) to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''} from your own email, from any PC, or hand it over on USB. The license is made automatically and license.lic comes back to your email within a few minutes: import it below.`
                     : status?.request_mail_configured
                       ? `${email?.error || 'The request has not been sent.'} Send it again, or download request.req and email it to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''}.`
-                      : `Next: email request.req (saved in your Downloads folder) to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''} from your own email. SNR checks it and license.lic comes back to your email: import it below.`}
+                      : `${NO_MAIL_SERVER}email request.req (saved in your Downloads folder) to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''} from your own email. SNR checks it and license.lic comes back to your email: import it below.`}
               </p>
               <div className={styles.requestActions}>
                 {onlineHere && !notFound && (

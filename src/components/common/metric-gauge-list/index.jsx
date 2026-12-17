@@ -1,4 +1,4 @@
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/echarts';
 import { useEffect, useRef } from 'react';
 import styles from './styles.module.css';
 

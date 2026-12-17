@@ -1,5 +1,5 @@
 import { Icon } from '@iconify/react';
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/echarts';
 import { useEffect, useRef, useState } from 'react';
 import styles from './styles.module.css';
 

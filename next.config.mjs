@@ -4,10 +4,10 @@ const nextConfig = {
   /* config options here */
   output: 'standalone',
   reactCompiler: true,
-  devIndicators: {
-    buildActivity: false,
-    appIsrStatus: false,
-  },
+  // devIndicators: {
+  //   buildActivity: true,
+  //   appIsrStatus: true,
+  // },
 };
 
 export default nextConfig;

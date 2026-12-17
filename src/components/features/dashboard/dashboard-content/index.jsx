@@ -1,12 +1,31 @@
 'use client';
 
 import { InfrastructureAccordion } from '@/components/features/dashboard/infrastructure-accordion';
-import { PerformanceAccordion } from '@/components/features/dashboard/performance-accordion';
-import { ResourceAccordion } from '@/components/features/dashboard/resource-accordion';
 import sharedStyles from '@/components/features/dashboard/shared/styles.module.css';
 import { NoDataFound } from '@/components/ui/no-data-found';
 import { DashboardSkeleton } from '@/components/ui/skeleton-loaders/dashboard-skeleton';
 import { useDashboard } from '@/hooks/dashboard';
+import dynamic from 'next/dynamic';
+
+// The two chart panels carry the ECharts code; the device table above does not. Loading them on
+// demand lets the table paint first and keeps ECharts out of the first download. ssr:false: charts
+// are drawn in the browser anyway (they measure their container), so there is nothing to render on
+// the server.
+const panelFallback = () => (
+  <div
+    className={sharedStyles.dashboardSection}
+    style={{ minHeight: 320, borderRadius: 12, background: 'rgba(148,163,184,0.06)' }}
+    aria-busy="true"
+  />
+);
+const PerformanceAccordion = dynamic(
+  () => import('@/components/features/dashboard/performance-accordion').then((m) => m.PerformanceAccordion),
+  { ssr: false, loading: panelFallback }
+);
+const ResourceAccordion = dynamic(
+  () => import('@/components/features/dashboard/resource-accordion').then((m) => m.ResourceAccordion),
+  { ssr: false, loading: panelFallback }
+);
 
 export const DashboardContent = () => {
   const { statistics, performance, resources, isLoading } = useDashboard();

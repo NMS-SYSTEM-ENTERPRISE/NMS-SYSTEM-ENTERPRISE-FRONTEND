@@ -6,7 +6,7 @@ import { NoDataFound } from '@/components/ui/no-data-found';
 import { useLogManagement } from '@/hooks/log-management';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
-import * as echarts from 'echarts';
+import * as echarts from '@/lib/echarts';
 import { useMemo } from 'react';
 
 export const LogManagementDistributionAccordion = () => {

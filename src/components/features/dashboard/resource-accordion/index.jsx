@@ -58,39 +58,35 @@ const AccordionItem = ({ title, icon: Icon, color, isOpen, onToggle, children, b
 };
 
 // Unique List Component
-const ResourceMonitorList = ({ data, title, type = 'bar', unit = '', colorOverride, spread = false }) => {
+const AVAILABILITY_COLORS = {
+  'Up Devices': '#10b981',
+  'Down Devices': '#ef4444',
+  'Warning Devices': '#f59e0b',
+  'Unknown Devices': '#64748b',
+};
+
+// asShare: values are counts; the progress bar and label show each count's share of the total
+const ResourceMonitorList = ({ data, title, type = 'bar', unit = '', colorOverride, spread = false, asShare = false }) => {
+  const shareTotal = asShare ? data.reduce((sum, item) => sum + (parseFloat(item.value) || 0), 0) : 0;
   return (
     <div className={styles.column}>
       <div className={styles.columnHeader}>
         {type === 'pie' ? <PieChart size={12} /> : <Activity size={12} />} {title}
       </div>
       <div className={styles.monitorList} data-spread={spread}>
+        {data.length === 0 && <div className={styles.emptyList}>No data in this period</div>}
         {data.map((item, idx) => {
            // Parse Value
            const rawValue = item.value || item.packets || '0';
-           let numValue = parseFloat(String(rawValue).replace(/[^0-9.]/g, '')) || 0;
-
-           // Parse percentage from monitor name if available (specifically for Disk Used %)
-           // This handles cases where value is "606" but name is "sqlvm 60.6%"
-           if (title === "Disk Used %") {
-             const nameStr = item.monitor || item.name || '';
-             // Try to find a pattern like " 60.6%" or " 60%"
-             const match = nameStr.match(/(\d+(?:\.\d+)?)%/);
-             if (match) {
-                numValue = parseFloat(match[1]);
-             } else if (numValue > 100) {
-                // Heuristic fallback if regex fails but value is clearly unscaled
-                if (numValue > 1000) numValue /= 100; // e.g. 1498 -> 14.98
-                else numValue /= 10; // e.g. 606 -> 60.6
-             }
-           }
+           const numValue = parseFloat(String(rawValue).replace(/[^0-9.]/g, '')) || 0;
+           const percent = asShare ? (shareTotal ? (numValue / shareTotal) * 100 : 0) : numValue;
            
            // Clamp for display to 100 max
            const chartValue = Math.min(Math.max(numValue, 0), 100);
 
            // Determine Color
            // Use Override if provided (e.g. solid Blue theme), otherwise severity
-           let itemColor = colorOverride || getSeverityColor(numValue);
+           let itemColor = colorOverride || (asShare ? AVAILABILITY_COLORS[item.monitor] : null) || getSeverityColor(numValue);
            
            // Special Logic for specific types
            if (title.includes("Error") && numValue > 0) itemColor = '#ef4444';
@@ -155,11 +151,11 @@ const ResourceMonitorList = ({ data, title, type = 'bar', unit = '', colorOverri
                     <div className={styles.progressContainer}>
                       <div 
                         className={styles.progressBar} 
-                        style={{ width: `${Math.min(numValue, 100)}%`, backgroundColor: itemColor }}
+                        style={{ width: `${Math.min(percent, 100)}%`, backgroundColor: itemColor }}
                       />
                     </div>
                     <span style={{fontSize: '11px', fontWeight: '600', color: itemColor, minWidth: '35px'}}>
-                      {Math.round(numValue)}%
+                      {Math.round(percent)}%
                     </span>
                   </div>
                 )}
@@ -263,10 +259,16 @@ export const ResourceAccordion = ({
   
   const storageAlerts = badges.storage_alerts ?? badges.storageAlerts ?? 0;
   const storageBadge = storageAlerts > 0 ? `${storageAlerts} Alerts` : 'Healthy';
-  const networkLoad = badges.network_load || badges.networkLoad || 'Normal';
-  const healthStatus = badges.health_status || badges.healthStatus || 'Healthy';
+  const networkLoad = badges.network_load || badges.networkLoad || '—';
+  const healthStatus = badges.health_status || badges.healthStatus || '—';
   const healthBadgeColor =
-    healthStatus === 'Critical' ? '#ef4444' : healthStatus === 'Warning' ? '#f59e0b' : '#10b981';
+    healthStatus === 'Critical'
+      ? '#ef4444'
+      : healthStatus === 'Warning'
+        ? '#f59e0b'
+        : healthStatus === 'Healthy'
+          ? '#10b981'
+          : '#64748b';
 
   return (
     <div className={styles.accordionContainer}>
@@ -346,7 +348,8 @@ export const ResourceAccordion = ({
         <ResourceMonitorList 
            title="Device Availability Status"
            data={deviceAvailabilityData || []}
-           type="progress" // Use progress bars for Up/Down counts
+           type="progress"
+           asShare
            unit="" 
         />
         <ResourceMonitorList 

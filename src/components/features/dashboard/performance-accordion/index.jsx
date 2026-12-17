@@ -111,6 +111,7 @@ const GroupMetricList = ({ data, unit = "%" }) => {
         <Server size={12} /> Group Overview
       </div>
       <div className={styles.gaugeGrid}>
+        {data.length === 0 && <div className={styles.emptyList}>No data in this period</div>}
         {data.map((item, idx) => {
           const val = parseFloat(item.value);
           
@@ -152,6 +153,7 @@ const TopMonitorList = ({ data, variant = 'history', titleIcon: Icon = Activity,
         <Icon size={12} /> {title}
       </div>
       <div className={styles.monitorList}>
+        {data.length === 0 && <div className={styles.emptyList}>No data in this period</div>}
         {data.map((item, idx) => {
            const sparklineData = (item.sparkline || []).map((val, i) => ({ i, value: val }));
            const displayValue = item.value || item.packets || '0';
@@ -269,7 +271,7 @@ export const PerformanceAccordion = ({
         isOpen={openSections.cpu}
         onToggle={() => toggle('cpu')}
         badge={cpuBadge}
-        badgeColor="#ef4444"
+        badgeColor={cpuBadge.endsWith('Peak') ? '#ef4444' : '#64748b'}
         contentLayout="full" // Use full to control internal grid
       >
         <div className={styles.splitLayout}>
@@ -287,11 +289,13 @@ export const PerformanceAccordion = ({
         isOpen={openSections.memory}
         onToggle={() => toggle('memory')}
         badge={memoryBadge}
-        badgeColor={memoryBadge === 'Healthy' ? '#10b981' : '#f59e0b'}
+        badgeColor={
+          { Healthy: '#10b981', Elevated: '#f59e0b', Critical: '#ef4444' }[memoryBadge] || '#64748b'
+        }
         contentLayout="full"
       >
         <div className={styles.splitLayout}>
-           <GroupMetricList data={memoryGroupData} unit=" GB" />
+           <GroupMetricList data={memoryGroupData} unit="%" />
            <div className={styles.verticalDivider}></div>
            <TopMonitorList data={memoryTopData} variant="history" />
         </div>

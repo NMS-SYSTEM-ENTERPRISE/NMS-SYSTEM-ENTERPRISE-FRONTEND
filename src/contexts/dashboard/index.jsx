@@ -1,86 +1,53 @@
 'use client';
 
-import { createContext, useEffect, useMemo, useState } from 'react';
-import {
-  cpuGroupData,
-  cpuMonitorData,
-  droppedPacketsData,
-  latencyMonitorData,
-  memoryGroupData,
-  memoryMonitorData,
-} from '@/utils/dummy-data/dashboard/performance';
-import {
-  bytesPerSecData,
-  deviceAvailabilityData,
-  diskSpaceData,
-  diskUsageData,
-  networkDeviceDowntime,
-  networkPacketsData,
-} from '@/utils/dummy-data/dashboard/resources';
+import { createContext, useEffect, useMemo, useRef, useState } from 'react';
 import { getMainDashboard, mapDashboardResponse } from '@/networking/dashboard/dashboard-apis';
 
 export const DashboardContext = createContext(null);
 
-const fallbackValue = {
-  statistics: { total: 0, online: 0, offline: 0 },
-  performance: {
-    cpuGroupData,
-    cpuMonitorData,
-    memoryGroupData,
-    memoryMonitorData,
-    droppedPacketsData,
-    latencyMonitorData,
-    badges: {
-      cpu_peak: '82% Peak',
-      memory_status: 'Healthy',
-      network_alerts: 0,
-    },
-  },
-  resources: {
-    diskUsageData,
-    diskSpaceData,
-    droppedPacketsData,
-    networkPacketsData,
-    bytesPerSecData,
-    deviceAvailabilityData,
-    networkDeviceDowntime,
-    badges: {
-      storage_alerts: 0,
-      network_load: 'Normal',
-      health_status: 'Healthy',
-    },
-  },
-};
+const REFRESH_MS = 60000;
 
 export const DashboardProvider = ({ children }) => {
-  const [dashboardData, setDashboardData] = useState(fallbackValue);
+  // null until the first response; afterwards always the last good response
+  const [dashboardData, setDashboardData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const inFlight = useRef(false);
 
   useEffect(() => {
+    let active = true;
+
+    // Only the first load shows the skeleton. Later refreshes swap the data in place
+    // when the new response arrives; a failed refresh keeps what is on screen.
     const fetchDashboard = async () => {
-      setIsLoading(true);
+      if (inFlight.current) return;
+      inFlight.current = true;
       try {
         const response = await getMainDashboard();
+        if (!active) return;
         setDashboardData(mapDashboardResponse(response));
         setError(null);
       } catch (err) {
+        if (!active) return;
         console.error('Failed to fetch dashboard data:', err);
         setError(err);
-        setDashboardData(fallbackValue);
       } finally {
-        setIsLoading(false);
+        inFlight.current = false;
+        if (active) setIsLoading(false);
       }
     };
 
     fetchDashboard();
-    const interval = setInterval(fetchDashboard, 60000);
-    return () => clearInterval(interval);
+    const interval = setInterval(fetchDashboard, REFRESH_MS);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
   }, []);
 
   const value = useMemo(
     () => ({
-      ...dashboardData,
+      ...(dashboardData || {}),
       isLoading,
       error,
     }),

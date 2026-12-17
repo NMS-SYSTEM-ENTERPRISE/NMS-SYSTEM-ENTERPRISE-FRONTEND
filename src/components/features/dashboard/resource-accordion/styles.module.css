@@ -324,3 +324,9 @@
     display: none;
   }
 }
+
+.emptyList {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  padding: 12px 0;
+}

@@ -69,13 +69,16 @@ export const generateElements = (data, viewMode) => {
     if (data?.connections && Array.isArray(data.connections)) {
       data.connections.forEach((conn) => {
         if (deviceMap.has(conn.source) && deviceMap.has(conn.target)) {
-          const edgeId = [conn.source, conn.target].sort().join('-');
+          // Each backend connection is one physical link (reciprocals already
+          // collapsed, parallel links kept distinct by port). Use its unique id so
+          // every real link is drawn, including redundant/parallel ones.
+          const edgeId = conn.id || `${conn.source}-${conn.target}-${conn.source_port}-${conn.target_port}`;
           if (!addedEdges.has(edgeId)) {
             addedEdges.add(edgeId);
             edges.push({
               data: {
                 ...conn,
-                id: edgeId, // use sorted ID to avoid duplicate rendering of bidirectional edges as two lines
+                id: edgeId,
                 label: conn.bandwidth || conn.label,
                 type: conn.link_type || conn.connection_type || conn.type,
               },

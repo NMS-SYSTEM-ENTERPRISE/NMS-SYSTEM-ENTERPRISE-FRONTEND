@@ -32,6 +32,50 @@ const TIME_OPTIONS = [
   { value: 168, label: 'Last 7 Days' },
 ];
 
+// View tabs are built DYNAMICALLY from the device categories the backend actually
+// returns (views: all, switch, cctv, ups, server, …) — not a fixed Network/SDN/Cloud
+// set — so every client sees tabs for its own device types, and nothing is hidden.
+const VIEW_META = {
+  all: { title: 'All Devices', icon: 'mdi:sitemap' },
+  switch: { title: 'Switches', icon: 'mdi:lan' },
+  router: { title: 'Routers', icon: 'mdi:router' },
+  firewall: { title: 'Firewalls', icon: 'mdi:security' },
+  gateway: { title: 'Gateways', icon: 'mdi:gate' },
+  cctv: { title: 'CCTV', icon: 'mdi:cctv' },
+  camera: { title: 'Cameras', icon: 'mdi:cctv' },
+  ups: { title: 'UPS', icon: 'mdi:battery-charging' },
+  server: { title: 'Servers', icon: 'mdi:server' },
+  storage: { title: 'Storage', icon: 'mdi:database' },
+  'access-point': { title: 'Access Points', icon: 'mdi:access-point' },
+  'access_point': { title: 'Access Points', icon: 'mdi:access-point' },
+  controller: { title: 'Controllers', icon: 'mdi:server-network' },
+  printer: { title: 'Printers', icon: 'mdi:printer' },
+  wireless: { title: 'Wireless', icon: 'mdi:wifi' },
+};
+
+// Icon chosen by exact key, else by a keyword in the key, else a neutral shape —
+// so a brand-new device category still gets a sensible icon automatically.
+const KEYWORD_ICONS = [
+  ['switch', 'mdi:lan'], ['router', 'mdi:router'], ['firewall', 'mdi:security'],
+  ['cctv', 'mdi:cctv'], ['camera', 'mdi:cctv'], ['ups', 'mdi:battery-charging'],
+  ['server', 'mdi:server'], ['storage', 'mdi:database'], ['access', 'mdi:access-point'],
+  ['wireless', 'mdi:wifi'], ['wifi', 'mdi:wifi'], ['printer', 'mdi:printer'],
+  ['gateway', 'mdi:gate'], ['controller', 'mdi:server-network'],
+];
+
+const prettyViewLabel = (key) =>
+  VIEW_META[key]?.title ||
+  String(key || '')
+    .replace(/[_-]/g, ' ')
+    .replace(/\b\w/g, (l) => l.toUpperCase());
+
+const viewIcon = (key) => {
+  if (VIEW_META[key]?.icon) return VIEW_META[key].icon;
+  const k = String(key || '').toLowerCase();
+  const hit = KEYWORD_ICONS.find(([kw]) => k.includes(kw));
+  return hit ? hit[1] : 'mdi:shape-outline';
+};
+
 const TopologySearchInput = ({
   value,
   onChange,
@@ -197,23 +241,22 @@ export const NetworkTopologyContent = () => {
     setShowDeviceModal,
   });
 
-  const handleZoomIn = () => {
-    if (cyRef.current && !cyRef.current.destroyed()) {
-      cyRef.current.animate({
-        zoom: cyRef.current.zoom() * 1.3,
-        duration: 300,
-      });
-    }
+  // Zoom around the CENTER of the viewport (not a corner), so content stays put.
+  const zoomBy = (factor) => {
+    const cy = cyRef.current;
+    if (!cy || cy.destroyed()) return;
+    cy.animate({
+      zoom: {
+        level: cy.zoom() * factor,
+        renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 },
+      },
+      duration: 300,
+    });
   };
 
-  const handleZoomOut = () => {
-    if (cyRef.current && !cyRef.current.destroyed()) {
-      cyRef.current.animate({
-        zoom: cyRef.current.zoom() * 0.7,
-        duration: 300,
-      });
-    }
-  };
+  const handleZoomIn = () => zoomBy(1.3);
+
+  const handleZoomOut = () => zoomBy(1 / 1.3);
 
   const handleFitView = () => {
     if (cyRef.current && !cyRef.current.destroyed()) {
@@ -263,21 +306,6 @@ export const NetworkTopologyContent = () => {
       const link = document.createElement('a');
       link.href = url;
       link.download = `topology-${viewMode}-${Date.now()}.png`;
-      link.click();
-      URL.revokeObjectURL(url);
-    }
-  };
-
-  const handleExportJSON = () => {
-    if (cyRef.current && !cyRef.current.destroyed()) {
-      const json = cyRef.current.json();
-      const blob = new Blob([JSON.stringify(json, null, 2)], {
-        type: 'application/json',
-      });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `topology-${viewMode}-${Date.now()}.json`;
       link.click();
       URL.revokeObjectURL(url);
     }
@@ -391,6 +419,78 @@ export const NetworkTopologyContent = () => {
     return null;
   };
 
+  // Set of device ids that have at least one real link (used only to pick the
+  // default view — the connected backbone — not to hide anything).
+  const connectedIds = useMemo(() => {
+    const ids = new Set();
+    (topologyData?.connections || []).forEach((c) => {
+      ids.add(c.source);
+      ids.add(c.target);
+    });
+    return ids;
+  }, [topologyData]);
+
+  // Tabs = the real category views the backend returns, non-empty only.
+  // Order: "All" first, then categories by device count (largest first).
+  const availableViews = useMemo(() => {
+    const views = topologyData?.views || {};
+    const keys = Object.keys(views).filter(
+      (k) => (views[k]?.children?.length || 0) > 0
+    );
+    const cats = keys
+      .filter((k) => k !== 'all')
+      .sort(
+        (a, b) => (views[b].children?.length || 0) - (views[a].children?.length || 0)
+      );
+    const ordered = [];
+    if (views.all?.children?.length) ordered.push('all');
+    ordered.push(...cats);
+    return ordered.map((key) => ({
+      value: key,
+      title: prettyViewLabel(key),
+      icon: viewIcon(key),
+    }));
+  }, [topologyData]);
+
+  // The default view = the category whose devices carry the most links (the
+  // connected topology, i.e. Switches here). Chosen once per load; the user can
+  // freely switch afterwards.
+  const primaryView = useMemo(() => {
+    const views = topologyData?.views || {};
+    const cats = Object.keys(views).filter(
+      (k) => k !== 'all' && views[k]?.children?.length
+    );
+    if (!cats.length) return views.all?.children?.length ? 'all' : null;
+    let best = cats[0];
+    let bestN = -1;
+    cats.forEach((k) => {
+      const n = (views[k].children || []).filter((c) => connectedIds.has(c.id)).length;
+      if (n > bestN) {
+        bestN = n;
+        best = k;
+      }
+    });
+    return best;
+  }, [topologyData, connectedIds]);
+
+  const didInitViewRef = useRef(false);
+
+  // Pick the primary view once when data first arrives.
+  useEffect(() => {
+    if (didInitViewRef.current) return;
+    if (!availableViews.length || !primaryView) return;
+    didInitViewRef.current = true;
+    if (viewMode !== primaryView) setViewMode(primaryView);
+  }, [availableViews, primaryView, viewMode, setViewMode]);
+
+  // Safety: if the selected view no longer exists, fall back to the first tab.
+  useEffect(() => {
+    if (!availableViews.length) return;
+    if (!availableViews.some((v) => v.value === viewMode)) {
+      setViewMode(availableViews[0].value);
+    }
+  }, [availableViews, viewMode, setViewMode]);
+
   const currentTopologyData = useMemo(() => {
     let viewData = topologyData?.views?.[viewMode] || topologyData?.views?.all;
     if (!viewData) return null;
@@ -461,50 +561,72 @@ export const NetworkTopologyContent = () => {
   }, [topologyData, viewMode, searchQuery]);
 
   const selectedConnections = useMemo(() => {
-    if (!selectedDevice || !topologyData?.views) return [];
+    if (!selectedDevice || !topologyData) return [];
 
-    // Find all devices
-    let allDevices = [];
-    if (topologyData?.devices) {
-      allDevices = topologyData.devices;
-    } else {
-      const collectNodes = (node) => {
-        if (!node) return;
-        if (node.id && !node.id.startsWith('view-')) {
-          allDevices.push(node);
-        }
-        (node.children || []).forEach(collectNodes);
-      };
-      collectNodes(topologyData?.views?.[viewMode] || topologyData?.views?.all);
-    }
+    const deviceMap = new Map((topologyData.devices || []).map((d) => [d.id, d]));
+    const conns = Array.isArray(topologyData.connections)
+      ? topologyData.connections
+      : [];
 
-    const deviceMap = new Map(allDevices.map(d => [d.id, d]));
+    // One entry per real physical link touching this device (redundant/parallel
+    // links to the same neighbour are listed separately, each with its own ports).
+    // localPort is always THIS device's port; remotePort is the neighbour's.
+    const result = [];
+    conns.forEach((conn) => {
+      let neighborId;
+      let localPort;
+      let remotePort;
+      if (conn.source === selectedDevice.id) {
+        neighborId = conn.target;
+        localPort = conn.source_port;
+        remotePort = conn.target_port;
+      } else if (conn.target === selectedDevice.id) {
+        neighborId = conn.source;
+        localPort = conn.target_port;
+        remotePort = conn.source_port;
+      } else {
+        return;
+      }
 
-    // Find connections
-    let connectedDeviceIds = new Set(selectedDevice.connections || []);
-
-    if (topologyData?.connections && Array.isArray(topologyData.connections)) {
-      topologyData.connections.forEach(conn => {
-        if (conn.source === selectedDevice.id) {
-          connectedDeviceIds.add(conn.target);
-        } else if (conn.target === selectedDevice.id) {
-          connectedDeviceIds.add(conn.source);
-        }
+      const nb = deviceMap.get(neighborId);
+      result.push({
+        target: nb?.label || nb?.name || neighborId,
+        type: nb?.type || null,
+        ip: nb?.ip || null,
+        status: nb?.status || null,
+        localPort: localPort || null,
+        remotePort: remotePort || null,
+        bandwidth: conn.bandwidth || null,
+        linkType: conn.link_type || conn.connection_type || null,
       });
-    }
+    });
 
-    return Array.from(connectedDeviceIds)
-      .map(deviceId => deviceMap.get(deviceId))
-      .filter(Boolean)
-      .map(device => ({
-        target: device.label || device.name,
-        type: device.type,
-        ip: device.ip,
-        status: device.status,
-      }));
-  }, [selectedDevice, topologyData, viewMode]);
+    // Stable order: by neighbour name, then local port.
+    result.sort(
+      (a, b) =>
+        String(a.target).localeCompare(String(b.target)) ||
+        String(a.localPort).localeCompare(String(b.localPort))
+    );
+    return result;
+  }, [selectedDevice, topologyData]);
 
-  const summary = topologyData?.summary || {};
+  // Device + link counts for the view currently selected, so the header matches
+  // the canvas (e.g. the CCTV view shows its cameras and 0 links).
+  const visibleDeviceCount = useMemo(() => {
+    const views = topologyData?.views || {};
+    const v = views[viewMode] || views.all;
+    return v?.children?.length || 0;
+  }, [topologyData, viewMode]);
+
+  const visibleConnectionCount = useMemo(() => {
+    const views = topologyData?.views || {};
+    const v = views[viewMode] || views.all;
+    const ids = new Set((v?.children || []).map((c) => c.id));
+    return (topologyData?.connections || []).filter(
+      (c) => ids.has(c.source) && ids.has(c.target)
+    ).length;
+  }, [topologyData, viewMode]);
+
   const currentViewHasDevices =
     (currentTopologyData?.children || []).length > 0;
 
@@ -524,11 +646,11 @@ export const NetworkTopologyContent = () => {
             <div className={styles.headerStats}>
               <span className={styles.statBadge}>
                 <Icon icon="mdi:server-network" width={16} height={16} />
-                {summary.devices || 0} Devices
+                {visibleDeviceCount} Devices
               </span>
               <span className={styles.statBadge}>
                 <Icon icon="mdi:connection" width={16} height={16} />
-                {summary.connections || 0} Connections
+                {visibleConnectionCount} Connections
               </span>
             </div>
           </div>
@@ -581,49 +703,23 @@ export const NetworkTopologyContent = () => {
       <div className={styles.content}>
         {/* Left Sidebar - Device Tree */}
         <div className={styles.leftSidebar}>
-          {/* View Mode Tabs */}
-          <div className={styles.viewTabs}>
-            <Button
-              variant="outline"
-              className={`${styles.viewTab} ${viewMode === 'network' ? styles.viewTabActive : ''
-                }`}
-              onClick={() => setViewMode('network')}
-              title="Network View"
-            >
-              <Icon icon="mdi:lan" width={20} height={20} />
-            </Button>
-            <Button
-              variant="outline"
-              className={`${styles.viewTab} ${viewMode === 'sdn' ? styles.viewTabActive : ''
-                }`}
-              onClick={() => setViewMode('sdn')}
-              title="SDN View"
-            >
-              <Icon icon="mdi:server-network" width={20} height={20} />
-            </Button>
-            <Button
-              variant="outline"
-              className={`${styles.viewTab} ${viewMode === 'cloud' ? styles.viewTabActive : ''
-                }`}
-              onClick={() => setViewMode('cloud')}
-              title="Cloud View"
-            >
-              <Icon icon="mdi:battery-charging" width={20} height={20} />
-            </Button>
-          </div>
-
-          {/* Device Tree Search */}
-          <div className={styles.treeSearch}>
-            <TopologySearchInput
-              value={localSearch}
-              onChange={(e) => setLocalSearch(e.target.value)}
-              onSubmit={handleSearchSubmit}
-              onClearInput={handleClearSearchInput}
-              placeholder="Filter devices..."
-              canSubmit={canSubmitSearch}
-              className={styles.searchWrapperCompact}
-            />
-          </div>
+          {/* View Mode Tabs — only views that have connected devices are shown */}
+          {availableViews.length > 1 && (
+            <div className={styles.viewTabs}>
+              {availableViews.map((tab) => (
+                <Button
+                  key={tab.value}
+                  variant="outline"
+                  className={`${styles.viewTab} ${viewMode === tab.value ? styles.viewTabActive : ''
+                    }`}
+                  onClick={() => setViewMode(tab.value)}
+                  title={tab.title}
+                >
+                  <Icon icon={tab.icon} width={20} height={20} />
+                </Button>
+              ))}
+            </div>
+          )}
 
           {/* Device Tree */}
           <div className={styles.deviceTree}>
@@ -728,14 +824,6 @@ export const NetworkTopologyContent = () => {
               >
                 <Icon icon="mdi:image-outline" width={18} height={18} />
               </Button>
-              <Button
-                variant="outline"
-                className={styles.toolbarBtn}
-                onClick={handleExportJSON}
-                title="Export as JSON"
-              >
-                <Icon icon="mdi:code-json" width={18} height={18} />
-              </Button>
             </div>
           </div>
 
@@ -820,18 +908,10 @@ export const NetworkTopologyContent = () => {
             <Button
               variant="outline"
               className={styles.controlBtn}
-              onClick={handleFitView}
-              title="Fit to Screen"
-            >
-              <Icon icon="mdi:fit-to-screen" width={20} height={20} />
-            </Button>
-            <Button
-              variant="outline"
-              className={styles.controlBtn}
               onClick={handleResetView}
-              title="Reset View"
+              title="Fit & recenter"
             >
-              <Icon icon="mdi:restore" width={20} height={20} />
+              <Icon icon="mdi:target" width={20} height={20} />
             </Button>
             <Button
               variant="outline"

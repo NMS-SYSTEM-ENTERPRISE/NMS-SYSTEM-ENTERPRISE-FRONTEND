@@ -5,7 +5,9 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 const NetworkTopologyContext = createContext();
 
 export const NetworkTopologyProvider = ({ children }) => {
-  const [viewMode, setViewMode] = useState('network_switch');
+  // Initial view is 'all'; the content picks the primary (most-connected) category
+  // — the Switch topology here — once device data arrives.
+  const [viewMode, setViewMode] = useState('all');
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [showDeviceModal, setShowDeviceModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');

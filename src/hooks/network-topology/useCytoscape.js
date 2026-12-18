@@ -14,8 +14,10 @@ export const useCytoscape = ({
   setSelectedDevice,
   setShowDeviceModal,
 }) => {
-  // Focus on a node and highlight its neighbors
-  const focusOnNode = (cy, node) => {
+  // Focus on a node and highlight its neighbors.
+  // rightInset = px of the canvas covered on the right by the detail panel, so the
+  // focused node is centered in the VISIBLE area (not hidden behind the panel).
+  const focusOnNode = (cy, node, rightInset = 0) => {
     if (!cy || cy.destroyed()) return;
     // Reset all
     cy.elements().removeClass('focused neighbor dimmed highlighted');
@@ -35,10 +37,16 @@ export const useCytoscape = ({
     cy.nodes().not(node).not(neighbors).addClass('dimmed');
     cy.edges().not(connectedEdges).addClass('dimmed');
 
-    // Animate to center on the focused node
+    // Pan/zoom so the node sits at the centre of the visible canvas (the area not
+    // covered by the detail panel). rendered = zoom*model + pan.
+    const zoom = Math.max(cy.zoom(), 1.2);
+    const p = node.position();
+    const inset = Math.min(rightInset, cy.width() * 0.6); // never push off-screen
+    const targetX = (cy.width() - inset) / 2;
+    const targetY = cy.height() / 2;
     cy.animate({
-      center: { eles: node },
-      zoom: Math.max(cy.zoom(), 1.2),
+      zoom,
+      pan: { x: targetX - zoom * p.x, y: targetY - zoom * p.y },
       duration: 400,
       easing: 'ease-in-out-cubic',
     });
@@ -237,6 +245,12 @@ export const useCytoscape = ({
             'target-arrow-color': '#00c8ff',
             width: 4,
             opacity: 1,
+            label: 'data(label)',
+            color: '#ffffff',
+            'font-size': '10px',
+            'text-background-color': '#0a0f1a',
+            'text-background-opacity': 0.85,
+            'text-background-padding': 2,
           },
         },
         {
@@ -247,6 +261,12 @@ export const useCytoscape = ({
             width: 5,
             'z-index': 9999,
             opacity: 1,
+            label: 'data(label)',
+            color: '#ffffff',
+            'font-size': '10px',
+            'text-background-color': '#0a0f1a',
+            'text-background-opacity': 0.85,
+            'text-background-padding': 2,
           },
         },
         {
@@ -261,7 +281,35 @@ export const useCytoscape = ({
       wheelSensitivity: 0.15,
     });
 
-    const layout = cy.layout(getLayoutConfig(layoutType));
+    // "Hierarchical" layout: place nodes top-down by their tier (0 = upstream/core
+    // at the top). The tier is supplied by the backend, derived automatically from
+    // each device's type/group — no hardcoded positions here.
+    let layoutConfig = getLayoutConfig(layoutType);
+    if (layoutType === 'breadthfirst') {
+      const byTier = {};
+      cy.nodes().forEach((n) => {
+        const raw = n.data('tier');
+        const t = Number.isInteger(raw) ? raw : 3;
+        (byTier[t] = byTier[t] || []).push(n);
+      });
+      const ROW_H = 150;
+      const COL_W = 170;
+      Object.keys(byTier)
+        .map(Number)
+        .sort((a, b) => a - b)
+        .forEach((t, rowIdx) => {
+          const row = byTier[t];
+          row.forEach((n, i) => {
+            n.position({
+              x: (i - (row.length - 1) / 2) * COL_W,
+              y: rowIdx * ROW_H,
+            });
+          });
+        });
+      layoutConfig = { name: 'preset', animate: true, animationDuration: 800, fit: true, padding: 80 };
+    }
+
+    const layout = cy.layout(layoutConfig);
     layout.run();
 
     // Fit to view after layout with animation
@@ -277,8 +325,9 @@ export const useCytoscape = ({
       const node = evt.target;
       const deviceData = node.data();
 
-      // Focus on this node and highlight neighbors
-      focusOnNode(cy, node);
+      // A real device opens the 500px detail panel — focus into the visible area.
+      const panelWidth = deviceData.ip ? 500 : 0;
+      focusOnNode(cy, node, panelWidth);
       setFocusedNode(deviceData.id);
 
       // Show device details if it's an actual device

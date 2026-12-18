@@ -35,7 +35,8 @@ export const DeviceDetailSidebar = ({
   const interfaces = device.interfaces || [];
   const cpu = Number(device.cpu || 0);
   const memory = Number(device.memory || 0);
-  const disk = Number(device.disk || 0);
+  // Disk is null when the device is not disk-monitored (no fake 0%).
+  const disk = device.disk == null ? null : Number(device.disk);
   const responseTime = device.response_time ?? device.responseTime;
 
   return (
@@ -143,7 +144,9 @@ export const DeviceDetailSidebar = ({
                 </div>
                 <div className={styles.infoItem}>
                   <span className={styles.label}>Model</span>
-                  <span className={styles.value}>{device.model || '-'}</span>
+                  <span className={styles.valueClamp} title={device.model || ''}>
+                    {device.model || '-'}
+                  </span>
                 </div>
                 <div className={styles.infoItem}>
                   <span className={styles.label}>Status</span>
@@ -208,19 +211,21 @@ export const DeviceDetailSidebar = ({
                     </div>
                     <div
                       className={styles.metricValue}
-                      style={{ color: getMetricColor(disk) }}
+                      style={{ color: disk == null ? 'var(--color-text-muted)' : getMetricColor(disk) }}
                     >
-                      {disk || 0}%
+                      {disk == null ? '-' : `${disk}%`}
                     </div>
-                    <div className={styles.metricBar}>
-                      <div
-                        className={styles.metricBarFill}
-                        style={{
-                          width: `${Math.min(disk, 100)}%`,
-                          backgroundColor: getMetricColor(disk),
-                        }}
-                      />
-                    </div>
+                    {disk != null && (
+                      <div className={styles.metricBar}>
+                        <div
+                          className={styles.metricBarFill}
+                          style={{
+                            width: `${Math.min(disk, 100)}%`,
+                            backgroundColor: getMetricColor(disk),
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
                   <div className={styles.metricCard}>
                     <div className={styles.metricHeader}>
@@ -265,18 +270,24 @@ export const DeviceDetailSidebar = ({
                           <span className={styles.label}>Speed</span>
                           <span>{iface.speed || '-'}</span>
                         </div>
-                        <div className={styles.interfaceDetail}>
-                          <span className={styles.label}>Duplex</span>
-                          <span>{iface.duplex}</span>
-                        </div>
-                        <div className={styles.interfaceDetail}>
-                          <span className={styles.label}>VLAN</span>
-                          <span>{iface.vlan}</span>
-                        </div>
+                        {iface.duplex && (
+                          <div className={styles.interfaceDetail}>
+                            <span className={styles.label}>Duplex</span>
+                            <span>{iface.duplex}</span>
+                          </div>
+                        )}
+                        {iface.vlan && (
+                          <div className={styles.interfaceDetail}>
+                            <span className={styles.label}>VLAN</span>
+                            <span>{iface.vlan}</span>
+                          </div>
+                        )}
                       </div>
-                      <div className={styles.interfaceDescription}>
-                        {iface.description || '-'}
-                      </div>
+                      {iface.description && (
+                        <div className={styles.interfaceDescription}>
+                          {iface.description}
+                        </div>
+                      )}
                     </div>
                   ))
                 ) : (
@@ -291,17 +302,58 @@ export const DeviceDetailSidebar = ({
 
           {activeTab === 'connections' && (
             <div className={styles.connectionsTab}>
-              <h3 className={styles.sectionTitle}>Connected Devices</h3>
+              <h3 className={styles.sectionTitle}>
+                Connected Devices
+                {connections && connections.length > 0 ? ` (${connections.length})` : ''}
+              </h3>
               {connections && connections.length > 0 ? (
                 <div className={styles.connectionsList}>
                   {connections.map((conn, index) => (
                     <div key={index} className={styles.connectionCard}>
                       <Icon icon="mdi:lan-connect" width={24} height={24} />
-                      <div>
-                        <div className={styles.connectionName}>
-                          {conn.target}
+                      <div className={styles.connectionCardBody}>
+                        <div className={styles.connectionNameRow}>
+                          <div className={styles.connectionName}>
+                            {conn.target}
+                          </div>
+                          {conn.status && (
+                            <span
+                              className={styles.connStatusDot}
+                              style={{ backgroundColor: getStatusColor(conn.status) }}
+                              title={String(conn.status).toUpperCase()}
+                            />
+                          )}
                         </div>
-                        <div className={styles.connectionType}>{conn.type}</div>
+                        {conn.type && (
+                          <div className={styles.connectionType}>{conn.type}</div>
+                        )}
+                        {conn.ip && <div className={styles.connIp}>{conn.ip}</div>}
+
+                        {(conn.localPort || conn.remotePort) && (
+                          <div className={styles.connPorts}>
+                            <Icon icon="mdi:ethernet" width={14} height={14} />
+                            <span className={styles.connPortTag}>
+                              {conn.localPort || '?'}
+                            </span>
+                            <Icon icon="mdi:arrow-left-right" width={14} height={14} />
+                            <span className={styles.connPortTag}>
+                              {conn.remotePort || '?'}
+                            </span>
+                          </div>
+                        )}
+
+                        {(conn.bandwidth || conn.linkType) && (
+                          <div className={styles.connMeta}>
+                            {conn.bandwidth && (
+                              <span className={styles.connChip}>{conn.bandwidth}</span>
+                            )}
+                            {conn.linkType && (
+                              <span className={styles.connChip}>
+                                {String(conn.linkType).toUpperCase()}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -375,13 +427,16 @@ export const DeviceDetailSidebar = ({
                     >
                       <Icon icon="mdi:information" width={16} height={16} />
                     </div>
-                    <div>
+                    <div className={styles.eventBody}>
                       <div className={styles.eventTitle}>{event.title}</div>
-                      <div className={styles.eventTime}>
-                        {event.time
-                          ? new Date(event.time).toLocaleString()
-                          : event.description}
-                      </div>
+                      {event.description && (
+                        <div className={styles.eventDesc}>{event.description}</div>
+                      )}
+                      {event.time && (
+                        <div className={styles.eventTime}>
+                          {new Date(event.time).toLocaleString()}
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}

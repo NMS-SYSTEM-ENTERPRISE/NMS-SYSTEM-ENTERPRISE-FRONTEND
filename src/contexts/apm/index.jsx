@@ -20,7 +20,7 @@ export const ApmProvider = ({ children }) => {
 
   const [pagination, setPagination] = useState({
     page: 1,
-    limit: 50,
+    limit: 10,
     total_pages: 1,
     total_count: 0,
   });

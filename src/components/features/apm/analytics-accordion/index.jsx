@@ -69,10 +69,9 @@ const PerformanceTrendWidget = ({ title, data, color, icon: Icon, trend }) => {
   const chartData = data.map((val, i) => ({ time: i, value: val }));
   const currentValue = data[data.length - 1];
   const previousValue = data[data.length - 2];
-  const change = (
-    ((currentValue - previousValue) / previousValue) *
-    100
-  ).toFixed(1);
+  const change = previousValue
+    ? (((currentValue - previousValue) / previousValue) * 100).toFixed(1)
+    : '0.0';
   const isPositive = change > 0;
 
   return (

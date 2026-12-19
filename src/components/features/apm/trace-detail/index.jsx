@@ -69,6 +69,7 @@ const TraceDetail = () => {
 
   const [trace, setTrace] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (traceId) {
@@ -95,8 +96,10 @@ const TraceDetail = () => {
     );
   }
 
+  const spansList = Array.isArray(trace?.spans_data) ? trace.spans_data : [];
   const maxDuration = Math.max(
-    ...trace.spans_data.map((s) => s.startTime + s.duration)
+    1,
+    ...spansList.map((s) => (s.startTime || 0) + (s.duration || 0))
   );
 
   const getSpanColor = (type) => {
@@ -137,7 +140,7 @@ const TraceDetail = () => {
           <Icon icon="mdi:application" width={16} height={16} />
           <span>{trace.serviceName}</span>
           <span className={styles.separator}>|</span>
-          <span>Trace ID: {trace.traceId}</span>
+          <span>Trace ID: {trace.traceId || trace.trace_id || trace.id}</span>
           <span className={styles.separator}>|</span>
           <span>Spans: {trace.spans}</span>
         </div>
@@ -148,7 +151,7 @@ const TraceDetail = () => {
             <div className={styles.metricLabel}>Response Time</div>
             <div className={styles.metricValue}>
               <Icon icon="mdi:clock-outline" width={16} height={16} />
-              {trace.responseTime} ms
+              {trace.responseTime ?? trace.duration_ms ?? trace.duration ?? 0} ms
             </div>
           </div>
 
@@ -171,7 +174,19 @@ const TraceDetail = () => {
 
           <div className={styles.metric}>
             <div className={styles.metricLabel}>Time</div>
-            <div className={styles.metricValue}>{trace.timestamp}</div>
+            <div className={styles.metricValue}>
+              {trace.timestamp_formatted ||
+                (trace.timestamp
+                  ? new Date(trace.timestamp).toLocaleString('en-IN', {
+                      month: 'short',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      second: '2-digit',
+                      hour12: true,
+                    })
+                  : '—')}
+            </div>
           </div>
         </div>
 
@@ -195,7 +210,7 @@ const TraceDetail = () => {
 
         {/* Waterfall Chart */}
         <div className={styles.waterfall}>
-          {trace.spans_data.map((span, index) => {
+          {spansList.map((span, index) => {
             const leftPercent = (span.startTime / maxDuration) * 100;
             const widthPercent = (span.duration / maxDuration) * 100;
 
@@ -224,7 +239,7 @@ const TraceDetail = () => {
                     }}
                   >
                     <span className={styles.spanDuration}>
-                      {span.duration}µs
+                      {span.duration} ms
                     </span>
                   </div>
                 </div>
@@ -364,13 +379,37 @@ const TraceDetail = () => {
 
         {/* Action Buttons */}
         <div className={styles.actions}>
-          <button className={styles.actionBtn}>
+          <button
+            className={styles.actionBtn}
+            onClick={() => {
+              const blob = new Blob([JSON.stringify(trace, null, 2)], {
+                type: 'application/json',
+              });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = `trace_${trace.trace_id || traceId}.json`;
+              link.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
             <Icon icon="mdi:download" width={18} height={18} />
             Export
           </button>
-          <button className={styles.actionBtn}>
-            <Icon icon="mdi:share-variant" width={18} height={18} />
-            Share
+          <button
+            className={styles.actionBtn}
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(window.location.href);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              } catch {
+                // ignore clipboard errors
+              }
+            }}
+          >
+            <Icon icon={copied ? 'mdi:check' : 'mdi:share-variant'} width={18} height={18} />
+            {copied ? 'Copied!' : 'Share'}
           </button>
         </div>
       </div>

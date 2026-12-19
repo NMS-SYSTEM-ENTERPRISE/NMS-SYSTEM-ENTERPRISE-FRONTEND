@@ -15,7 +15,6 @@ import {
   ANALYTICS_DISTRIBUTION_DATA,
   ANALYTICS_PERFORMANCE_DATA,
   ANALYTICS_TOP_SERVICES,
-  EXPLORER_TRACE_METRICS,
   SIDEBAR_ITEMS,
 } from '@/utils/dummy-data/apm';
 import { Icon } from '@iconify/react';
@@ -104,6 +103,58 @@ export const ApmContent = () => {
     }
     return config;
   }, [activeView, filterOptions]);
+
+  const handleExport = () => {
+    let rows = [];
+    if (activeView === 'services') {
+      rows = [
+        ['Service', 'Framework', 'Status', 'Latency (ms)', 'Throughput (tpm)', 'Errors', 'Error Rate (%)'],
+        ...filteredServices.map((s) => [
+          s.name || '',
+          s.type || s.framework || '',
+          s.status || '',
+          s.responseTime ?? s.latency_ms ?? 0,
+          s.throughput ?? s.throughput_tpm ?? 0,
+          s.errorCount ?? s.error_count ?? 0,
+          s.error_rate ?? 0,
+        ]),
+      ];
+    } else if (activeView === 'explorer') {
+      rows = [
+        ['Trace ID', 'Timestamp', 'Service', 'Endpoint', 'Duration (ms)', 'Spans', 'Status'],
+        ...filteredTraces.map((t) => [
+          t.trace_id || '',
+          t.timestamp || '',
+          t.service || '',
+          t.endpoint || '',
+          t.duration_ms ?? 0,
+          t.spans_count ?? 1,
+          t.status || '',
+        ]),
+      ];
+    } else {
+      const hist = analyticsData?.history || [];
+      rows = [
+        ['Timestamp', 'Requests', 'Avg Latency (ms)', 'Error Rate (%)'],
+        ...hist.map((h) => [
+          h.timestamp || h.date || '',
+          h.requests ?? 0,
+          h.avg_latency_ms ?? 0,
+          h.error_rate ?? 0,
+        ]),
+      ];
+    }
+    const csv = rows
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `apm_${activeView}_${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className={sharedStyles.apm}>
@@ -222,7 +273,8 @@ export const ApmContent = () => {
                 type="button"
                 variant="ghost"
                 className={sharedStyles.actionBtn}
-                title="Export"
+                title="Export CSV"
+                onClick={handleExport}
               >
                 <Icon icon="mdi:download" width={20} height={20} />
               </Button>
@@ -239,38 +291,38 @@ export const ApmContent = () => {
                 <ServiceAccordion
                   servicesData={filteredServices.map((service) => ({
                     name: service.name,
-                    type: service.type,
-                    latency: service.responseTime,
-                    throughput: service.throughput,
-                    errors: service.errorCount,
+                    type: service.type || service.framework || 'Service',
+                    latency: service.responseTime ?? service.latency_ms ?? 0,
+                    throughput: service.throughput ?? service.throughput_tpm ?? 0,
+                    errors: service.errorCount ?? service.error_count ?? 0,
                     trend: service.responseTimeTrend,
                     color: getServiceStatusColor(service.status),
                   }))}
                   topLatencyData={[...filteredServices]
-                    .sort((a, b) => b.responseTime - a.responseTime)
+                    .sort((a, b) => (b.responseTime ?? b.latency_ms ?? 0) - (a.responseTime ?? a.latency_ms ?? 0))
                     .slice(0, 5)
                     .map((service) => ({
                       name: service.name,
-                      endpoint: service.type,
-                      value: `${service.responseTime.toFixed(2)} ms`,
+                      endpoint: service.type || service.framework || 'Service',
+                      value: `${Number(service.responseTime ?? service.latency_ms ?? 0).toFixed(2)} ms`,
                       sparkline: service.responseTimeTrend,
                     }))}
                   topThroughputData={[...filteredServices]
-                    .sort((a, b) => b.throughput - a.throughput)
+                    .sort((a, b) => (b.throughput ?? b.throughput_tpm ?? 0) - (a.throughput ?? a.throughput_tpm ?? 0))
                     .slice(0, 5)
                     .map((service) => ({
                       name: service.name,
-                      endpoint: service.type,
-                      value: `${service.throughput} tpm`,
+                      endpoint: service.type || service.framework || 'Service',
+                      value: `${service.throughput ?? service.throughput_tpm ?? 0} tpm`,
                       sparkline: service.throughputTrend,
                     }))}
                   topErrorsData={[...filteredServices]
-                    .sort((a, b) => b.errorCount - a.errorCount)
+                    .sort((a, b) => (b.errorCount ?? b.error_count ?? 0) - (a.errorCount ?? a.error_count ?? 0))
                     .slice(0, 5)
                     .map((service) => ({
                       name: service.name,
-                      endpoint: service.type,
-                      value: service.errorCount.toString(),
+                      endpoint: service.type || service.framework || 'Service',
+                      value: String(service.errorCount ?? service.error_count ?? 0),
                       sparkline: service.errorTrend,
                     }))}
                 />
@@ -279,14 +331,19 @@ export const ApmContent = () => {
               {activeView === 'explorer' && (
                 <>
                   <ExplorerAccordion
-                    traceMetrics={{
-                      count: analyticsData?.overview?.total_requests || EXPLORER_TRACE_METRICS.count,
-                      countTrend: analyticsData?.history?.map(h => h.requests) || EXPLORER_TRACE_METRICS.countTrend,
-                      avgDuration: analyticsData?.overview?.p95_latency_ms || EXPLORER_TRACE_METRICS.avgDuration,
-                      durationTrend: analyticsData?.history?.map(h => h.avg_latency_ms) || EXPLORER_TRACE_METRICS.durationTrend,
-                      errors: Math.round((analyticsData?.overview?.total_requests || 0) * (analyticsData?.history?.[analyticsData.history.length - 1]?.error_rate || 0) / 100) || EXPLORER_TRACE_METRICS.errors,
-                      errorTrend: analyticsData?.history?.map(h => h.error_rate) || EXPLORER_TRACE_METRICS.errorTrend,
-                    }}
+                    traceMetrics={(() => {
+                      const hist = analyticsData?.history || [];
+                      const toLine = (vals, fallback) =>
+                        vals.length === 1 ? [vals[0], vals[0]] : vals.length > 1 ? vals : fallback;
+                      return {
+                        count: analyticsData?.overview?.total_requests ?? 0,
+                        countTrend: toLine(hist.map((h) => h.requests), [0, 0]),
+                        avgDuration: analyticsData?.overview?.p95_latency_ms ?? 0,
+                        durationTrend: toLine(hist.map((h) => h.avg_latency_ms), [0, 0]),
+                        errors: Math.round((analyticsData?.overview?.total_requests || 0) * (hist[hist.length - 1]?.error_rate || 0) / 100),
+                        errorTrend: toLine(hist.map((h) => h.error_rate), [0, 0]),
+                      };
+                    })()}
                     traces={filteredTraces.map((trace) => ({
                       id: trace.trace_id,
                       timestamp: trace.timestamp,
@@ -318,13 +375,16 @@ export const ApmContent = () => {
 
               {activeView === 'analytics' && (
                 <AnalyticsAccordion
-                  performanceData={
-                    analyticsData?.history ? {
-                      requestRate: analyticsData.history.map(h => h.requests),
-                      responseTime: analyticsData.history.map(h => h.avg_latency_ms),
-                      errorRate: analyticsData.history.map(h => h.error_rate),
-                    } : ANALYTICS_PERFORMANCE_DATA
-                  }
+                  performanceData={(() => {
+                    const hist = analyticsData?.history || [];
+                    const toLine = (vals) =>
+                      vals.length === 1 ? [vals[0], vals[0]] : vals.length > 1 ? vals : [0, 0];
+                    return {
+                      requestRate: toLine(hist.map((h) => h.requests ?? 0)),
+                      responseTime: toLine(hist.map((h) => h.avg_latency_ms ?? 0)),
+                      errorRate: toLine(hist.map((h) => h.error_rate ?? 0)),
+                    };
+                  })()}
                   distributionData={
                     analyticsData?.distributionData ||
                     ANALYTICS_DISTRIBUTION_DATA
@@ -335,8 +395,8 @@ export const ApmContent = () => {
                       type: 'endpoint',
                       requests: ep.count,
                       avgLatency: ep.avg_latency,
-                      errorRate: 0,
-                      throughput: 0,
+                      errorRate: ep.error_rate ?? 0,
+                      throughput: ep.throughput ?? 0,
                     })) : ANALYTICS_TOP_SERVICES
                   }
                 />

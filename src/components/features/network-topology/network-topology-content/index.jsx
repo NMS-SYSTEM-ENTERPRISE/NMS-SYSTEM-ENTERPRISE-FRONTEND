@@ -2,6 +2,7 @@
 
 import sharedStyles from '@/components/features/network-topology/shared/styles.module.css';
 import { DeviceDetailSidebar } from '@/components/features/topology/device-detail-sidebar';
+import { LinkDetailSidebar } from '@/components/features/topology/link-detail-sidebar';
 import { Button } from '@/components/ui/button';
 import { NoDataFound } from '@/components/ui/no-data-found';
 import { SelectComponent as Select } from '@/components/ui/select';
@@ -11,7 +12,7 @@ import {
 } from '@/components/ui/skeleton-loaders/network-topology-skeleton';
 import { useNetworkTopology } from '@/hooks/network-topology';
 import { useCytoscape } from '@/hooks/network-topology/useCytoscape';
-import { isNodeInViewMode } from '@/utils/network-topology/utils';
+import { getDeviceIconName, isNodeInViewMode } from '@/utils/network-topology/utils';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -134,7 +135,11 @@ const TopologySearchInput = ({
 export const NetworkTopologyContent = () => {
   const cyRef = useRef(null);
   const containerRef = useRef(null);
+  const deviceTreeRef = useRef(null);
+  const prevFocusedTreeIdRef = useRef(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [focusSpotlight, setFocusSpotlight] = useState(false);
+  const [selectedConnection, setSelectedConnection] = useState(null);
 
   const {
     viewMode,
@@ -235,6 +240,10 @@ export const NetworkTopologyContent = () => {
     layoutType,
     topologyData,
     searchQuery,
+    focusSpotlight,
+    showDeviceModal,
+    selectedConnection,
+    setSelectedConnection,
     setFocusedNode,
     focusedNode,
     setSelectedDevice,
@@ -259,8 +268,9 @@ export const NetworkTopologyContent = () => {
   const handleZoomOut = () => zoomBy(1 / 1.3);
 
   const handleFitView = () => {
-    if (cyRef.current && !cyRef.current.destroyed()) {
-      cyRef.current.animate({
+    const cy = cyRef.current;
+    if (cy && !cy.destroyed()) {
+      cy.animate({
         fit: { padding: 60 },
         duration: 500,
         easing: 'ease-in-out-cubic',
@@ -276,7 +286,9 @@ export const NetworkTopologyContent = () => {
     if (cyRef.current && !cyRef.current.destroyed()) {
       resetFocus(cyRef.current);
       setFocusedNode(null);
-      handleFitView();
+      setSelectedDevice(null);
+      setShowDeviceModal(false);
+      setSelectedConnection(null);
     }
   };
 
@@ -286,6 +298,8 @@ export const NetworkTopologyContent = () => {
     setFocusedNode(null);
     setSelectedDevice(null);
     setShowDeviceModal(false);
+    setSelectedConnection(null);
+    setExpandedNodes({});
 
     if (cyRef.current && !cyRef.current.destroyed()) {
       resetFocus(cyRef.current);
@@ -294,20 +308,37 @@ export const NetworkTopologyContent = () => {
     await refreshTopology(true);
   };
 
-  const handleExportPNG = () => {
-    if (cyRef.current && !cyRef.current.destroyed()) {
-      const png = cyRef.current.png({
-        output: 'blob',
-        bg: '#0a0f1a',
-        full: true,
-        scale: 2,
+  const handleExportPNG = async () => {
+    const cy = cyRef.current;
+    if (!cy || cy.destroyed() || cy.elements().length === 0) return;
+
+    const width = cy.width();
+    const height = cy.height();
+    if (!width || !height) return;
+
+    const bg =
+      getComputedStyle(document.documentElement)
+        .getPropertyValue('--color-bg-primary')
+        .trim() || '#0a0f1a';
+
+    try {
+      const pngBlob = await cy.png({
+        output: 'blob-promise',
+        bg,
+        full: false,
+        maxWidth: Math.min(Math.round(width * 2), 4096),
+        maxHeight: Math.min(Math.round(height * 2), 4096),
       });
-      const url = URL.createObjectURL(png);
+      const url = URL.createObjectURL(pngBlob);
       const link = document.createElement('a');
       link.href = url;
       link.download = `topology-${viewMode}-${Date.now()}.png`;
+      document.body.appendChild(link);
       link.click();
-      URL.revokeObjectURL(url);
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      console.error('Failed to export topology PNG:', error);
     }
   };
 
@@ -330,20 +361,6 @@ export const NetworkTopologyContent = () => {
       }
     };
 
-    const getNodeIcon = (type) => {
-      if (type === 'group') return 'mdi:folder';
-      if (type === 'vendor') return 'mdi:domain';
-      if (type === 'router') return 'mdi:router';
-      if (type === 'switch') return 'mdi:switch';
-      if (type === 'firewall') return 'mdi:security';
-      if (type === 'controller') return 'mdi:server-network';
-      if (type === 'cloud-provider') return 'mdi:cloud';
-      if (type === 'region') return 'mdi:earth';
-      if (type === 'server') return 'mdi:server';
-      if (type === 'access-point') return 'mdi:wifi';
-      return 'mdi:circle';
-    };
-
     const handleNodeClick = () => {
       if (hasChildren) {
         setExpandedNodes((prev) => ({
@@ -351,11 +368,33 @@ export const NetworkTopologyContent = () => {
           [node.name]: !prev[node.name],
         }));
       } else if (isDevice && cyRef.current && !cyRef.current.destroyed()) {
-        // Focus on this device in the topology
+        // Single-click: focus this device & its direct connections on canvas
         const cyNode = cyRef.current.getElementById(node.id);
-        if (cyNode) {
-          focusOnNode(cyRef.current, cyNode);
+        if (cyNode && cyNode.length > 0) {
+          const deviceData = cyNode.data();
+          const panelWidth = showDeviceModal && deviceData.ip ? 500 : 0;
+          focusOnNode(cyRef.current, cyNode, panelWidth);
           setFocusedNode(node.id);
+        }
+      }
+    };
+
+    const handleNodeDoubleClick = () => {
+      if (!hasChildren && isDevice && cyRef.current && !cyRef.current.destroyed()) {
+        // Double-click: focus and open Overview sidebar
+        const cyNode = cyRef.current.getElementById(node.id);
+        if (cyNode && cyNode.length > 0) {
+          const deviceData = cyNode.data();
+          const panelWidth = deviceData.ip ? 500 : 0;
+          focusOnNode(cyRef.current, cyNode, panelWidth);
+          setFocusedNode(node.id);
+          if (deviceData.ip) {
+            setSelectedDevice({
+              ...deviceData,
+              label: deviceData.label || deviceData.name,
+            });
+            setShowDeviceModal(true);
+          }
         }
       }
     };
@@ -363,9 +402,12 @@ export const NetworkTopologyContent = () => {
     return (
       <div key={node?.name || node?.id} className={styles.treeNode}>
         <div
+          data-tree-device-id={!hasChildren && isDevice ? node.id : undefined}
+          title={isDevice ? `${node?.name}${node?.ip ? ` (${node.ip})` : ''}` : node?.name}
           className={`${styles.treeNodeLabel} ${isDevice ? styles.treeNodeDevice : ''
             } ${focusedNode === node?.id ? styles.treeNodeFocused : ''}`}
           onClick={handleNodeClick}
+          onDoubleClick={handleNodeDoubleClick}
         >
           {hasChildren && (
             <Icon
@@ -377,7 +419,7 @@ export const NetworkTopologyContent = () => {
           )}
           {!hasChildren && <span className={styles.treeNodeSpacer}></span>}
           <Icon
-            icon={getNodeIcon(node?.type)}
+            icon={getDeviceIconName(node?.type)}
             width={16}
             height={16}
             className={`${styles.treeNodeIcon} ${isDevice ? getStatusColor(node.status) : ''
@@ -429,6 +471,11 @@ export const NetworkTopologyContent = () => {
     });
     return ids;
   }, [topologyData]);
+
+  const deviceLookupMap = useMemo(
+    () => new Map((topologyData?.devices || []).map((d) => [d.id, d])),
+    [topologyData]
+  );
 
   // Tabs = the real category views the backend returns, non-empty only.
   // Order: "All" first, then categories by device count (largest first).
@@ -553,12 +600,61 @@ export const NetworkTopologyContent = () => {
 
       viewData = {
         ...viewData,
+        name: prettyViewLabel(viewMode),
         children: [...existingGroups, ...newGroupNodes, ...ungroupedChildren]
       };
     }
 
     return filterTree(viewData, searchQuery);
   }, [topologyData, viewMode, searchQuery]);
+
+  // Auto-expand the category + device group in the left sidebar and scroll
+  // to the selected device whenever a device is clicked on the topology canvas.
+  useEffect(() => {
+    if (!focusedNode || !currentTopologyData) {
+      prevFocusedTreeIdRef.current = focusedNode || null;
+      return;
+    }
+    if (prevFocusedTreeIdRef.current === focusedNode) return;
+    prevFocusedTreeIdRef.current = focusedNode;
+
+    const findAncestorFolderNames = (node, targetId, path = []) => {
+      if (!node) return null;
+      if (node.id === targetId && (!node.children || node.children.length === 0)) {
+        return path;
+      }
+      const nextPath = node.children?.length ? [...path, node.name] : path;
+      for (const child of node.children || []) {
+        const hit = findAncestorFolderNames(child, targetId, nextPath);
+        if (hit) return hit;
+      }
+      return null;
+    };
+
+    const ancestors = findAncestorFolderNames(currentTopologyData, focusedNode);
+    if (ancestors && ancestors.length > 0) {
+      const nextExpanded = {};
+      ancestors.forEach((name) => {
+        if (name) nextExpanded[name] = true;
+      });
+      setExpandedNodes(nextExpanded);
+    }
+
+    const rafId = requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const container = deviceTreeRef.current;
+        if (!container) return;
+        const targetEl = Array.from(
+          container.querySelectorAll('[data-tree-device-id]')
+        ).find((el) => el.getAttribute('data-tree-device-id') === String(focusedNode));
+        if (targetEl) {
+          targetEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      });
+    });
+
+    return () => cancelAnimationFrame(rafId);
+  }, [focusedNode, currentTopologyData, setExpandedNodes]);
 
   const selectedConnections = useMemo(() => {
     if (!selectedDevice || !topologyData) return [];
@@ -722,7 +818,7 @@ export const NetworkTopologyContent = () => {
           )}
 
           {/* Device Tree */}
-          <div className={styles.deviceTree}>
+          <div className={styles.deviceTree} ref={deviceTreeRef}>
             {showTopologySkeleton && <TopologySidebarSkeleton />}
             {!isLoadingTopology && topologyError && (
               <div className={styles.statePanel}>
@@ -816,11 +912,37 @@ export const NetworkTopologyContent = () => {
               </Button>
             </div>
             <div className={styles.canvasToolbarRight}>
+              <button
+                type="button"
+                className={clsx(
+                  styles.focusToggleBtn,
+                  focusSpotlight && styles.focusToggleBtnActive
+                )}
+                onClick={() => setFocusSpotlight((prev) => !prev)}
+                aria-pressed={focusSpotlight}
+                title={
+                  focusSpotlight
+                    ? 'Focus Mode ON (Main Parent clear, unselected devices transparent). Click to show all clearly.'
+                    : 'Show All Mode (all devices clear). Click to start with Main Parent focused & rest transparent.'
+                }
+              >
+                <Icon
+                  icon={focusSpotlight ? 'mdi:target-variant' : 'mdi:eye-outline'}
+                  width={16}
+                  height={16}
+                />
+                <span>{focusSpotlight ? 'Focus View' : 'Show All'}</span>
+                <span className={styles.focusToggleTrack} aria-hidden="true">
+                  <span className={styles.focusToggleThumb} />
+                </span>
+              </button>
               <Button
                 variant="outline"
                 className={styles.toolbarBtn}
                 onClick={handleExportPNG}
-                title="Export as PNG"
+                title="Export current view as PNG"
+                aria-label="Export current view as PNG"
+                disabled={isLoadingTopology || !currentViewHasDevices}
               >
                 <Icon icon="mdi:image-outline" width={18} height={18} />
               </Button>
@@ -865,27 +987,6 @@ export const NetworkTopologyContent = () => {
               )}
             </div>
           </div>
-
-          {/* Info Panel */}
-          {focusedNode && (
-            <div className={styles.infoPanel}>
-              <div className={styles.infoPanelHeader}>
-                <Icon icon="mdi:information" width={18} height={18} />
-                <span>Focused Device</span>
-                <Button
-                  variant="outline"
-                  className={styles.infoPanelClose}
-                  onClick={handleResetView}
-                >
-                  <Icon icon="mdi:close" width={16} height={16} />
-                </Button>
-              </div>
-              <div className={styles.infoPanelContent}>
-                <p>Click on neighboring devices to explore connections</p>
-                <p>Double-click to center and zoom</p>
-              </div>
-            </div>
-          )}
 
           {/* Right Controls */}
           <div className={styles.rightControls}>
@@ -937,6 +1038,48 @@ export const NetworkTopologyContent = () => {
         onClose={() => {
           setShowDeviceModal(false);
           setSelectedDevice(null);
+          const cy = cyRef.current;
+          if (cy && !cy.destroyed()) {
+            const focused = cy.elements('node.focused');
+            if (focused.length > 0) {
+              focusOnNode(cy, focused.first(), 0);
+            }
+          }
+        }}
+      />
+
+      {/* Link Detail Sidebar (opened when clicking a connection line) */}
+      <LinkDetailSidebar
+        connection={selectedConnection}
+        deviceMap={deviceLookupMap}
+        isOpen={Boolean(selectedConnection) && !showDeviceModal}
+        onInspectDevice={(deviceId) => {
+          setSelectedConnection(null);
+          const cy = cyRef.current;
+          if (cy && !cy.destroyed()) {
+            cy.elements('edge').unselect();
+            const cyNode = cy.getElementById(deviceId);
+            if (cyNode && cyNode.length > 0) {
+              const deviceData = cyNode.data();
+              const panelWidth = deviceData.ip ? 500 : 0;
+              focusOnNode(cy, cyNode, panelWidth);
+              setFocusedNode(deviceId);
+              if (deviceData.ip) {
+                setSelectedDevice({
+                  ...deviceData,
+                  label: deviceData.label || deviceData.name,
+                });
+                setShowDeviceModal(true);
+              }
+            }
+          }
+        }}
+        onClose={() => {
+          setSelectedConnection(null);
+          const cy = cyRef.current;
+          if (cy && !cy.destroyed()) {
+            cy.elements('edge').unselect();
+          }
         }}
       />
     </div>

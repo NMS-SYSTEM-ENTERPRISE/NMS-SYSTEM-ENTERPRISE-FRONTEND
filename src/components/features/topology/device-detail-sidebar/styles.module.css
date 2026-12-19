@@ -82,6 +82,32 @@
   color: var(--color-bg-primary);
 }
 
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-xs);
+  flex-shrink: 0;
+}
+
+.dashboardIconBtn {
+  background: transparent;
+  border: 1px solid var(--color-border);
+  color: var(--color-chart-cyan);
+  cursor: pointer;
+  padding: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
+  border-radius: var(--radius-sm);
+}
+
+.dashboardIconBtn:hover {
+  background-color: var(--color-bg-hover);
+  border-color: var(--color-chart-cyan);
+  color: var(--color-chart-cyan-light, var(--color-chart-cyan));
+}
+
 .closeBtn {
   background: transparent;
   border: none;
@@ -154,6 +180,13 @@
 }
 
 .infoItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-xs);
+}
+
+.infoItemFull {
+  grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
   gap: var(--gap-xs);

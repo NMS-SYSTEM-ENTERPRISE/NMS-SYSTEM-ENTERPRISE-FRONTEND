@@ -1,5 +1,8 @@
+import { getDeviceDashboardPath, getDeviceIconName } from '@/utils/network-topology/utils';
+import { LIST_URL_KEY } from '@/utils/constants/network-monitoring';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@iconify/react';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import styles from './styles.module.css';
 
@@ -9,9 +12,20 @@ export const DeviceDetailSidebar = ({
   onClose,
   isOpen,
 }) => {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState('overview');
 
   if (!isOpen || !device) return null;
+
+  const dashboardPath = getDeviceDashboardPath(device);
+
+  const handleOpenDashboard = () => {
+    if (!dashboardPath) return;
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem(LIST_URL_KEY);
+    }
+    router.push(dashboardPath);
+  };
 
   const getStatusColor = (status) => {
     switch (status) {
@@ -38,6 +52,16 @@ export const DeviceDetailSidebar = ({
   // Disk is null when the device is not disk-monitored (no fake 0%).
   const disk = device.disk == null ? null : Number(device.disk);
   const responseTime = device.response_time ?? device.responseTime;
+  const deviceGroup = device.device_group || (Array.isArray(device.group) ? device.group[0] : device.group);
+  const firmwareVersion = device.firmware_version;
+  const headerSubtitle =
+    [
+      device.vendor,
+      device.model,
+      firmwareVersion ? `v${firmwareVersion}` : null,
+    ]
+      .filter(Boolean)
+      .join(' • ') || device.ip || '';
 
   return (
     <>
@@ -54,7 +78,7 @@ export const DeviceDetailSidebar = ({
               style={{ borderColor: getStatusColor(device.status) }}
             >
               <Icon
-                icon="mdi:server"
+                icon={getDeviceIconName(device.type || device.category)}
                 width={32}
                 height={32}
                 style={{ color: getStatusColor(device.status) }}
@@ -62,9 +86,9 @@ export const DeviceDetailSidebar = ({
             </div>
             <div>
               <h2 className={styles.title}>{device.label}</h2>
-              <p className={styles.subtitle}>
-                {device.vendor} {device.model}
-              </p>
+              {headerSubtitle && (
+                <p className={styles.subtitle}>{headerSubtitle}</p>
+              )}
               <div
                 className={styles.statusBadge}
                 style={{ backgroundColor: getStatusColor(device.status) }}
@@ -73,13 +97,28 @@ export const DeviceDetailSidebar = ({
               </div>
             </div>
           </div>
-          <Button
-            variant="outline"
-            className={styles.closeBtn}
-            onClick={onClose}
-          >
-            <Icon icon="mdi:close" width={24} height={24} />
-          </Button>
+          <div className={styles.headerActions}>
+            {dashboardPath && (
+              <Button
+                variant="outline"
+                className={styles.dashboardIconBtn}
+                onClick={handleOpenDashboard}
+                title="Open Device Dashboard"
+                aria-label="Open Device Dashboard"
+              >
+                <Icon icon="mdi:open-in-new" width={20} height={20} />
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              className={styles.closeBtn}
+              onClick={onClose}
+              title="Close"
+              aria-label="Close"
+            >
+              <Icon icon="mdi:close" width={24} height={24} />
+            </Button>
+          </div>
         </div>
 
         {/* Tabs */}
@@ -136,7 +175,11 @@ export const DeviceDetailSidebar = ({
                 </div>
                 <div className={styles.infoItem}>
                   <span className={styles.label}>Type</span>
-                  <span className={styles.value}>{device.type}</span>
+                  <span className={styles.value}>{device.type || '-'}</span>
+                </div>
+                <div className={styles.infoItem}>
+                  <span className={styles.label}>Device Group</span>
+                  <span className={styles.value}>{deviceGroup || '-'}</span>
                 </div>
                 <div className={styles.infoItem}>
                   <span className={styles.label}>Vendor</span>
@@ -149,6 +192,10 @@ export const DeviceDetailSidebar = ({
                   </span>
                 </div>
                 <div className={styles.infoItem}>
+                  <span className={styles.label}>Version</span>
+                  <span className={styles.value}>{firmwareVersion || '-'}</span>
+                </div>
+                <div className={styles.infoItem}>
                   <span className={styles.label}>Status</span>
                   <span
                     className={styles.value}
@@ -157,6 +204,20 @@ export const DeviceDetailSidebar = ({
                     {String(device.status || 'unknown').toUpperCase()}
                   </span>
                 </div>
+                <div className={styles.infoItem}>
+                  <span className={styles.label}>Uptime</span>
+                  <span className={styles.value}>{device.uptime || '-'}</span>
+                </div>
+                <div className={styles.infoItem}>
+                  <span className={styles.label}>MAC Address</span>
+                  <span className={styles.value}>{device.mac_address || '-'}</span>
+                </div>
+                {device.location && (
+                  <div className={styles.infoItemFull}>
+                    <span className={styles.label}>Location</span>
+                    <span className={styles.value}>{device.location}</span>
+                  </div>
+                )}
               </div>
 
               <div className={styles.section}>

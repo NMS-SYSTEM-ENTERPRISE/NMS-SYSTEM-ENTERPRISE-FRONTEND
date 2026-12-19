@@ -141,19 +141,62 @@ const NetworkDetail = ({ data }) => {
     };
 
     // Time the device did not answer pings in the history window: each DOWN record
-    // lasts until the next record
-    let downSeconds = 0;
+    // lasts until the next record. Group contiguous DOWN records into outage intervals.
+    const fmtTime = (d) =>
+      d.toLocaleString('en-IN', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true,
+      });
+    const fmtDur = (sec) => {
+      const totalSec = Math.round(sec);
+      if (totalSec < 60) return `${totalSec} s`;
+      const mins = Math.floor(totalSec / 60);
+      const remSec = totalSec % 60;
+      if (mins >= 60) {
+        const hrs = Math.floor(mins / 60);
+        const remMin = mins % 60;
+        return remMin > 0 ? `${hrs} h ${remMin} m` : `${hrs} h`;
+      }
+      return remSec > 0 ? `${mins} m ${remSec} s` : `${mins} m`;
+    };
+
+    const outages = [];
+    let activeOutage = null;
     historyData.forEach((h, idx) => {
-      if (h.status !== 'DOWN') return;
-      const end = historyData[idx + 1] ? new Date(historyData[idx + 1].time) : new Date();
-      downSeconds += Math.max(0, (end - new Date(h.time)) / 1000);
+      if (h.status === 'DOWN') {
+        const tStart = new Date(h.time);
+        const tEnd = historyData[idx + 1] ? new Date(historyData[idx + 1].time) : new Date();
+        if (!activeOutage) {
+          activeOutage = { start: tStart, end: tEnd, count: 1 };
+        } else {
+          activeOutage.end = tEnd;
+          activeOutage.count += 1;
+        }
+      } else if (activeOutage) {
+        outages.push(activeOutage);
+        activeOutage = null;
+      }
     });
-    const downMinutes = Math.round(downSeconds / 60);
-    const downtimeData = historyData.length
-      ? [{
-        device: data?.frontend_data?.identity?.name || data?.device_ip,
-        time: downMinutes >= 60 ? `${Math.floor(downMinutes / 60)} h ${downMinutes % 60} m` : `${downMinutes} m`,
-      }]
+    if (activeOutage) outages.push(activeOutage);
+
+    // Ignore brief single-ping blips: require at least 5 consecutive DOWN polls or >= 2.5 min
+    const confirmedOutages = outages.filter(
+      (o) => o.count >= 5 || (o.end - o.start) / 1000 >= 150
+    );
+
+    const deviceLabel = data?.frontend_data?.identity?.name || data?.device_ip;
+    const downtimeData = confirmedOutages.length
+      ? confirmedOutages.map((o) => ({
+          device: deviceLabel,
+          window: `${fmtTime(o.start)} → ${fmtTime(o.end)}`,
+          time: fmtDur(Math.max(0, (o.end - o.start) / 1000)),
+        }))
+      : historyData.length
+      ? [{ device: deviceLabel, window: 'No downtime in last 24h', time: '0 m' }]
       : [];
 
     // 1. Network Device Availability (Donut)
@@ -588,8 +631,89 @@ const NetworkDetail = ({ data }) => {
     }, 300);
   };
 
+  const sysInfo = data?.frontend_data?.system_information || {};
+  const perf = data?.frontend_data?.performance_metrics || {};
+  const ifSummary = data?.frontend_data?.interface_summary || {};
+  const totalIfacesCard = ifSummary.total_interfaces ?? (data?.frontend_data?.interfaces?.length || 0);
+  const upIfacesCard = ifSummary.interfaces_up ?? 0;
+  const downIfacesCard = ifSummary.interfaces_down ?? 0;
+
+  const formatUptime = (days) => {
+    if (days === null || days === undefined) return '—';
+    const num = Number(days);
+    if (Number.isNaN(num)) return String(days);
+    if (num < 1) return `${Math.round(num * 24)}h`;
+    const d = Math.floor(num);
+    const h = Math.round((num - d) * 24);
+    return h > 0 ? `${d}d ${h}h` : `${d}d`;
+  };
+
+  const switchDetails = [
+    { label: 'Vendor', value: sysInfo.vendor || '—' },
+    { label: 'Model', value: sysInfo.model || '—' },
+    { label: 'Firmware', value: sysInfo.version ? `v${sysInfo.version}` : '—' },
+    { label: 'MAC Address', value: sysInfo.mac_address || '—', mono: true },
+    { label: 'Uptime', value: formatUptime(sysInfo.uptime_days) },
+    { label: 'Latency', value: perf.latency_ms != null ? `${perf.latency_ms} ms` : '—' },
+    { label: 'CPU Load', value: perf.cpu_load_percent != null ? `${perf.cpu_load_percent}%` : '—' },
+    { label: 'Memory Usage', value: perf.memory_consumption_percent != null ? `${perf.memory_consumption_percent}%` : '—' },
+    { label: 'Bandwidth In', value: perf.total_bandwidth_in || '—' },
+    { label: 'Bandwidth Out', value: perf.total_bandwidth_out || '—' },
+    { label: 'Interfaces', value: `${upIfacesCard} Up / ${downIfacesCard} Down (${totalIfacesCard})` },
+    { label: 'Location', value: sysInfo.location || '—' },
+  ];
+
   return (
-    <ResponsiveGridLayout
+    <>
+      <div
+        className={styles.widgetCard}
+        style={{
+          height: 'auto',
+          minHeight: 'unset',
+          marginBottom: '16px',
+          padding: '16px 20px',
+        }}
+      >
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+            gap: '14px 24px',
+          }}
+        >
+          {switchDetails.map((item) => (
+            <div key={item.label} style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  color: 'var(--color-text-secondary, #94a3b8)',
+                }}
+              >
+                {item.label}
+              </span>
+              <span
+                title={String(item.value)}
+                style={{
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  color: 'var(--color-text-primary, #f1f5f9)',
+                  fontFamily: item.mono ? 'monospace' : 'inherit',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {item.value}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <ResponsiveGridLayout
       className="layout"
       layouts={layouts}
       breakpoints={GRID_BREAKPOINTS}
@@ -708,13 +832,15 @@ const NetworkDetail = ({ data }) => {
             <thead>
               <tr>
                 <th>Device</th>
-                <th>Downtime (last 24 h)</th>
+                <th>From → To</th>
+                <th>Duration</th>
               </tr>
             </thead>
             <tbody>
               {(chartsRef.current?.downtimeData || []).map((row, idx) => (
                 <tr key={idx}>
                   <td style={{ color: '#0ea5e9' }}>{row.device}</td>
+                  <td style={{ color: row.time === '0 m' ? '#22c55e' : 'inherit' }}>{row.window}</td>
                   <td>{row.time}</td>
                 </tr>
               ))}
@@ -750,7 +876,8 @@ const NetworkDetail = ({ data }) => {
         </div>
         <div ref={packetsRef} className={styles.chartContainer}></div>
       </div>
-    </ResponsiveGridLayout>
+      </ResponsiveGridLayout>
+    </>
   );
 };
 

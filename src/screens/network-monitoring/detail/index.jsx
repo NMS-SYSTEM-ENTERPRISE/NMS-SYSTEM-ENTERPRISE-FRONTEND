@@ -158,6 +158,16 @@ const NetworkMonitoringDetail = () => {
         ],
         ['Export Date', new Date().toLocaleString('en-GB')],
         ['Category', decodedCategory],
+        ['Device Group', deviceData?.frontend_data?.system_information?.device_group || 'N/A'],
+        ['Vendor', deviceData?.frontend_data?.system_information?.vendor || 'N/A'],
+        ['Model', deviceData?.frontend_data?.system_information?.model || 'N/A'],
+        ['Firmware', deviceData?.frontend_data?.system_information?.version || 'N/A'],
+        ['MAC Address', deviceData?.frontend_data?.system_information?.mac_address || 'N/A'],
+        ['CPU Load (%)', deviceData?.frontend_data?.performance_metrics?.cpu_load_percent ?? 'N/A'],
+        ['Memory Usage (%)', deviceData?.frontend_data?.performance_metrics?.memory_consumption_percent ?? 'N/A'],
+        ['Latency (ms)', deviceData?.frontend_data?.performance_metrics?.latency_ms ?? 'N/A'],
+        ['Bandwidth In', deviceData?.frontend_data?.performance_metrics?.total_bandwidth_in || 'N/A'],
+        ['Bandwidth Out', deviceData?.frontend_data?.performance_metrics?.total_bandwidth_out || 'N/A'],
       ];
 
       const summarySheet = XLSX.utils.aoa_to_sheet(summaryData);
@@ -213,13 +223,16 @@ const NetworkMonitoringDetail = () => {
         XLSX.utils.book_append_sheet(workbook, interfaceSheet, 'Interfaces');
       }
 
-      // Sheet 3: Raw JSON Data
-      const jsonData = [
-        [
-          'Complete Device Data (JSON)',
-          JSON.stringify(deviceData, null, 2),
-        ],
-      ];
+      // Sheet 3: Raw JSON Data (chunked to stay under Excel's 32,767 char/cell limit)
+      const rawJson = JSON.stringify(deviceData, null, 2);
+      const CHUNK_SIZE = 32000;
+      const jsonData = [];
+      for (let i = 0; i < rawJson.length; i += CHUNK_SIZE) {
+        jsonData.push([
+          i === 0 ? 'Complete Device Data (JSON)' : `Part ${Math.floor(i / CHUNK_SIZE) + 1}`,
+          rawJson.slice(i, i + CHUNK_SIZE),
+        ]);
+      }
       const jsonSheet = XLSX.utils.aoa_to_sheet(jsonData);
       jsonSheet['!cols'] = [{ wch: 30 }, { wch: 80 }];
       XLSX.utils.book_append_sheet(workbook, jsonSheet, 'Raw Data');
@@ -319,9 +332,13 @@ const NetworkMonitoringDetail = () => {
               </span>
             </div>
             <div className={styles.deviceSubtext}>
-              {decodedDeviceId} |{' '}
-              {deviceData?.frontend_data?.system_information?.device_type ||
-                'Device'}
+              {[
+                decodedDeviceId,
+                deviceData?.frontend_data?.system_information?.device_type || 'Device',
+                deviceData?.frontend_data?.system_information?.device_group,
+              ]
+                .filter(Boolean)
+                .join('  |  ')}
             </div>
           </div>
         </div>

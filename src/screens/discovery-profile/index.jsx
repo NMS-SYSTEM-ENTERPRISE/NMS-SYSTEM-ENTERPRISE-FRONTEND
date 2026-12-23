@@ -284,7 +284,7 @@ export default function DiscoveryProfile() {
                   <td className={styles.table_status}>{profile.status}</td>
                   <td>
                     {profile.scheduler && (
-                      <Icon icon="mdi:activity" width={18} height={18} style={{ color: "var(--color-text-muted)" }} />
+                      <Icon icon="mdi:pulse" width={18} height={18} style={{ color: "var(--color-text-muted)" }} />
                     )}
                   </td>
                   <td>

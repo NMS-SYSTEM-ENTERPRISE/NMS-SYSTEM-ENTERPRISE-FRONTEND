@@ -2,64 +2,89 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { SelectComponent } from '@/components/ui/select';
 import { Icon } from '@iconify/react';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import styles from './styles.module.css';
 
 import { getFlowExplorer } from '@/networking/network-monitoring/network-monitoring-apis';
-import { useFlow } from '@/hooks/flow';
+import { useFlowData } from '@/hooks/flow';
+import {
+  DESTINATION_COLOR, SERVICE_COLOR, SOURCE_COLOR, deviceName, formatBytes, formatNumber, nodeIcon,
+} from '@/utils/flow/look';
 import { FlowViewSkeleton } from '@/components/ui/skeleton-loaders/flow-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
 
+const NO_FILTERS = { sourceIp: '', destIp: '', protocol: '', port: '' };
+
+/** One column of the sketch: the largest senders or receivers. */
+const SketchNodes = ({ label, nodes, color }) => (
+  <div className={styles.sketchColumn}>
+    <div className={styles.columnLabel}>{label}</div>
+    {nodes.map((node) => (
+      <div key={node.ip} className={styles.sketchSlot}>
+        <div className={styles.nodeItem}>
+          <div className={styles.nodeIconWrap} style={{ borderColor: color }}>
+            <Icon icon={nodeIcon(node.type)} width={22} color={color} />
+          </div>
+          <div className={styles.nodeDetails}>
+            <span className={styles.nodeIp} title={node.ip}>{deviceName(node.ip, node.name) || node.ip}</span>
+            <span className={styles.nodeTag}>{formatBytes(node.bytes)}</span>
+          </div>
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+/** The lines between two columns: only between those that exchange traffic. */
+const SketchLines = ({ links, from, to, color }) => (
+  <div className={styles.flowLinesArea}>
+    <svg width="100%" height="100%" viewBox="0 0 200 200" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="flowGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="200" y2="0">
+          <stop offset="0%" stopColor={SOURCE_COLOR} stopOpacity="0.2" />
+          <stop offset="50%" stopColor={SERVICE_COLOR} stopOpacity="0.4" />
+          <stop offset="100%" stopColor={DESTINATION_COLOR} stopOpacity="0.2" />
+        </linearGradient>
+      </defs>
+      {links.map(([i, j]) => {
+        const startY = ((i + 0.5) / from) * 200;
+        const endY = ((j + 0.5) / to) * 200;
+        const path = `M 0 ${startY} C 100 ${startY}, 100 ${endY}, 200 ${endY}`;
+        return (
+          <g key={`${i}-${j}`}>
+            <path d={path} stroke="url(#flowGrad)" strokeWidth="2" fill="none" className={styles.animatedPath} />
+            <circle r="3" fill={color}>
+              <animateMotion dur={`${1.5 + ((i + j) % 4) * 0.25}s`} repeatCount="indefinite" path={path} />
+            </circle>
+          </g>
+        );
+      })}
+    </svg>
+  </div>
+);
+
 export const FlowExplorer = () => {
-  const { selectedEventSource, selectedInterface } = useFlow();
-  const [searchQuery, setSearchQuery] = useState('');
   const [expandedSections, setExpandedSections] = useState({
     filters: true,
     topology: true,
     results: true
   });
-  const [explorerData, setExplorerData] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const [localFilters, setLocalFilters] = useState({
-    sourceIp: '',
-    destIp: '',
-    protocol: '',
-    port: ''
-  });
-
-  const [activeFilters, setActiveFilters] = useState({
-    sourceIp: '',
-    destIp: '',
-    protocol: '',
-    port: ''
-  });
+  const [localFilters, setLocalFilters] = useState(NO_FILTERS);
+  const [activeFilters, setActiveFilters] = useState(NO_FILTERS);
+  const { data: explorerData, error, isLoading } = useFlowData(getFlowExplorer, activeFilters);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
-  const totalPages = Math.ceil((explorerData?.streams?.length || 0) / itemsPerPage);
-  const paginatedStreams = explorerData?.streams?.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage) || [];
+  const streams = explorerData?.streams || [];
+  const totalPages = Math.max(1, Math.ceil(streams.length / itemsPerPage));
+  const page = Math.min(currentPage, totalPages);
+  const paginatedStreams = streams.slice((page - 1) * itemsPerPage, page * itemsPerPage);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setIsLoading(true);
-        const params = {
-          eventSource: selectedEventSource,
-          interface: selectedInterface,
-          ...activeFilters
-        };
-        const data = await getFlowExplorer(params);
-        setExplorerData(data);
-        setCurrentPage(1);
-      } catch (error) {
-        console.error("Failed to fetch flow explorer data:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchData();
-  }, [selectedEventSource, selectedInterface, activeFilters]);
+  const runQuery = (filters) => {
+    setLocalFilters(filters);
+    setActiveFilters(filters);
+    setCurrentPage(1);
+  };
 
   const toggleSection = (section) => {
     setExpandedSections(prev => ({ ...prev, [section]: !prev[section] }));
@@ -69,17 +94,7 @@ export const FlowExplorer = () => {
     return <FlowViewSkeleton />;
   }
 
-  if (!explorerData) {
-    return (
-      <div style={{ padding: '40px' }}>
-        <NoDataFound
-          title="Explorer Data Unavailable"
-          description="Unable to load flow explorer topology and results for the selected query."
-          icon="mdi:database-search-outline"
-        />
-      </div>
-    );
-  }
+  if (!explorerData && !error) return null;
 
   return (
     <div className={styles.explorer}>
@@ -106,22 +121,25 @@ export const FlowExplorer = () => {
                     </div>
                   </div>
                   <div className={styles.filterField}>
-                    <label>DESTINATION IP</label>
+                    <label>DESTINATION IP / SUBNET</label>
                     <div className={styles.inputWrap}>
                       <Input type="text" placeholder="e.g. 8.8.8.8" icon={<Icon icon="mdi:map-marker-radius" />} value={localFilters.destIp} onChange={e => setLocalFilters(prev => ({ ...prev, destIp: e.target.value }))} />
                     </div>
                   </div>
                   <div className={styles.filterField}>
-                    <label>PROTOCOL / APP</label>
+                    <label>PROTOCOL</label>
                     <div className={styles.inputWrap}>
                       <SelectComponent
                         value={localFilters.protocol}
                         onChange={e => setLocalFilters(prev => ({ ...prev, protocol: e.target.value }))}
+                        placeholder="All protocols"
                         options={[
-                          { value: '', label: 'All Protocols' },
+                          { value: '', label: 'All protocols' },
                           { value: 'TCP', label: 'TCP' },
                           { value: 'UDP', label: 'UDP' },
-                          { value: 'ICMP', label: 'ICMP' }
+                          { value: 'ICMP', label: 'ICMP' },
+                          { value: 'IGMP', label: 'IGMP' },
+                          { value: 'ICMPv6', label: 'ICMPv6' }
                         ]}
                       />
                     </div>
@@ -134,12 +152,9 @@ export const FlowExplorer = () => {
                   </div>
                 </div>
                 <div className={styles.filterActions}>
-                  <Button variant="ghost" className={styles.clearBtn} onClick={() => {
-                    const empty = { sourceIp: '', destIp: '', protocol: '', port: '' };
-                    setLocalFilters(empty);
-                    setActiveFilters(empty);
-                  }}>Clear All</Button>
-                  <Button className={styles.applyBtn} onClick={() => setActiveFilters(localFilters)}>
+                  {error && <span className={styles.queryError} role="alert">{error}</span>}
+                  <Button variant="ghost" className={styles.clearBtn} onClick={() => runQuery(NO_FILTERS)}>Clear All</Button>
+                  <Button className={styles.applyBtn} onClick={() => runQuery(localFilters)}>
                     <Icon icon="mdi:play-circle-outline" width={18} /> Run Query
                   </Button>
                 </div>
@@ -148,6 +163,13 @@ export const FlowExplorer = () => {
           )}
         </div>
 
+        {!explorerData?.matchingRecords ? (
+          <NoDataFound
+            title="No Matching Flows"
+            description="No traffic of the last hour matches this selection."
+            icon="mdi:database-search-outline"
+          />
+        ) : (<>
         {/* Section 2: Flow Architecture Sketch */}
         <div className={styles.accordion}>
           <div className={styles.accordionHeader} onClick={() => toggleSection('topology')}>
@@ -164,103 +186,37 @@ export const FlowExplorer = () => {
               <div className={styles.sketchContainer}>
                 {/* Horizontal Flow Schema */}
                 <div className={styles.sketchCanvas}>
-                  {/* Column 1: Sources */}
-                  <div className={styles.sketchColumn}>
-                    <div className={styles.columnLabel}>SOURCES</div>
-                    {explorerData.sources.map((node, i) => (
-                      <div key={i} className={styles.nodeItem}>
-                        <div className={styles.nodeIconWrap} style={{ borderColor: node.color }}>
-                          <Icon icon={node.icon} width={22} color={node.color} />
-                        </div>
-                        <div className={styles.nodeDetails}>
-                          <span className={styles.nodeIp}>{node.ip}</span>
-                          <span className={styles.nodeTag}>{node.tag}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Connecting Lines Area (Abstract SVG) */}
-                  <div className={styles.flowLinesArea}>
-                    <svg width="100%" height="100%" viewBox="0 0 200 200" preserveAspectRatio="none">
-                      <defs>
-                        <linearGradient id="flowGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                          <stop offset="0%" stopColor="#22d3ee" stopOpacity="0.2" />
-                          <stop offset="50%" stopColor="#c084fc" stopOpacity="0.4" />
-                          <stop offset="100%" stopColor="#f43f5e" stopOpacity="0.2" />
-                        </linearGradient>
-                      </defs>
-                      {explorerData.sources.map((_, i) =>
-                        explorerData.services.map((_, j) => {
-                          const startY = ((i + 0.5) / Math.max(1, explorerData.sources.length)) * 200;
-                          const endY = ((j + 0.5) / Math.max(1, explorerData.services.length)) * 200;
-                          const pathStr = `M 0 ${startY} C 100 ${startY}, 100 ${endY}, 200 ${endY}`;
-                          return (
-                            <g key={`s2s-${i}-${j}`}>
-                              <path d={pathStr} stroke="url(#flowGrad)" strokeWidth="2" fill="none" className={styles.animatedPath} />
-                              <circle r="3" fill="#22d3ee">
-                                <animateMotion dur={`${1.5 + Math.random()}s`} repeatCount="indefinite" path={pathStr} />
-                              </circle>
-                            </g>
-                          );
-                        })
-                      )}
-                    </svg>
-                  </div>
-
-                  {/* Column 2: Protocols/Apps */}
+                  <SketchNodes label="SOURCES" nodes={explorerData.sources} color={SOURCE_COLOR} />
+                  <SketchLines
+                    links={explorerData.sourceLinks}
+                    from={explorerData.sources.length}
+                    to={explorerData.services.length}
+                    color={SOURCE_COLOR}
+                  />
                   <div className={styles.sketchColumn}>
                     <div className={styles.columnLabel}>SERVICES</div>
-                    {explorerData.services.map((svc, i) => (
-                      <div key={i} className={styles.centralNode}>
-                        <div className={styles.serviceDisc}>
-                          <Icon icon={svc.icon} width={32} color={svc.color} />
-                          <span className={styles.serviceName}>{svc.name}</span>
-                        </div>
-                        <div className={styles.serviceStats}>
-                          <span className={styles.serviceStat}>{svc.total_volume} TOTAL</span>
-                          <span className={styles.serviceStat}>{svc.sessions} SESSIONS</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Connecting Lines Area */}
-                  <div className={styles.flowLinesArea}>
-                    <svg width="100%" height="100%" viewBox="0 0 200 200" preserveAspectRatio="none">
-                      {explorerData.services.map((_, i) =>
-                        explorerData.destinations.map((_, j) => {
-                          const startY = ((i + 0.5) / Math.max(1, explorerData.services.length)) * 200;
-                          const endY = ((j + 0.5) / Math.max(1, explorerData.destinations.length)) * 200;
-                          const pathStr = `M 0 ${startY} C 100 ${startY}, 100 ${endY}, 200 ${endY}`;
-                          return (
-                            <g key={`svc2d-${i}-${j}`}>
-                              <path d={pathStr} stroke="url(#flowGrad)" strokeWidth="2" fill="none" className={styles.animatedPath} />
-                              <circle r="3" fill="#f43f5e">
-                                <animateMotion dur={`${1.5 + Math.random()}s`} repeatCount="indefinite" path={pathStr} />
-                              </circle>
-                            </g>
-                          );
-                        })
-                      )}
-                    </svg>
-                  </div>
-
-                  {/* Column 3: Destinations */}
-                  <div className={styles.sketchColumn}>
-                    <div className={styles.columnLabel}>DESTINATIONS</div>
-                    {explorerData.destinations.map((node, i) => (
-                      <div key={i} className={styles.nodeItem}>
-                        <div className={styles.nodeIconWrap} style={{ borderColor: node.color }}>
-                          <Icon icon={node.icon} width={22} color={node.color} />
-                        </div>
-                        <div className={styles.nodeDetails}>
-                          <span className={styles.nodeIp}>{node.ip}</span>
-                          <span className={styles.nodeTag}>{node.tag}</span>
+                    {explorerData.services.map((service) => (
+                      <div key={service.name} className={styles.sketchSlot}>
+                        <div className={styles.centralNode}>
+                          <div className={styles.serviceDisc}>
+                            <Icon icon="mdi:application-cog" width={32} color={SERVICE_COLOR} />
+                            <span className={styles.serviceName}>{service.name}</span>
+                          </div>
+                          <div className={styles.serviceStats}>
+                            <span className={styles.serviceStat}>{formatBytes(service.bytes)}</span>
+                            <span className={styles.serviceStat}>{formatNumber(service.conversations)} CONVERSATIONS</span>
+                          </div>
                         </div>
                       </div>
                     ))}
                   </div>
+                  <SketchLines
+                    links={explorerData.destinationLinks}
+                    from={explorerData.services.length}
+                    to={explorerData.destinations.length}
+                    color={DESTINATION_COLOR}
+                  />
+                  <SketchNodes label="DESTINATIONS" nodes={explorerData.destinations} color={DESTINATION_COLOR} />
                 </div>
               </div>
             </div>
@@ -279,7 +235,7 @@ export const FlowExplorer = () => {
             <div className={styles.headerRight}>
               <div className={styles.liveIndicator}>
                 <span className={styles.pulseDot} />
-                LIVE STREAM
+                LATEST {streams.length}
               </div>
               <Icon icon="mdi:chevron-down" className={`${styles.chevron} ${expandedSections.results ? styles.chevronOpen : ''}`} />
             </div>
@@ -288,18 +244,18 @@ export const FlowExplorer = () => {
             <div className={styles.accordionContentNoPadding}>
               <div className={styles.statsStrip}>
                 <div className={styles.statItem}>
-                  <span className={styles.statLabel}>MATCHING FLOWS</span>
-                  <span className={styles.statValue}>{explorerData.matchingFlows}</span>
+                  <span className={styles.statLabel}>MATCHING RECORDS</span>
+                  <span className={styles.statValue}>{formatNumber(explorerData.matchingRecords)}</span>
                 </div>
                 <div className={styles.statDivider} />
                 <div className={styles.statItem}>
                   <span className={styles.statLabel}>DATA TRANSFERRED</span>
-                  <span className={styles.statValue}>{explorerData.dataTransferred}</span>
+                  <span className={styles.statValue}>{formatBytes(explorerData.totalBytes)}</span>
                 </div>
                 <div className={styles.statDivider} />
                 <div className={styles.statItem}>
                   <span className={styles.statLabel}>UNIQUE SOURCES</span>
-                  <span className={styles.statValue}>{explorerData.uniqueSources}</span>
+                  <span className={styles.statValue}>{formatNumber(explorerData.uniqueSources)}</span>
                 </div>
               </div>
 
@@ -314,7 +270,7 @@ export const FlowExplorer = () => {
                       <th>APPLICATION</th>
                       <th>VOLUME</th>
                       <th>DURATION</th>
-                      <th>STATUS</th>
+                      <th>SEEN BY</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -322,36 +278,33 @@ export const FlowExplorer = () => {
                       <tr key={idx} className={styles.flowRow}>
                         <td className={styles.timeCell}>
                           <div style={{ display: 'flex', flexDirection: 'column' }}>
-                            <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--color-text-primary)' }}>{flow.time}</span>
-                            <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{flow.date}</span>
+                            <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--color-text-primary)' }}>{new Date(flow.time).toLocaleTimeString()}</span>
+                            <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{new Date(flow.time).toLocaleDateString()}</span>
                           </div>
                         </td>
                         <td>
                           <div className={styles.ipGroup}>
                             <span className={styles.ipText}>{flow.source}</span>
-                            <span className={styles.portText}>{flow.sPort}</span>
+                            <span className={styles.portText}>{flow.sourcePort}</span>
                           </div>
                         </td>
                         <td>
                           <div className={styles.ipGroup}>
-                            <span className={styles.ipText}>{flow.dest}</span>
-                            <span className={styles.portText}>{flow.dPort}</span>
+                            <span className={styles.ipText}>{flow.destination}</span>
+                            <span className={styles.portText}>{flow.destinationPort}</span>
                           </div>
                         </td>
-                        <td><span className={styles.protoBadge}>{flow.proto}</span></td>
-                        <td><span className={styles.appBadge}>{flow.app}</span></td>
+                        <td><span className={styles.protoBadge}>{flow.protocol}</span></td>
+                        <td><span className={styles.appBadge}>{flow.application}</span></td>
                         <td>
                           <div className={styles.volumeGroup}>
-                            <span className={styles.volumeText}>{flow.bytes}</span>
-                            <span className={styles.packetText}>{flow.packets} pkts</span>
+                            <span className={styles.volumeText}>{formatBytes(flow.bytes)}</span>
+                            <span className={styles.packetText}>{formatNumber(flow.packets)} pkts</span>
                           </div>
                         </td>
-                        <td className={styles.monoText}>{flow.duration}</td>
+                        <td className={styles.monoText}>{flow.durationSeconds == null ? '-' : `${flow.durationSeconds} s`}</td>
                         <td>
-                          <div className={styles.statusGroup}>
-                            <span className={`${styles.statusDot} ${styles[flow.status]}`} />
-                            <span className={styles.statusText}>{flow.status}</span>
-                          </div>
+                          <span className={styles.seenBy}>{flow.seenBy}</span>
                         </td>
                       </tr>
                     ))}
@@ -360,35 +313,35 @@ export const FlowExplorer = () => {
               </div>
 
               {/* Pagination Controls */}
-              {explorerData.streams && explorerData.streams.length > 0 && (
+              {streams.length > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderTop: '1px solid var(--color-border)', backgroundColor: 'var(--color-bg-primary)' }}>
                   <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-                    Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, explorerData.streams.length)} of {explorerData.streams.length} entries
+                    Showing {((page - 1) * itemsPerPage) + 1} to {Math.min(page * itemsPerPage, streams.length)} of {streams.length} entries
                   </span>
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                      disabled={currentPage === 1}
+                      onClick={() => setCurrentPage(page - 1)}
+                      disabled={page === 1}
                       style={{ height: '32px', fontSize: '12px' }}
                     >
                       <Icon icon="mdi:chevron-left" width={16} /> Previous
                     </Button>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      {Array.from({ length: totalPages }, (_, i) => i + 1).filter(p => p === 1 || p === totalPages || Math.abs(currentPage - p) <= 1).map((page, index, array) => {
-                        if (index > 0 && page - array[index - 1] > 1) {
-                          return <span key={`ellipsis-${page}`} style={{ color: 'var(--color-text-muted)', padding: '0 4px' }}>...</span>;
+                      {Array.from({ length: totalPages }, (_, i) => i + 1).filter(p => p === 1 || p === totalPages || Math.abs(page - p) <= 1).map((number, index, array) => {
+                        if (index > 0 && number - array[index - 1] > 1) {
+                          return <span key={`ellipsis-${number}`} style={{ color: 'var(--color-text-muted)', padding: '0 4px' }}>...</span>;
                         }
                         return (
                           <Button
-                            key={page}
-                            variant={currentPage === page ? "primary" : "ghost"}
+                            key={number}
+                            variant={page === number ? "primary" : "ghost"}
                             size="sm"
-                            onClick={() => setCurrentPage(page)}
+                            onClick={() => setCurrentPage(number)}
                             style={{ height: '32px', width: '32px', padding: 0, fontSize: '12px' }}
                           >
-                            {page}
+                            {number}
                           </Button>
                         );
                       })}
@@ -396,8 +349,8 @@ export const FlowExplorer = () => {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                      disabled={currentPage === totalPages}
+                      onClick={() => setCurrentPage(page + 1)}
+                      disabled={page === totalPages}
                       style={{ height: '32px', fontSize: '12px' }}
                     >
                       Next <Icon icon="mdi:chevron-right" width={16} />
@@ -408,6 +361,7 @@ export const FlowExplorer = () => {
             </div>
           )}
         </div>
+        </>)}
       </div>
     </div>
   );

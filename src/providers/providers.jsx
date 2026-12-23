@@ -17,6 +17,7 @@ import { SsoProvider } from '@/contexts/settings/user/single-sign-on/sso-context
 import { UserProfileProvider } from '@/contexts/settings/user/user-profiles/user-profile-context';
 import { UserProvider } from '@/contexts/settings/user/users/user-context';
 import { ToastProvider } from '@/contexts/toast-context';
+import '@/lib/icons';
 
 export function Providers({ children }) {
   return (

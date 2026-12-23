@@ -199,12 +199,11 @@ const DEVICE_ICONS = {
 
 export const STATUS_COLORS = { online: '#4ade80', offline: '#f87171', unknown: '#8e8e93' };
 
+export const svgDataUri = (svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+
+/** Icon of a device type in any colour. */
+export const deviceIconUri = (type, color) =>
+  svgDataUri((DEVICE_ICONS[resolveDeviceKind(type)] || DEVICE_ICONS.default)(color));
+
 /** Icon of a device type in the colour of its status. */
-export const getIconDataUri = (type, status) => {
-  const color = STATUS_COLORS[status] || STATUS_COLORS.unknown;
-  const kind = resolveDeviceKind(type);
-  const iconFunc = DEVICE_ICONS[kind] || DEVICE_ICONS.default;
-  const svgString = iconFunc(color);
-  const encoded = encodeURIComponent(svgString);
-  return `data:image/svg+xml;utf8,${encoded}`;
-};
+export const getIconDataUri = (type, status) => deviceIconUri(type, STATUS_COLORS[status] || STATUS_COLORS.unknown);

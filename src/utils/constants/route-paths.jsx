@@ -59,7 +59,6 @@ export const ROUTE_PATHS = {
   SETTINGS_MONITOR_CUSTOM_FIELD: '/settings/monitor/custom-field',
   SETTINGS_MONITOR_TOPOLOGY_SCANNER: '/settings/monitor/topology-scanner',
   SETTINGS_LOG: '/settings/log-settings',
-  SETTINGS_FLOW: '/settings/flow-settings',
   SETTINGS_PLUGIN: '/settings/plugin-library',
   SETTINGS_DEPENDENCY: '/settings/dependency-mapper',
   SETTINGS_INTEGRATION: '/settings/integration',

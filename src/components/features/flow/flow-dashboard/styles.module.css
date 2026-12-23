@@ -272,37 +272,6 @@
 }
 
 /* Premium Table */
-.tableSearch {
-  position: relative;
-  margin-bottom: 20px;
-  width: 400px;
-}
-
-.searchIcon {
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--color-text-muted);
-}
-
-.searchInp {
-  width: 100%;
-  background: var(--color-bg-tertiary);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 8px;
-  padding: 10px 16px 10px 40px;
-  color: var(--color-text-primary);
-  font-size: 13px;
-  outline: none;
-  transition: all 0.2s;
-}
-
-.searchInp:focus {
-  border-color: var(--color-chart-cyan);
-  background: var(--color-bg-secondary);
-}
-
 .premiumTable {
   border: none;
   border-radius: 0;

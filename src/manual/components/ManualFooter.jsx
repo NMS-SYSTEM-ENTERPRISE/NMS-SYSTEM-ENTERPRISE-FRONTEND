@@ -10,7 +10,7 @@ export const ManualFooter = () => {
         <div className={styles.footerLeft}>
           <div className={styles.footerLogo}>
             <Icon
-              icon="mdi:shield-network-outline"
+              icon="mdi:security-network"
               width={20}
               className={styles.footerIcon}
             />

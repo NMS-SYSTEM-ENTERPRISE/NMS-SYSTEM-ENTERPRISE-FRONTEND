@@ -321,15 +321,13 @@
   outline: none;
 }
 
-/* Action Buttons */
-.headerActions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-left: 20px;
-  border-left: 1px solid rgba(255, 255, 255, 0.05);
+.headerWindow {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
 }
 
+/* Action Buttons */
 .actionBtn {
   display: flex;
   align-items: center;
@@ -377,38 +375,6 @@
 }
 
 /* Placeholder View */
-.placeholderView {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--gap-lg);
-  padding: var(--padding-3xl);
-  margin: var(--margin-xl);
-  background: linear-gradient(
-    135deg,
-    rgba(0, 188, 212, 0.05),
-    rgba(33, 150, 243, 0.05)
-  );
-  border-radius: var(--radius-lg);
-  border: 1px dashed var(--color-border);
-  min-height: 400px;
-  color: var(--color-text-muted);
-}
-
-.placeholderView h2 {
-  font-size: var(--font-2xl);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-primary);
-  margin: 0;
-}
-
-.placeholderView p {
-  font-size: var(--font-md);
-  color: var(--color-text-secondary);
-  margin: 0;
-}
-
 /* Responsive */
 @media (max-width: 1400px) {
   .filterGroup {

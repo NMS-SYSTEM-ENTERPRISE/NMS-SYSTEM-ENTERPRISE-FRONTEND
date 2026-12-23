@@ -50,7 +50,7 @@ export const MOCK_PREVIEW_RESULTS = [
     monitor: 'win-node1-hyperv-node',
     ip: '172.16.8.98',
     host: 'win-node1exchange19.local',
-    type: 'mdi:virtualization',
+    type: 'mdi:layers-triple',
     groups: ['Virtualization'],
   },
   {

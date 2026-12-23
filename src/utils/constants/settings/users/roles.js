@@ -34,7 +34,7 @@ export const PERMISSION_MODULES = [
   },
   {
     name: 'Monitoring',
-    icon: 'mdi:folder-monitor',
+    icon: 'mdi:folder-eye',
     permissions: [
       { name: 'Policy Settings', read: true, write: true, delete: true },
     ],

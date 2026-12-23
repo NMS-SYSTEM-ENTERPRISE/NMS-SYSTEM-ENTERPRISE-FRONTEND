@@ -163,16 +163,6 @@ const settingsMenuItems = [
     ],
   },
   {
-    icon: 'mdi:chart-line',
-    label: 'Flow Settings',
-    path: '/settings/flow',
-    subItems: [
-      { label: 'General Settings', path: '/settings/flow-settings' },
-      { label: 'Flow Collector', path: '/settings/flow/collector' },
-      { label: 'Flow Filters', path: '/settings/flow/filters' },
-    ],
-  },
-  {
     icon: 'mdi:puzzle',
     label: 'Plugin Library',
     path: '/settings/plugin',

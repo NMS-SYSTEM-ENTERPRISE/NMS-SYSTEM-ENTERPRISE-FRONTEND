@@ -116,8 +116,8 @@ export const analyzeNetPath = async (sourceIp, targetIp, filters = {}) => {
   return response.data;
 };
 
-export const getOverallFlowAnalysis = async () => {
-  const response = await authApi.get(`${BASE_URL}/flow/overall-analysis`);
+export const getOverallFlowAnalysis = async (params = {}) => {
+  const response = await authApi.get(`${BASE_URL}/flow/overall-analysis`, { params });
   return response.data;
 };
 
@@ -197,13 +197,8 @@ export const getFlowExplorer = async (params = {}) => {
   return response.data;
 };
 
-export const getFlowFilters = async () => {
-  const response = await authApi.get(`${BASE_URL}/flow/filters`);
-  return response.data;
-};
-
-export const getFlowExplorerData = async (params) => {
-  const response = await authApi.get(`${BASE_URL}/flow/explorer`, { params });
+export const getFlowFilters = async (params = {}) => {
+  const response = await authApi.get(`${BASE_URL}/flow/filters`, { params });
   return response.data;
 };
 

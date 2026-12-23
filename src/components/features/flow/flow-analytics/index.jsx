@@ -1,18 +1,26 @@
 import { Icon } from '@iconify/react';
 import * as echarts from '@/lib/echarts';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { TopTalkersWidget } from '../top-talkers-widget';
 import styles from './styles.module.css';
-
-
-
 import { getFlowAnalytics, getFlowDashboard } from '@/networking/network-monitoring/network-monitoring-apis';
-import { useFlow } from '@/hooks/flow';
+import { useFlowData } from '@/hooks/flow';
+import { formatPercent, formatTime, withColors } from '@/utils/flow/look';
 import { FlowViewSkeleton } from '@/components/ui/skeleton-loaders/flow-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
 
+const loadAnalytics = async (params) => {
+  const [analytics, dashboard] = await Promise.all([getFlowAnalytics(params), getFlowDashboard(params)]);
+  return { ...analytics, topTalkers: dashboard.topTalkers, totalMbps: dashboard.totalMbps };
+};
+
 export const FlowAnalytics = () => {
-  const { selectedEventSource, selectedInterface } = useFlow();
+  const { data, error, isLoading } = useFlowData(loadAnalytics);
+  const analyticsData = useMemo(() => data && {
+    ...data,
+    applications: withColors(data.applications),
+    topTalkers: withColors(data.topTalkers),
+  }, [data]);
 
   const [expandedSections, setExpandedSections] = useState({
     summary: true,
@@ -22,34 +30,10 @@ export const FlowAnalytics = () => {
     insights: true
   });
 
-  const [analyticsData, setAnalyticsData] = useState(null);
-  const [dashboardData, setDashboardData] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-
   const trendChartRef = useRef(null);
   const distChartRef = useRef(null);
   const trendInstance = useRef(null);
   const distInstance = useRef(null);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setIsLoading(true);
-        const params = { eventSource: selectedEventSource, interface: selectedInterface };
-        const [analytics, dashboard] = await Promise.all([
-          getFlowAnalytics(params),
-          getFlowDashboard(params)
-        ]);
-        setAnalyticsData(analytics);
-        setDashboardData(dashboard);
-      } catch (error) {
-        console.error("Failed to fetch flow analytics data:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchData();
-  }, [selectedEventSource, selectedInterface]);
 
   useEffect(() => {
     if (!analyticsData) return;
@@ -80,11 +64,7 @@ export const FlowAnalytics = () => {
       grid: { left: '3%', right: '4%', bottom: '3%', top: '15%', containLabel: true },
       xAxis: {
         type: 'category',
-        data: Array.from({ length: 12 }, (_, i) => {
-          const d = new Date();
-          d.setHours(d.getHours() - (11 - i));
-          return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        }),
+        data: analyticsData.trend.map((point) => formatTime(point.time)),
         axisLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } },
         axisLabel: { color: 'var(--color-text-muted)', fontSize: 10, fontFamily: 'var(--font-geist-mono), monospace' }
       },
@@ -95,12 +75,13 @@ export const FlowAnalytics = () => {
       },
       tooltip: {
         trigger: 'axis',
+        valueFormatter: (value) => `${value} Mbps`,
         backgroundColor: '#111827',
         borderColor: 'rgba(255,255,255,0.1)',
         textStyle: { color: '#fff', fontSize: 11, fontFamily: 'var(--font-geist-mono), monospace' }
       },
       legend: {
-        data: ['Total Throughput'],
+        data: ['Throughput'],
         bottom: 0,
         icon: 'circle',
         itemWidth: 10,
@@ -108,8 +89,8 @@ export const FlowAnalytics = () => {
         textStyle: { color: '#9ca3af', fontSize: 11, fontFamily: 'var(--font-geist-mono), monospace' }
       },
       series: [{
-        name: 'Total Throughput',
-        data: analyticsData.trend,
+        name: 'Throughput',
+        data: analyticsData.trend.map((point) => point.value),
         type: 'line',
         smooth: true,
         symbol: 'none',
@@ -133,6 +114,7 @@ export const FlowAnalytics = () => {
     chart.setOption({
       tooltip: {
         trigger: 'item',
+        valueFormatter: formatPercent,
         backgroundColor: '#111827',
         borderColor: 'rgba(255,255,255,0.1)',
         textStyle: { color: '#fff', fontSize: 11, fontFamily: 'var(--font-geist-mono), monospace' }
@@ -143,8 +125,8 @@ export const FlowAnalytics = () => {
         avoidLabelOverlap: false,
         itemStyle: { borderRadius: 6, borderColor: '#0b0f19', borderWidth: 2 },
         label: { show: false },
-        data: analyticsData.appData.map(d => ({ value: d.size, name: d.name, itemStyle: { color: d.color } })),
-        color: analyticsData.appData.map(d => d.color)
+        data: analyticsData.applications.map(d => ({ value: d.percent, name: d.name, itemStyle: { color: d.color } })),
+        color: analyticsData.applications.map(d => d.color)
       }]
     });
   };
@@ -157,12 +139,12 @@ export const FlowAnalytics = () => {
     return <FlowViewSkeleton />;
   }
 
-  if (!analyticsData || !dashboardData) {
+  if (!analyticsData || !analyticsData.totalMbps) {
     return (
       <div style={{ padding: '40px' }}>
         <NoDataFound
-          title="Analytics Data Unavailable"
-          description="Unable to load flow analytics trends and pattern recognition."
+          title={analyticsData ? 'No Flow Data' : 'Analytics Data Unavailable'}
+          description={analyticsData ? 'No traffic was reported in the last hour for this selection.' : error}
           icon="mdi:chart-arc"
         />
       </div>
@@ -179,7 +161,7 @@ export const FlowAnalytics = () => {
               <div className={styles.iconWrapper} style={{ color: 'var(--color-success)', borderColor: 'rgba(16, 185, 129, 0.3)' }}>
                 <Icon icon="mdi:buffer" width={20} />
               </div>
-              <span className={styles.headerTitle}>Flow Overview <span className={styles.badge} style={{ color: 'var(--color-success)', background: 'rgba(16, 185, 129, 0.1)' }}>REAL-TIME</span></span>
+              <span className={styles.headerTitle}>Flow Overview <span className={styles.badge} style={{ color: 'var(--color-success)', background: 'rgba(16, 185, 129, 0.1)' }}>LAST HOUR</span></span>
             </div>
             <Icon icon="mdi:chevron-down" className={`${styles.chevron} ${expandedSections.summary ? styles.chevronOpen : ''}`} />
           </div>
@@ -193,18 +175,13 @@ export const FlowAnalytics = () => {
                       <Icon icon={stat.icon} className={styles.ribbonIcon} />
                     </div>
                     <span className={styles.ribbonValue}>
-                      {stat.value.includes('Mbps') ? (
-                        <>
-                          {stat.value.split(' ')[0]} <small>Mbps</small>
-                        </>
-                      ) : stat.value}
+                      {stat.value}
                     </span>
                     <span className={`${styles.ribbonSub} ${stat.trend === 'up' ? styles.trendUp : stat.trend === 'down' ? styles.trendDown : ''}`}>
                       {stat.trend === 'up' && <Icon icon="mdi:trending-up" />}
                       {stat.trend === 'down' && <Icon icon="mdi:trending-down" />}
                       {stat.trend === 'neutral' && <span className={styles.statusDot} />}
-                      {stat.trend !== 'neutral' && ` `}
-                      {stat.subValue.split(' ')[0]} <span className={styles.trendLabel}>{stat.subValue.substring(stat.subValue.indexOf(' ') + 1)}</span>
+                      <span className={styles.trendLabel}>{stat.subValue}</span>
                     </span>
                   </div>
                 ))}
@@ -226,7 +203,7 @@ export const FlowAnalytics = () => {
           </div>
           {expandedSections.topTalkers && (
             <div className={styles.accordionContent}>
-              <TopTalkersWidget data={dashboardData.topTalkers} />
+              <TopTalkersWidget data={analyticsData.topTalkers} total={analyticsData.totalMbps} />
             </div>
           )}
         </div>
@@ -253,13 +230,13 @@ export const FlowAnalytics = () => {
                   <div className={styles.chartSplitView}>
                     <div ref={distChartRef} className={styles.chartWrap} />
                     <div className={styles.chartDetails}>
-                      {analyticsData.appData.map((item, idx) => (
+                      {analyticsData.applications.map((item, idx) => (
                         <div key={idx} className={styles.detailItem}>
                           <div className={styles.detailLabel}>
                             <div className={styles.colorIndicator} style={{ backgroundColor: item.color }} />
                             {item.name}
                           </div>
-                          <div className={styles.detailValue}>{item.size}%</div>
+                          <div className={styles.detailValue}>{formatPercent(item.percent)}</div>
                         </div>
                       ))}
                     </div>
@@ -268,7 +245,7 @@ export const FlowAnalytics = () => {
 
                 <div className={styles.widgetBox}>
                   <div className={styles.widgetHeader}>
-                    <span className={styles.widgetTitle}>Pattern Recognition</span>
+                    <span className={styles.widgetTitle}>Most Traffic</span>
                   </div>
                   <div className={styles.insightsSmallList}>
                     {analyticsData.patternInsights.map((item, idx) => (
@@ -292,12 +269,15 @@ export const FlowAnalytics = () => {
               <div className={styles.iconWrapper}>
                 <Icon icon="mdi:auto-fix" width={20} />
               </div>
-              <span className={styles.headerTitle}>Intelligent Insights <span className={styles.badge}>ANOMALIES</span></span>
+              <span className={styles.headerTitle}>Unusual Traffic <span className={styles.badge}>LAST HOUR</span></span>
             </div>
             <Icon icon="mdi:chevron-down" className={`${styles.chevron} ${expandedSections.insights ? styles.chevronOpen : ''}`} />
           </div>
           {expandedSections.insights && (
             <div className={styles.accordionContent}>
+              {analyticsData.anomalyInsights.length === 0 && (
+                <p className={styles.insightText}>Nothing unusual in the last hour.</p>
+              )}
               <div className={styles.insightsStrip}>
                 {analyticsData.anomalyInsights.map((insight, idx) => (
                   <div key={idx} className={styles.insightBlock}>
@@ -305,7 +285,6 @@ export const FlowAnalytics = () => {
                       <Icon icon={insight.icon} /> {insight.title}
                     </div>
                     <p className={styles.insightText}>{insight.text}</p>
-                    <div className={styles.insightMeta}>{insight.meta}</div>
                   </div>
                 ))}
               </div>
@@ -320,7 +299,7 @@ export const FlowAnalytics = () => {
               <div className={styles.iconWrapper}>
                 <Icon icon="mdi:chart-timeline-variant" width={20} />
               </div>
-              <span className={styles.headerTitle}>Performance Trends <span className={styles.badge}>HISTORICAL</span></span>
+              <span className={styles.headerTitle}>Performance Trends <span className={styles.badge}>LAST HOUR</span></span>
             </div>
             <Icon icon="mdi:chevron-down" className={`${styles.chevron} ${expandedSections.performance ? styles.chevronOpen : ''}`} />
           </div>

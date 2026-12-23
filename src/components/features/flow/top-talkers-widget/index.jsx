@@ -1,6 +1,6 @@
 "use client";
 import { Icon } from '@iconify/react';
-import { Button } from '@/components/ui/button';
+import { deviceName } from '@/utils/flow/look';
 import {
   Cell,
   Pie,
@@ -10,9 +10,8 @@ import {
 } from 'recharts';
 import styles from './top-talkers.module.css';
 
-export const TopTalkersWidget = ({ data = [] }) => {
-  const totalTraffic = data.reduce((sum, item) => sum + item.value, 0);
-
+/** Who sends most: `data` are the largest senders, `total` is all traffic in Mbit/s. */
+export const TopTalkersWidget = ({ data, total }) => {
   return (
     <div className={styles.topTalkersWidget}>
       <div className={styles.widgetContent}>
@@ -26,7 +25,8 @@ export const TopTalkersWidget = ({ data = [] }) => {
                 innerRadius={85}
                 outerRadius={120}
                 paddingAngle={3}
-                dataKey="value"
+                dataKey="mbps"
+                nameKey="ip"
               >
                 {data.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={entry.color} />
@@ -41,30 +41,28 @@ export const TopTalkersWidget = ({ data = [] }) => {
                 }}
                 itemStyle={{ color: 'var(--color-text-primary)' }}
                 formatter={(value, name, props) => [
-                  `${((value / totalTraffic) * 100).toFixed(1)}% (${value} MB/s)`,
-                  props.payload.host,
+                  `${props.payload.percent}% (${value} Mbps)`,
+                  deviceName(props.payload.ip, props.payload.name) || props.payload.ip,
                 ]}
               />
             </PieChart>
           </ResponsiveContainer>
 
           <div className={styles.centerStats}>
-            <div className={styles.totalValue}>{totalTraffic}</div>
-            <div className={styles.totalLabel}>MB/s Total</div>
+            <div className={styles.totalValue}>{Math.round(total).toLocaleString()}</div>
+            <div className={styles.totalLabel}>Mbps Total</div>
           </div>
         </div>
 
         <div className={styles.detailsSection}>
           <div className={styles.detailsHeader}>
-            <span>Traffic Breakdown</span>
+            <span>Share of all traffic</span>
             <Icon icon="mdi:information-outline" width={14} />
           </div>
           
           <div className={styles.talkersList}>
-            {data.map((talker, index) => {
-              const percentage = ((talker.value / totalTraffic) * 100).toFixed(1);
-              return (
-                <div key={index} className={styles.talkerItem}>
+            {data.map((talker, index) => (
+                <div key={talker.ip} className={styles.talkerItem}>
                   <div className={styles.talkerInfo}>
                     <div className={styles.talkerRank}>#{index + 1}</div>
                     <div 
@@ -72,17 +70,16 @@ export const TopTalkersWidget = ({ data = [] }) => {
                       style={{ backgroundColor: talker.color }}
                     />
                     <div className={styles.talkerDetails}>
-                      <div className={styles.talkerIP}>{talker.name}</div>
-                      <div className={styles.talkerHost}>{talker.host}</div>
+                      <div className={styles.talkerIP}>{talker.ip}</div>
+                      {deviceName(talker.ip, talker.name) && <div className={styles.talkerHost}>{talker.name}</div>}
                     </div>
                   </div>
                   <div className={styles.talkerStats}>
-                    <div className={styles.talkerValue}>{talker.value} MB/s</div>
-                    <div className={styles.talkerPercentage}>{percentage}%</div>
+                    <div className={styles.talkerValue}>{talker.mbps} Mbps</div>
+                    <div className={styles.talkerPercentage}>{talker.percent}%</div>
                   </div>
                 </div>
-              );
-            })}
+            ))}
           </div>
         </div>
       </div>

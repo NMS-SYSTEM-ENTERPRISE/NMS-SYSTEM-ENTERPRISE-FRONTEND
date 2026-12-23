@@ -23,11 +23,11 @@ const ProcessMonitorSettings = () => {
   const renderAppIcon = (type) => {
     const iconMap = {
       windows: <Icon icon="mdi:microsoft-windows" width={20} height={20} />,
-      apache: <Icon icon="mdi:apache" width={20} height={20} />,
+      apache: <Icon icon="mdi:feather" width={20} height={20} />,
       database: <Icon icon="mdi:database" width={20} height={20} />,
       db2: <Icon icon="mdi:database" width={20} height={20} style={{ color: '#22c55e' }} />,
       network: <Icon icon="mdi:network" width={20} height={20} />,
-      erlang: <Icon icon="mdi:language-erlang" width={20} height={20} />,
+      erlang: <Icon icon="mdi:alpha-e-box-outline" width={20} height={20} />,
       haproxy: <Icon icon="mdi:server-network" width={20} height={20} />,
       iis: <Icon icon="mdi:server-network" width={20} height={20} />,
       nginx: <span className={styles.nginxIcon}>N</span>,

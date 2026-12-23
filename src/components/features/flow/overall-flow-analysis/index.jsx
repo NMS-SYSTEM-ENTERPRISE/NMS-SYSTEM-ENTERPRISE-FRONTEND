@@ -1,75 +1,49 @@
-import React, { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Icon } from '@iconify/react';
 import { getOverallFlowAnalysis } from '@/networking/network-monitoring/network-monitoring-apis';
 import styles from './styles.module.css';
 import cytoscape from 'cytoscape';
+import { useFlow, useFlowData } from '@/hooks/flow';
+import {
+  DESTINATION_COLOR, SERVICE_COLOR, SOURCE_COLOR, deviceName, formatBytes, formatNumber, formatPercent, nodePicture, servicePicture,
+} from '@/utils/flow/look';
+import { NoDataFound } from '@/components/ui/no-data-found';
 
 export const OverallFlowAnalysis = () => {
-  const [loading, setLoading] = useState(true);
+  const { data, error, isLoading } = useFlowData(getOverallFlowAnalysis);
+  const isEmpty = !isLoading && !data?.services.length;
   const [isFullscreen, setIsFullscreen] = useState(false);
   const containerRef = useRef(null);
   const cyRef = useRef(null);
   const animationRef = useRef(null);
+  const viewRef = useRef(null); // zoom and position set by the user: kept when new data arrives
+  const { selectedEventSource, selectedInterface } = useFlow();
+
+  useEffect(() => { viewRef.current = null; }, [selectedEventSource, selectedInterface]);
 
   useEffect(() => {
-    const fetchAndRender = async () => {
-      try {
-        setLoading(true);
-        const data = await getOverallFlowAnalysis();
-        renderCytoscape(data);
-      } catch (error) {
-        console.error("Failed to load overall flow analysis", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchAndRender();
-
-    const handleResize = () => {
-      if (cyRef.current) {
-        cyRef.current.resize();
-        cyRef.current.fit(null, 50);
-      }
-    };
-    window.addEventListener('resize', handleResize);
-
+    if (!data?.services.length) return undefined;
+    renderCytoscape(data);
+    const observer = new ResizeObserver(() => {
+      cyRef.current?.resize();
+      if (!viewRef.current) cyRef.current?.fit(null, 30);
+    });
+    observer.observe(containerRef.current);
     return () => {
-      window.removeEventListener('resize', handleResize);
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current);
-      }
-      if (cyRef.current) {
-        cyRef.current.destroy();
-      }
+      observer.disconnect();
+      cancelAnimationFrame(animationRef.current);
+      cyRef.current?.destroy();
+      cyRef.current = null;
     };
+  }, [data]);
+
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
 
-  const buildIconUrl = (iconStr, colorStr) => {
-    if (!iconStr) return '';
-    try {
-      const parts = iconStr.split(':');
-      if (parts.length === 2) {
-        const prefix = parts[0];
-        const name = parts[1];
-        const color = (colorStr || '#ffffff').replace('#', '%23');
-        return `https://api.iconify.design/${prefix}/${name}.svg?color=${color}`;
-      }
-    } catch (e) {}
-    return '';
-  };
-
   const renderCytoscape = (data) => {
-    if (!containerRef.current) return;
-    
-    if (animationRef.current) {
-      cancelAnimationFrame(animationRef.current);
-    }
-    if (cyRef.current) {
-      cyRef.current.destroy();
-      cyRef.current = null;
-    }
-
     const elements = [];
     
     const width = containerRef.current.clientWidth || 1000;
@@ -99,20 +73,31 @@ export const OverallFlowAnalysis = () => {
       locked: true
     });
 
-    const startY = 140;
-    const availableHeight = height - startY - 80;
+    // Empty: keeps the last address clear of the assistant button in the corner
+    elements.push({
+      group: 'nodes',
+      data: { id: 'space_right', label: '', isLabel: true },
+      position: { x: xDst + 200, y: 40 },
+      locked: true
+    });
+
+    // Rows as far apart as the screen allows; the services spread over the same height
+    const startY = 95;
+    const rows = Math.max(data.sources.length, data.destinations.length, data.services.length * 1.7);
+    const availableHeight = Math.max(rows * 56, height - startY - 60);
+    const rowY = (i, count) => startY + (availableHeight * (i + 0.5)) / count;
 
     // Sources
     data.sources.forEach((s, i) => {
-      const spacing = Math.max(90, availableHeight / Math.max(1, data.sources.length));
-      const y = startY + i * spacing;
+      const y = rowY(i, data.sources.length);
       elements.push({
         group: 'nodes',
         data: {
           id: `s_${i}`,
-          label: `${s.ip}\n${s.tag}`,
-          color: s.color || '#22d3ee',
-          iconUrl: buildIconUrl(s.icon, s.color || '#22d3ee'),
+          side: 'left',
+          label: `${deviceName(s.ip, s.name) || s.ip}\n${formatBytes(s.bytes)}`,
+          color: SOURCE_COLOR,
+          iconUrl: nodePicture(s.type, SOURCE_COLOR),
           shape: 'round-rectangle',
           width: 36,
           height: 36
@@ -123,15 +108,14 @@ export const OverallFlowAnalysis = () => {
 
     // Services
     data.services.forEach((svc, i) => {
-      const spacing = Math.max(140, availableHeight / Math.max(1, data.services.length));
-      const y = startY + i * spacing;
+      const y = rowY(i, data.services.length);
       elements.push({
         group: 'nodes',
         data: {
           id: `svc_${i}`,
-          label: `${svc.name}\n${svc.total_volume}\n${svc.sessions} Sessions`,
-          color: svc.color || '#c084fc',
-          iconUrl: buildIconUrl(svc.icon, svc.color || '#c084fc'),
+          label: `${svc.name}\n${formatBytes(svc.bytes)}\n${formatNumber(svc.conversations)} conversations`,
+          color: SERVICE_COLOR,
+          iconUrl: servicePicture,
           shape: 'hexagon',
           width: 36,
           height: 36
@@ -142,15 +126,15 @@ export const OverallFlowAnalysis = () => {
 
     // Destinations
     data.destinations.forEach((d, i) => {
-      const spacing = Math.max(90, availableHeight / Math.max(1, data.destinations.length));
-      const y = startY + i * spacing;
+      const y = rowY(i, data.destinations.length);
       elements.push({
         group: 'nodes',
         data: {
           id: `d_${i}`,
-          label: `${d.ip}\n${d.tag}`,
-          color: d.color || '#f43f5e',
-          iconUrl: buildIconUrl(d.icon, d.color || '#f43f5e'),
+          side: 'right',
+          label: `${deviceName(d.ip, d.name) || d.ip}\n${formatBytes(d.bytes)}`,
+          color: DESTINATION_COLOR,
+          iconUrl: nodePicture(d.type, DESTINATION_COLOR),
           shape: 'ellipse',
           width: 36,
           height: 36
@@ -159,35 +143,13 @@ export const OverallFlowAnalysis = () => {
       });
     });
 
-    // Edges (Sources -> Services)
-    data.sources.forEach((s, i) => {
-      data.services.forEach((svc, j) => {
-        elements.push({
-          group: 'edges',
-          data: {
-            id: `e_s${i}_svc${j}`,
-            source: `s_${i}`,
-            target: `svc_${j}`,
-            color: s.color || '#22d3ee'
-          }
-        });
-      });
-    });
-
-    // Edges (Services -> Destinations)
-    data.services.forEach((svc, i) => {
-      data.destinations.forEach((d, j) => {
-        elements.push({
-          group: 'edges',
-          data: {
-            id: `e_svc${i}_d${j}`,
-            source: `svc_${i}`,
-            target: `d_${j}`,
-            color: d.color || '#f43f5e'
-          }
-        });
-      });
-    });
+    // Only between those that exchange traffic
+    const addEdges = (links, from, to, color) => links.forEach(([i, j]) => elements.push({
+      group: 'edges',
+      data: { id: `e_${from}${i}_${to}${j}`, source: `${from}_${i}`, target: `${to}_${j}`, color },
+    }));
+    addEdges(data.sourceLinks, 's', 'svc', SOURCE_COLOR);
+    addEdges(data.destinationLinks, 'svc', 'd', DESTINATION_COLOR);
 
     cyRef.current = cytoscape({
       container: containerRef.current,
@@ -221,6 +183,16 @@ export const OverallFlowAnalysis = () => {
             'underlay-opacity': 0.15,
             'transition-property': 'background-color, border-color, underlay-opacity, transform',
             'transition-duration': 300
+          }
+        },
+        // Beside the icon, away from the lines: the rows can be closer and the text stays readable
+        {
+          selector: 'node[side]',
+          style: {
+            'text-halign': 'data(side)',
+            'text-valign': 'center',
+            'text-margin-y': 0,
+            'text-margin-x': (node) => (node.data('side') === 'left' ? -14 : 14),
           }
         },
         {
@@ -277,7 +249,11 @@ export const OverallFlowAnalysis = () => {
       maxZoom: 3,
     });
 
-    cyRef.current.fit(null, 50);
+    if (viewRef.current) cyRef.current.viewport(viewRef.current);
+    else cyRef.current.fit(null, 30);
+    cyRef.current.on('dragpan scrollzoom pinchzoom', ({ cy }) => {
+      viewRef.current = { zoom: cy.zoom(), pan: { ...cy.pan() } };
+    });
 
     let offset = 0;
     const animateEdges = () => {
@@ -291,15 +267,8 @@ export const OverallFlowAnalysis = () => {
   };
 
   const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen();
-      setIsFullscreen(true);
-    } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen();
-        setIsFullscreen(false);
-      }
-    }
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
   };
 
   return (
@@ -311,7 +280,13 @@ export const OverallFlowAnalysis = () => {
           </div>
           <div>
             <h2 className={styles.title}>Overall Flow Analysis</h2>
-            <p className={styles.subtitle}>Holistic View of All Enterprise Network Flows</p>
+            <p className={styles.subtitle}>
+              Largest senders and receivers of each main service, last hour
+              {data?.senders > 0 && (
+                <> · {data.sources.length} of {formatNumber(data.senders)} senders ({formatPercent(data.sentPercent)} of traffic)
+                  {' '}· {data.destinations.length} of {formatNumber(data.receivers)} receivers ({formatPercent(data.receivedPercent)})</>
+              )}
+            </p>
           </div>
         </div>
         
@@ -323,13 +298,21 @@ export const OverallFlowAnalysis = () => {
       </div>
 
       <div className={styles.canvasArea} style={{ padding: 0 }}>
-        {loading && (
+        {isLoading && (
           <div className={styles.loadingOverlay}>
             <Icon icon="mdi:loading" width={48} className={styles.spinner} />
-            <span>Generating Architecture Visualization...</span>
+            <span>Loading the flows...</span>
           </div>
         )}
         
+        {isEmpty && (
+          <NoDataFound
+            title={error ? 'Flow Data Unavailable' : 'No Flow Data'}
+            description={error || 'No traffic was reported in the last hour for this selection.'}
+            icon="mdi:sitemap"
+            style={{ position: 'relative', zIndex: 2 }}
+          />
+        )}
         <div 
           ref={containerRef} 
           style={{ width: '100%', height: '100%', position: 'absolute', top: 0, left: 0, zIndex: 1, backgroundColor: '#0b0f19' }}

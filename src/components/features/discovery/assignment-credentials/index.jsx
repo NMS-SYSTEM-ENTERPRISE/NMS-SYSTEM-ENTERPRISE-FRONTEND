@@ -52,7 +52,7 @@ export const AssignCredentialModal = ({ profile, onClose, onAssign }) => {
       return <Icon icon="mdi:package-variant" width={20} height={20} style={{ color: 'var(--color-chart-purple)' }} />;
     }
     if (t.includes('citrix')) {
-      return <Icon icon="mdi:activity" width={20} height={20} style={{ color: 'var(--color-chart-cyan)' }} />;
+      return <Icon icon="mdi:pulse" width={20} height={20} style={{ color: 'var(--color-chart-cyan)' }} />;
     }
     if (t.includes('cisco') || t.includes('database')) {
       return <Icon icon="mdi:database" width={20} height={20} style={{ color: 'var(--color-chart-orange)' }} />;

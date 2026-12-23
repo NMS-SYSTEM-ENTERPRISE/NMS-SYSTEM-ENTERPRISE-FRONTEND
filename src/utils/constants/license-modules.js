@@ -34,8 +34,6 @@ const ROUTE_MODULES = [
   ['/settings/log', 'log_management'],
   ['/settings/log-settings', 'log_management'],
   ['/settings/log-overview', 'log_management'],
-  ['/settings/flow', 'flow'],
-  ['/settings/flow-settings', 'flow'],
   ['/settings/snmp-trap', 'alerts'],
   ['/settings/monitor/rediscover', 'discovery'],
   ['/settings/monitor/netroute', 'netpath'],

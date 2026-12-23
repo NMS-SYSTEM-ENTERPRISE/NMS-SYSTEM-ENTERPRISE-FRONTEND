@@ -20,7 +20,6 @@ const SlaContent = () => {
         <SlaHeader />
 
         <div className={`${styles.contentArea} ${viewMode === 'table' ? styles.contentAreaTableMode : ''}`}>
-          {/* <SlaToolbar /> */}
           {viewMode === 'table' ? <SlaTableView /> : <SlaGridView />}
         </div>
       </div>

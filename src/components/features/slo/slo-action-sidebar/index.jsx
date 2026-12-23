@@ -5,34 +5,21 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SelectComponent } from '@/components/ui/select';
 import { useSlo } from '@/hooks/slo';
-import {
-  CATEGORY_FILTER_OPTIONS,
-  FREQUENCY_FILTER_OPTIONS,
-  STATUS_FILTER_OPTIONS,
-} from '@/utils/constants/slo';
+import { STATUS_OPTIONS, groupsOf, optionsOf } from '@/utils/constants/service-level';
+import { SLO_TYPE_OPTIONS } from '@/utils/constants/slo';
 import { Icon } from '@iconify/react';
 import { useState } from 'react';
 import styles from './styles.module.css';
 
 export const SloActionSidebar = () => {
-  const {
-    showActionSidebar,
-    setShowActionSidebar,
-    searchQuery,
-    setSearchQuery,
-    filters,
-    setFilters,
-    handleResetFilters,
-    handleApplyFilters,
-  } = useSlo();
-
+  const { showActionSidebar, setShowActionSidebar, types, search, setSearch, filters, setFilters, resetFilters } = useSlo();
   const [activeView, setActiveView] = useState('filters');
 
   if (!showActionSidebar) return null;
 
-  const handleApply = () => {
-    handleApplyFilters(filters);
-  };
+  const set = (key) => (e) => setFilters({ ...filters, [key]: e.target.value });
+  const typeOptions = optionsOf('All device types', types.map(({ name }) => name));
+  const groupOptions = optionsOf('All groups', groupsOf(types, filters.deviceType));
 
   return (
     <>
@@ -85,8 +72,8 @@ export const SloActionSidebar = () => {
                 <Input
                   type="text"
                   placeholder="Search by SLO name..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
                   icon={<Icon icon="ph:magnifying-glass-bold" width={18} />}
                 />
               </div>
@@ -95,81 +82,43 @@ export const SloActionSidebar = () => {
                 <h3 className={styles.sectionTitle}>Filter Settings</h3>
 
                 <div className={styles.filterGroup}>
+                  <label className={styles.filterLabel}>Device Type</label>
+                  <SelectComponent
+                    value={filters.deviceType}
+                    onChange={(e) => setFilters({ ...filters, deviceType: e.target.value, deviceGroup: '' })}
+                    options={typeOptions}
+                    placeholder={typeOptions[0].label}
+                  />
+                </div>
+
+                <div className={styles.filterGroup}>
+                  <label className={styles.filterLabel}>Device Group</label>
+                  <SelectComponent
+                    value={filters.deviceGroup}
+                    onChange={set('deviceGroup')}
+                    options={groupOptions}
+                    placeholder={groupOptions[0].label}
+                  />
+                </div>
+
+                <div className={styles.filterGroup}>
                   <label className={styles.filterLabel}>Status</label>
                   <SelectComponent
-                    value={filters.status || ''}
-                    onChange={(e) =>
-                      setFilters((prev) => ({
-                        ...prev,
-                        status: e.target.value,
-                      }))
-                    }
-                    options={STATUS_FILTER_OPTIONS}
+                    value={filters.status}
+                    onChange={set('status')}
+                    options={STATUS_OPTIONS}
+                    placeholder={STATUS_OPTIONS[0].label}
                   />
                 </div>
 
                 <div className={styles.filterGroup}>
-                  <label className={styles.filterLabel}>Category</label>
+                  <label className={styles.filterLabel}>Objective</label>
                   <SelectComponent
-                    value={filters.sloType || ''}
-                    onChange={(e) =>
-                      setFilters((prev) => ({
-                        ...prev,
-                        sloType: e.target.value,
-                      }))
-                    }
-                    options={CATEGORY_FILTER_OPTIONS}
+                    value={filters.sloType}
+                    onChange={set('sloType')}
+                    options={SLO_TYPE_OPTIONS}
+                    placeholder={SLO_TYPE_OPTIONS[0].label}
                   />
-                </div>
-
-                <div className={styles.filterGroup}>
-                  <label className={styles.filterLabel}>Reporting Period</label>
-                  <SelectComponent
-                    value={filters.frequency || ''}
-                    onChange={(e) =>
-                      setFilters((prev) => ({
-                        ...prev,
-                        frequency: e.target.value,
-                      }))
-                    }
-                    options={FREQUENCY_FILTER_OPTIONS}
-                  />
-                </div>
-
-                <div className={styles.filterGroup}>
-                  <span className={styles.filterLabel}>
-                    Objective Range (%)
-                  </span>
-                  <div className={styles.rangeGroup}>
-                    <Input
-                      type="number"
-                      className={styles.rangeInput}
-                      value={filters.targetMin || ''}
-                      onChange={(e) =>
-                        setFilters((prev) => ({
-                          ...prev,
-                          targetMin: e.target.value,
-                        }))
-                      }
-                      placeholder="Min"
-                    />
-                    <Icon
-                      icon="ph:minus-bold"
-                      className={styles.rangeDivider}
-                    />
-                    <Input
-                      type="number"
-                      className={styles.rangeInput}
-                      value={filters.targetMax || ''}
-                      onChange={(e) =>
-                        setFilters((prev) => ({
-                          ...prev,
-                          targetMax: e.target.value,
-                        }))
-                      }
-                      placeholder="Max"
-                    />
-                  </div>
                 </div>
               </div>
             </>
@@ -183,7 +132,7 @@ export const SloActionSidebar = () => {
             <Button
               variant="ghost"
               className={styles.resetBtn}
-              onClick={handleResetFilters}
+              onClick={resetFilters}
             >
               <Icon icon="ph:arrow-counter-clockwise-bold" />
               Reset All
@@ -191,10 +140,10 @@ export const SloActionSidebar = () => {
             <Button
               variant="cyan"
               className={styles.applyBtn}
-              onClick={handleApply}
+              onClick={() => setShowActionSidebar(false)}
             >
               <Icon icon="ph:check-bold" />
-              Apply
+              Done
             </Button>
           </div>
         )}

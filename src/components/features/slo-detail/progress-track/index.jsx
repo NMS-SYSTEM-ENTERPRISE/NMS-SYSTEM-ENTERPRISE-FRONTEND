@@ -8,7 +8,6 @@ export const ProgressTrack = ({
   percent,
   targetPercent,
   showTarget = false,
-  variant = 'default',
   className,
 }) => {
   const fillRef = useRef(null);
@@ -26,7 +25,7 @@ export const ProgressTrack = ({
     <div className={clsx(styles.progressContainer, className)}>
       <div
         ref={fillRef}
-        className={clsx(styles.progressFill, styles[`progressFill_${variant}`])}
+        className={styles.progressFill}
       />
       {showTarget && (
         <div ref={targetRef} className={styles.targetLine}>

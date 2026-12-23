@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useSla } from '@/hooks/sla';
 import { Icon } from '@iconify/react';
-import { DEFAULT_SLA_FILTERS } from '@/utils/constants/sla';
+import { reportParams } from '@/contexts/sla';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { format } from 'date-fns';
@@ -29,67 +30,43 @@ const loadImageDataUrl = (src) =>
 
 export const SlaHeader = () => {
   const {
-    searchQuery,
-    setSearchQuery,
+    report,
+    query,
+    setSearch,
     viewMode,
     setViewMode,
     setShowActionSidebar,
-    refreshSlaPortfolio,
-    filters,
-    handleResetFilters,
-    paginatedSLAs,
-    evaluationWindow,
-    totalTime
+    refresh,
+    isLoading,
+    hasFilters,
+    resetFilters,
   } = useSla();
 
   const pageRefs = useRef([]);
   const [isExporting, setIsExporting] = useState(false);
-  const [exportData, setExportData] = useState([]);
-
-  // Build API params from all active filters
-  const buildExportParams = () => {
-    const p = { limit: 500, page: 1 };
-    if (searchQuery) p.search = searchQuery;
-    if (filters.device_group) p.device_group = filters.device_group;
-    if (filters.device_type) p.device_type = filters.device_type;
-    if (filters.device_subgroup) p.device_subgroup = filters.device_subgroup;
-    if (filters.quick_select) p.quick_select = filters.quick_select;
-    if (filters.start_date) p.start_date = filters.start_date;
-    if (filters.end_date) p.end_date = filters.end_date;
-    if (filters.start_time) p.start_time = filters.start_time;
-    if (filters.end_time) p.end_time = filters.end_time;
-    return p;
-  };
+  const [exportData, setExportData] = useState(null);
 
   const handleExportPdf = async () => {
     setIsExporting(true);
     try {
-      // 1. Fetch ALL data from API using current filters (paginate if needed)
-      const params = buildExportParams();
-      const firstPage = await getSlaReport(params);
-      let allItems = firstPage.items || [];
-      const totalApiPages = firstPage.total_pages || 1;
-
-      // Fetch remaining pages if dataset spans multiple API pages
-      for (let p = 2; p <= totalApiPages; p++) {
-        const nextPage = await getSlaReport({ ...params, page: p });
-        allItems = [...allItems, ...(nextPage.items || [])];
+      // 1. All devices that match the filters, not only the page on screen
+      const params = { ...reportParams(query), limit: 500 };
+      const first = await getSlaReport({ ...params, page: 1 });
+      const items = [...first.items];
+      for (let page = 2; page <= first.total_pages; page++) {
+        items.push(...(await getSlaReport({ ...params, page })).items);
       }
+      if (items.length === 0) return;
 
-      if (allItems.length === 0) {
-        setIsExporting(false);
-        return;
-      }
-
-      // 2. Inject data into the PDF template and wait for React to render it
-      setExportData(allItems);
-      await new Promise((r) => setTimeout(r, 500)); // Allow React to rerender
+      // 2. Render them into the PDF template
+      setExportData({ ...first, items });
+      await new Promise((r) => setTimeout(r, 500));
 
       // 3. Pre-load watermark
       const wmDataUrl = await loadImageDataUrl(watermarkSrc);
 
       // 4. Create A4 Landscape PDF
-      const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4', compress: true });
       const pdfW = pdf.internal.pageSize.getWidth();
       const pdfH = pdf.internal.pageSize.getHeight();
       const wmSize = 200;
@@ -124,28 +101,17 @@ export const SlaHeader = () => {
     } catch (err) {
       console.error('PDF generation failed', err);
     } finally {
-      setExportData([]);
+      setExportData(null);
       setIsExporting(false);
     }
   };
 
-  const [localSearch, setLocalSearch] = useState(searchQuery);
+  // Every search asks the API: only on Enter
+  const [typed, setTyped] = useState(query.search);
 
   useEffect(() => {
-    setLocalSearch(searchQuery);
-  }, [searchQuery]);
-
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter') {
-      setSearchQuery(localSearch);
-    }
-  };
-
-  const hasActiveFilters =
-    filters.status !== DEFAULT_SLA_FILTERS.status ||
-    filters.slaType !== DEFAULT_SLA_FILTERS.slaType ||
-    filters.frequency !== DEFAULT_SLA_FILTERS.frequency ||
-    localSearch.trim() !== '';
+    setTyped(query.search);
+  }, [query.search]);
 
   return (
     <div className={styles.headerContainer}>
@@ -156,19 +122,11 @@ export const SlaHeader = () => {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
             <h1 className={styles.headerTitle}>SLA Report</h1>
-            {(evaluationWindow || totalTime) && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', color: 'var(--color-text-muted)', fontWeight: 600 }}>
-                {evaluationWindow && (
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Icon icon="ph:calendar-blank-bold" /> {evaluationWindow}
-                  </span>
-                )}
-                {evaluationWindow && totalTime && <span style={{ opacity: 0.5 }}>|</span>}
-                {totalTime && (
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Icon icon="ph:clock-bold" /> {totalTime}
-                  </span>
-                )}
+            {report && (
+              <div className={styles.headerPeriod}>
+                <Icon icon="ph:calendar-blank-bold" /> {report.evaluation_window}
+                <span className={styles.headerPeriodDivider}>|</span>
+                <Icon icon="ph:clock-bold" /> {report.total_time}
               </div>
             )}
           </div>
@@ -180,10 +138,11 @@ export const SlaHeader = () => {
               <Icon icon="ph:magnifying-glass-bold" className={styles.searchIcon} />
               <input
                 type="text"
-                placeholder="Search resources... (Hit Enter)"
-                value={localSearch}
-                onChange={(e) => setLocalSearch(e.target.value)}
-                onKeyDown={handleKeyDown}
+                placeholder="Search devices... (Hit Enter)"
+                title="Name, IP address, type or group"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && setSearch(typed.trim())}
                 className={styles.searchInputCustom}
               />
             </div>
@@ -247,21 +206,21 @@ export const SlaHeader = () => {
               )}
             </Button>
             <Button
-              variant={hasActiveFilters ? 'primary' : 'ghost'}
+              variant={hasFilters ? 'primary' : 'ghost'}
               size="icon"
-              className={`${styles.actionBtn} ${hasActiveFilters ? styles.actionBtnActive : ''}`}
+              className={`${styles.actionBtn} ${hasFilters ? styles.actionBtnActive : ''}`}
               onClick={() => setShowActionSidebar(true)}
               title="Filters"
             >
               <Icon icon="ph:funnel-bold" />
             </Button>
-            {hasActiveFilters && (
+            {hasFilters && (
               <Button
                 variant="ghost"
                 size="icon"
                 className={styles.actionBtn}
                 title="Reset Filters"
-                onClick={handleResetFilters}
+                onClick={resetFilters}
               >
                 <Icon icon="ph:x-circle-bold" color="var(--color-danger)" />
               </Button>
@@ -271,7 +230,8 @@ export const SlaHeader = () => {
               size="icon"
               className={styles.actionBtn}
               title="Refresh"
-              onClick={refreshSlaPortfolio}
+              onClick={() => refresh(true)}
+              disabled={isLoading}
             >
               <Icon icon="ph:arrows-clockwise-bold" />
             </Button>
@@ -279,14 +239,7 @@ export const SlaHeader = () => {
         </div>
       </header>
       {/* Hidden PDF Template — rendered only during export with full API data */}
-      {exportData.length > 0 && (
-        <SlaPdfTemplate
-          slaData={exportData}
-          pageRefs={pageRefs}
-          evaluationWindow={evaluationWindow}
-          totalTime={totalTime}
-        />
-      )}
+      {exportData && <SlaPdfTemplate report={exportData} pageRefs={pageRefs} />}
     </div>
   );
 };

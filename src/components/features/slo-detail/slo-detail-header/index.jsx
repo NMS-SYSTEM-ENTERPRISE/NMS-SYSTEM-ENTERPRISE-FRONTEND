@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
-import { SLO_STATUS_BADGE_VARIANT } from '@/utils/constants/slo';
+import { STATUS_LABEL, STATUS_VARIANT, groupLabel } from '@/utils/constants/service-level';
 import styles from './styles.module.css';
 
 export const SloDetailHeader = ({ sloData }) => {
@@ -21,10 +21,10 @@ export const SloDetailHeader = ({ sloData }) => {
       >
         <Icon icon="ph:arrow-left-bold" />
       </Button>
-      <h1 className={styles.title}>{sloData.name}</h1>
+      <h1 className={styles.title}>{groupLabel(sloData.name)}</h1>
       <div className={styles.headerActions}>
-        <Badge variant={SLO_STATUS_BADGE_VARIANT[sloData.status] || 'neutral'}>
-          {sloData.status}
+        <Badge variant={STATUS_VARIANT[sloData.status]}>
+          {STATUS_LABEL[sloData.status]}
         </Badge>
       </div>
     </header>

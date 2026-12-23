@@ -1,110 +1,83 @@
 'use client';
 
-import { createContext, useCallback, useEffect, useState } from 'react';
-import { getSlaReport } from '@/networking/network-monitoring/network-monitoring-apis';
-import { DEFAULT_SLA_FILTERS, DEFAULT_SLA_PAGE_SIZE } from '@/utils/constants/sla';
+import { createContext, useCallback, useEffect, useRef, useState } from 'react';
+import { getSlaOptions, getSlaReport } from '@/networking/network-monitoring/network-monitoring-apis';
+import { PAGE_SIZE_OPTIONS } from '@/utils/constants/service-level';
+import { CUSTOM_PERIOD, DEFAULT_SLA_FILTERS } from '@/utils/constants/sla';
 
 export const SlaContext = createContext(null);
 
-export const SlaProvider = ({ children }) => {
-  const [slas, setSlas] = useState([]);
-  const [totalDevices, setTotalDevices] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
-  const [evaluationWindow, setEvaluationWindow] = useState('');
-  const [totalTime, setTotalTime] = useState('');
+const FIRST_PAGE = { page: 1, limit: PAGE_SIZE_OPTIONS[0], search: '', filters: DEFAULT_SLA_FILTERS };
 
+/** The parameters of the API: only what is set, and either a named period or dates. */
+export const reportParams = ({ search, filters }) => {
+  const { quick_select, start_date, end_date, start_time, end_time, ...others } = filters;
+  const period = quick_select === CUSTOM_PERIOD ? { start_date, end_date, start_time, end_time } : { quick_select };
+  return Object.fromEntries(Object.entries({ search, ...others, ...period }).filter(([, value]) => value));
+};
+
+export const SlaProvider = ({ children }) => {
+  const [query, setQuery] = useState(FIRST_PAGE);
+  const [report, setReport] = useState(null);
+  const [options, setOptions] = useState({ types: [], devices: [] });
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
-
-  const [activeCategory, setActiveCategory] = useState('all');
   const [viewMode, setViewMode] = useState('table');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [showActionSidebar, setShowActionSidebar] = useState(false);
+  const lastRequest = useRef(0);
 
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(DEFAULT_SLA_PAGE_SIZE);
-  const [filters, setFilters] = useState(DEFAULT_SLA_FILTERS);
-
-  // Trigger reload on pagination or filter changes
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, activeCategory, filters, itemsPerPage]);
-
-  const loadSlaReport = useCallback(async () => {
+  // The report on screen stays while a new one is loaded; only the answer to the last request counts
+  const refresh = useCallback(async (fresh = false) => {
+    lastRequest.current += 1;
+    const request = lastRequest.current;
     setIsLoading(true);
-    setErrorMessage('');
     try {
-      const params = {
-        page: currentPage,
-        limit: itemsPerPage,
-      };
-
-      if (searchQuery) params.search = searchQuery;
-      // You can map activeCategory or filters to device_group, device_type here if needed
-
-      const response = await getSlaReport(params);
-
-      setSlas(response.items || []);
-      setTotalDevices(response.total_devices || 0);
-      setTotalPages(response.total_pages || 0);
-      setEvaluationWindow(response.evaluation_window || '');
-      setTotalTime(response.total_time || '');
-
+      const result = await getSlaReport({ ...reportParams(query), page: query.page, limit: query.limit }, { fresh });
+      if (request !== lastRequest.current) return;
+      setReport(result);
+      setErrorMessage('');
     } catch (error) {
-      console.error('Failed to load SLA report:', error);
-      setSlas([]);
-      setTotalDevices(0);
-      setTotalPages(0);
-      setErrorMessage('Unable to load SLA data from monitoring history right now.');
-    } finally {
-      setIsLoading(false);
+      if (request !== lastRequest.current) return;
+      console.error('Failed to load the SLA report:', error);
+      setReport(null);
+      setErrorMessage(typeof error?.detail === 'string' ? error.detail : 'The SLA report could not be loaded.');
     }
-  }, [currentPage, itemsPerPage, searchQuery, activeCategory, filters]);
+    setIsLoading(false);
+  }, [query]);
 
   useEffect(() => {
-    loadSlaReport();
-  }, [loadSlaReport]);
+    refresh();
+  }, [refresh]);
 
-  const handleResetFilters = useCallback(() => {
-    setFilters(DEFAULT_SLA_FILTERS);
-    setSearchQuery('');
+  useEffect(() => {
+    getSlaOptions().then(setOptions).catch((error) => console.error('Failed to load the device types:', error));
   }, []);
 
-  const handleApplyFilters = useCallback((appliedFilters) => {
-    setFilters((prev) => ({ ...prev, ...appliedFilters }));
-    setShowActionSidebar(false);
-  }, []);
+  // Any other question starts at the first page
+  const setSearch = useCallback((search) => setQuery((prev) => ({ ...prev, search, page: 1 })), []);
+  const setFilters = useCallback((filters) => setQuery((prev) => ({ ...prev, filters, page: 1 })), []);
+  const resetFilters = useCallback(() => setQuery((prev) => ({ ...FIRST_PAGE, limit: prev.limit })), []);
 
   const value = {
-    activeCategory,
-    setActiveCategory,
-    viewMode,
-    setViewMode,
-    searchQuery,
-    setSearchQuery,
-    isSidebarOpen,
-    setIsSidebarOpen,
-    showActionSidebar,
-    setShowActionSidebar,
-    currentPage,
-    setCurrentPage,
-    itemsPerPage,
-    setItemsPerPage,
-    filters,
+    report,
+    slas: report?.items || [],
+    options,
+    query,
+    setSearch,
     setFilters,
+    resetFilters,
+    hasFilters:
+      Boolean(query.search) || Object.keys(DEFAULT_SLA_FILTERS).some((key) => query.filters[key] !== DEFAULT_SLA_FILTERS[key]),
+    setPage: (page) => setQuery((prev) => ({ ...prev, page })),
+    setPageSize: (limit) => setQuery((prev) => ({ ...prev, limit, page: 1 })),
+    isFirstLoad: isLoading && !report,
     isLoading,
     errorMessage,
-    slas,
-    paginatedSLAs: slas, // Since it's server paginated, slas ARE the paginated slas
-    filteredSLAs: slas,
-    totalSLAs: totalDevices,
-    totalPages,
-    evaluationWindow,
-    totalTime,
-    handleResetFilters,
-    handleApplyFilters,
-    refreshSlaPortfolio: loadSlaReport,
+    refresh,
+    viewMode,
+    setViewMode,
+    showActionSidebar,
+    setShowActionSidebar,
   };
 
   return <SlaContext.Provider value={value}>{children}</SlaContext.Provider>;

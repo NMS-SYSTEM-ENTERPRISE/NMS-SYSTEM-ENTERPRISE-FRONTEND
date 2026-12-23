@@ -18,6 +18,11 @@
   width: 100%;
 }
 
+/* The long headings take two lines on a small screen */
+.table th {
+  white-space: normal;
+}
+
 .rowIdentity {
   display: flex;
   align-items: center;
@@ -60,7 +65,8 @@
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 0 8px;
 }
 
 .metricValue {
@@ -70,26 +76,22 @@
   color: var(--color-text-primary);
 }
 
-.metricLabel {
+.metricNote {
   font-size: var(--font-xs);
   color: var(--color-text-muted);
-  text-transform: uppercase;
+  white-space: pre;
 }
 
-.metricValueOK {
+.metricValue_success {
   color: var(--color-success);
 }
 
-.metricValueWARNING {
+.metricValue_warning {
   color: var(--color-warning);
 }
 
-.metricValueBREACHED {
+.metricValue_danger {
   color: var(--color-danger);
-}
-
-.actionBtnRow {
-  color: var(--color-text-muted);
 }
 
 .pagination {

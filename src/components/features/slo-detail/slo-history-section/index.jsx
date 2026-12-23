@@ -2,38 +2,36 @@
 
 import { Badge } from '@/components/ui/badge';
 import sharedStyles from '@/components/features/slo-detail/shared/styles.module.css';
-import {
-  getSparklineColorToken,
-  getSparklineHeightTier,
-} from '@/utils/constants/slo-detail/sparkline';
-import { HISTORY_STATUS_BADGE_VARIANT } from '@/utils/constants/slo-detail';
+import { STATUS_LABEL, STATUS_VARIANT, formatPercent } from '@/utils/constants/service-level';
+import clsx from 'clsx';
 
-export const SloHistorySection = ({ history = [] }) => (
+const dayColor = (value, target) => {
+  if (value === null) return sharedStyles.sparklineNone;
+  return value >= target ? sharedStyles.sparklineSuccess : sharedStyles.sparklineDanger;
+};
+
+/** One block per day of the week: target met, missed, or not measured. */
+export const SloHistorySection = ({ history }) => (
   <div className={sharedStyles.timelineStrip}>
-    {history.map((item) => (
-      <div key={item.name} className={sharedStyles.historyRow}>
+    {history.map((week) => (
+      <div key={week.name} className={sharedStyles.historyRow}>
         <div className={sharedStyles.historyInfo}>
-          <span className={sharedStyles.historyTitle}>{item.name}</span>
+          <span className={sharedStyles.historyTitle}>{week.name}</span>
           <span className={sharedStyles.historySub}>
-            Target: {item.target}% • Result: {item.achieved}%
+            Target: {week.target}% • Result: {week.achieved}%
           </span>
         </div>
         <div className={sharedStyles.historyViz}>
-          {item.sparkline.map((val, i) => {
-            const colorToken = getSparklineColorToken(val, item.target);
-            const heightTier = getSparklineHeightTier(val);
-            return (
-              <div
-                key={`${item.name}-${i}`}
-                className={`${sharedStyles.historyBlock} ${sharedStyles[`sparkline${colorToken}`]} ${sharedStyles[`sparklineH${heightTier}`]}`}
-              />
-            );
-          })}
+          {week.days.map((day) => (
+            <div
+              key={day.label}
+              title={`${day.label}: ${day.value === null ? 'not measured' : formatPercent(day.value)}`}
+              className={clsx(sharedStyles.historyBlock, dayColor(day.value, week.target))}
+            />
+          ))}
         </div>
         <div className={sharedStyles.historyStatusWrapper}>
-          <Badge variant={HISTORY_STATUS_BADGE_VARIANT[item.status] || 'neutral'}>
-            {item.status}
-          </Badge>
+          <Badge variant={STATUS_VARIANT[week.status]}>{STATUS_LABEL[week.status]}</Badge>
         </div>
       </div>
     ))}

@@ -1,6 +1,7 @@
 'use client';
 
 import { ChatbotWidget } from '@/components/features/chatbot/ChatbotWidget';
+import { AdminNotice, isAdminArea } from '@/components/layout/admin-notice';
 import { Header } from '@/components/layout/header';
 import { LicenseBanner } from '@/components/layout/license-banner';
 import { ModuleNotLicensed } from '@/components/layout/module-not-licensed';
@@ -50,6 +51,8 @@ export default function ClientLayout({ children }) {
     );
   }
 
+  const page = isAdminArea(pathname) ? <AdminNotice pathname={pathname}>{children}</AdminNotice> : children;
+
   return (
     <div className="standardLayout">
       <Sidebar />
@@ -61,7 +64,7 @@ export default function ClientLayout({ children }) {
           className={isCustomDashboard ? 'fullContent' : 'standardContent'}
           style={pathname === '/log-management' ? { overflow: 'hidden' } : {}}
         >
-          {isPathAllowed(pathname) ? children : <ModuleNotLicensed pathname={pathname} />}
+          {isPathAllowed(pathname) ? page : <ModuleNotLicensed pathname={pathname} />}
         </main>
       </div>
       <ChatbotWidget />

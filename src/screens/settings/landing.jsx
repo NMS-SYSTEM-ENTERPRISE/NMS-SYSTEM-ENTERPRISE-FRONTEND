@@ -45,6 +45,13 @@ const SettingsLanding = () => {
       path: '/settings/discovery/credential',
       color: '#9C27B0',
     },
+    {
+      icon: 'mdi:target-variant',
+      title: 'Service Level',
+      description: 'Set the SLO and SLA targets of all devices, types, groups or single devices',
+      path: '/settings/service-level',
+      color: '#FF9800',
+    },
     /*
     {
       icon: 'mdi:file-document',

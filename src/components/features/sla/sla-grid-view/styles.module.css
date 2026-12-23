@@ -68,16 +68,9 @@
   font-weight: var(--font-weight-medium);
 }
 
-.frequencyBadge {
-  background: rgba(255, 255, 255, 0.05);
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  font-size: var(--font-xs);
-}
-
 .cardMetrics {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: var(--gap-sm);
   margin-top: var(--margin-md);
   padding-top: 0;
@@ -90,11 +83,11 @@
   gap: 4px;
 }
 
-.metric:first-child {
+.metric:nth-child(odd) {
   align-items: flex-start;
 }
 
-.metric:last-child {
+.metric:nth-child(even) {
   align-items: flex-end;
 }
 
@@ -108,10 +101,6 @@
   font-family: var(--font-geist-mono), monospace;
   font-size: var(--font-md);
   font-weight: var(--font-weight-bold);
-}
-
-.metricValueTarget {
-  color: var(--color-accent-cyan);
 }
 
 .metricValueAchieved {

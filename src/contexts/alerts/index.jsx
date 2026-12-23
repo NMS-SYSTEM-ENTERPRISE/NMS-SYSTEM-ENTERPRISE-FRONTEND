@@ -5,6 +5,7 @@ import {
   ALERTS_WEBSOCKET_URL,
   getAlerts,
 } from '@/networking/network-monitoring/network-monitoring-apis';
+import { openStream } from '@/services/live-stream';
 import { ALERT_ENVIRONMENT_CATEGORIES } from '@/utils/constants/alerts';
 import { DEFAULT_ALERT_OVERVIEW_SECTIONS } from '@/utils/constants/alerts/sections';
 import {
@@ -71,7 +72,7 @@ export const AlertsProvider = ({ children }) => {
   // WebSocket Live Updates
   useEffect(() => {
     if (!ALERTS_WEBSOCKET_URL) return;
-    const ws = new WebSocket(ALERTS_WEBSOCKET_URL);
+    const ws = openStream(ALERTS_WEBSOCKET_URL);
     ws.onmessage = (event) => {
       try {
         const payload = JSON.parse(event.data);

@@ -3,6 +3,7 @@
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { DEFAULT_TRAP_FILTERS } from '@/utils/constants/trap-explorer';
 import { getTraps, acknowledgeTrap, TRAPS_WEBSOCKET_URL } from '@/networking/network-monitoring/network-monitoring-apis';
+import { openStream } from '@/services/live-stream';
 
 export const TrapExplorerContext = createContext(null);
 
@@ -64,7 +65,7 @@ export const TrapExplorerProvider = ({ children }) => {
   // WebSocket Live Updates
   useEffect(() => {
     if (!TRAPS_WEBSOCKET_URL) return;
-    const ws = new WebSocket(TRAPS_WEBSOCKET_URL);
+    const ws = openStream(TRAPS_WEBSOCKET_URL);
     ws.onmessage = (event) => {
       try {
         const payload = JSON.parse(event.data);

@@ -1,0 +1,7 @@
+.notice {
+  margin: 0;
+  padding: var(--padding-xl);
+  padding-bottom: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-sm);
+}

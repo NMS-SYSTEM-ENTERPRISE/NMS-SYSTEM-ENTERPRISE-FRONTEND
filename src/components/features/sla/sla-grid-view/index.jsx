@@ -1,34 +1,27 @@
 'use client';
 
 import { Badge } from '@/components/ui/badge';
-import { Icon } from '@iconify/react';
 import { useSla } from '@/hooks/sla';
 import styles from './styles.module.css';
-import { SlaGridSkeleton } from '@/components/ui/skeleton-loaders/sla-skeleton';
+import { SloGridSkeleton } from '@/components/ui/skeleton-loaders/slo-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
+import { STATUS_LABEL, STATUS_VARIANT, formatPercent, groupLabel } from '@/utils/constants/service-level';
+
+const STATUS_CLASS = { Ok: 'metricValueAchieved', Warning: 'metricValueWarning', Breached: 'metricValueViolation' };
+
 export const SlaGridView = () => {
-  const { paginatedSLAs, isLoading, errorMessage } = useSla();
+  const { slas, isFirstLoad, errorMessage } = useSla();
 
-  const getSlaStatus = (percentageStr) => {
-    if (!percentageStr) return { label: 'UNKNOWN', variant: 'neutral', colorClass: '' };
-    const val = parseFloat(percentageStr.replace('%', ''));
-    if (isNaN(val)) return { label: 'UNKNOWN', variant: 'neutral', colorClass: '' };
-
-    if (val >= 99) return { label: 'OK', variant: 'success', colorClass: styles.metricValueAchieved };
-    if (val >= 95) return { label: 'WARNING', variant: 'warning', colorClass: styles.metricValueWarning || '' };
-    return { label: 'BREACHED', variant: 'danger', colorClass: styles.metricValueViolation };
-  };
-
-  if (isLoading) {
-    return <SlaGridSkeleton />;
+  if (isFirstLoad) {
+    return <SloGridSkeleton />;
   }
 
-  if (errorMessage || paginatedSLAs.length === 0) {
+  if (errorMessage || slas.length === 0) {
     return (
       <div className={styles.gridWrapper} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, height: '100%', minHeight: '400px', padding: '0' }}>
         <NoDataFound
-          title="No SLAs Found"
-          description={errorMessage || "No SLA reports match your current filters."}
+          title={errorMessage ? 'SLA Report Unavailable' : 'No Devices Found'}
+          description={errorMessage || "No device matches the filters."}
           icon="mdi:target-variant"
         />
       </div>
@@ -38,54 +31,51 @@ export const SlaGridView = () => {
   return (
     <div className={styles.gridWrapper}>
       <div className={styles.gridContainer}>
-        {paginatedSLAs.map((sla, idx) => {
-          const status = getSlaStatus(sla.sla_percentage);
-          return (
+        {slas.map((sla) => (
             <div
-              key={sla.device_id || idx}
+              key={sla.ip_address}
               className={styles.gridCard}
             >
               <div className={styles.cardHeader}>
                 <span className={styles.cardName} title={sla.ip_address}>
-                  {sla.hostname || sla.ip_address || 'Unknown Device'}
+                  {sla.hostname}
                 </span>
-                <Badge variant={status.variant}>
-                  {status.label}
+                <Badge variant={STATUS_VARIANT[sla.status]}>
+                  {STATUS_LABEL[sla.status]}
                 </Badge>
               </div>
               <div className={styles.cardMeta}>
                 <div className={styles.cardMetaItem}>
                   <span className={styles.cardMetaLabel}>Group</span>
-                  <span className={styles.cardMetaValue}>{sla.group || 'N/A'}</span>
+                  <span className={styles.cardMetaValue}>{groupLabel(sla.group) || 'None'}</span>
                 </div>
                 <div className={styles.cardMetaItem}>
                   <span className={styles.cardMetaLabel}>Type</span>
-                  <span className={styles.cardMetaValue}>{sla.device_type || 'N/A'}</span>
+                  <span className={styles.cardMetaValue}>{sla.device_type || 'None'}</span>
                 </div>
               </div>
               <div className={styles.cardMetrics}>
                 <div className={styles.metric}>
-                  <div className={styles.metricLabel}>Avail</div>
-                  <div className={`${styles.metricValueGrid} ${getSlaStatus(sla.availability_achieved).colorClass}`}>
-                    {sla.availability_achieved || 'N/A'}
+                  <div className={styles.metricLabel}>Availability</div>
+                  <div className={`${styles.metricValueGrid} ${styles[STATUS_CLASS[sla.status]] || ''}`}>
+                    {formatPercent(sla.availability)}
                   </div>
                 </div>
                 <div className={styles.metric}>
-                  <div className={styles.metricLabel}>Perf</div>
-                  <div className={`${styles.metricValueGrid} ${getSlaStatus(sla.performance_achieved).colorClass}`}>
-                    {sla.performance_achieved || 'N/A'}
-                  </div>
+                  <div className={styles.metricLabel}>Target</div>
+                  <div className={styles.metricValueGrid}>{formatPercent(sla.availability_target)}</div>
                 </div>
                 <div className={styles.metric}>
-                  <div className={styles.metricLabel}>SLA %</div>
-                  <div className={`${styles.metricValueGrid} ${status.colorClass}`}>
-                    {sla.sla_percentage || 'N/A'}
-                  </div>
+                  <div className={styles.metricLabel}>Total Downtime</div>
+                  <div className={styles.metricValueGrid}>{sla.offline_time}</div>
+                </div>
+                <div className={styles.metric}>
+                  <div className={styles.metricLabel}>Longest Single Outage</div>
+                  <div className={styles.metricValueGrid}>{sla.longest_outage}</div>
                 </div>
               </div>
             </div>
-          );
-        })}
+        ))}
       </div>
     </div>
   );

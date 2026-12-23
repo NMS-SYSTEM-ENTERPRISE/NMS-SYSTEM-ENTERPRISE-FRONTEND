@@ -31,6 +31,7 @@ const ROUTE_MODULES = [
   ['/settings/discovery', 'discovery'],
   ['/settings/rediscover-settings', 'discovery'],
   ['/settings/network-config', 'ncm'],
+  ['/settings/service-level', 'sla'],
   ['/settings/log', 'log_management'],
   ['/settings/log-settings', 'log_management'],
   ['/settings/log-overview', 'log_management'],

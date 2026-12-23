@@ -10,16 +10,9 @@
 .progressFill {
   height: 100%;
   width: var(--progress-width, 0%);
+  background: var(--color-accent-cyan);
   border-radius: var(--radius-full);
   transition: width var(--transition-normal);
-}
-
-.progressFill_default {
-  background: linear-gradient(90deg, var(--color-accent-cyan), var(--color-chart-green));
-}
-
-.progressFill_gradient {
-  background: linear-gradient(90deg, var(--color-chart-violet), var(--color-chart-cyan));
 }
 
 .targetLine {

@@ -52,8 +52,8 @@ export const getMetricExplorerBootstrap = async () => {
   return response.data;
 };
 
-export const getSloPortfolio = async () => {
-  const response = await authApi.get(`${BASE_URL}/slo`);
+export const getSloPortfolio = async ({ fresh = false } = {}) => {
+  const response = await authApi.get(`${BASE_URL}/slo`, { headers: fresh ? FRESH : undefined });
   return response.data;
 };
 
@@ -62,9 +62,43 @@ export const getSloDetail = async (sloId) => {
   return response.data;
 };
 
-export const getSlaReport = async (params = {}) => {
-  const response = await authApi.get(`${BASE_URL}/sla/report`, { params });
+export const getSlaReport = async (params = {}, { fresh = false } = {}) => {
+  const response = await authApi.get(`${BASE_URL}/sla/report`, { params, headers: fresh ? FRESH : undefined });
   return response.data;
+};
+
+/** The device types with their groups, and the devices, to choose from. */
+export const getSlaOptions = async () => {
+  const response = await authApi.get(`${BASE_URL}/sla/categories/options`);
+  return response.data;
+};
+
+// Settings > Service Level (changes: administrators only)
+export const getServiceTargets = async () => {
+  const response = await authApi.get(`${BASE_URL}/slo/thresholds`, { headers: FRESH });
+  return response.data;
+};
+
+export const saveServiceTargets = async (targets) => {
+  const response = await authApi.put(`${BASE_URL}/slo/thresholds`, targets);
+  return response.data;
+};
+
+export const getPolicies = async () => {
+  const response = await authApi.get(`${BASE_URL}/sla/categories`, { headers: FRESH });
+  return response.data.items;
+};
+
+/** A policy with an id is replaced, one without is new. */
+export const savePolicy = async ({ id, ...policy }) => {
+  const response = id
+    ? await authApi.put(`${BASE_URL}/sla/categories/${id}`, policy)
+    : await authApi.post(`${BASE_URL}/sla/categories`, policy);
+  return response.data;
+};
+
+export const deletePolicy = async (id) => {
+  await authApi.delete(`${BASE_URL}/sla/categories/${id}`);
 };
 
 export const getMetricExplorerSeries = async ({ deviceIp, metric, timeRange = '6h' }) => {

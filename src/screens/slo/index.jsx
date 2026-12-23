@@ -20,7 +20,6 @@ const SloContent = () => {
         <SloHeader />
 
         <div className={`${styles.contentArea} ${viewMode === 'table' ? styles.contentAreaTableMode : ''}`}>
-          {/* <SloToolbar /> */}
           {viewMode === 'table' ? <SloTableView /> : <SloGridView />}
         </div>
       </div>

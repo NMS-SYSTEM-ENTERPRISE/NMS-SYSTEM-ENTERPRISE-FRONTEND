@@ -2,127 +2,100 @@
 
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { getSloPortfolio } from '@/networking/network-monitoring/network-monitoring-apis';
-import {
-  DEFAULT_SLO_FILTERS,
-  DEFAULT_SLO_PAGE_SIZE,
-  STATUS_CATEGORY_IDS,
-} from '@/utils/constants/slo';
+import { PAGE_SIZE_OPTIONS } from '@/utils/constants/service-level';
+import { DEFAULT_SLO_FILTERS } from '@/utils/constants/slo';
+
+/** The device types with their groups, as the SLOs have them. */
+const typesOf = (slos) => {
+  const available = slos.filter((slo) => slo.sloType === 'Availability' && slo.deviceType && !slo.deviceIp);
+  return available
+    .filter((slo) => !slo.deviceGroup)
+    .map((slo) => ({
+      name: slo.deviceType,
+      devices: slo.monitorCount,
+      groups: available
+        .filter((other) => other.deviceGroup && other.deviceType === slo.deviceType)
+        .map((other) => ({ name: other.deviceGroup, devices: other.monitorCount })),
+    }));
+};
 
 export const SloContext = createContext(null);
 
-const matchesCategory = (slo, activeCategory) => {
-  if (activeCategory === 'all') return true;
-  if (STATUS_CATEGORY_IDS.includes(activeCategory)) {
-    return slo.status === activeCategory;
-  }
-  return slo.sloType === activeCategory;
-};
-
-const matchesFilters = (slo, filters) => {
-  if (filters.status && slo.status !== filters.status) return false;
-  if (filters.sloType && slo.sloType !== filters.sloType) return false;
-  if (filters.frequency && slo.frequency !== filters.frequency) return false;
-  const target = parseFloat(String(slo.target).replace('%', ''));
-  const violation = parseFloat(String(slo.violation).replace('%', ''));
-  if (filters.targetMin && target < Number(filters.targetMin)) return false;
-  if (filters.targetMax && target > Number(filters.targetMax)) return false;
-  if (filters.violationMin && violation < Number(filters.violationMin)) return false;
-  if (filters.violationMax && violation > Number(filters.violationMax)) return false;
-  return true;
-};
-
 export const SloProvider = ({ children }) => {
-  const [slos, setSlos] = useState([]);
-  const [timelineData, setTimelineData] = useState([]);
-  const [sourceInfo, setSourceInfo] = useState({});
+  const [data, setData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
-  const [activeCategory, setActiveCategory] = useState('all');
   const [viewMode, setViewMode] = useState('table');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState(DEFAULT_SLO_FILTERS);
   const [showActionSidebar, setShowActionSidebar] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(DEFAULT_SLO_PAGE_SIZE);
-  const [filters, setFilters] = useState(DEFAULT_SLO_FILTERS);
+  const [itemsPerPage, setItemsPerPage] = useState(PAGE_SIZE_OPTIONS[0]);
 
-  const filteredSLOs = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return slos.filter((slo) => {
-      const matchesSearch = !query || slo.name.toLowerCase().includes(query);
-      return matchesSearch && matchesCategory(slo, activeCategory) && matchesFilters(slo, filters);
-    });
-  }, [slos, searchQuery, activeCategory, filters]);
-
-  const paginatedSLOs = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return filteredSLOs.slice(start, start + itemsPerPage);
-  }, [filteredSLOs, currentPage, itemsPerPage]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, activeCategory, filters, itemsPerPage]);
-
-  const loadSloPortfolio = useCallback(async () => {
+  // The list on screen stays while new data is loaded
+  const refresh = useCallback(async (fresh = false) => {
     setIsLoading(true);
-    setErrorMessage('');
     try {
-      const response = await getSloPortfolio();
-      setSlos(response.items || []);
-      setTimelineData(response.timeline || []);
-      setSourceInfo(response.source || {});
+      setData(await getSloPortfolio({ fresh }));
+      setErrorMessage('');
     } catch (error) {
-      console.error('Failed to load SLO portfolio:', error);
-      setSlos([]);
-      setTimelineData([]);
-      setErrorMessage('Unable to load SLO data from monitoring history right now.');
+      console.error('Failed to load the SLOs:', error);
+      setErrorMessage('The SLOs could not be loaded.');
     } finally {
       setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadSloPortfolio();
-  }, [loadSloPortfolio]);
+    refresh();
+  }, [refresh]);
 
-  const handleResetFilters = useCallback(() => {
+  const slos = useMemo(() => data?.items || [], [data]);
+  const types = useMemo(() => typesOf(slos), [slos]);
+  const filteredSlos = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return slos.filter(
+      (slo) =>
+        (!query || slo.name.toLowerCase().includes(query)) &&
+        (!filters.deviceType || slo.deviceType === filters.deviceType) &&
+        (!filters.deviceGroup || slo.deviceGroup === filters.deviceGroup) &&
+        (!filters.status || slo.status === filters.status) &&
+        (!filters.sloType || slo.sloType === filters.sloType)
+    );
+  }, [slos, search, filters]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, filters, itemsPerPage]);
+
+  const resetFilters = useCallback(() => {
     setFilters(DEFAULT_SLO_FILTERS);
-    setSearchQuery('');
-  }, []);
-
-  const handleApplyFilters = useCallback((appliedFilters) => {
-    setFilters((prev) => ({ ...prev, ...appliedFilters }));
-    setShowActionSidebar(false);
+    setSearch('');
   }, []);
 
   const value = {
-    activeCategory,
-    setActiveCategory,
+    types,
+    filteredSlos,
+    pageSlos: filteredSlos.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage),
+    timeline: data?.timeline || [],
+    isFirstLoad: isLoading && !data,
+    isLoading,
+    errorMessage: data ? '' : errorMessage,
+    refresh,
     viewMode,
     setViewMode,
-    searchQuery,
-    setSearchQuery,
-    isSidebarOpen,
-    setIsSidebarOpen,
+    search,
+    setSearch,
+    filters,
+    setFilters,
+    resetFilters,
+    hasFilters: Boolean(search) || Object.values(filters).some(Boolean),
     showActionSidebar,
     setShowActionSidebar,
     currentPage,
     setCurrentPage,
     itemsPerPage,
     setItemsPerPage,
-    filters,
-    setFilters,
-    isLoading,
-    errorMessage,
-    timelineData,
-    sourceInfo,
-    slos,
-    filteredSLOs,
-    paginatedSLOs,
-    totalSLOs: filteredSLOs.length,
-    handleResetFilters,
-    handleApplyFilters,
-    refreshSloPortfolio: loadSloPortfolio,
   };
 
   return <SloContext.Provider value={value}>{children}</SloContext.Provider>;

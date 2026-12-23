@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { LIVE_LOG_SEVERITY_MAP } from '@/utils/constants/trap-explorer';
 import { useTrapExplorer } from '@/hooks/trap-explorer';
 import { TRAPS_WEBSOCKET_URL } from '@/networking/network-monitoring/network-monitoring-apis';
+import { openStream } from '@/services/live-stream';
 import styles from './styles.module.css';
 
 export const LiveTrapViewer = () => {
@@ -20,7 +21,7 @@ export const LiveTrapViewer = () => {
   useEffect(() => {
     if (!showLiveViewer || !TRAPS_WEBSOCKET_URL) return undefined;
 
-    const ws = new WebSocket(TRAPS_WEBSOCKET_URL);
+    const ws = openStream(TRAPS_WEBSOCKET_URL);
 
     ws.onmessage = (event) => {
       try {

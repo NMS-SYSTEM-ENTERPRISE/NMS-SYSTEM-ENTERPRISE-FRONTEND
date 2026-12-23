@@ -109,13 +109,6 @@
   gap: var(--gap-sm);
 }
 
-.actionBtn,
-.actionBtnPrimary {
-  width: 30px;
-  height: 30px;
-  padding: 0 !important;
-}
-
 .actionBtn {
   background: var(--color-bg-tertiary);
   border: 1px solid var(--color-border);
@@ -125,10 +118,6 @@
   background: rgba(var(--color-accent-cyan-rgb), 0.1);
   border-color: var(--color-accent-cyan);
   color: var(--color-accent-cyan);
-}
-
-.addIcon {
-  color: var(--color-bg-primary);
 }
 
 .exportBtn {
@@ -158,4 +147,40 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+.headerPeriod {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.headerPeriodDivider {
+  opacity: 0.5;
+}
+
+/* The menu and the filters leave little room on small screens: the search gives way, the text stays on one line */
+.headerLeft {
+  flex-shrink: 0;
+}
+
+.headerPeriod {
+  white-space: nowrap;
+}
+
+.headerRight,
+.searchWrapper {
+  min-width: 0;
+}
+
+.headerSearch {
+  flex: 0 1 260px;
+  min-width: 150px;
+}
+
+.searchWrapper {
+  width: 100%;
 }

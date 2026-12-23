@@ -52,6 +52,7 @@ const settingsMenuItems = [
       { label: 'Rule Based Tags', path: '/settings/system/rule-based-tags' },
     ],
   },
+  { icon: 'mdi:target-variant', label: 'Service Level', path: '/settings/service-level' },
   {
     icon: 'mdi:shield',
     label: 'Compliance Settings',

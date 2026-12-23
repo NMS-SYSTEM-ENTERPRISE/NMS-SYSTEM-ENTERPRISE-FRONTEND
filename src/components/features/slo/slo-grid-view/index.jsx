@@ -1,32 +1,33 @@
 'use client';
 
 import { Badge } from '@/components/ui/badge';
-import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import { useSlo } from '@/hooks/slo';
-import { SLO_STATUS_BADGE_VARIANT } from '@/utils/constants/slo';
+import { STATUS_LABEL, STATUS_VARIANT, formatPercent } from '@/utils/constants/service-level';
 import styles from './styles.module.css';
 import { SloGridSkeleton } from '@/components/ui/skeleton-loaders/slo-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
 
+const STATUS_CLASS = { Ok: 'metricValueAchieved', Warning: 'metricValueWarning', Breached: 'metricValueViolation' };
+
 export const SloGridView = () => {
   const router = useRouter();
-  const { paginatedSLOs, isLoading, errorMessage } = useSlo();
+  const { pageSlos, isFirstLoad, errorMessage } = useSlo();
 
   const handleCardClick = (slo) => {
     router.push(`/slo/${slo.id}`);
   };
 
-  if (isLoading) {
+  if (isFirstLoad) {
     return <SloGridSkeleton />;
   }
 
-  if (errorMessage || paginatedSLOs.length === 0) {
+  if (errorMessage || pageSlos.length === 0) {
     return (
       <div className={styles.gridWrapper} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, height: '100%', minHeight: '400px', padding: 'var(--padding-xl)' }}>
         <NoDataFound 
           title="No SLOs Found" 
-          description={errorMessage || "No Service Level Objectives match your current filters."}
+          description={errorMessage || "No SLO matches the filters."}
           icon="mdi:target-variant"
         />
       </div>
@@ -36,7 +37,7 @@ export const SloGridView = () => {
   return (
     <div className={styles.gridWrapper}>
       <div className={styles.gridContainer}>
-        {paginatedSLOs.map((slo) => (
+        {pageSlos.map((slo) => (
           <div
             key={slo.id}
             className={styles.gridCard}
@@ -47,8 +48,8 @@ export const SloGridView = () => {
           >
             <div className={styles.cardHeader}>
               <span className={styles.cardName}>{slo.name}</span>
-              <Badge variant={SLO_STATUS_BADGE_VARIANT[slo.status] || 'neutral'}>
-                {slo.status}
+              <Badge variant={STATUS_VARIANT[slo.status]}>
+                {STATUS_LABEL[slo.status]}
               </Badge>
             </div>
             <div className={styles.cardMeta}>
@@ -65,19 +66,19 @@ export const SloGridView = () => {
               <div className={styles.metric}>
                 <div className={styles.metricLabel}>Target</div>
                 <div className={`${styles.metricValueGrid} ${styles.metricValueTarget}`}>
-                  {slo.target}
+                  {formatPercent(slo.target)}
                 </div>
               </div>
               <div className={styles.metric}>
                 <div className={styles.metricLabel}>Achieved</div>
-                <div className={`${styles.metricValueGrid} ${styles.metricValueAchieved}`}>
-                  {slo.achieved}
+                <div className={`${styles.metricValueGrid} ${styles[STATUS_CLASS[slo.status]] || ''}`}>
+                  {formatPercent(slo.achieved)}
                 </div>
               </div>
               <div className={styles.metric}>
                 <div className={styles.metricLabel}>Violation</div>
-                <div className={`${styles.metricValueGrid} ${styles.metricValueViolation}`}>
-                  {slo.violation}
+                <div className={`${styles.metricValueGrid} ${slo.violation > 0 ? styles.metricValueViolation : ''}`}>
+                  {formatPercent(slo.violation)}
                 </div>
               </div>
             </div>

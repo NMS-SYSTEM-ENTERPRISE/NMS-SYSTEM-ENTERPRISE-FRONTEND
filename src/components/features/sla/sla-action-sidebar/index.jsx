@@ -1,16 +1,11 @@
 'use client';
 
-import { SlaTimelineView } from '@/components/features/sla/sla-timeline-view';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SelectComponent } from '@/components/ui/select';
 import { useSla } from '@/hooks/sla';
-import {
-  CATEGORY_FILTER_OPTIONS,
-  FREQUENCY_FILTER_OPTIONS,
-  QUICK_SELECT_OPTIONS,
-  STATUS_FILTER_OPTIONS,
-} from '@/utils/constants/sla';
+import { STATUS_OPTIONS, groupsOf, optionsOf } from '@/utils/constants/service-level';
+import { CUSTOM_PERIOD, PERIOD_OPTIONS } from '@/utils/constants/sla';
 import { Icon } from '@iconify/react';
 import { useState } from 'react';
 import styles from './styles.module.css';
@@ -22,228 +17,119 @@ const FilterField = ({ label, children }) => (
   </div>
 );
 
-export const SlaActionSidebar = () => {
-  const {
-    showActionSidebar,
-    setShowActionSidebar,
-    searchQuery,
-    setSearchQuery,
-    filters,
-    setFilters,
-    handleResetFilters,
-    handleApplyFilters,
-  } = useSla();
+/** Mounted when the panel opens: it starts with the filters in use, and changes them on Apply only. */
+const FilterPanel = ({ onClose }) => {
+  const { options, query, setFilters, resetFilters } = useSla();
+  const [draft, setDraft] = useState(query.filters);
 
-  const [activeView, setActiveView] = useState('filters');
-
-  if (!showActionSidebar) return null;
-
-  const set = (key) => (e) =>
-    setFilters((prev) => ({ ...prev, [key]: e.target.value }));
-
-  const isCustomRange = !filters.quick_select;
+  const set = (key) => (e) => setDraft((prev) => ({ ...prev, [key]: e.target.value }));
+  const isCustom = draft.quick_select === CUSTOM_PERIOD;
+  const typeOptions = optionsOf('All device types', options.types.map(({ name }) => name));
+  const groupOptions = optionsOf('All groups', groupsOf(options.types, draft.device_type));
 
   return (
     <>
-      <div
-        className={styles.overlay}
-        onClick={() => setShowActionSidebar(false)}
-        role="presentation"
-      />
+      <div className={styles.overlay} onClick={onClose} role="presentation" />
 
       <aside className={styles.sidebar}>
-        {/* Header */}
         <div className={styles.header}>
           <h2 className={styles.title}>
-            <Icon icon="ph:gear-six-bold" />
-            SLA Actions
+            <Icon icon="ph:funnel-bold" />
+            SLA Filters
           </h2>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={styles.closeBtn}
-            onClick={() => setShowActionSidebar(false)}
-            aria-label="Close sidebar"
-          >
+          <Button variant="ghost" size="icon" className={styles.closeBtn} onClick={onClose} aria-label="Close sidebar">
             <Icon icon="ph:x-bold" />
           </Button>
         </div>
 
-        {/* Tab toggle */}
-        <div className={styles.viewToggle}>
-          <Button
-            variant="ghost"
-            className={`${styles.viewToggleBtn} ${activeView === 'filters' ? styles.viewToggleBtnActive : ''}`}
-            onClick={() => setActiveView('filters')}
-          >
-            <Icon icon="ph:funnel-bold" />
-            Filters
-          </Button>
-          <Button
-            variant="ghost"
-            className={`${styles.viewToggleBtn} ${activeView === 'timeline' ? styles.viewToggleBtnActive : ''}`}
-            onClick={() => setActiveView('timeline')}
-          >
-            <Icon icon="ph:clock-bold" />
-            Timeline
-          </Button>
-        </div>
-
         <div className={styles.content}>
-          {activeView === 'filters' ? (
-            <>
-              {/* Search */}
-              <div className={styles.searchSection}>
-                <Input
-                  type="text"
-                  placeholder="Search by SLA name..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  icon={<Icon icon="ph:magnifying-glass-bold" width={18} />}
-                />
-              </div>
+          <div className={styles.filtersSection}>
+            <FilterField label="Period">
+              <SelectComponent
+                value={draft.quick_select}
+                onChange={set('quick_select')}
+                options={PERIOD_OPTIONS}
+                isClearable={false}
+              />
+            </FilterField>
 
-              <div className={styles.filtersSection}>
-                <h3 className={styles.sectionTitle}>Filter Settings</h3>
-
-                {/* ── Device Filters ── */}
-                <FilterField label="Device Group">
-                  <Input
-                    type="text"
-                    placeholder="e.g. Network, Server"
-                    value={filters.device_group || ''}
-                    onChange={set('device_group')}
-                  />
-                </FilterField>
-
-                <FilterField label="Device Type">
-                  <Input
-                    type="text"
-                    placeholder="e.g. Switch, UPS"
-                    value={filters.device_type || ''}
-                    onChange={set('device_type')}
-                  />
-                </FilterField>
-
-                <FilterField label="Device Subgroup">
-                  <Input
-                    type="text"
-                    placeholder="Further subgroup filter"
-                    value={filters.device_subgroup || ''}
-                    onChange={set('device_subgroup')}
-                  />
-                </FilterField>
-
-                {/* ── Status / Category ── */}
-                <FilterField label="Status">
-                  <SelectComponent
-                    value={filters.status || ''}
-                    onChange={set('status')}
-                    options={STATUS_FILTER_OPTIONS}
-                  />
-                </FilterField>
-
-                <FilterField label="Category">
-                  <SelectComponent
-                    value={filters.slaType || ''}
-                    onChange={set('slaType')}
-                    options={CATEGORY_FILTER_OPTIONS}
-                  />
-                </FilterField>
-
-                <FilterField label="Reporting Period">
-                  <SelectComponent
-                    value={filters.frequency || ''}
-                    onChange={set('frequency')}
-                    options={FREQUENCY_FILTER_OPTIONS}
-                  />
-                </FilterField>
-
-                {/* ── Date / Time ── */}
-                <FilterField label="Quick Select">
-                  <SelectComponent
-                    value={filters.quick_select || ''}
-                    onChange={set('quick_select')}
-                    options={QUICK_SELECT_OPTIONS}
-                  />
-                </FilterField>
-
-                {isCustomRange && (
-                  <>
-                    <FilterField label="Start Date">
-                      <Input
-                        type="date"
-                        value={filters.start_date || ''}
-                        onChange={set('start_date')}
-                      />
-                    </FilterField>
-
-                    <FilterField label="End Date">
-                      <Input
-                        type="date"
-                        value={filters.end_date || ''}
-                        onChange={set('end_date')}
-                      />
-                    </FilterField>
-                  </>
-                )}
-
-                <FilterField label="Time Range">
+            {isCustom && (
+              <>
+                <FilterField label="Start">
                   <div className={styles.rangeGroup}>
-                    <Input
-                      type="time"
-                      value={filters.start_time || '00:00'}
-                      onChange={set('start_time')}
-                    />
-                    <Icon icon="ph:minus-bold" className={styles.rangeDivider} />
-                    <Input
-                      type="time"
-                      value={filters.end_time || '23:59'}
-                      onChange={set('end_time')}
-                    />
+                    <Input type="date" value={draft.start_date} onChange={set('start_date')} />
+                    <Input type="time" value={draft.start_time} onChange={set('start_time')} />
                   </div>
                 </FilterField>
-
-                {/* ── Objective Range ── */}
-                <FilterField label="Objective Range (%)">
+                <FilterField label="End">
                   <div className={styles.rangeGroup}>
-                    <Input
-                      type="number"
-                      className={styles.rangeInput}
-                      value={filters.targetMin || ''}
-                      onChange={set('targetMin')}
-                      placeholder="Min"
-                    />
-                    <Icon icon="ph:minus-bold" className={styles.rangeDivider} />
-                    <Input
-                      type="number"
-                      className={styles.rangeInput}
-                      value={filters.targetMax || ''}
-                      onChange={set('targetMax')}
-                      placeholder="Max"
-                    />
+                    <Input type="date" value={draft.end_date} onChange={set('end_date')} />
+                    <Input type="time" value={draft.end_time} onChange={set('end_time')} />
                   </div>
                 </FilterField>
-              </div>
-            </>
-          ) : (
-            <SlaTimelineView />
-          )}
+              </>
+            )}
+
+            <FilterField label="Device Type">
+              <SelectComponent
+                value={draft.device_type}
+                onChange={(e) => setDraft((prev) => ({ ...prev, device_type: e.target.value, device_group: '' }))}
+                options={typeOptions}
+                placeholder={typeOptions[0].label}
+              />
+            </FilterField>
+
+            <FilterField label="Device Group">
+              <SelectComponent
+                value={draft.device_group}
+                onChange={set('device_group')}
+                options={groupOptions}
+                placeholder={groupOptions[0].label}
+              />
+            </FilterField>
+
+            <FilterField label="Status">
+              <SelectComponent
+                value={draft.status}
+                onChange={set('status')}
+                options={STATUS_OPTIONS}
+                placeholder={STATUS_OPTIONS[0].label}
+              />
+            </FilterField>
+          </div>
         </div>
 
-        {activeView === 'filters' && (
-          <div className={styles.footer}>
-            <Button variant="ghost" className={styles.resetBtn} onClick={handleResetFilters}>
-              <Icon icon="ph:arrow-counter-clockwise-bold" />
-              Reset All
-            </Button>
-            <Button variant="cyan" className={styles.applyBtn} onClick={() => handleApplyFilters(filters)}>
-              <Icon icon="ph:check-bold" />
-              Apply
-            </Button>
-          </div>
-        )}
+        <div className={styles.footer}>
+          <Button
+            variant="ghost"
+            className={styles.resetBtn}
+            onClick={() => {
+              resetFilters();
+              onClose();
+            }}
+          >
+            <Icon icon="ph:arrow-counter-clockwise-bold" />
+            Reset All
+          </Button>
+          <Button
+            variant="cyan"
+            className={styles.applyBtn}
+            disabled={isCustom && !draft.start_date}
+            onClick={() => {
+              setFilters(draft);
+              onClose();
+            }}
+          >
+            <Icon icon="ph:check-bold" />
+            Apply
+          </Button>
+        </div>
       </aside>
     </>
   );
+};
+
+export const SlaActionSidebar = () => {
+  const { showActionSidebar, setShowActionSidebar } = useSla();
+  return showActionSidebar ? <FilterPanel onClose={() => setShowActionSidebar(false)} /> : null;
 };

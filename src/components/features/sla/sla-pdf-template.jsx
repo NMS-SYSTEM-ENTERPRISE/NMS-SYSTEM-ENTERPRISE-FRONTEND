@@ -1,59 +1,26 @@
-import React from 'react';
+import { STATUS_LABEL, formatPercent, groupLabel } from '@/utils/constants/service-level';
 import { format } from 'date-fns';
 import snrLogo from '@/assets/images/snr-logo-xl.svg';
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// ─── Columns ──────────────────────────────────────────────────────────────────
 
-const formatHeader = (key) =>
-  key
-    .replace(/_/g, ' ')
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+const STATUS_COLOR = { Ok: '#16a34a', Warning: '#ea580c', Breached: '#dc2626' };
 
-// Smart column weight based on key name patterns (fully dynamic)
-const getColWeight = (key) => {
-  const k = key.toLowerCase();
-  if (k === 'device_id' || k === 'id') return 0.55;
-  if (k.includes('ip') || k.includes('address')) return 1.0;
-  if (k.includes('hostname') || k.includes('name')) return 1.6;
-  if (k.includes('group') || k.includes('type') || k.includes('subgroup')) return 1.1;
-  if (k.includes('percentage') || k.includes('sla')) return 0.8;
-  if (k.includes('time') || k.includes('duration')) return 0.85;
-  if (k.includes('ticket') || k.includes('open') || k.includes('total')) return 0.7;
-  if (k.includes('status')) return 0.75;
-  return 1.0;
-};
-
-const getValueColor = (key, value) => {
-  if (value === null || value === undefined || value === '') return '#64748b';
-  const str = String(value);
-  const k = key.toLowerCase();
-
-  // Percentage-based coloring
-  if (str.includes('%')) {
-    const pct = parseFloat(str.replace('%', ''));
-    if (!isNaN(pct)) {
-      if (pct >= 99) return '#16a34a';
-      if (pct >= 95) return '#ea580c';
-      return '#dc2626';
-    }
-  }
-
-  // Status keyword coloring
-  if (k.includes('status') || str.toUpperCase() === str) {
-    const up = str.toUpperCase();
-    if (up.includes('OK') || up.includes('HEALTHY') || up.includes('UP')) return '#16a34a';
-    if (up.includes('WARN') || up.includes('RISK') || up.includes('DEGRADED')) return '#ea580c';
-    if (up.includes('BREACH') || up.includes('DOWN') || up.includes('FAIL')) return '#dc2626';
-  }
-
-  return '#0f172a';
-};
-
-const isBoldKey = (key) => {
-  const k = key.toLowerCase();
-  return k.includes('hostname') || k.includes('name') || k === 'ip_address';
-};
+// weight: part of the page width
+const COLUMNS = [
+  { label: 'IP Address', weight: 1, bold: true, value: (row) => row.ip_address },
+  { label: 'Device', weight: 1.6, bold: true, value: (row) => row.hostname },
+  { label: 'Type', weight: 0.7, value: (row) => row.device_type },
+  { label: 'Group', weight: 1.2, value: (row) => groupLabel(row.group) },
+  { label: 'Status', weight: 0.7, colored: true, value: (row) => STATUS_LABEL[row.status] },
+  { label: 'Availability', weight: 0.8, colored: true, value: (row) => formatPercent(row.availability) },
+  { label: 'Target', weight: 0.6, value: (row) => formatPercent(row.availability_target) },
+  { label: 'Online', weight: 0.8, value: (row) => row.online_time },
+  { label: 'Total Downtime', weight: 0.95, value: (row) => row.offline_time },
+  { label: 'Longest Single Outage', weight: 1.3, value: (row) => row.longest_outage },
+  { label: 'No Data (Not Monitored)', weight: 1.45, value: (row) => row.not_measured },
+];
+const TOTAL_WEIGHT = COLUMNS.reduce((sum, column) => sum + column.weight, 0);
 
 // ─── Page layout constants (A4 Landscape @ 96 DPI = 1122 × 794 px) ───────────
 const PAGE_W = 1122;
@@ -69,7 +36,6 @@ const FTR_MT = 8;
 
 const CONTENT_H = PAGE_H - PAD * 2 - FOOTER_H - FTR_MT;
 const ROWS_PER_PAGE = Math.floor((CONTENT_H - HDR_H - HDR_MB - TBL_HDR) / ROW_H);
-const TOTAL_W = PAGE_W - PAD * 2;
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -113,8 +79,7 @@ const PageHeader = ({ exportDate, evaluationWindow, totalTime }) => (
   </div>
 );
 
-// ── Data table — every key = its own column ───────────────────────────────────
-const DataTable = ({ keys, colWidths, rows }) => (
+const DataTable = ({ rows }) => (
   <table style={{
     width: '100%',
     borderCollapse: 'collapse',
@@ -123,11 +88,11 @@ const DataTable = ({ keys, colWidths, rows }) => (
   }}>
     <thead>
       <tr style={{ backgroundColor: '#f1f5f9', height: `${TBL_HDR}px` }}>
-        {keys.map((key) => (
+        {COLUMNS.map((column) => (
           <th
-            key={key}
+            key={column.label}
             style={{
-              width: `${colWidths[key]}px`,
+              width: `${(100 * column.weight) / TOTAL_WEIGHT}%`,
               padding: '0 6px',
               textAlign: 'left',
               fontWeight: 800,
@@ -140,9 +105,8 @@ const DataTable = ({ keys, colWidths, rows }) => (
               overflow: 'hidden',
               textOverflow: 'ellipsis',
             }}
-            title={formatHeader(key)}
           >
-            {formatHeader(key)}
+            {column.label}
           </th>
         ))}
       </tr>
@@ -150,39 +114,30 @@ const DataTable = ({ keys, colWidths, rows }) => (
     <tbody>
       {rows.map((row, i) => (
         <tr
-          key={i}
+          key={row.ip_address}
           style={{
             backgroundColor: i % 2 === 0 ? '#ffffff' : '#f8fafc',
             borderBottom: '1px solid #f1f5f9',
             height: `${ROW_H}px`,
           }}
         >
-          {keys.map((key) => {
-            const rawVal = row[key];
-            const display =
-              rawVal === null || rawVal === undefined || rawVal === ''
-                ? 'N/A'
-                : String(rawVal);
-            return (
-              <td
-                key={key}
-                style={{
-                  padding: '0 6px',
-                  color: getValueColor(key, rawVal),
-                  fontWeight: isBoldKey(key) ? 700 : 500,
-                  fontSize: '9px',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  maxWidth: `${colWidths[key]}px`,
-                  verticalAlign: 'middle',
-                }}
-                title={display}
-              >
-                {display}
-              </td>
-            );
-          })}
+          {COLUMNS.map((column) => (
+            <td
+              key={column.label}
+              style={{
+                padding: '0 6px',
+                color: (column.colored && STATUS_COLOR[row.status]) || '#0f172a',
+                fontWeight: column.bold ? 700 : 500,
+                fontSize: '9px',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                verticalAlign: 'middle',
+              }}
+            >
+              {column.value(row) || '-'}
+            </td>
+          ))}
         </tr>
       ))}
     </tbody>
@@ -210,23 +165,12 @@ const PageFooter = ({ pageNum, totalPages }) => (
 
 // ─── Main Export Component ────────────────────────────────────────────────────
 
-export const SlaPdfTemplate = ({ slaData = [], pageRefs, evaluationWindow = '', totalTime = '' }) => {
-  if (!slaData || slaData.length === 0) return null;
-
+export const SlaPdfTemplate = ({ report, pageRefs }) => {
   const exportDate = format(new Date(), 'yyyy-MM-dd HH:mm:ss');
-
-  // All keys from the API — every key = its own column, nothing absorbed/hidden
-  const keys = Object.keys(slaData[0]);
-
-  // Proportional column widths derived from key name patterns
-  const totalWeight = keys.reduce((sum, k) => sum + getColWeight(k), 0);
-  const colWidths = Object.fromEntries(
-    keys.map((k) => [k, Math.floor((getColWeight(k) / totalWeight) * TOTAL_W)])
-  );
 
   // Pre-chunk rows — no row ever crosses a page boundary
   const pages = [];
-  const remaining = [...slaData];
+  const remaining = [...report.items];
   while (remaining.length > 0) {
     pages.push(remaining.splice(0, Math.max(1, ROWS_PER_PAGE)));
   }
@@ -252,9 +196,9 @@ export const SlaPdfTemplate = ({ slaData = [], pageRefs, evaluationWindow = '', 
             marginBottom: '16px',
           }}
         >
-          <PageHeader exportDate={exportDate} evaluationWindow={evaluationWindow} totalTime={totalTime} />
+          <PageHeader exportDate={exportDate} evaluationWindow={report.evaluation_window} totalTime={`${report.total_time} | General target ${report.availability_target}%`} />
           <div style={{ flex: 1, overflow: 'hidden', minHeight: 0 }}>
-            <DataTable keys={keys} colWidths={colWidths} rows={rows} />
+            <DataTable rows={rows} />
           </div>
           <PageFooter pageNum={pageIndex + 1} totalPages={totalPages} />
         </div>

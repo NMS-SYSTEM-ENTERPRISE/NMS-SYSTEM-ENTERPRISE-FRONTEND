@@ -65,17 +65,12 @@ export const useSloDetailCharts = ({ sloData, openSections }) => {
     const chart = echarts.init(trendChartRef.current);
     charts.current.trend = chart;
 
-    const trend = sloData.trend || [];
-    const forecast = sloData.forecast || [];
-    const times = [...trend.map((point) => point.label), ...forecast.map((point) => point.label)];
-    const values = [...trend.map((point) => point.value), ...forecast.map(() => null)];
-    const forecastValues = [
-      ...trend.map((point, index) => (index === trend.length - 1 ? point.value : null)),
-      ...forecast.map((point) => point.value),
-    ];
+    const { trend } = sloData;
+    const times = trend.map((point) => point.label);
+    const values = trend.map((point) => point.value);
+    const lowest = Math.min(sloData.target, ...values.filter((value) => value !== null));
 
     const cyanColor = getCssVar('--color-chart-cyan') || '#06b6d4';
-    const violetColor = getCssVar('--color-chart-violet') || '#8b5cf6';
     const warningColor = getCssVar('--color-warning') || '#f59e0b';
     const borderColor = getCssVar('--color-border') || '#1f2937';
     const mutedColor = getCssVar('--color-text-muted') || '#6b7280';
@@ -93,9 +88,9 @@ export const useSloDetailCharts = ({ sloData, openSections }) => {
         formatter: (params) => {
           let res = `<div class="slo-chart-tooltip-header">${params[0].axisValue}</div>`;
           params.forEach((param) => {
-            if (param.value !== null) {
+            if (param.value !== null && param.value !== undefined) {
               res += `<div class="slo-chart-tooltip-row">
-                <span class="slo-chart-tooltip-dot" data-color="${param.color}"></span>
+                <span class="slo-chart-tooltip-dot" style="background:${param.color}"></span>
                 <span class="slo-chart-tooltip-label">${param.seriesName}</span>
                 <span class="slo-chart-tooltip-value">${param.value}%</span>
               </div>`;
@@ -104,16 +99,7 @@ export const useSloDetailCharts = ({ sloData, openSections }) => {
           return res;
         },
       },
-      legend: {
-        data: ['Current SLI', 'Forecast'],
-        right: 0,
-        top: 0,
-        textStyle: { color: mutedColor, fontSize: 10 },
-        icon: 'rect',
-        itemWidth: 12,
-        itemHeight: 2,
-      },
-      grid: { left: 0, right: 10, top: 40, bottom: 20, containLabel: true },
+      grid: { left: 0, right: 80, top: 20, bottom: 20, containLabel: true },
       xAxis: {
         type: 'category',
         data: times,
@@ -123,17 +109,18 @@ export const useSloDetailCharts = ({ sloData, openSections }) => {
       },
       yAxis: {
         type: 'value',
-        min: Math.max(0, Math.min(85, sloData.target - 10)),
+        // The lowest day is always visible
+        min: Math.max(0, Math.floor(lowest - (100 - lowest) * 0.2)),
         max: 100,
         splitLine: { lineStyle: { color: borderColor, type: 'dashed' } },
         axisLabel: { color: mutedColor, fontSize: 9, formatter: '{value}%' },
       },
       series: [
         {
-          name: 'Current SLI',
+          name: sloData.sloType,
           type: 'line',
-          smooth: true,
-          showSymbol: false,
+          symbolSize: 6,
+          itemStyle: { color: cyanColor },
           data: values,
           lineStyle: { width: 3, color: cyanColor },
           areaStyle: {
@@ -148,24 +135,10 @@ export const useSloDetailCharts = ({ sloData, openSections }) => {
             lineStyle: { color: warningColor, type: 'dashed', opacity: 0.6 },
             label: {
               position: 'end',
-              formatter: 'Target ({yAxis}%)',
+              formatter: `Target ${sloData.target}%`,
               fontSize: 9,
               color: warningColor,
             },
-          },
-        },
-        {
-          name: 'Forecast',
-          type: 'line',
-          smooth: true,
-          showSymbol: false,
-          data: forecastValues,
-          lineStyle: { width: 2, type: 'dotted', color: violetColor },
-          areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(139, 92, 246, 0.1)' },
-              { offset: 1, color: 'transparent' },
-            ]),
           },
         },
       ],
@@ -179,13 +152,10 @@ export const useSloDetailCharts = ({ sloData, openSections }) => {
     const chart = echarts.init(burndownChartRef.current);
     charts.current.burndown = chart;
 
-    const actual = sloData.burndown || [];
-    const idealSeries = sloData.idealBurndown || [];
-    const labels = actual.map((point) => point.label);
-    const values = actual.map((point) => point.value);
-    const ideal = idealSeries.map((point) => point.value);
+    const labels = sloData.burndown.map((point) => point.label);
+    const values = sloData.burndown.map((point) => point.value);
 
-    const successColor = getCssVar('--color-success') || '#10b981';
+    const lineColor = getCssVar('--color-chart-cyan') || '#06b6d4';
     const mutedColor = getCssVar('--color-text-muted') || '#6b7280';
     const borderColor = getCssVar('--color-border') || '#1f2937';
     const bgSecondary = getCssVar('--color-bg-secondary') || '#111827';
@@ -213,20 +183,13 @@ export const useSloDetailCharts = ({ sloData, openSections }) => {
       },
       series: [
         {
-          name: 'Ideal',
+          name: 'Budget left (%)',
           type: 'line',
-          data: ideal,
-          symbol: 'none',
-          lineStyle: { type: 'dashed', width: 1, color: mutedColor },
-        },
-        {
-          name: 'Actual',
-          type: 'line',
-          smooth: true,
           data: values,
-          symbol: 'none',
-          lineStyle: { width: 2, color: successColor },
-          areaStyle: { color: withAlpha(successColor, 0.1) },
+          symbolSize: 5,
+          itemStyle: { color: lineColor },
+          lineStyle: { width: 2, color: lineColor },
+          areaStyle: { color: withAlpha(lineColor, 0.1) },
         },
       ],
     });
@@ -245,7 +208,7 @@ export const useSloDetailCharts = ({ sloData, openSections }) => {
     const borderColor = getCssVar('--color-border') || '#1f2937';
     const textPrimary = getCssVar('--color-text-primary') || '#e4e7eb';
 
-    const series = sloData.burnRateSeries || [];
+    const series = sloData.burnRateSeries;
     const data = series.map((point) => point.value);
 
     chart.setOption({
@@ -270,11 +233,12 @@ export const useSloDetailCharts = ({ sloData, openSections }) => {
       },
       series: [
         {
+          name: 'Burn rate',
           type: 'bar',
           data,
           itemStyle: {
             borderRadius: [2, 2, 0, 0],
-            color: (p) => (p.data > 3 ? dangerColor : primaryBlue),
+            color: (p) => (p.data > 1 ? dangerColor : primaryBlue),
           },
           barWidth: '60%',
         },

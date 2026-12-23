@@ -1,0 +1,39 @@
+'use client';
+
+import { useIsAdmin } from '@/hooks/settings/useIsAdmin';
+import styles from './styles.module.css';
+
+// The API refuses non-admins here: these pages hold passwords, tokens or the change log
+const ADMIN_PAGES = [
+  '/audit',
+  '/credential-profile',
+  '/settings/discovery/credential',
+  '/settings/system/proxy-server',
+  '/settings/user/ldap-server',
+  '/settings/user/personal-access-token',
+];
+// Every user can use these
+const OPEN_PAGES = ['/settings/my-account', '/settings/license-info'];
+
+const isUnder = (pathname, pages) => pages.some((page) => pathname === page || pathname.startsWith(`${page}/`));
+
+export const isAdminArea = (pathname = '') =>
+  isUnder(pathname, ['/settings', '/discovery-profile', ...ADMIN_PAGES]) && !isUnder(pathname, OPEN_PAGES);
+
+/** Non-admins: a line above settings they can only read, and no page where they cannot read either. */
+export const AdminNotice = ({ pathname, children }) => {
+  const isAdmin = useIsAdmin();
+  const adminOnly = isUnder(pathname, ADMIN_PAGES);
+
+  if (adminOnly && isAdmin === null) return null;
+  return (
+    <>
+      {isAdmin === false && (
+        <p className={styles.notice}>
+          {adminOnly ? 'Only administrators can open this page.' : 'Only administrators can change these settings.'}
+        </p>
+      )}
+      {!(adminOnly && isAdmin === false) && children}
+    </>
+  );
+};

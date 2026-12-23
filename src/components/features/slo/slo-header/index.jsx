@@ -1,40 +1,13 @@
-import React, { useState, useEffect } from 'react';
+'use client';
+
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useSlo } from '@/hooks/slo';
 import { Icon } from '@iconify/react';
-import { DEFAULT_SLO_FILTERS } from '@/utils/constants/slo';
 import styles from './styles.module.css';
 
 export const SloHeader = () => {
-  const {
-    searchQuery,
-    setSearchQuery,
-    viewMode,
-    setViewMode,
-    setShowActionSidebar,
-    refreshSloPortfolio,
-    filters,
-    handleResetFilters
-  } = useSlo();
-
-  const [localSearch, setLocalSearch] = useState(searchQuery);
-
-  useEffect(() => {
-    setLocalSearch(searchQuery);
-  }, [searchQuery]);
-
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter') {
-      setSearchQuery(localSearch);
-    }
-  };
-
-  const hasActiveFilters = 
-    filters.status !== DEFAULT_SLO_FILTERS.status || 
-    filters.sloType !== DEFAULT_SLO_FILTERS.sloType || 
-    filters.frequency !== DEFAULT_SLO_FILTERS.frequency ||
-    localSearch.trim() !== '';
+  const { search, setSearch, viewMode, setViewMode, setShowActionSidebar, refresh, isLoading, hasFilters, resetFilters } =
+    useSlo();
 
   return (
     <div className={styles.headerContainer}>
@@ -52,10 +25,9 @@ export const SloHeader = () => {
               <Icon icon="ph:magnifying-glass-bold" className={styles.searchIcon} />
               <input
                 type="text"
-                placeholder="Search resources... (Hit Enter)"
-                value={localSearch}
-                onChange={(e) => setLocalSearch(e.target.value)}
-                onKeyDown={handleKeyDown}
+                placeholder="Search SLOs..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
                 className={styles.searchInputCustom}
               />
             </div>
@@ -84,21 +56,21 @@ export const SloHeader = () => {
 
           <div className={styles.headerActions}>
             <Button
-              variant={hasActiveFilters ? 'primary' : 'ghost'}
+              variant={hasFilters ? 'primary' : 'ghost'}
               size="icon"
-              className={`${styles.actionBtn} ${hasActiveFilters ? styles.actionBtnActive : ''}`}
+              className={`${styles.actionBtn} ${hasFilters ? styles.actionBtnActive : ''}`}
               onClick={() => setShowActionSidebar(true)}
               title="Filters"
             >
               <Icon icon="ph:funnel-bold" />
             </Button>
-            {hasActiveFilters && (
+            {hasFilters && (
               <Button
                 variant="ghost"
                 size="icon"
                 className={styles.actionBtn}
                 title="Reset Filters"
-                onClick={handleResetFilters}
+                onClick={resetFilters}
               >
                 <Icon icon="ph:x-circle-bold" color="var(--color-danger)" />
               </Button>
@@ -108,7 +80,8 @@ export const SloHeader = () => {
               size="icon"
               className={styles.actionBtn}
               title="Refresh"
-              onClick={refreshSloPortfolio}
+              onClick={() => refresh(true)}
+              disabled={isLoading}
             >
               <Icon icon="ph:arrows-clockwise-bold" />
             </Button>

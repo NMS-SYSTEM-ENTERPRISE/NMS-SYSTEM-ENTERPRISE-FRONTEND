@@ -122,3 +122,6 @@
 .metricValueViolation {
   color: var(--color-danger);
 }
+.metricValueWarning {
+  color: var(--color-warning);
+}

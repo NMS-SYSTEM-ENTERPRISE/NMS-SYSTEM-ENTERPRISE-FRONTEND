@@ -9,7 +9,8 @@ import { SloMonitorsSection } from '@/components/features/slo-detail/slo-monitor
 import { SloOverviewSection } from '@/components/features/slo-detail/slo-overview-section';
 import { useSloDetail } from '@/hooks/slo-detail';
 import { useSloDetailCharts } from '@/hooks/slo-detail/useSloDetailCharts';
-import { SLO_DETAIL_SECTIONS } from '@/utils/constants/slo-detail';
+import { formatPercent } from '@/utils/constants/service-level';
+import { SLO_DETAIL_SECTIONS } from '@/utils/constants/slo';
 import clsx from 'clsx';
 import { useParams } from 'next/navigation';
 import { useEffect } from 'react';
@@ -39,14 +40,12 @@ export const SloDetailContent = () => {
       <div style={{ padding: '60px', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <NoDataFound 
           title="SLO Details Unavailable" 
-          description={errorMessage || 'Unable to load Service Level Objective telemetry and monitoring configuration.'}
+          description={errorMessage}
           icon="mdi:database-off-outline"
         />
       </div>
     );
   }
-
-  const achievedMet = Number(sloData.achieved) >= Number(sloData.target);
 
   return (
     <div className={sharedStyles.sloDetail}>
@@ -59,7 +58,7 @@ export const SloDetailContent = () => {
             icon={SLO_DETAIL_SECTIONS.overview.icon}
             isOpen={openSections.overview}
             onToggle={() => toggleSection('overview')}
-            badge={sloData.type}
+            badge={sloData.sloType}
             badgeClassName={sharedStyles.badgeAccentBlue}
           >
             <SloOverviewSection
@@ -73,9 +72,9 @@ export const SloDetailContent = () => {
             icon={SLO_DETAIL_SECTIONS.metrics.icon}
             isOpen={openSections.metrics}
             onToggle={() => toggleSection('metrics')}
-            badge={`${sloData.achieved}% Achieved`}
+            badge={`${formatPercent(sloData.achieved)} achieved`}
             badgeClassName={clsx(
-              achievedMet ? sharedStyles.badgeSuccess : sharedStyles.badgeDanger
+              sloData.status !== 'Breached' ? sharedStyles.badgeSuccess : sharedStyles.badgeDanger
             )}
           >
             <SloMetricsSection
@@ -90,10 +89,10 @@ export const SloDetailContent = () => {
             icon={SLO_DETAIL_SECTIONS.monitors.icon}
             isOpen={openSections.monitors}
             onToggle={() => toggleSection('monitors')}
-            badge={`${sloData.monitors?.length || 0} Monitors`}
+            badge={`${sloData.monitors.length} devices`}
             badgeClassName={sharedStyles.badgeWarning}
           >
-            <SloMonitorsSection monitors={sloData.monitors || []} />
+            <SloMonitorsSection monitors={sloData.monitors} label={sloData.sloType} />
           </SloDetailAccordion>
 
           <SloDetailAccordion
@@ -101,10 +100,10 @@ export const SloDetailContent = () => {
             icon={SLO_DETAIL_SECTIONS.history.icon}
             isOpen={openSections.history}
             onToggle={() => toggleSection('history')}
-            badge={`${sloData.history?.length || 0} Periods`}
+            badge={`${sloData.history.length} weeks`}
             badgeClassName={sharedStyles.badgeMuted}
           >
-            <SloHistorySection history={sloData.history || []} />
+            <SloHistorySection history={sloData.history} />
           </SloDetailAccordion>
         </div>
       </main>

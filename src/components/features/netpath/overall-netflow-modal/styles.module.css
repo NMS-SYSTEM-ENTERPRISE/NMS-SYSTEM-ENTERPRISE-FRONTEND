@@ -34,6 +34,8 @@
   top: 24px;
   right: 24px;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 12px;
   z-index: 10000;
 }
@@ -151,4 +153,94 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
+}
+
+.legend .pathLine {
+  width: 20px;
+  height: 4px;
+  border-radius: 2px;
+  background: #22d3ee;
+}
+
+.controlBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.focusBtn {
+  height: 44px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 12px;
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.focusBtn:hover,
+.focusBtnOn {
+  border-color: var(--color-chart-cyan);
+  color: var(--color-chart-cyan);
+}
+
+.focusBtnOn {
+  background: rgba(34, 211, 238, 0.12);
+}
+
+.viewBar {
+  position: absolute;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 6px 6px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  color: var(--color-text-primary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.viewBar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 999px;
+  background: var(--color-chart-cyan);
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tooltip strong {
+  color: #fff;
+  font-size: 13px;
 }

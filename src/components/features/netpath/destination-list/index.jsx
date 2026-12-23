@@ -32,7 +32,7 @@ export const DestinationList = ({ analysis, filters, onFilter, types, groups, un
           </strong>
           {unlinked > 0 && (
             <span className={styles.sub}>
-              {unlinked} more, mostly cameras and UPS, do not report which switch they are connected to
+              {unlinked} more: the switch they are connected to is not known yet
             </span>
           )}
         </div>

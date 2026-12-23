@@ -1,10 +1,31 @@
-import { getDeviceDashboardPath, getDeviceIconName } from '@/utils/network-topology/utils';
+import { deviceKindName, getDeviceDashboardPath, getDeviceIconName } from '@/utils/network-topology/utils';
 import { LIST_URL_KEY } from '@/utils/constants/network-monitoring';
 import { Button } from '@/components/ui/button';
+import { getTopologyDevice } from '@/networking/network-monitoring/network-monitoring-apis';
 import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import styles from './styles.module.css';
+
+const MetricCard = ({ icon, label, value, color }) => (
+  <div className={styles.metricCard}>
+    <div className={styles.metricHeader}>
+      <Icon icon={icon} width={20} height={20} />
+      <span>{label}</span>
+    </div>
+    <div className={styles.metricValue} style={{ color: value == null ? 'var(--color-text-muted)' : color }}>
+      {value == null ? '-' : `${value}%`}
+    </div>
+    {value != null && (
+      <div className={styles.metricBar}>
+        <div
+          className={styles.metricBarFill}
+          style={{ width: `${Math.min(value, 100)}%`, backgroundColor: color }}
+        />
+      </div>
+    )}
+  </div>
+);
 
 export const DeviceDetailSidebar = ({
   device,
@@ -15,7 +36,24 @@ export const DeviceDetailSidebar = ({
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('overview');
 
+  const [details, setDetails] = useState(null);
+
+  // Ports, readings and events: read when the panel opens and with every refresh of the map
+  useEffect(() => {
+    if (!isOpen || !device?.ip) return undefined;
+    let current = true;
+    getTopologyDevice(device.ip)
+      .then((data) => current && setDetails({ ip: device.ip, ...data }))
+      .catch(() => current && setDetails({ ip: device.ip, failed: true }));
+    return () => {
+      current = false;
+    };
+  }, [isOpen, device]);
+
   if (!isOpen || !device) return null;
+
+  const own = details?.ip === device.ip ? details : null; // not those of the device before
+  const emptyText = (text) => (own ? (own.failed ? 'Could not be loaded' : text) : 'Loading...');
 
   const dashboardPath = getDeviceDashboardPath(device);
 
@@ -30,9 +68,7 @@ export const DeviceDetailSidebar = ({
   const getStatusColor = (status) => {
     switch (status) {
       case 'online':
-        return 'var(--color-chart-cyan)';
-      case 'warning':
-        return 'var(--color-chart-orange)';
+        return 'var(--color-chart-green)';
       case 'offline':
         return 'var(--color-chart-red)';
       default:
@@ -46,13 +82,10 @@ export const DeviceDetailSidebar = ({
     return 'var(--color-chart-red)';
   };
 
-  const interfaces = device.interfaces || [];
-  const cpu = Number(device.cpu || 0);
-  const memory = Number(device.memory || 0);
-  // Disk is null when the device is not disk-monitored (no fake 0%).
-  const disk = device.disk == null ? null : Number(device.disk);
-  const responseTime = device.response_time ?? device.responseTime;
-  const deviceGroup = device.device_group || (Array.isArray(device.group) ? device.group[0] : device.group);
+  const interfaces = own?.interfaces || [];
+  const metrics = own?.metrics || [];
+  const events = own?.events || [];
+  const latency = device.latency_ms;
   const firmwareVersion = device.firmware_version;
   const headerSubtitle =
     [
@@ -78,14 +111,14 @@ export const DeviceDetailSidebar = ({
               style={{ borderColor: getStatusColor(device.status) }}
             >
               <Icon
-                icon={getDeviceIconName(device.type || device.category)}
+                icon={getDeviceIconName(device.type)}
                 width={32}
                 height={32}
                 style={{ color: getStatusColor(device.status) }}
               />
             </div>
             <div>
-              <h2 className={styles.title}>{device.label}</h2>
+              <h2 className={styles.title}>{device.name}</h2>
               {headerSubtitle && (
                 <p className={styles.subtitle}>{headerSubtitle}</p>
               )}
@@ -167,7 +200,7 @@ export const DeviceDetailSidebar = ({
               <div className={styles.infoGrid}>
                 <div className={styles.infoItem}>
                   <span className={styles.label}>Device Name</span>
-                  <span className={styles.value}>{device.label}</span>
+                  <span className={styles.value}>{device.name}</span>
                 </div>
                 <div className={styles.infoItem}>
                   <span className={styles.label}>IP Address</span>
@@ -179,7 +212,7 @@ export const DeviceDetailSidebar = ({
                 </div>
                 <div className={styles.infoItem}>
                   <span className={styles.label}>Device Group</span>
-                  <span className={styles.value}>{deviceGroup || '-'}</span>
+                  <span className={styles.value}>{deviceKindName(device)}</span>
                 </div>
                 <div className={styles.infoItem}>
                   <span className={styles.label}>Vendor</span>
@@ -223,78 +256,16 @@ export const DeviceDetailSidebar = ({
               <div className={styles.section}>
                 <h3 className={styles.sectionTitle}>Quick Metrics</h3>
                 <div className={styles.metricsGrid}>
-                  <div className={styles.metricCard}>
-                    <div className={styles.metricHeader}>
-                      <Icon icon="mdi:cpu-64-bit" width={20} height={20} />
-                      <span>CPU Usage</span>
-                    </div>
-                    <div
-                      className={styles.metricValue}
-                      style={{ color: getMetricColor(cpu) }}
-                    >
-                      {cpu || 0}%
-                    </div>
-                    <div className={styles.metricBar}>
-                      <div
-                        className={styles.metricBarFill}
-                        style={{
-                          width: `${Math.min(cpu, 100)}%`,
-                          backgroundColor: getMetricColor(cpu),
-                        }}
-                      />
-                    </div>
-                  </div>
-                  <div className={styles.metricCard}>
-                    <div className={styles.metricHeader}>
-                      <Icon icon="mdi:memory" width={20} height={20} />
-                      <span>Memory Usage</span>
-                    </div>
-                    <div
-                      className={styles.metricValue}
-                      style={{ color: getMetricColor(memory) }}
-                    >
-                      {memory || 0}%
-                    </div>
-                    <div className={styles.metricBar}>
-                      <div
-                        className={styles.metricBarFill}
-                        style={{
-                          width: `${Math.min(memory, 100)}%`,
-                          backgroundColor: getMetricColor(memory),
-                        }}
-                      />
-                    </div>
-                  </div>
-                  <div className={styles.metricCard}>
-                    <div className={styles.metricHeader}>
-                      <Icon icon="mdi:harddisk" width={20} height={20} />
-                      <span>Disk Usage</span>
-                    </div>
-                    <div
-                      className={styles.metricValue}
-                      style={{ color: disk == null ? 'var(--color-text-muted)' : getMetricColor(disk) }}
-                    >
-                      {disk == null ? '-' : `${disk}%`}
-                    </div>
-                    {disk != null && (
-                      <div className={styles.metricBar}>
-                        <div
-                          className={styles.metricBarFill}
-                          style={{
-                            width: `${Math.min(disk, 100)}%`,
-                            backgroundColor: getMetricColor(disk),
-                          }}
-                        />
-                      </div>
-                    )}
-                  </div>
+                  <MetricCard icon="mdi:cpu-64-bit" label="CPU Usage" value={device.cpu} color={getMetricColor(device.cpu)} />
+                  <MetricCard icon="mdi:memory" label="Memory Usage" value={device.memory} color={getMetricColor(device.memory)} />
+                  <MetricCard icon="mdi:harddisk" label="Disk Usage" value={device.disk} color={getMetricColor(device.disk)} />
                   <div className={styles.metricCard}>
                     <div className={styles.metricHeader}>
                       <Icon icon="mdi:gauge" width={20} height={20} />
                       <span>Response Time</span>
                     </div>
                     <div className={styles.metricValue}>
-                      {responseTime != null ? `${responseTime}ms` : '-'}
+                      {latency == null ? '-' : latency < 1 ? '<1 ms' : `${latency} ms`}
                     </div>
                   </div>
                 </div>
@@ -308,11 +279,11 @@ export const DeviceDetailSidebar = ({
               <div className={styles.interfacesList}>
                 {interfaces.length > 0 ? (
                   interfaces.map((iface) => (
-                    <div key={iface.id} className={styles.interfaceCard}>
+                    <div key={iface.index} className={styles.interfaceCard}>
                       <div className={styles.interfaceHeader}>
                         <div className={styles.interfaceName}>
                           <Icon icon="mdi:ethernet" width={20} height={20} />
-                          <span>{iface.name || iface.id}</span>
+                          <span>{iface.name}</span>
                         </div>
                         <span
                           className={styles.interfaceStatus}
@@ -331,18 +302,6 @@ export const DeviceDetailSidebar = ({
                           <span className={styles.label}>Speed</span>
                           <span>{iface.speed || '-'}</span>
                         </div>
-                        {iface.duplex && (
-                          <div className={styles.interfaceDetail}>
-                            <span className={styles.label}>Duplex</span>
-                            <span>{iface.duplex}</span>
-                          </div>
-                        )}
-                        {iface.vlan && (
-                          <div className={styles.interfaceDetail}>
-                            <span className={styles.label}>VLAN</span>
-                            <span>{iface.vlan}</span>
-                          </div>
-                        )}
                       </div>
                       {iface.description && (
                         <div className={styles.interfaceDescription}>
@@ -354,7 +313,7 @@ export const DeviceDetailSidebar = ({
                 ) : (
                   <div className={styles.emptyState}>
                     <Icon icon="mdi:ethernet-off" width={48} height={48} />
-                    <p>No interfaces found</p>
+                    <p>{emptyText('No interfaces found')}</p>
                   </div>
                 )}
               </div>
@@ -369,8 +328,8 @@ export const DeviceDetailSidebar = ({
               </h3>
               {connections && connections.length > 0 ? (
                 <div className={styles.connectionsList}>
-                  {connections.map((conn, index) => (
-                    <div key={index} className={styles.connectionCard}>
+                  {connections.map((conn) => (
+                    <div key={conn.id} className={styles.connectionCard}>
                       <Icon icon="mdi:lan-connect" width={24} height={24} />
                       <div className={styles.connectionCardBody}>
                         <div className={styles.connectionNameRow}>
@@ -403,16 +362,9 @@ export const DeviceDetailSidebar = ({
                           </div>
                         )}
 
-                        {(conn.bandwidth || conn.linkType) && (
+                        {conn.bandwidth && (
                           <div className={styles.connMeta}>
-                            {conn.bandwidth && (
-                              <span className={styles.connChip}>{conn.bandwidth}</span>
-                            )}
-                            {conn.linkType && (
-                              <span className={styles.connChip}>
-                                {String(conn.linkType).toUpperCase()}
-                              </span>
-                            )}
+                            <span className={styles.connChip}>{conn.bandwidth}</span>
                           </div>
                         )}
                       </div>
@@ -431,9 +383,9 @@ export const DeviceDetailSidebar = ({
           {activeTab === 'metrics' && (
             <div className={styles.metricsTab}>
               <h3 className={styles.sectionTitle}>Performance Metrics</h3>
-              {device.metrics && device.metrics.length > 0 ? (
+              {metrics.length > 0 ? (
                 <div className={styles.eventsList}>
-                  {device.metrics.slice(-12).map((metric) => (
+                  {metrics.map((metric) => (
                     <div key={metric.time} className={styles.eventItem}>
                       <div
                         className={styles.eventIcon}
@@ -447,9 +399,8 @@ export const DeviceDetailSidebar = ({
                           {metric.memory ?? '-'}%
                         </div>
                         <div className={styles.eventTime}>
-                          {metric.latency_ms != null
-                            ? `${metric.latency_ms}ms latency`
-                            : 'Latency unavailable'}
+                          {new Date(metric.time).toLocaleString()}
+                          {metric.latency_ms != null && ` • ${metric.latency_ms < 1 ? '<1' : metric.latency_ms} ms`}
                         </div>
                       </div>
                     </div>
@@ -458,7 +409,7 @@ export const DeviceDetailSidebar = ({
               ) : (
                 <div className={styles.chartPlaceholder}>
                   <Icon icon="mdi:chart-line" width={48} height={48} />
-                  <p>No metric history found</p>
+                  <p>{emptyText('No metric history found')}</p>
                 </div>
               )}
             </div>
@@ -468,7 +419,7 @@ export const DeviceDetailSidebar = ({
             <div className={styles.eventsTab}>
               <h3 className={styles.sectionTitle}>Recent Events</h3>
               <div className={styles.eventsList}>
-                {(device.events || []).map((event) => (
+                {events.map((event) => (
                   <div
                     key={`${event.title}-${event.time}`}
                     className={styles.eventItem}
@@ -501,14 +452,14 @@ export const DeviceDetailSidebar = ({
                     </div>
                   </div>
                 ))}
-                {(!device.events || device.events.length === 0) && (
+                {events.length === 0 && (
                   <div className={styles.emptyState}>
                     <Icon
                       icon="mdi:timeline-clock-outline"
                       width={48}
                       height={48}
                     />
-                    <p>No recent events found</p>
+                    <p>{emptyText('No recent events found')}</p>
                   </div>
                 )}
               </div>

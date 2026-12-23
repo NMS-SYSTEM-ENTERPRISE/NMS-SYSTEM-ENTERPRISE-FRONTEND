@@ -1,326 +1,315 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import cytoscape from 'cytoscape';
 import { Icon } from '@iconify/react';
 import { getOverallNetFlow } from '@/networking/network-monitoring/network-monitoring-apis';
-import { deviceIcon, uniqueSorted } from '../helpers';
+import { Loader } from '@/components/ui/loader';
+import { LAYOUT_OPTIONS, layoutPositions } from '@/utils/network-topology/layouts';
+import { deviceIcon, statusOf, uniqueSorted } from '../helpers';
+import { MAP_STYLE, mapElements, markView, zoomTo } from './map';
 import styles from './styles.module.css';
 
-// More cables, bigger device: the main switches stand out
-const nodeSize = (node) => Math.min(64 + 8 * node.connectedEdges().length, 170);
+const cables = (count) => `${count} ${count === 1 ? 'cable' : 'cables'}`;
 
 /** Map of every discovered cable. path: IPs of the path shown on the page, highlighted here. */
 export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
   const [deviceType, setDeviceType] = useState('');
   const [deviceGroup, setDeviceGroup] = useState('');
+  const [layoutType, setLayoutType] = useState('clusters');
+  const [reloads, setReloads] = useState(0);
   const [counts, setCounts] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [selected, setSelected] = useState(null); // the clicked device or cable: { id, text }
+  const [focusOn, setFocusOn] = useState(false);
+  const [hovered, setHovered] = useState(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const wrapperRef = useRef(null);
+  const containerRef = useRef(null);
+  const cyRef = useRef(null);
+  const viewRef = useRef({}); // the current choices, for the handlers of the map
   const pathKey = path.join(',');
+  // A filter can hide devices of the path, so Focus View needs all of them
+  const canFocus = path.length > 0 && !deviceType && !deviceGroup;
+  const focusPath = focusOn && canFocus;
+  useEffect(() => {
+    viewRef.current = { layoutType, selected, focusPath };
+  }, [layoutType, selected, focusPath]);
   const groups = useMemo(
     () => uniqueSorted(devices.filter((d) => !deviceType || d.device_type === deviceType).map((d) => d.device_group)),
     [devices, deviceType]
   );
-  const wrapperRef = useRef(null);
-  const containerRef = useRef(null);
-  const cyRef = useRef(null);
-  const [loading, setLoading] = useState(true);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [layoutType, setLayoutType] = useState('cose');
 
   useEffect(() => {
     let cy;
+    let observer;
     let cancelled = false;
-    const fetchAndRender = async () => {
+    const draw = async () => {
+      setLoading(true);
+      setFailed(false);
+      setSelected(null);
       try {
-        setLoading(true);
-        setFailed(false);
         const params = {};
         if (deviceType) params.device_type = deviceType;
         if (deviceGroup) params.device_group = deviceGroup;
         const data = await getOverallNetFlow(params);
         if (cancelled) return;
         const byType = {};
-        (data.nodes || []).forEach((n) => {
+        data.nodes.forEach((n) => {
           const type = n.device_type || 'Other';
           byType[type] = (byType[type] || 0) + 1;
         });
         setCounts({ devices: data.total_devices, cables: data.total_links, byType: Object.entries(byType).sort() });
 
-        // Map nodes to cytoscape format
-        const cyNodes = (data.nodes || []).map(n => ({
-          data: {
-            id: n.id,
-            label: n.name,
-            ip: n.ip_address,
-            status: n.status,
-            icon: deviceIcon(n.device_type, n.status)
+        // Placing the devices keeps the browser busy: let it draw the loader first
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        if (cancelled || !containerRef.current) return;
+
+        cy = cytoscape({
+          container: containerRef.current,
+          elements: mapElements(data, pathKey ? pathKey.split(',') : []),
+          style: MAP_STYLE,
+          layout: { name: 'preset' },
+          minZoom: 0.05,
+          maxZoom: 5,
+          wheelSensitivity: 0.15,
+          boxSelectionEnabled: false,
+        });
+        cyRef.current = cy;
+        const positions = layoutPositions(cy, viewRef.current.layoutType);
+        cy.nodes().positions((node) => positions[node.id()]);
+        zoomTo(cy, markView(cy, null, viewRef.current.focusPath));
+
+        cy.on('tap', (evt) => {
+          if (evt.target === cy) {
+            setSelected(null);
+          } else if (evt.target.isNode()) {
+            const { id, name, connections } = evt.target.data();
+            setSelected({ id, text: `${name} and its ${cables(connections)}` });
+          } else {
+            const [a, b] = evt.target.connectedNodes().map((n) => n.data('name'));
+            setSelected({ id: evt.target.id(), text: `Cable ${a} ↔ ${b}` });
           }
-        }));
+        });
+        cy.on('mouseover', 'node', ({ target }) => {
+          const { x, y } = target.renderedPosition();
+          const side = x > cy.width() / 2 ? -1 : 1;
+          setHovered({ ...target.data(), x: x + side * (target.renderedWidth() / 2 + 10), y, side });
+        });
+        cy.on('mouseout tap', 'node', () => setHovered(null));
+        cy.on('viewport', () => setHovered(null));
 
-        // Map edges
-        const cyEdges = (data.links || []).map(l => ({
-          data: {
-            id: l.id,
-            source: l.source,
-            target: l.target,
-            status: l.status
-          }
-        }));
-
-        if (containerRef.current) {
-          cy = cytoscape({
-            container: containerRef.current,
-            elements: [...cyNodes, ...cyEdges],
-            style: [
-              {
-                selector: 'node',
-                style: {
-                  'width': nodeSize,
-                  'height': nodeSize,
-                  'background-image': 'data(icon)',
-                  'background-width': '58%',
-                  'background-height': '58%',
-                  'background-color': '#1e293b',
-                  'border-width': 3,
-                  'border-color': (ele) => ele.data('status') === 'UP' ? '#4ade80' : ele.data('status') === 'DOWN' ? '#f87171' : '#94a3b8',
-                  'label': 'data(label)',
-                  'color': '#fff',
-                  'font-size': '14px',
-                  'font-weight': 'bold',
-                  'text-valign': 'bottom',
-                  'text-margin-y': 12,
-                  'text-background-color': '#0f172a',
-                  'text-background-opacity': 0.85,
-                  'text-background-padding': '6px',
-                  'text-background-shape': 'roundrectangle',
-                  'content': (ele) => ele.data('label') + '\n' + ele.data('ip'),
-                  'text-wrap': 'wrap'
-                }
-              },
-              {
-                selector: 'edge',
-                style: {
-                  'width': 4,
-                  'line-color': (ele) => (ele.data('status') === 'down' ? 'rgba(239, 68, 68, 0.6)' : 'rgba(34, 211, 238, 0.6)'),
-                  'curve-style': 'bezier'
-                }
-              },
-              {
-                selector: 'node.onPath',
-                style: { 'border-width': 8, 'background-color': '#0e7490' }
-              },
-              {
-                selector: 'edge.onPath',
-                style: { 'width': 12, 'line-color': '#22d3ee' }
-              }
-            ],
-            layout: {
-              name: 'cose',
-              padding: 40,
-              nodeRepulsion: 8000,
-              idealEdgeLength: 100,
-              animate: true,
-              animationDuration: 800,
-              fit: true
-            },
-            minZoom: 0.05,
-            maxZoom: 5,
-            wheelSensitivity: 0.15
-          });
-
-          const byIp = new Map(cy.nodes().map((n) => [n.data('ip'), n]));
-          pathKey.split(',').forEach((ip, i, ips) => {
-            const node = byIp.get(ip);
-            if (!node) return;
-            node.addClass('onPath');
-            const next = byIp.get(ips[i + 1]);
-            if (next) node.edgesWith(next).addClass('onPath');
-          });
-
-          cy.on('tap', 'node', (evt) => {
-            const node = evt.target;
-            const hood = node.closedNeighborhood();
-            cy.elements().style('opacity', 0.15);
-            hood.style('opacity', 1);
-          });
-
-          cy.on('tap', 'edge', (evt) => {
-            const edge = evt.target;
-            cy.elements().style('opacity', 0.15);
-            edge.style('opacity', 1);
-            edge.connectedNodes().style('opacity', 1);
-          });
-
-          cy.on('tap', (evt) => {
-            if (evt.target === cy) {
-              cy.elements().style('opacity', 1);
-            }
-          });
-
-          cyRef.current = cy;
-          setLoading(false);
-
-          setTimeout(() => {
-            if (cy && !cy.destroyed()) {
-              cy.fit(undefined, 80);
-              cy.center();
-            }
-          }, 1300);
-        }
+        // The browser window or full screen changed
+        observer = new ResizeObserver(() => {
+          cy.resize();
+          zoomTo(cy, markView(cy, viewRef.current.selected?.id, viewRef.current.focusPath));
+        });
+        observer.observe(containerRef.current);
       } catch (err) {
-        console.error("Failed to fetch overall netflow", err);
-        if (!cancelled) {
-          setFailed(true);
-          setLoading(false);
-        }
+        console.error('Failed to load the network map', err);
+        if (!cancelled) setFailed(true);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     };
 
-    fetchAndRender();
-
+    draw();
     return () => {
       cancelled = true;
-      if (cy && !cy.destroyed()) cy.destroy();
+      cyRef.current = null;
+      setHovered(null);
+      observer?.disconnect();
+      cy?.stop();
+      cy?.destroy();
     };
-}, [deviceType, deviceGroup, pathKey]);
+  }, [deviceType, deviceGroup, pathKey, reloads]);
 
-const handleZoomIn = () => cyRef.current && cyRef.current.zoom(cyRef.current.zoom() * 1.5);
-const handleZoomOut = () => cyRef.current && cyRef.current.zoom(cyRef.current.zoom() / 1.5);
-const handleReset = () => cyRef.current && cyRef.current.fit(undefined, 80);
-
-const handleLayoutChange = (nextLayout) => {
-  setLayoutType(nextLayout);
-  const cy = cyRef.current;
-  if (!cy || cy.destroyed()) return;
-  const opts =
-    nextLayout === 'breadthfirst'
-      ? { name: 'breadthfirst', directed: true, padding: 40, spacingFactor: 1.35, animate: true, fit: true }
-      : nextLayout === 'cose'
-        ? { name: 'cose', padding: 40, nodeRepulsion: 8000, idealEdgeLength: 100, animate: true, fit: true }
-        : { name: 'concentric', padding: 50, minNodeSpacing: 60, animate: true, fit: true };
-  cy.layout(opts).run();
-};
-
-const toggleFullscreen = async () => {
-  try {
-    if (!document.fullscreenElement) {
-      if (wrapperRef.current.requestFullscreen) {
-        await wrapperRef.current.requestFullscreen();
-      }
-      setIsFullscreen(true);
-    } else {
-      if (document.exitFullscreen) {
-        await document.exitFullscreen();
-      }
-      setIsFullscreen(false);
+  // Another layout, another device clicked, Focus View on or off, back to all devices
+  const drawnLayout = useRef(layoutType);
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cy) return;
+    if (drawnLayout.current !== layoutType) {
+      drawnLayout.current = layoutType;
+      const positions = layoutPositions(cy, layoutType);
+      cy.nodes().positions((node) => positions[node.id()]);
     }
-  } catch (err) {
-    console.error("Error toggling fullscreen", err);
-  }
-};
+    zoomTo(cy, markView(cy, selected?.id, focusPath));
+  }, [layoutType, selected, focusPath]);
 
-useEffect(() => {
-  const handleFullscreenChange = () => {
-    setIsFullscreen(!!document.fullscreenElement);
-    // Re-fit cytoscape slightly after transition
-    setTimeout(() => cyRef.current?.fit(undefined, 80), 200);
+  const zoomBy = (factor) => {
+    const cy = cyRef.current;
+    cy?.zoom({ level: cy.zoom() * factor, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
   };
-  document.addEventListener('fullscreenchange', handleFullscreenChange);
-  return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
-}, []);
-
-useEffect(() => {
-  const closeOnEscape = (e) => {
-    if (e.key === 'Escape' && !document.fullscreenElement) onClose();
+  const showAll = () => {
+    setSelected(null);
+    setFocusOn(false);
+    if (cyRef.current) zoomTo(cyRef.current, markView(cyRef.current, null, false));
   };
-  document.addEventListener('keydown', closeOnEscape);
-  return () => document.removeEventListener('keydown', closeOnEscape);
-}, [onClose]);
+  const reload = () => {
+    setFocusOn(false);
+    setReloads((n) => n + 1);
+  };
 
-return (
-  <div className={styles.modalOverlay} ref={wrapperRef}>
-    {/* Absolute Branding Overlay */}
-    <div className={styles.brandOverlay}>
-      <div className={styles.brandIcon}>
-        <Icon icon="mdi:sitemap" width={28} />
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        if (wrapperRef.current.requestFullscreen) {
+          await wrapperRef.current.requestFullscreen();
+        }
+        setIsFullscreen(true);
+      } else {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        }
+        setIsFullscreen(false);
+      }
+    } catch (err) {
+      console.error("Error toggling fullscreen", err);
+    }
+  };
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  useEffect(() => {
+    const closeOnEscape = (e) => {
+      if (e.key === 'Escape' && !document.fullscreenElement) onClose();
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
+
+  return (
+    <div className={styles.modalOverlay} ref={wrapperRef}>
+      {/* Absolute Branding Overlay */}
+      <div className={styles.brandOverlay}>
+        <div className={styles.brandIcon}>
+          <Icon icon="mdi:sitemap" width={28} />
+        </div>
+        <div className={styles.brandText}>
+          <h2>Network map</h2>
+          <p>{counts ? `${counts.devices} devices, ${counts.cables} cables` : ''}</p>
+        </div>
       </div>
-      <div className={styles.brandText}>
-        <h2>Network map</h2>
-        <p>{counts ? `${counts.devices} devices, ${counts.cables} cables` : ''}</p>
+
+      {/* Floating Action Controls */}
+      <div className={styles.overlayControls}>
+        <select
+          className={styles.select}
+          value={deviceType}
+          aria-label="Device type"
+          onChange={(e) => {
+            setDeviceType(e.target.value);
+            setDeviceGroup('');
+          }}
+        >
+          <option value="">All types</option>
+          {types.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+        <select className={styles.select} value={deviceGroup} aria-label="Device group" onChange={(e) => setDeviceGroup(e.target.value)}>
+          <option value="">All groups</option>
+          {groups.map((g) => (
+            <option key={g}>{g}</option>
+          ))}
+        </select>
+        <select className={styles.select} value={layoutType} aria-label="Layout" onChange={(e) => setLayoutType(e.target.value)}>
+          {LAYOUT_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        {canFocus && (
+          <button
+            className={`${styles.focusBtn} ${focusPath ? styles.focusBtnOn : ''}`}
+            onClick={() => {
+              setSelected(null);
+              setFocusOn(!focusOn);
+            }}
+            aria-pressed={focusPath}
+            title={focusPath ? 'Show all devices' : 'Show only the path from the source to the destination'}
+          >
+            <Icon icon="mdi:target-variant" width={18} /> Focus View
+          </button>
+        )}
+        <button className={styles.controlBtn} onClick={reload} disabled={loading} title="Reload the map">
+          <Icon icon="mdi:refresh" width={24} />
+        </button>
+        <button className={styles.controlBtn} onClick={() => zoomBy(1.4)} title="Zoom In">
+          <Icon icon="mdi:magnify-plus-outline" width={24} />
+        </button>
+        <button className={styles.controlBtn} onClick={() => zoomBy(1 / 1.4)} title="Zoom Out">
+          <Icon icon="mdi:magnify-minus-outline" width={24} />
+        </button>
+        <button className={styles.controlBtn} onClick={showAll} title="Show all devices">
+          <Icon icon="mdi:image-filter-center-focus" width={24} />
+        </button>
+        <button className={styles.controlBtn} onClick={toggleFullscreen} title="Toggle Fullscreen (F11)">
+          <Icon icon={isFullscreen ? "mdi:fullscreen-exit" : "mdi:fullscreen"} width={24} />
+        </button>
+
+        <button className={`${styles.controlBtn} ${styles.closeBtn}`} onClick={onClose} title="Close (Esc)">
+          <Icon icon="mdi:close" width={24} />
+        </button>
       </div>
-    </div>
 
-    {/* Floating Action Controls */}
-    <div className={styles.overlayControls}>
-      <select
-        className={styles.select}
-        value={deviceType}
-        aria-label="Device type"
-        onChange={(e) => {
-          setDeviceType(e.target.value);
-          setDeviceGroup('');
-        }}
-      >
-        <option value="">All types</option>
-        {types.map((t) => (
-          <option key={t}>{t}</option>
-        ))}
-      </select>
-      <select className={styles.select} value={deviceGroup} aria-label="Device group" onChange={(e) => setDeviceGroup(e.target.value)}>
-        <option value="">All groups</option>
-        {groups.map((g) => (
-          <option key={g}>{g}</option>
-        ))}
-      </select>
-      <select className={styles.select} value={layoutType} aria-label="Layout" onChange={(e) => handleLayoutChange(e.target.value)}>
-        <option value="breadthfirst">Hierarchical</option>
-        <option value="cose">Force-Directed</option>
-        <option value="concentric">Circular</option>
-      </select>
-      <button className={styles.controlBtn} onClick={handleZoomIn} title="Zoom In">
-        <Icon icon="mdi:magnify-plus-outline" width={24} />
-      </button>
-      <button className={styles.controlBtn} onClick={handleZoomOut} title="Zoom Out">
-        <Icon icon="mdi:magnify-minus-outline" width={24} />
-      </button>
-      <button className={styles.controlBtn} onClick={handleReset} title="Reset View">
-        <Icon icon="mdi:image-filter-center-focus" width={24} />
-      </button>
-      <button className={styles.controlBtn} onClick={toggleFullscreen} title="Toggle Fullscreen (F11)">
-        <Icon icon={isFullscreen ? "mdi:fullscreen-exit" : "mdi:fullscreen"} width={24} />
-      </button>
-
-      <button className={`${styles.controlBtn} ${styles.closeBtn}`} onClick={onClose} title="Close (Esc)">
-        <Icon icon="mdi:close" width={24} />
-      </button>
-    </div>
-
-    {counts?.byType.length > 0 && (
-      <div className={styles.legend}>
-        {counts.byType.map(([type, count]) => (
-          <span key={type}>
-            <img src={deviceIcon(type)} alt="" width={18} height={18} /> {type} ({count})
+      {counts?.byType.length > 0 && (
+        <div className={styles.legend}>
+          {counts.byType.map(([type, count]) => (
+            <span key={type}>
+              <img src={deviceIcon(type)} alt="" width={18} height={18} /> {type} ({count})
+            </span>
+          ))}
+          <span>
+            <i style={{ background: '#4ade80' }} /> Up
           </span>
-        ))}
-        <span>
-          <i style={{ background: '#4ade80' }} /> Up
-        </span>
-        <span>
-          <i style={{ background: '#f87171' }} /> Down
-        </span>
-        <span>Bigger = more cables</span>
-      </div>
-    )}
-
-    <div className={styles.cyContainer}>
-      {loading && (
-        <div className={styles.loader}>
-          <Icon icon="svg-spinners:pulse-rings-multiple" width={60} />
-          <div>Loading the map…</div>
+          <span>
+            <i style={{ background: '#f87171' }} /> Down
+          </span>
+          {path.length > 0 && (
+            <span>
+              <i className={styles.pathLine} /> Path
+            </span>
+          )}
+          <span>Bigger = more cables</span>
         </div>
       )}
-      {failed && <div className={styles.loader}>The map could not be loaded.</div>}
-      <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+
+      {(selected || focusPath) && !loading && (
+        <div className={styles.viewBar}>
+          <span>{selected?.text || `Path: ${path.length} devices from the source to the destination`}</span>
+          <button onClick={showAll}>
+            <Icon icon="mdi:arrow-left" width={16} /> Show all devices
+          </button>
+        </div>
+      )}
+
+      <div className={styles.cyContainer}>
+        <Loader show={loading} fullScreen={false} message="Loading the map…" />
+        {failed && <div className={styles.loader}>The map could not be loaded.</div>}
+        {hovered && (
+          <div
+            className={styles.tooltip}
+            style={{ left: hovered.x, top: hovered.y, transform: `translate(${hovered.side < 0 ? '-100%' : '0'}, -50%)` }}
+          >
+            <strong>{hovered.name}</strong>
+            <span>{hovered.ip}</span>
+            <span>{[hovered.type, hovered.group?.replace(/_/g, ' ')].filter(Boolean).join(' • ')}</span>
+            <span>
+              <b style={{ color: statusOf(hovered.status).color }}>{statusOf(hovered.status).label}</b>
+              {` • ${cables(hovered.connections)}`}
+            </span>
+          </div>
+        )}
+        <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+      </div>
     </div>
-  </div>
-);
+  );
 };

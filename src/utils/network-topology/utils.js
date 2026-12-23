@@ -1,165 +1,67 @@
 import { ROUTE_PATHS } from '@/utils/constants/route-paths';
 
-// Generate cytoscape elements from topology data with connections
+const NETWORK_KINDS = ['switch', 'router', 'firewall', 'gateway', 'access-point', 'controller', 'network'];
+/** View of a device: its type. */
+export const deviceView = (device) => device.type.trim().toLowerCase();
 
-export const isNodeInViewMode = (device, viewMode) => {
-  if (!viewMode || viewMode === 'all') return true;
-
-  const typeStr = (device?.type || device?.category || '').toLowerCase();
-
-  if (viewMode === 'network') {
-    return ['router', 'switch', 'firewall', 'network', 'core'].some(kw => typeStr.includes(kw)) || typeStr === '';
-  }
-
-  if (viewMode === 'sdn') {
-    return ['access-point', 'controller', 'manager', 'edge', 'sdn', 'ap'].some(kw => typeStr.includes(kw));
-  }
-
-  if (viewMode === 'cloud') {
-    return ['region', 'cloud', 'server', 'database', 'topic', 'queue', 'vm', 'instance'].some(kw => typeStr.includes(kw));
-  }
-
-  // Dynamic category view modes from backend (e.g. 'switch', 'cctv', 'network_device')
-  const normCategory = (device?.category || device?.type || '')
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, '_');
-  if (!normCategory) return true;
-  return normCategory === viewMode || normCategory.includes(viewMode);
+/** The tabs: all devices, then one per device type, the largest first. */
+export const topologyViews = (devices) => {
+  const types = new Map();
+  devices.forEach((device) => {
+    const view = types.get(deviceView(device)) || { value: deviceView(device), title: device.type, count: 0 };
+    view.count += 1;
+    types.set(view.value, view);
+  });
+  return [
+    { value: 'all', title: 'All Devices', count: devices.length },
+    ...[...types.values()].sort((a, b) => b.count - a.count),
+  ];
 };
+
+/** Devices and cables of a view. A type whose devices are not cabled to each other (cameras, UPS)
+ * is shown with the switches they are connected to. */
+export const viewContent = (data, viewMode) => {
+  const devices = data?.devices || [];
+  const connections = data?.connections || [];
+  if (viewMode === 'all') return { devices, connections };
+  const own = new Set(devices.filter((d) => deviceView(d) === viewMode).map((d) => d.id));
+  const between = connections.filter((c) => own.has(c.source) && own.has(c.target));
+  if (between.length) return { devices: devices.filter((d) => own.has(d.id)), connections: between };
+  const cables = connections.filter((c) => own.has(c.source) || own.has(c.target));
+  const shown = new Set([...own, ...cables.flatMap((c) => [c.source, c.target])]);
+  return { devices: devices.filter((d) => shown.has(d.id)), connections: cables };
+};
+
+/** The device list: groups of the view with their devices, filtered by name or IP address. */
+export const deviceTree = (devices, view, search) => {
+  const query = (search || '').trim().toLowerCase();
+  const groups = new Map();
+  devices
+    .filter((d) => view.value === 'all' || deviceView(d) === view.value)
+    .filter((d) => !query || d.name.toLowerCase().includes(query) || d.ip.includes(query))
+    .forEach((device) => {
+      const name = groupName(device, devices);
+      groups.set(name, [...(groups.get(name) || []), device]);
+    });
+  return [...groups.keys()].sort().map((name) => ({
+    id: `group-${name}`,
+    name,
+    devices: groups.get(name).sort((a, b) => a.name.localeCompare(b.name)),
+  }));
+};
+
+/** cytoscape elements. `endpoint`: a camera, UPS, server ... that hangs on one switch. */
 export const generateElements = (data, viewMode) => {
-  const nodes = [];
-  const edges = [];
-  const deviceMap = new Map();
-  const addedEdges = new Set();
-
-  const viewData = data?.views?.[viewMode] || data?.views?.all;
-
-  // Build a lookup map of all detailed devices
-  const detailedDevices = new Map();
-  if (data?.devices && Array.isArray(data.devices)) {
-    data.devices.forEach(device => {
-      detailedDevices.set(device.id, device);
-    });
-  }
-
-  // Try to parse from nested tree structure (New API format)
-  const collectDevices = (node) => {
-    if (!node) return;
-    if (node.id && !node.id.startsWith('view-')) {
-      const detailedDevice = detailedDevices.get(node.id) || {};
-
-      // Filter by view mode dynamically if the API only gave us the 'all' view
-      if (!isNodeInViewMode(detailedDevice, viewMode) && !isNodeInViewMode(node, viewMode)) {
-        return;
-      }
-
-      if (!deviceMap.has(node.id)) {
-        // Merge with detailed device info if available
-        deviceMap.set(node.id, {
-          ...detailedDevice,
-          ...node, // node from view might have specific view-related data
-          label: node.name || detailedDevice.name || detailedDevice.label,
-        });
-      }
-    }
-    (node.children || []).forEach(collectDevices);
+  const { devices, connections } = viewContent(data, viewMode);
+  return {
+    nodes: devices.map((device) => ({
+      data: {
+        ...device,
+        endpoint: device.connections <= 1 && !NETWORK_KINDS.includes(resolveDeviceKind(device.type)),
+      },
+    })),
+    edges: connections.map((cable) => ({ data: { ...cable, label: (cable.bandwidth || '').replace('.00', '') } })),
   };
-
-  collectDevices(viewData);
-
-  if (deviceMap.size > 0) {
-    deviceMap.forEach((device) => {
-      nodes.push({ data: device });
-    });
-
-    // Use top-level connections array for edges if available
-    if (data?.connections && Array.isArray(data.connections)) {
-      data.connections.forEach((conn) => {
-        if (deviceMap.has(conn.source) && deviceMap.has(conn.target)) {
-          // Each backend connection is one physical link (reciprocals already
-          // collapsed, parallel links kept distinct by port). Use its unique id so
-          // every real link is drawn, including redundant/parallel ones.
-          const edgeId = conn.id || `${conn.source}-${conn.target}-${conn.source_port}-${conn.target_port}`;
-          if (!addedEdges.has(edgeId)) {
-            addedEdges.add(edgeId);
-            edges.push({
-              data: {
-                ...conn,
-                id: edgeId,
-                label: conn.bandwidth || conn.label,
-                type: conn.link_type || conn.connection_type || conn.type,
-              },
-            });
-          }
-        }
-      });
-    } else {
-      // Fallback to connection list on device nodes
-      deviceMap.forEach((device) => {
-        (device.connections || []).forEach((targetId) => {
-          if (deviceMap.has(targetId)) {
-            const edgeId = [device.id, targetId].sort().join('-');
-            if (!addedEdges.has(edgeId)) {
-              addedEdges.add(edgeId);
-              edges.push({
-                data: {
-                  id: edgeId,
-                  source: device.id,
-                  target: targetId,
-                },
-              });
-            }
-          }
-        });
-      });
-    }
-  } else {
-    // Fallback for flat array structure (Old API format)
-    const viewDeviceIds = new Set();
-    const collectViewDeviceIds = (node) => {
-      if (!node) return;
-      if (node.id) {
-        viewDeviceIds.add(node.id);
-      }
-      (node.children || []).forEach(collectViewDeviceIds);
-    };
-
-    collectViewDeviceIds(viewData);
-
-    (data?.devices || [])
-      .filter((device) => viewDeviceIds.has(device.id))
-      .forEach((device) => {
-        nodes.push({
-          data: {
-            ...device,
-            label: device.label || device.name,
-          },
-        });
-        deviceMap.set(device.id, device);
-      });
-
-    (data?.connections || [])
-      .filter((connection) => deviceMap.has(connection.source) && deviceMap.has(connection.target))
-      .forEach((connection) => {
-        const edgeId =
-          connection.id ||
-          `${connection.source}-${connection.target}-${connection.source_port}-${connection.target_port}`;
-        if (!addedEdges.has(edgeId)) {
-          addedEdges.add(edgeId);
-          edges.push({
-            data: {
-              ...connection,
-              id: edgeId,
-              label: connection.bandwidth || connection.label,
-              type: connection.link_type || connection.connection_type || connection.type,
-            },
-          });
-        }
-      });
-  }
-
-  return { nodes, edges };
 };
 
 // Single source of truth for matching any device type/category string to a canonical key
@@ -239,6 +141,44 @@ export const getDeviceDashboardPath = (device) => {
     .replace(':deviceId', encodeURIComponent(ip));
 };
 
+const KIND_NAMES = {
+  cctv: ['Camera', 'Cameras'],
+  switch: ['Switch', 'Switches'],
+  router: ['Router', 'Routers'],
+  firewall: ['Firewall', 'Firewalls'],
+  gateway: ['Gateway', 'Gateways'],
+  server: ['Server', 'Servers'],
+  ups: ['UPS', 'UPS'],
+  'access-point': ['Access Point', 'Access Points'],
+  printer: ['Printer', 'Printers'],
+  controller: ['Controller', 'Controllers'],
+};
+const SHORT_FORMS = ['anpr', 'ptz', 'tor', 'ip', 'nvr', 'dvr', 'ups', 'cctv'];
+const NO_MEANING = ['network', 'group', 'device', 'devices', 'default'];
+
+/** What the group adds to the type: "ptz" -> "PTZ", "aggregation switch" -> "Aggregation", "UPS-Group" -> "". */
+const groupPrefix = (device) => {
+  const type = [device.type, ...(KIND_NAMES[resolveDeviceKind(device.type)] || [])].join(' ').toLowerCase().split(/\s+/);
+  return (device.device_group || '')
+    .toLowerCase()
+    .split(/[\s_-]+/)
+    .filter((word) => word && !type.includes(word) && !NO_MEANING.includes(word))
+    .map((word) => (SHORT_FORMS.includes(word) ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1)))
+    .join(' ');
+};
+
+/** Kind of one device for people: "Aggregation Switch", "PTZ Camera", "UPS". */
+export const deviceKindName = (device) =>
+  `${groupPrefix(device)} ${KIND_NAMES[resolveDeviceKind(device.type)]?.[0] || device.type}`.trim();
+
+/** Name of its group in the list: "Aggregation Switches", "Other Switches" for those without a group. */
+const groupName = (device, devices) => {
+  const plural = KIND_NAMES[resolveDeviceKind(device.type)]?.[1] || device.type;
+  const prefix = groupPrefix(device);
+  if (prefix) return `${prefix} ${plural}`;
+  return devices.some((d) => d.type === device.type && groupPrefix(d)) ? `Other ${plural}` : plural;
+};
+
 // SVG Icons for devices (24x24 viewBox, colored dynamically by device status)
 const DEVICE_ICONS = {
   router: (color) => `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="${color}"><path d="M20.2 5.9l.8-.8C19.6 3.7 17.8 3 16 3s-3.6.7-5 2.1l.8.8C13 4.8 14.5 4.2 16 4.2s3 .6 4.2 1.7zm-.9.8c-.9-.9-2.1-1.4-3.3-1.4s-2.4.5-3.3 1.4l.8.8c.7-.7 1.6-1 2.5-1s1.8.3 2.5 1l.8-.8zM19 13h-2V9h-2v4H5c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-4c0-1.1-.9-2-2-2zM8 18H6v-2h2v2zm3.5 0h-2v-2h2v2zm3.5 0h-2v-2h2v2z"/></svg>`,
@@ -257,15 +197,11 @@ const DEVICE_ICONS = {
   default: (color) => `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="${color}"><circle cx="12" cy="12" r="10"/></svg>`,
 };
 
-export const getIconDataUri = (type, status) => {
-  let color = '#8e8e93'; // Default gray
-  switch (status) {
-    case 'online': color = '#4ade80'; break;
-    case 'warning': color = '#fb923c'; break;
-    case 'offline': color = '#f87171'; break;
-    case 'group': color = '#60a5fa'; break;
-  }
+export const STATUS_COLORS = { online: '#4ade80', offline: '#f87171', unknown: '#8e8e93' };
 
+/** Icon of a device type in the colour of its status. */
+export const getIconDataUri = (type, status) => {
+  const color = STATUS_COLORS[status] || STATUS_COLORS.unknown;
   const kind = resolveDeviceKind(type);
   const iconFunc = DEVICE_ICONS[kind] || DEVICE_ICONS.default;
   const svgString = iconFunc(color);

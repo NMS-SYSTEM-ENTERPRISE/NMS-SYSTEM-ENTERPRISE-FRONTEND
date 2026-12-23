@@ -36,10 +36,14 @@ export const getDeviceHistory = async (deviceIp, hours = 24) => {
   return response.data;
 };
 
-export const getNetworkTopology = async (hours = 24) => {
-  const response = await authApi.get(`${BASE_URL}/topology`, {
-    params: { hours }
-  });
+export const getNetworkTopology = async () => {
+  const response = await authApi.get(`${BASE_URL}/topology`);
+  return response.data;
+};
+
+/** Ports, latest readings and latest events of one device. */
+export const getTopologyDevice = async (ip) => {
+  const response = await authApi.get(`${BASE_URL}/topology/devices/${encodeURIComponent(ip)}`);
   return response.data;
 };
 

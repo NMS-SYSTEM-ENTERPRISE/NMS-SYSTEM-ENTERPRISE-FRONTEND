@@ -15,6 +15,9 @@ import styles from '../netpath.module.css';
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
+// Cameras, UPS and servers have no port name: only the switch end of their cable is known
+const portLabel = (port) => port.name || 'device';
+
 const role = (index, last) => {
   if (index === 0) return 'Source';
   return index === last ? 'Destination' : `Hop ${index}`;
@@ -42,7 +45,7 @@ const Diagram = ({ hops, links }) => (
         {i > 0 && (
           <div
             className={styles.cable}
-            title={`${links[i - 1].source_port.name || '?'} → ${links[i - 1].target_port.name || '?'}`}
+            title={`${portLabel(links[i - 1].source_port)} → ${portLabel(links[i - 1].target_port)}`}
           >
             <span className={styles.cableText}>{formatBps(links[i - 1].speed_bps)}</span>
             <span className={styles.cableLine} style={{ background: linkColor(links[i - 1]) }} />
@@ -63,7 +66,7 @@ const Diagram = ({ hops, links }) => (
 
 const Port = ({ port }) => (
   <span title={port.alias || undefined}>
-    {port.name || '?'}
+    {portLabel(port)}
     {port.status && port.status !== 'up' && <em className={styles.bad}> {port.status}</em>}
   </span>
 );
@@ -222,7 +225,7 @@ export const PathView = ({ analysis }) => {
         </table>
       </div>
       <p className={styles.footnote}>
-        Shortest route over the cables the switches report (LLDP). Port values were read at{' '}
+        Shortest route over the cables the switches report (LLDP and MAC tables). Port values were read at{' '}
         {formatTime(destination.polled_at || hops[0].polled_at)}.
       </p>
     </>

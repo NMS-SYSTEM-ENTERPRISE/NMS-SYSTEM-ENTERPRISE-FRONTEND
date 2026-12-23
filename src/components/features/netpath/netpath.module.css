@@ -351,8 +351,11 @@ div.deviceName {
   gap: 2px;
 }
 
-.filter {
-  width: 180px;
+/* Two classes: the shared select is 100% wide and would take a whole row */
+.filters .filter {
+  flex: 0 1 170px;
+  width: 170px;
+  min-width: 130px;
 }
 
 .search {

@@ -17,26 +17,3 @@ export const TopologySidebarSkeleton = () => {
     </div>
   );
 };
-
-export const TopologyCanvasSkeleton = () => {
-  return (
-    <div className={styles.canvasSkeleton}>
-       <div className={styles.nodesContainer}>
-         {/* Center Node */}
-         <div className={`${styles.skeletonInner} ${styles.topologyNode} ${styles.centerNode}`} />
-         
-         {/* Satellite Nodes */}
-         <div className={`${styles.skeletonInner} ${styles.topologyNode} ${styles.satelliteNode1}`} />
-         <div className={`${styles.skeletonInner} ${styles.topologyNode} ${styles.satelliteNode2}`} />
-         <div className={`${styles.skeletonInner} ${styles.topologyNode} ${styles.satelliteNode3}`} />
-         <div className={`${styles.skeletonInner} ${styles.topologyNode} ${styles.satelliteNode4}`} />
-         
-         {/* Connectors */}
-         <div className={`${styles.skeletonInner} ${styles.connector} ${styles.conn1}`} />
-         <div className={`${styles.skeletonInner} ${styles.connector} ${styles.conn2}`} />
-         <div className={`${styles.skeletonInner} ${styles.connector} ${styles.conn3}`} />
-         <div className={`${styles.skeletonInner} ${styles.connector} ${styles.conn4}`} />
-       </div>
-    </div>
-  );
-};

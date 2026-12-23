@@ -5,16 +5,13 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 const NetworkTopologyContext = createContext();
 
 export const NetworkTopologyProvider = ({ children }) => {
-  // Initial view is 'all'; the content picks the primary (most-connected) category
-  // — the Switch topology here — once device data arrives.
   const [viewMode, setViewMode] = useState('all');
   const [selectedDevice, setSelectedDevice] = useState(null);
   const [showDeviceModal, setShowDeviceModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [layoutType, setLayoutType] = useState('cose');
-  const [expandedNodes, setExpandedNodes] = useState({});
+  const [layoutType, setLayoutType] = useState('clusters');
+  const [expandedNodes, setExpandedNodes] = useState({ root: true });
   const [focusedNode, setFocusedNode] = useState(null);
-  const [timeRange, setTimeRange] = useState(24);
   const [topologyData, setTopologyData] = useState(null);
   const [isLoadingTopology, setIsLoadingTopology] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -26,7 +23,7 @@ export const NetworkTopologyProvider = ({ children }) => {
         setIsRefreshing(true);
       }
       setTopologyError(null);
-      const data = await getNetworkTopology(timeRange);
+      const data = await getNetworkTopology();
       setTopologyData(data);
     } catch (error) {
       console.error('Failed to fetch network topology:', error);
@@ -37,7 +34,7 @@ export const NetworkTopologyProvider = ({ children }) => {
         setIsRefreshing(false);
       }
     }
-  }, [timeRange]);
+  }, []);
 
   useEffect(() => {
     refreshTopology();
@@ -66,13 +63,10 @@ export const NetworkTopologyProvider = ({ children }) => {
     focusedNode,
     setFocusedNode,
     topologyData,
-    setTopologyData,
     isLoadingTopology,
     isRefreshing,
     topologyError,
     refreshTopology,
-    timeRange,
-    setTimeRange,
   };
 
   return (

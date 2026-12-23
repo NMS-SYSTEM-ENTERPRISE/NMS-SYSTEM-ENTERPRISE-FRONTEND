@@ -1,10 +1,11 @@
 import { Button } from '@/components/ui/button';
+import { deviceKindName } from '@/utils/network-topology/utils';
 import { Icon } from '@iconify/react';
 import styles from './styles.module.css';
 
 const getStatusColor = (status) => {
   const s = String(status || '').toLowerCase();
-  if (s === 'up' || s === 'online') return 'var(--color-chart-cyan)';
+  if (s === 'up' || s === 'online') return 'var(--color-chart-green)';
   if (s === 'warning') return 'var(--color-chart-orange)';
   if (s === 'down' || s === 'offline') return 'var(--color-chart-red)';
   return 'var(--color-text-muted)';
@@ -23,19 +24,10 @@ const EndpointCard = ({
   name,
   ip,
   port,
-  portStatus,
-  outRate,
-  inRate,
-  outOctets,
-  inOctets,
-  outPercent,
-  inPercent,
-  errors,
-  discards,
   onInspectDevice,
 }) => {
   const isDown = ['down', 'lowerlayerdown', 'notpresent', 'offline'].includes(
-    String(portStatus || '').toLowerCase()
+    String(port.status || '').toLowerCase()
   );
 
   return (
@@ -46,14 +38,14 @@ const EndpointCard = ({
           <div className={styles.endpointName}>{name || deviceId}</div>
           <div className={styles.endpointMeta}>
             {ip && <span className={styles.endpointIp}>{ip}</span>}
-            {port && <span className={styles.portChip}>{port}</span>}
-            {portStatus && (
+            {port.name && <span className={styles.portChip}>{port.name}</span>}
+            {port.status && (
               <span
                 className={`${styles.portStatus} ${
                   isDown ? styles.portDown : styles.portUp
                 }`}
               >
-                {portStatus}
+                {port.status}
               </span>
             )}
           </div>
@@ -77,11 +69,11 @@ const EndpointCard = ({
             <Icon icon="mdi:arrow-top-right" width={14} height={14} className={styles.txIcon} />
             <span>Sending (TX)</span>
           </div>
-          <div className={styles.trafficRate}>{outRate || '-'}</div>
+          <div className={styles.trafficRate}>{port.out_rate || '-'}</div>
           <div className={styles.trafficSub}>
             {[
-              outPercent != null ? `${outPercent}% util` : null,
-              outOctets ? `Total: ${outOctets}` : null,
+              port.out_percent != null ? `${port.out_percent}% util` : null,
+              port.out_octets ? `Total: ${port.out_octets}` : null,
             ]
               .filter(Boolean)
               .join(' • ') || '-'}
@@ -93,11 +85,11 @@ const EndpointCard = ({
             <Icon icon="mdi:arrow-bottom-left" width={14} height={14} className={styles.rxIcon} />
             <span>Receiving (RX)</span>
           </div>
-          <div className={styles.trafficRate}>{inRate || '-'}</div>
+          <div className={styles.trafficRate}>{port.in_rate || '-'}</div>
           <div className={styles.trafficSub}>
             {[
-              inPercent != null ? `${inPercent}% util` : null,
-              inOctets ? `Total: ${inOctets}` : null,
+              port.in_percent != null ? `${port.in_percent}% util` : null,
+              port.in_octets ? `Total: ${port.in_octets}` : null,
             ]
               .filter(Boolean)
               .join(' • ') || '-'}
@@ -105,18 +97,18 @@ const EndpointCard = ({
         </div>
       </div>
 
-      {(errors != null || discards != null) && (
+      {(port.errors != null || port.discards != null) && (
         <div className={styles.healthRow}>
           <span>
             Errors:{' '}
-            <strong className={errors > 0 ? styles.healthWarn : ''}>
-              {errors ?? 0}
+            <strong className={port.errors > 0 ? styles.healthWarn : ''}>
+              {port.errors ?? '-'}
             </strong>
           </span>
           <span>
             Discards:{' '}
-            <strong className={discards > 0 ? styles.healthWarn : ''}>
-              {discards ?? 0}
+            <strong className={port.discards > 0 ? styles.healthWarn : ''}>
+              {port.discards ?? '-'}
             </strong>
           </span>
         </div>
@@ -137,14 +129,10 @@ export const LinkDetailSidebar = ({
   const srcDev = deviceMap?.get?.(connection.source);
   const tgtDev = deviceMap?.get?.(connection.target);
 
-  const srcName = connection.source_name || srcDev?.label || srcDev?.name || connection.source;
-  const tgtName = connection.target_name || tgtDev?.label || tgtDev?.name || connection.target;
-  const srcIp = connection.source_ip || srcDev?.ip;
-  const tgtIp = connection.target_ip || tgtDev?.ip;
-
-  const isBidirectional =
-    Boolean(connection.is_bidirectional) ||
-    connection.flow_direction === 'bidirectional';
+  const srcName = srcDev?.name || connection.source;
+  const tgtName = tgtDev?.name || connection.target;
+  const srcIp = srcDev?.ip;
+  const tgtIp = tgtDev?.ip;
 
   const util = connection.utilization;
 
@@ -165,11 +153,10 @@ export const LinkDetailSidebar = ({
           </div>
           <div className={styles.titleBlock}>
             <h2 className={styles.title}>
-              {srcName} {isBidirectional ? '↔' : '→'} {tgtName}
+              {srcName} ↔ {tgtName}
             </h2>
             <p className={styles.subtitle}>
-              {connection.source_port || '?'} {isBidirectional ? '↔' : '→'}{' '}
-              {connection.target_port || '?'}
+              {connection.source_port.name || '?'} ↔ {connection.target_port.name || '?'}
             </p>
             <div className={styles.badgeRow}>
               <span
@@ -177,14 +164,6 @@ export const LinkDetailSidebar = ({
                 style={{ backgroundColor: getStatusColor(connection.status) }}
               >
                 {String(connection.status || 'up').toUpperCase()}
-              </span>
-              <span className={styles.directionBadge}>
-                <Icon
-                  icon={isBidirectional ? 'mdi:swap-horizontal' : 'mdi:arrow-right'}
-                  width={14}
-                  height={14}
-                />
-                {isBidirectional ? 'Bidirectional' : 'Unidirectional'}
               </span>
             </div>
           </div>
@@ -226,50 +205,28 @@ export const LinkDetailSidebar = ({
           <div className={styles.summaryItem}>
             <span className={styles.label}>Discovery</span>
             <span className={styles.value}>
-              {String(connection.connection_type || 'LLDP').toUpperCase()}
-            </span>
-          </div>
-          <div className={styles.summaryItem}>
-            <span className={styles.label}>Link Type</span>
-            <span className={styles.value}>
-              {String(connection.link_type || 'Ethernet').toUpperCase()}
+              {connection.connection_type === 'mac'
+                ? 'MAC table'
+                : String(connection.connection_type || 'LLDP').toUpperCase()}
             </span>
           </div>
         </div>
 
         <EndpointCard
-          role="Source / Upstream End"
+          role={srcDev && deviceKindName(srcDev)}
           deviceId={connection.source}
           name={srcName}
           ip={srcIp}
           port={connection.source_port}
-          portStatus={connection.source_port_status}
-          outRate={connection.source_out_rate}
-          inRate={connection.source_in_rate}
-          outOctets={connection.source_out_octets}
-          inOctets={connection.source_in_octets}
-          outPercent={connection.source_out_percent}
-          inPercent={connection.source_in_percent}
-          errors={connection.source_errors}
-          discards={connection.source_discards}
           onInspectDevice={onInspectDevice}
         />
 
         <EndpointCard
-          role="Target / Downstream End"
+          role={tgtDev && deviceKindName(tgtDev)}
           deviceId={connection.target}
           name={tgtName}
           ip={tgtIp}
           port={connection.target_port}
-          portStatus={connection.target_port_status}
-          outRate={connection.target_out_rate}
-          inRate={connection.target_in_rate}
-          outOctets={connection.target_out_octets}
-          inOctets={connection.target_in_octets}
-          outPercent={connection.target_out_percent}
-          inPercent={connection.target_in_percent}
-          errors={connection.target_errors}
-          discards={connection.target_discards}
           onInspectDevice={onInspectDevice}
         />
       </div>

@@ -1,0 +1,399 @@
+/* The page fills the screen; only the tables scroll */
+.page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-md);
+  padding: var(--padding-lg);
+  font-size: 13px;
+  color: var(--color-text-primary);
+}
+
+.panel {
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  color: var(--color-text-secondary);
+}
+
+.error {
+  padding: var(--padding-sm) var(--padding-md);
+  border-radius: var(--radius-md);
+  background: rgba(var(--color-danger-rgb), 0.12);
+  color: #fca5a5;
+}
+
+/* Toolbar */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--gap-sm);
+}
+
+.picker {
+  flex: 1 1 240px;
+  max-width: 380px;
+  min-width: 0;
+}
+
+.picker > span {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--font-md);
+  color: var(--color-text-secondary);
+}
+
+.toolButton {
+  height: 38px;
+}
+
+.iconButton {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.updated {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--font-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Path: summary */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--gap-sm);
+}
+
+.tile {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.tileLabel {
+  font-size: var(--font-md);
+  color: var(--color-text-secondary);
+}
+
+.tileValue {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tileNote {
+  font-size: var(--font-sm);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Path: picture */
+.diagram {
+  display: flex;
+  align-items: flex-start;
+  justify-content: safe center;
+  padding: 14px 12px;
+  overflow-x: auto;
+}
+
+.node {
+  flex: 0 1 120px;
+  min-width: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.nodeRole {
+  font-size: var(--font-sm);
+  color: var(--color-text-secondary);
+}
+
+.nodeIcon {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid;
+  border-radius: 50%;
+  background: var(--color-bg-tertiary);
+}
+
+.nodeName {
+  max-width: 100%;
+  font-size: var(--font-md);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.cable {
+  flex: 1 1 60px;
+  min-width: 48px;
+  max-width: 160px;
+  /* the line meets the middle of the device icons */
+  margin-top: 23px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.cableLine {
+  width: 100%;
+  height: 2px;
+}
+
+.cableText {
+  font-size: var(--font-sm);
+  line-height: 15px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+/* Tables */
+.scroll {
+  flex: 1;
+  min-height: 180px;
+  overflow: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 9px 12px;
+  text-align: left;
+  white-space: nowrap;
+  font-size: var(--font-md);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-tertiary);
+}
+
+.table td {
+  padding: 8px 12px;
+  border-top: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.pathTable td {
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+
+@media (max-width: 1500px) {
+  .pathTable th,
+  .pathTable td {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .pathTable .deviceName {
+    max-width: 190px;
+    white-space: normal;
+  }
+
+  .node {
+    min-width: 60px;
+  }
+
+  .cable {
+    flex-basis: 44px;
+    min-width: 40px;
+  }
+}
+
+.table .cableStart {
+  border-left: 1px solid var(--color-border-light);
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.clickable:hover {
+  background: var(--color-bg-hover);
+}
+
+.deviceName {
+  display: table-cell;
+  font-weight: 600;
+}
+
+div.deviceName {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.warnIcon {
+  display: inline-flex;
+  color: var(--color-chart-orange);
+  flex-shrink: 0;
+}
+
+.sub {
+  font-size: var(--font-sm);
+  color: var(--color-text-secondary);
+}
+
+.muted {
+  color: var(--color-text-secondary);
+}
+
+.bad {
+  font-style: normal;
+  color: var(--color-danger);
+}
+
+.status {
+  font-weight: 600;
+}
+
+.ports {
+  font-weight: 600;
+}
+
+.traffic {
+  font-size: var(--font-md);
+  line-height: 16px;
+}
+
+.action {
+  text-align: right;
+}
+
+.linkButton {
+  border: none;
+  background: none;
+  color: var(--color-accent-cyan);
+  font: inherit;
+  cursor: pointer;
+}
+
+.linkButton:hover {
+  text-decoration: underline;
+}
+
+.footnote {
+  font-size: var(--font-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Destination list */
+.listPanel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-sm);
+  padding: var(--padding-md);
+}
+
+.listTitle {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.filter {
+  width: 180px;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 200px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+}
+
+.search:focus-within {
+  border-color: var(--color-accent-blue);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+/* Low or narrow screens: the page scrolls instead of squeezing the tables */
+@media (max-height: 620px), (max-width: 900px) {
+  .page {
+    flex: none;
+  }
+
+  .scroll {
+    max-height: 70vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}

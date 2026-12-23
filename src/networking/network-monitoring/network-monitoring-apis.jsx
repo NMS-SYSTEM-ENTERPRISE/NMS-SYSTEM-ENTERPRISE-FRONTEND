@@ -94,16 +94,6 @@ export const shareMetricExplorerWidget = async (payload) => {
   return response.data;
 };
 
-export const getNetPaths = async () => {
-  const response = await authApi.get(`${BASE_URL}/netpath/paths`);
-  return response.data;
-};
-
-export const getNetPathDetail = async (pathId) => {
-  const response = await authApi.get(`${BASE_URL}/netpath/paths/${pathId}`);
-  return response.data;
-};
-
 export const getOverallNetFlow = async (params = {}) => {
   const response = await authApi.get(`${BASE_URL}/netpath/overall-flow`, { params });
   return response.data;
@@ -114,9 +104,10 @@ export const getNetPathDevices = async (params = {}) => {
   return response.data;
 };
 
-export const analyzeNetPath = async (sourceIp, targetIp) => {
+// filters (list without a destination): device_type, device_group, reachable, search
+export const analyzeNetPath = async (sourceIp, targetIp, filters = {}) => {
   const response = await authApi.get(`${BASE_URL}/netpath/analyze`, {
-    params: { source_ip: sourceIp, target_ip: targetIp },
+    params: { source_ip: sourceIp, target_ip: targetIp, ...filters },
   });
   return response.data;
 };

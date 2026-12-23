@@ -183,14 +183,9 @@ const NetworkDetail = ({ data }) => {
     });
     if (activeOutage) outages.push(activeOutage);
 
-    // Ignore brief single-ping blips: require at least 5 consecutive DOWN polls or >= 2.5 min
-    const confirmedOutages = outages.filter(
-      (o) => o.count >= 5 || (o.end - o.start) / 1000 >= 150
-    );
-
     const deviceLabel = data?.frontend_data?.identity?.name || data?.device_ip;
-    const downtimeData = confirmedOutages.length
-      ? confirmedOutages.map((o) => ({
+    const downtimeData = outages.length
+      ? outages.map((o) => ({
           device: deviceLabel,
           window: `${fmtTime(o.start)} → ${fmtTime(o.end)}`,
           time: fmtDur(Math.max(0, (o.end - o.start) / 1000)),

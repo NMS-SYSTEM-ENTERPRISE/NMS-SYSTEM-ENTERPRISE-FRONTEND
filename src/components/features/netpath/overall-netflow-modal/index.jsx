@@ -1,52 +1,68 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import cytoscape from 'cytoscape';
 import { Icon } from '@iconify/react';
 import { getOverallNetFlow } from '@/networking/network-monitoring/network-monitoring-apis';
+import { deviceIcon, uniqueSorted } from '../helpers';
 import styles from './styles.module.css';
 
-export const OverallNetFlowModal = ({ onClose, deviceType, deviceGroup }) => {
+// More cables, bigger device: the main switches stand out
+const nodeSize = (node) => Math.min(64 + 8 * node.connectedEdges().length, 170);
+
+/** Map of every discovered cable. path: IPs of the path shown on the page, highlighted here. */
+export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
+  const [deviceType, setDeviceType] = useState('');
+  const [deviceGroup, setDeviceGroup] = useState('');
+  const [counts, setCounts] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const pathKey = path.join(',');
+  const groups = useMemo(
+    () => uniqueSorted(devices.filter((d) => !deviceType || d.device_type === deviceType).map((d) => d.device_group)),
+    [devices, deviceType]
+  );
   const wrapperRef = useRef(null);
   const containerRef = useRef(null);
   const cyRef = useRef(null);
   const [loading, setLoading] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [layoutType, setLayoutType] = useState('cose');
-  const [selectedItem, setSelectedItem] = useState(null);
 
   useEffect(() => {
     let cy;
+    let cancelled = false;
     const fetchAndRender = async () => {
       try {
         setLoading(true);
+        setFailed(false);
         const params = {};
         if (deviceType) params.device_type = deviceType;
         if (deviceGroup) params.device_group = deviceGroup;
         const data = await getOverallNetFlow(params);
+        if (cancelled) return;
+        const byType = {};
+        (data.nodes || []).forEach((n) => {
+          const type = n.device_type || 'Other';
+          byType[type] = (byType[type] || 0) + 1;
+        });
+        setCounts({ devices: data.total_devices, cables: data.total_links, byType: Object.entries(byType).sort() });
 
         // Map nodes to cytoscape format
         const cyNodes = (data.nodes || []).map(n => ({
           data: {
             id: n.id,
-            label: n.name || n.label || n.ip_address || n.ip || '',
-            ip: n.ip_address || n.ip || '',
+            label: n.name,
+            ip: n.ip_address,
             status: n.status,
-            type: (n.device_type || n.type || 'device').toLowerCase(),
-            device_type: n.device_type || 'Device',
-            device_group: n.device_group || '',
-            latency_ms: n.latency_ms,
-            icon: n.icon
+            icon: deviceIcon(n.device_type, n.status)
           }
         }));
 
         // Map edges
-        const cyEdges = data.links.map(l => ({
+        const cyEdges = (data.links || []).map(l => ({
           data: {
             id: l.id,
             source: l.source,
             target: l.target,
-            latency: l.latency,
-            animated: true, // Force animate
-            link_type: l.link_type
+            status: l.status
           }
         }));
 
@@ -58,11 +74,14 @@ export const OverallNetFlowModal = ({ onClose, deviceType, deviceGroup }) => {
               {
                 selector: 'node',
                 style: {
-                  'width': 80,
-                  'height': 80,
+                  'width': nodeSize,
+                  'height': nodeSize,
+                  'background-image': 'data(icon)',
+                  'background-width': '58%',
+                  'background-height': '58%',
                   'background-color': '#1e293b',
                   'border-width': 3,
-                  'border-color': (ele) => ele.data('status') === 'online' ? '#4ade80' : '#f87171',
+                  'border-color': (ele) => ele.data('status') === 'UP' ? '#4ade80' : ele.data('status') === 'DOWN' ? '#f87171' : '#94a3b8',
                   'label': 'data(label)',
                   'color': '#fff',
                   'font-size': '14px',
@@ -78,68 +97,20 @@ export const OverallNetFlowModal = ({ onClose, deviceType, deviceGroup }) => {
                 }
               },
               {
-                selector: 'node[type="source"]',
-                style: {
-                  'shape': 'rectangle',
-                  'width': 90,
-                  'height': 90,
-                  'border-color': '#c084fc',
-                  'background-color': 'rgba(192, 132, 252, 0.15)'
-                }
-              },
-              {
-                selector: 'node[type="router"]',
-                style: {
-                  'shape': 'hexagon',
-                  'border-color': '#3b82f6'
-                }
-              },
-              {
-                selector: 'node[type="switch"]',
-                style: {
-                  'shape': 'diamond',
-                  'border-color': '#10b981'
-                }
-              },
-              {
                 selector: 'edge',
                 style: {
                   'width': 4,
-                  'line-color': (ele) => {
-                    if (!ele.data('animated')) return 'rgba(239, 68, 68, 0.6)';
-                    const t = ele.data('link_type');
-                    if (t === 'core') return 'rgba(192, 132, 252, 0.8)';
-                    if (t === 'agg') return 'rgba(59, 130, 246, 0.8)';
-                    if (t === 'access') return 'rgba(16, 185, 129, 0.8)';
-                    return 'rgba(34, 211, 238, 0.6)';
-                  },
-                  'curve-style': 'bezier',
-                  'target-arrow-shape': 'triangle',
-                  'target-arrow-color': (ele) => {
-                    if (!ele.data('animated')) return 'rgba(239, 68, 68, 0.6)';
-                    const t = ele.data('link_type');
-                    if (t === 'core') return 'rgba(192, 132, 252, 0.8)';
-                    if (t === 'agg') return 'rgba(59, 130, 246, 0.8)';
-                    if (t === 'access') return 'rgba(16, 185, 129, 0.8)';
-                    return 'rgba(34, 211, 238, 0.6)';
-                  },
-                  'line-style': 'solid',
-                  'label': (ele) => ele.data('latency') ? `${ele.data('latency')}ms` : '',
-                  'font-size': '12px',
-                  'font-weight': 'bold',
-                  'color': (ele) => {
-                    if (!ele.data('animated')) return '#ef4444';
-                    const t = ele.data('link_type');
-                    if (t === 'core') return '#c084fc';
-                    if (t === 'agg') return '#3b82f6';
-                    if (t === 'access') return '#10b981';
-                    return '#22d3ee';
-                  },
-                  'text-background-color': '#0b0f19',
-                  'text-background-opacity': 1,
-                  'text-background-padding': '4px',
-                  'edge-text-rotation': 'autorotate'
+                  'line-color': (ele) => (ele.data('status') === 'down' ? 'rgba(239, 68, 68, 0.6)' : 'rgba(34, 211, 238, 0.6)'),
+                  'curve-style': 'bezier'
                 }
+              },
+              {
+                selector: 'node.onPath',
+                style: { 'border-width': 8, 'background-color': '#0e7490' }
+              },
+              {
+                selector: 'edge.onPath',
+                style: { 'width': 12, 'line-color': '#22d3ee' }
               }
             ],
             layout: {
@@ -156,23 +127,20 @@ export const OverallNetFlowModal = ({ onClose, deviceType, deviceGroup }) => {
             wheelSensitivity: 0.15
           });
 
-          // Animation for dashed lines
-          let offset = 0;
-          const animateEdges = () => {
-            if (cy && !cy.destroyed()) {
-              offset -= 1.0;
-              cy.edges().style('line-dash-offset', offset);
-              requestAnimationFrame(animateEdges);
-            }
-          };
-          animateEdges();
+          const byIp = new Map(cy.nodes().map((n) => [n.data('ip'), n]));
+          pathKey.split(',').forEach((ip, i, ips) => {
+            const node = byIp.get(ip);
+            if (!node) return;
+            node.addClass('onPath');
+            const next = byIp.get(ips[i + 1]);
+            if (next) node.edgesWith(next).addClass('onPath');
+          });
 
           cy.on('tap', 'node', (evt) => {
             const node = evt.target;
             const hood = node.closedNeighborhood();
             cy.elements().style('opacity', 0.15);
             hood.style('opacity', 1);
-            setSelectedItem({ kind: 'node', data: node.data() });
           });
 
           cy.on('tap', 'edge', (evt) => {
@@ -180,13 +148,11 @@ export const OverallNetFlowModal = ({ onClose, deviceType, deviceGroup }) => {
             cy.elements().style('opacity', 0.15);
             edge.style('opacity', 1);
             edge.connectedNodes().style('opacity', 1);
-            setSelectedItem({ kind: 'edge', data: edge.data() });
           });
 
           cy.on('tap', (evt) => {
             if (evt.target === cy) {
               cy.elements().style('opacity', 1);
-              setSelectedItem(null);
             }
           });
 
@@ -202,16 +168,20 @@ export const OverallNetFlowModal = ({ onClose, deviceType, deviceGroup }) => {
         }
       } catch (err) {
         console.error("Failed to fetch overall netflow", err);
-        setLoading(false);
+        if (!cancelled) {
+          setFailed(true);
+          setLoading(false);
+        }
       }
     };
 
     fetchAndRender();
 
     return () => {
+      cancelled = true;
       if (cy && !cy.destroyed()) cy.destroy();
     };
-}, [deviceType, deviceGroup]);
+}, [deviceType, deviceGroup, pathKey]);
 
 const handleZoomIn = () => cyRef.current && cyRef.current.zoom(cyRef.current.zoom() * 1.5);
 const handleZoomOut = () => cyRef.current && cyRef.current.zoom(cyRef.current.zoom() / 1.5);
@@ -258,6 +228,14 @@ useEffect(() => {
   return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
 }, []);
 
+useEffect(() => {
+  const closeOnEscape = (e) => {
+    if (e.key === 'Escape' && !document.fullscreenElement) onClose();
+  };
+  document.addEventListener('keydown', closeOnEscape);
+  return () => document.removeEventListener('keydown', closeOnEscape);
+}, [onClose]);
+
 return (
   <div className={styles.modalOverlay} ref={wrapperRef}>
     {/* Absolute Branding Overlay */}
@@ -266,26 +244,34 @@ return (
         <Icon icon="mdi:sitemap" width={28} />
       </div>
       <div className={styles.brandText}>
-        <h2>Integrated Circuit Net Flow</h2>
-        <p>Holistic View of All Enterprise Network Paths</p>
+        <h2>Network map</h2>
+        <p>{counts ? `${counts.devices} devices, ${counts.cables} cables` : ''}</p>
       </div>
     </div>
 
     {/* Floating Action Controls */}
     <div className={styles.overlayControls}>
       <select
-        value={layoutType}
-        onChange={(e) => handleLayoutChange(e.target.value)}
-        style={{
-          height: '36px',
-          padding: '0 10px',
-          borderRadius: '8px',
-          background: '#0f172a',
-          color: '#f1f5f9',
-          border: '1px solid rgba(148, 163, 184, 0.25)',
-          fontSize: '12px',
+        className={styles.select}
+        value={deviceType}
+        aria-label="Device type"
+        onChange={(e) => {
+          setDeviceType(e.target.value);
+          setDeviceGroup('');
         }}
       >
+        <option value="">All types</option>
+        {types.map((t) => (
+          <option key={t}>{t}</option>
+        ))}
+      </select>
+      <select className={styles.select} value={deviceGroup} aria-label="Device group" onChange={(e) => setDeviceGroup(e.target.value)}>
+        <option value="">All groups</option>
+        {groups.map((g) => (
+          <option key={g}>{g}</option>
+        ))}
+      </select>
+      <select className={styles.select} value={layoutType} aria-label="Layout" onChange={(e) => handleLayoutChange(e.target.value)}>
         <option value="breadthfirst">Hierarchical</option>
         <option value="cose">Force-Directed</option>
         <option value="concentric">Circular</option>
@@ -303,18 +289,36 @@ return (
         <Icon icon={isFullscreen ? "mdi:fullscreen-exit" : "mdi:fullscreen"} width={24} />
       </button>
 
-      <button className={`${styles.controlBtn} ${styles.closeBtn}`} onClick={onClose} title="Close Net Flow">
+      <button className={`${styles.controlBtn} ${styles.closeBtn}`} onClick={onClose} title="Close (Esc)">
         <Icon icon="mdi:close" width={24} />
       </button>
     </div>
+
+    {counts?.byType.length > 0 && (
+      <div className={styles.legend}>
+        {counts.byType.map(([type, count]) => (
+          <span key={type}>
+            <img src={deviceIcon(type)} alt="" width={18} height={18} /> {type} ({count})
+          </span>
+        ))}
+        <span>
+          <i style={{ background: '#4ade80' }} /> Up
+        </span>
+        <span>
+          <i style={{ background: '#f87171' }} /> Down
+        </span>
+        <span>Bigger = more cables</span>
+      </div>
+    )}
 
     <div className={styles.cyContainer}>
       {loading && (
         <div className={styles.loader}>
           <Icon icon="svg-spinners:pulse-rings-multiple" width={60} />
-          <div>Mapping Circuit Topology...</div>
+          <div>Loading the map…</div>
         </div>
       )}
+      {failed && <div className={styles.loader}>The map could not be loaded.</div>}
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
     </div>
   </div>

@@ -106,7 +106,12 @@ export const MetricExplorerSidebar = ({
                   label: monitor.name,
                   subLabel: monitor.ip || 'Unknown IP',
                   icon: deviceIcon,
-                  color: monitor.status === 'UP' ? 'var(--color-success)' : 'var(--color-danger)',
+                  color:
+                    monitor.status === 'UP'
+                      ? 'var(--color-success)'
+                      : monitor.status === 'DOWN'
+                        ? 'var(--color-danger)'
+                        : 'var(--color-text-muted)',
                 });
                 return acc;
               }, {})

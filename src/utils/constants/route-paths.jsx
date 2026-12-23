@@ -7,7 +7,6 @@ export const ROUTE_PATHS = {
   NETWORK_TOPOLOGY: '/network-topology',
   METRIC_EXPLORER: '/metric-explorer',
   NET_PATH: '/netpath',
-  NET_PATH_DETAIL: '/netpath/:pathId',
   FLOW: '/flow',
   SLO: '/slo',
   SLO_DETAIL: '/slo/:sloId',

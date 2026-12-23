@@ -104,8 +104,20 @@ export const getNetPathDetail = async (pathId) => {
   return response.data;
 };
 
-export const getOverallNetFlow = async () => {
-  const response = await authApi.get(`${BASE_URL}/netpath/overall-flow`);
+export const getOverallNetFlow = async (params = {}) => {
+  const response = await authApi.get(`${BASE_URL}/netpath/overall-flow`, { params });
+  return response.data;
+};
+
+export const getNetPathDevices = async (params = {}) => {
+  const response = await authApi.get(`${BASE_URL}/netpath/devices`, { params });
+  return response.data;
+};
+
+export const analyzeNetPath = async (sourceIp, targetIp) => {
+  const response = await authApi.get(`${BASE_URL}/netpath/analyze`, {
+    params: { source_ip: sourceIp, target_ip: targetIp },
+  });
   return response.data;
 };
 

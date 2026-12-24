@@ -9,9 +9,9 @@ import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 
 export const LogManagementTrendsAccordion = () => {
-  const { expandedSections, toggleSection, displayedEvents } =
+  const { expandedSections, toggleSection, displayedEvents, summary } =
     useLogManagement();
-  const { lineChartOption } = useLogManagementChartOptions();
+  const { lineChartOption } = useLogManagementChartOptions(summary?.timeline);
   const isOpen = expandedSections.has('trends');
 
   return (

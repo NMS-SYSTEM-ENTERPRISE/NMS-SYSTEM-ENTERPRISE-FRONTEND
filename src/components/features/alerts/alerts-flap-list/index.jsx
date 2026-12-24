@@ -18,13 +18,14 @@ export const AlertsFlapList = () => {
       header={
         <>
           <p className={sharedStyles.listNote}>
-            Alerts that opened {list?.minFlaps} times or more on the same device in the last {list?.days} days.
+            Problems that keep coming back: the same alert on the same device, {list?.minFlaps} times or more in the last {list?.days} days.
+            Cleared alerts are counted too.
           </p>
           <div className={clsx(sharedStyles.tableHeaderRow, sharedStyles.flapGrid)}>
             <span>#</span>
             <span>Device</span>
             <span>Alert</span>
-            <span>Times opened</span>
+            <span>Times happened</span>
             <span>Total time open</span>
             <span>Last change</span>
             <span>Now</span>

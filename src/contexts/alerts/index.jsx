@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
@@ -15,6 +16,7 @@ export const AlertsContext = createContext(null);
 const REFRESH_EVERY = 30000; // the alert engine checks the devices this often
 
 export const AlertsProvider = ({ children }) => {
+  const isListOpen = usePathname() === '/alerts'; // not while one alert is open
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [activeTab, setTab] = useState('metric');
   const [view, setView] = useState('overview');
@@ -31,6 +33,7 @@ export const AlertsProvider = ({ children }) => {
   const { search, severity, status } = filters;
   const key = JSON.stringify([activeTab, search, severity, status, currentPage, itemsPerPage]);
   const latestKey = useRef(key);
+  const listScroll = useRef({ key: null, top: 0 }); // to come back to the same row
 
   const refresh = useCallback(async () => {
     latestKey.current = key;
@@ -60,10 +63,11 @@ export const AlertsProvider = ({ children }) => {
   }, [key, activeTab, isFlap, search, severity, status, currentPage, itemsPerPage]);
 
   useEffect(() => {
+    if (!isListOpen) return undefined;
     refresh();
     const timer = setInterval(refresh, REFRESH_EVERY);
     return () => clearInterval(timer);
-  }, [refresh]);
+  }, [isListOpen, refresh]);
 
   const setFilters = useCallback((changes) => {
     setFilterState((old) => ({ ...old, ...changes }));
@@ -121,6 +125,7 @@ export const AlertsProvider = ({ children }) => {
       overview: loaded.key && JSON.parse(loaded.key)[0] === activeTab ? loaded.overview : null,
       list: loaded.key === key ? loaded.list : null,
       hasFailed: loaded.key === key && loaded.failed,
+      listKey: key, listScroll,
       refresh, handleAcknowledge,
     }),
     [isSidebarOpen, activeTab, setActiveTab, isFlap, view, filters, setFilters, showFilterSidebar, currentPage,

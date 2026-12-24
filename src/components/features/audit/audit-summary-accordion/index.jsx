@@ -10,8 +10,8 @@ import { AUDIT_METRIC_VALUE_CLASS } from '@/utils/constants/audit';
 import { NoDataFound } from '@/components/ui/no-data-found';
 
 export const AuditSummaryAccordion = () => {
-  const { activeView, expandedSections, toggleSection, auditEvents, totalEvents, successCount, failureCount, analyticsData } = useAudit();
-  const { getSummarySparklineOption, summaryMetrics } = useAuditChartOptions(auditEvents, analyticsData, totalEvents, successCount, failureCount);
+  const { activeView, expandedSections, toggleSection, totalEvents, analyticsData } = useAudit();
+  const { getSparklineOption, summaryMetrics } = useAuditChartOptions(analyticsData);
 
   if (activeView !== 'overview') return null;
 
@@ -64,11 +64,7 @@ export const AuditSummaryAccordion = () => {
                   </div>
                   <div className={sharedStyles.sparklineWrap}>
                     <AuditChart
-                      option={getSummarySparklineOption(
-                        metric.sparkMin,
-                        metric.sparkMax,
-                        metric.colorToken
-                      )}
+                      option={getSparklineOption(metric.spark, metric.colorToken)}
                       size="sm"
                     />
                   </div>

@@ -8,11 +8,10 @@ import { useLogManagement } from '@/hooks/log-management';
 import { LOG_NAV_ICON_CLASS } from '@/utils/constants/log-management';
 
 export const LogManagementSidebar = () => {
-  const { isSidebarOpen, setIsSidebarOpen, activeView, setActiveView, filteredEvents } = useLogManagement();
+  const { isSidebarOpen, setIsSidebarOpen, activeView, setActiveView, summary } = useLogManagement();
 
-  const totalEvents = filteredEvents?.length || 0;
-  const sysEvents = filteredEvents?.filter(e => e.type === 'Syslog').length || 0;
-  const netEvents = filteredEvents?.filter(e => e.type === 'Network Log').length || 0;
+  const sysEvents = summary?.system_logs || 0;
+  const netEvents = summary?.network_logs || 0;
 
   const dynamicGroups = [
     {
@@ -20,7 +19,7 @@ export const LogManagementSidebar = () => {
       name: 'All Logs',
       icon: 'mdi:database-search',
       colorToken: 'cyan',
-      count: totalEvents,
+      count: sysEvents + netEvents,
     },
     {
       id: 'system',

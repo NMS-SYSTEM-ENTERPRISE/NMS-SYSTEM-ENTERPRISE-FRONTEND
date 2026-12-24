@@ -42,11 +42,11 @@ const Charts = ({ overview }) => {
   return (
     <div className={sharedStyles.chartsGrid}>
       <div className={sharedStyles.chartGroup}>
-        <span className={sharedStyles.chartSubHeader}>ALERT CLASSIFICATION · LAST {overview.days} DAYS</span>
+        <span className={sharedStyles.chartSubHeader}>OPEN ALERTS BY TYPE</span>
         <AlertChart option={classification} />
       </div>
       <div className={sharedStyles.chartGroup}>
-        <span className={sharedStyles.chartSubHeader}>ALERTS PER DAY · LAST {overview.days} DAYS</span>
+        <span className={sharedStyles.chartSubHeader}>OPEN ALERTS BY START DAY · LAST {overview.days} DAYS</span>
         <AlertChart option={perDay} />
       </div>
     </div>
@@ -88,7 +88,7 @@ export const AlertsOverview = () => {
         {overview.classification.length > 0 ? (
           <Charts overview={overview} />
         ) : (
-          <NoDataFound title="No Alerts" description={`No alert of this type in the last ${overview.days} days.`}
+          <NoDataFound title="No Open Alerts" description="No alert of this type is open now."
             icon="mdi:chart-arc" />
         )}
       </Section>

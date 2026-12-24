@@ -38,7 +38,7 @@ export const LogManagementContent = () => {
                     ? "There are currently no network logs matching your filter criteria."
                     : activeView === 'system'
                       ? "There are currently no system logs matching your filter criteria."
-                      : "No log events found in the database."
+                      : "There are no logs in the chosen time range matching your filter criteria."
                 }
                 icon={
                   activeView === 'network'

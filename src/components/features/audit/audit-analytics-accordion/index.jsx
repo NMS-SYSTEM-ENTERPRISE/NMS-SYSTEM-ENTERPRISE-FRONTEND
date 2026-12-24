@@ -10,8 +10,8 @@ import { AUDIT_LEGEND_DOT_CLASS } from '@/utils/constants/audit';
 import { NoDataFound } from '@/components/ui/no-data-found';
 
 export const AuditAnalyticsAccordion = () => {
-  const { activeView, expandedSections, toggleSection, auditEvents, totalEvents, successCount, failureCount, analyticsData } = useAudit();
-  const { auditEventOption, userActivityOption, actionDistributionOption, eventTimelineOption, legendData } = useAuditChartOptions(auditEvents, analyticsData, totalEvents, successCount, failureCount);
+  const { activeView, expandedSections, toggleSection, totalEvents, analyticsData } = useAudit();
+  const { auditEventOption, userActivityOption, actionDistributionOption, eventTimelineOption, legendData } = useAuditChartOptions(analyticsData);
 
   if (activeView !== 'overview') return null;
 
@@ -84,7 +84,7 @@ export const AuditAnalyticsAccordion = () => {
                 </div>
               </div>
               <div className={sharedStyles.distributionCard}>
-                <span className={sharedStyles.subHeader}>EVENTS TIMELINE</span>
+                <span className={sharedStyles.subHeader}>EVENTS TIMELINE · LAST 30 DAYS</span>
                 <div className={sharedStyles.horizontalBarWrap}>
                   {!eventTimelineOption?.series?.[0]?.data?.length ? (
                     <div className={sharedStyles.timelineEmptyState}>

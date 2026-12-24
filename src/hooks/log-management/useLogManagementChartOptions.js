@@ -16,21 +16,22 @@ const COLOR_TOKEN_MAP = {
 
 const resolveColor = (token) => getCssVar(COLOR_TOKEN_MAP[token]) || '#06b6d4';
 
-export const useLogManagementChartOptions = () => {
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Charts of the Log Explorer, drawn from the `timeline` of the log summary. */
+export const useLogManagementChartOptions = (timeline) => {
   return useMemo(() => {
     const muted = getCssVar('--color-text-secondary') || '#9ca3af';
     const border = getCssVar('--color-border') || '#374151';
     const text = getCssVar('--color-text-primary') || '#f3f4f6';
     const accentCyan = resolveColor('cyan');
 
-    const generateVibrantData = (points, variance, base) => {
-      let current = base;
-      return Array.from({ length: points }, () => {
-        current = current + (Math.random() * variance * 2 - variance);
-        if (current < 10) current = 10;
-        return Math.floor(current);
-      });
-    };
+    const steps = timeline || [];
+    const daily = steps.length > 1 && new Date(steps[1].time) - new Date(steps[0].time) >= DAY;
+    const stepLabel = (time) =>
+      daily
+        ? new Date(time).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+        : new Date(time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
     const lineChartOption = {
       tooltip: {
@@ -43,14 +44,15 @@ export const useLogManagementChartOptions = () => {
       xAxis: {
         type: 'category',
         boundaryGap: false,
-        data: Array.from({ length: 24 }, (_, i) => `${i}:00`),
+        data: steps.map((step) => stepLabel(step.time)),
         axisLabel: { color: muted, fontSize: 10, margin: 16 },
         axisLine: { show: false },
         axisTick: { show: false },
       },
       yAxis: {
         type: 'value',
-        axisLabel: { show: false },
+        minInterval: 1,
+        axisLabel: { color: muted, fontSize: 10 },
         splitLine: {
           lineStyle: { type: 'dashed', color: 'rgba(255,255,255,0.05)' },
         },
@@ -60,6 +62,7 @@ export const useLogManagementChartOptions = () => {
           name: 'Events',
           type: 'line',
           smooth: 0.4,
+          smoothMonotone: 'x',
           symbol: 'none',
           lineStyle: { color: accentCyan, width: 2 },
           areaStyle: {
@@ -68,12 +71,13 @@ export const useLogManagementChartOptions = () => {
               { offset: 1, color: 'rgba(6, 182, 212, 0.01)' },
             ]),
           },
-          data: generateVibrantData(24, 20, 80),
+          data: steps.map((step) => step.total),
         },
         {
           name: 'Warnings',
           type: 'line',
           smooth: 0.4,
+          smoothMonotone: 'x',
           symbol: 'none',
           lineStyle: { color: resolveColor('green'), width: 2 },
           areaStyle: {
@@ -82,12 +86,13 @@ export const useLogManagementChartOptions = () => {
               { offset: 1, color: 'rgba(16, 185, 129, 0.01)' },
             ]),
           },
-          data: generateVibrantData(24, 10, 30),
+          data: steps.map((step) => step.warnings),
         },
         {
           name: 'Critical',
           type: 'line',
           smooth: 0.4,
+          smoothMonotone: 'x',
           symbol: 'none',
           lineStyle: { color: resolveColor('violet'), width: 2 },
           areaStyle: {
@@ -96,12 +101,12 @@ export const useLogManagementChartOptions = () => {
               { offset: 1, color: 'rgba(192, 132, 252, 0.01)' },
             ]),
           },
-          data: generateVibrantData(24, 5, 15),
+          data: steps.map((step) => step.critical),
         }
       ],
     };
 
-    const getSparklineOption = (data, colorToken) => {
+    const getSummarySparklineOption = (series, colorToken) => {
       let color = resolveColor(colorToken);
       if (colorToken === 'cyan') color = '#06b6d4';
       if (colorToken === 'violet') color = '#c084fc';
@@ -110,12 +115,13 @@ export const useLogManagementChartOptions = () => {
       return {
         grid: { left: 4, right: 4, top: 6, bottom: 6 },
         xAxis: { type: 'category', show: false, boundaryGap: false },
-        yAxis: { type: 'value', show: false, min: 'dataMin' },
+        yAxis: { type: 'value', show: false, min: 0 },
         series: [
           {
             type: 'line',
-            data: data.map((d) => d.value),
+            data: steps.map((step) => step[series]),
             smooth: 0.4,
+            smoothMonotone: 'x',
             showSymbol: false,
             lineStyle: { width: 2, color },
             areaStyle: {
@@ -130,11 +136,6 @@ export const useLogManagementChartOptions = () => {
       };
     };
 
-    const getSummarySparklineOption = (data = [], colorToken) => {
-      const mockData = generateVibrantData(15, 10, 50).map(v => ({ value: v }));
-      return getSparklineOption(data.length > 2 ? data : mockData, colorToken);
-    };
-
     return { lineChartOption, getSummarySparklineOption };
-  }, []);
+  }, [timeline]);
 };

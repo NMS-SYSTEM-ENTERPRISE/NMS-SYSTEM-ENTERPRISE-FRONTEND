@@ -14,7 +14,7 @@ import { NoDataFound } from '@/components/ui/no-data-found';
 
 export const TicketingCharts = () => {
   const { resolveColor } = useTicketingChartOptions();
-  const { tickets, summary } = useTicketing();
+  const { summary } = useTicketing();
 
   const pieData = useMemo(() => {
     return [
@@ -26,18 +26,12 @@ export const TicketingCharts = () => {
   }, [summary]);
 
   const workloadData = useMemo(() => {
-    const workloads = {};
-    (tickets || []).forEach(t => {
-      const a = t.assignee || 'Unassigned';
-      workloads[a] = (workloads[a] || 0) + 1;
-    });
-
-    const entries = Object.entries(workloads);
+    const workload = summary?.workload || [];
     return {
-      categories: entries.map(([name]) => name),
-      values: entries.map(([_, count]) => count),
+      categories: workload.map((item) => item.name),
+      values: workload.map((item) => item.count),
     };
-  }, [tickets]);
+  }, [summary]);
 
   const pieOption = useMemo(
     () => buildStatusPieOption(pieData, resolveColor),

@@ -111,6 +111,7 @@
 
 /* ── Total count ─────────────────────────────────────── */
 .totalCount {
+  margin-right: 56px; /* room for the chat button */
   font-size: var(--font-sm);
   color: var(--color-text-secondary);
   white-space: nowrap;

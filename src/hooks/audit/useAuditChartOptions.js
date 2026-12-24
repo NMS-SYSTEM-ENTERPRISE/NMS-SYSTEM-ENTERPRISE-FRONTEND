@@ -20,7 +20,8 @@ const COLOR_TOKEN_MAP = {
 
 const resolveColor = (token) => getCssVar(COLOR_TOKEN_MAP[token]) || (token === 'muted' ? '#374151' : '#06b6d4');
 
-export const useAuditChartOptions = (auditEvents = [], analyticsData = null, totalEventsApi = 0, successCountApi = 0, failureCountApi = 0) => {
+/** Charts of the Activity Logs, drawn from /audit-logs/analytics (every log that matches the search). */
+export const useAuditChartOptions = (analyticsData) => {
   return useMemo(() => {
     const bg = getCssVar('--audit-content-bg') || getCssVar('--color-bg-primary') || '#0b0f19';
     const border = getCssVar('--color-border') || 'rgba(255,255,255,0.1)';
@@ -28,59 +29,16 @@ export const useAuditChartOptions = (auditEvents = [], analyticsData = null, tot
     const muted = getCssVar('--color-text-muted') || '#6b7280';
     const colors = ['cyan', 'violet', 'rose', 'sky', 'green'];
 
-    let pieData = [];
-    let userActivityData = [];
-
-    if (analyticsData) {
-      pieData = (analyticsData.top_modules || []).map((item, idx) => ({
+    const withColor = (items) =>
+      (items || []).map((item, idx) => ({
         name: item.name,
         value: item.count,
-        colorToken: colors[idx % colors.length]
+        colorToken: colors[idx % colors.length],
       }));
-
-      userActivityData = (analyticsData.top_users || []).map(item => ({
-        name: item.name,
-        value: item.count
-      }));
-    } else {
-      // Fallback
-      const moduleCounts = auditEvents.reduce((acc, event) => {
-        const mod = event.module || 'Unknown';
-        acc[mod] = (acc[mod] || 0) + 1;
-        return acc;
-      }, {});
-
-      pieData = Object.entries(moduleCounts).map(([name, value], idx) => ({
-        name,
-        value,
-        colorToken: colors[idx % colors.length]
-      })).sort((a, b) => b.value - a.value).slice(0, 5);
-
-      const userCounts = auditEvents.reduce((acc, event) => {
-        const user = event.user || 'Unknown';
-        acc[user] = (acc[user] || 0) + 1;
-        return acc;
-      }, {});
-
-      userActivityData = Object.entries(userCounts).map(([name, value]) => ({
-        name,
-        value
-      })).sort((a, b) => b.value - a.value).slice(0, 5);
-    }
-
-    let actionData = [];
-    if (analyticsData && analyticsData.top_actions) {
-      actionData = analyticsData.top_actions.map((item, idx) => ({
-        name: item.name,
-        value: item.count,
-        colorToken: colors[idx % colors.length]
-      }));
-    }
-
-    let trendData = [];
-    if (analyticsData && analyticsData.trend) {
-      trendData = analyticsData.trend;
-    }
+    const pieData = withColor(analyticsData?.top_modules);
+    const userActivityData = withColor(analyticsData?.top_users);
+    const actionData = withColor(analyticsData?.top_actions);
+    const trendData = analyticsData?.trend || [];
 
     const auditEventOption = {
       tooltip: {
@@ -198,7 +156,7 @@ export const useAuditChartOptions = (auditEvents = [], analyticsData = null, tot
       xAxis: {
         type: 'category',
         boundaryGap: false,
-        data: trendData.map(d => new Date(d.timestamp).toLocaleDateString()),
+        data: trendData.map((d) => new Date(d.day).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })),
         axisLine: { lineStyle: { color: border } },
         axisTick: { show: false },
         axisLabel: { color: muted, fontSize: 10 },
@@ -213,6 +171,7 @@ export const useAuditChartOptions = (auditEvents = [], analyticsData = null, tot
           name: 'Events',
           type: 'line',
           smooth: true,
+          smoothMonotone: 'x',
           showSymbol: false,
           itemStyle: { color: resolveColor('cyan') },
           lineStyle: { width: 3, color: resolveColor('cyan') },
@@ -233,12 +192,13 @@ export const useAuditChartOptions = (auditEvents = [], analyticsData = null, tot
       return {
         grid: { left: 0, right: 0, top: 0, bottom: 0 },
         xAxis: { type: 'category', show: false },
-        yAxis: { type: 'value', show: false, scale: true },
+        yAxis: { type: 'value', show: false, min: 0 },
         series: [
           {
             type: 'line',
-            data: data.map((d) => d.value),
+            data,
             smooth: true,
+            smoothMonotone: 'x',
             showSymbol: false,
             lineStyle: { width: 2, color },
             areaStyle: {
@@ -253,30 +213,18 @@ export const useAuditChartOptions = (auditEvents = [], analyticsData = null, tot
       };
     };
 
-    const getSummarySparklineOption = (sparkMin, sparkMax, colorToken) => {
-      // Dynamic random generation for the sparklines since we can't easily map audit events to a 40-point time series accurately without complex grouping, and this is just a decorative trendline.
-      const data = Array.from({ length: 20 }, (_, i) => ({
-        time: i,
-        value: Math.floor(Math.random() * (sparkMax - sparkMin + 1)) + sparkMin
-      }));
-      return getSparklineOption(data, colorToken);
-    }
-
-    const totalLogs = analyticsData ? analyticsData.total_events : (totalEventsApi || 1);
-    const legendData = pieData.map(item => ({
+    const totalEvents = analyticsData?.total_events || 0;
+    const legendData = pieData.map((item) => ({
       label: item.name,
       colorToken: item.colorToken,
-      percent: Math.round((item.value / totalLogs) * 100) + '%'
+      percent: `${Math.round((item.value / (totalEvents || 1)) * 100)}%`,
     }));
 
-    const totalEvents = analyticsData ? analyticsData.total_events : totalEventsApi;
-    const failures = failureCountApi !== undefined ? failureCountApi : auditEvents.filter(e => e.status === 'Failed').length;
-    const successes = successCountApi !== undefined ? successCountApi : Math.max(0, totalEvents - failures);
-
+    // `spark` = the same number per day
     const summaryMetrics = [
-      { id: 'total', label: 'TOTAL EVENTS', value: totalEvents.toLocaleString(), colorToken: 'sky', sparkMin: 0.8, sparkMax: 1.2 },
-      { id: 'success', label: 'SUCCESSFUL LOGS', value: successes.toLocaleString(), colorToken: 'green', sparkMin: 95, sparkMax: 100 },
-      { id: 'failures', label: 'FAILURES', value: failures.toLocaleString(), colorToken: 'danger', sparkMin: 0, sparkMax: Math.max(failures, 5) },
+      { id: 'total', label: 'TOTAL EVENTS', value: totalEvents.toLocaleString(), colorToken: 'sky', spark: trendData.map((d) => d.count) },
+      { id: 'success', label: 'SUCCESSFUL LOGS', value: (analyticsData?.success_events || 0).toLocaleString(), colorToken: 'green', spark: trendData.map((d) => d.count - d.failures) },
+      { id: 'failures', label: 'FAILURES', value: (analyticsData?.failure_events || 0).toLocaleString(), colorToken: 'danger', spark: trendData.map((d) => d.failures) },
     ];
 
     return {
@@ -285,9 +233,8 @@ export const useAuditChartOptions = (auditEvents = [], analyticsData = null, tot
       actionDistributionOption,
       eventTimelineOption,
       getSparklineOption,
-      getSummarySparklineOption,
       legendData,
       summaryMetrics,
     };
-  }, [auditEvents, analyticsData, totalEventsApi, successCountApi, failureCountApi]);
+  }, [analyticsData]);
 };

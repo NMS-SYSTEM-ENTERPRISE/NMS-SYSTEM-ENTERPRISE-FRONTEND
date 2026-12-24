@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback } from 'react';
 import { NoDataFound } from '@/components/ui/no-data-found';
 import { Pagination } from '@/components/ui/pagination';
 import { AlertsListSkeleton } from '@/components/ui/skeleton-loaders/alerts-skeleton';
@@ -9,7 +10,12 @@ import sharedStyles from './styles.module.css';
 
 /** The frame of the alert lists: loading, empty and failed states, header, rows and pages. */
 export const AlertsTable = ({ total, header, children }) => {
-  const { activeTab, filters, list, hasFailed, currentPage, setCurrentPage, itemsPerPage, setItemsPerPage } = useAlerts();
+  const { activeTab, filters, list, hasFailed, currentPage, setCurrentPage, itemsPerPage, setItemsPerPage,
+    listKey, listScroll } = useAlerts();
+
+  const restoreScroll = useCallback((body) => {
+    if (body && listScroll.current.key === listKey) body.scrollTop = listScroll.current.top;
+  }, [listKey, listScroll]);
 
   if (!list && !hasFailed) return <AlertsListSkeleton />;
 
@@ -33,7 +39,10 @@ export const AlertsTable = ({ total, header, children }) => {
   return (
     <div className={sharedStyles.tableContainer}>
       {header}
-      <div className={sharedStyles.tableBody}>{children}</div>
+      <div className={sharedStyles.tableBody} ref={restoreScroll}
+        onScroll={(e) => { listScroll.current = { key: listKey, top: e.currentTarget.scrollTop }; }}>
+        {children}
+      </div>
       <Pagination
         className={sharedStyles.pagination_wrapper}
         currentPage={currentPage}

@@ -9,13 +9,75 @@ import styles from './styles.module.css';
 
 import { toast } from 'sonner';
 import { useAudit } from '@/hooks/audit';
+import { copyToClipboard } from '@/utils/copyToClipboard';
 
-export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details', auditData = [] }) => {
-  const { selectedEvent } = useAudit();
+const REFRESH_INTERVALS = [
+  { value: '10', label: '10 seconds' },
+  { value: '30', label: '30 seconds' },
+  { value: '60', label: '1 minute' },
+  { value: '300', label: '5 minutes' },
+];
+
+const COLUMNS = [
+  { label: 'Timestamp', key: 'timestamp' },
+  { label: 'Module', key: 'module' },
+  { label: 'Operation', key: 'operationType' },
+  { label: 'User', key: 'user' },
+  { label: 'Remote IP', key: 'remoteIp' },
+  { label: 'Message', key: 'message' },
+  { label: 'Status', key: 'status' },
+];
+
+// A text that starts like a formula must not run when the file is opened in Excel
+const csvCell = (value) => `"${String(value ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
+
+const toCsv = (events) =>
+  [COLUMNS.map((c) => c.label).join(','), ...events.map((e) => COLUMNS.map((c) => csvCell(e[c.key])).join(','))].join('\n');
+
+const download = (content, type, extension) => {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `audit-logs-export.${extension}`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+};
+
+/** The browser prints the table to PDF. Cells are set as text: a typed login name can contain HTML. */
+const print = (printWindow, events) => {
+  const doc = printWindow.document;
+  doc.title = 'Audit Logs Export';
+  const style = doc.createElement('style');
+  style.textContent = `body { font-family: sans-serif; } table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    th, td { border: 1px solid #ddd; padding: 6px; text-align: left; } th { background: #f2f2f2; }`;
+  doc.head.appendChild(style);
+  const heading = doc.createElement('h2');
+  heading.textContent = `Audit Logs Report (${events.length} entries)`;
+  const table = doc.createElement('table');
+  const head = table.createTHead().insertRow();
+  COLUMNS.forEach((c) => {
+    const th = doc.createElement('th');
+    th.textContent = c.label;
+    head.appendChild(th);
+  });
+  const body = table.createTBody();
+  events.forEach((e) => {
+    const row = body.insertRow();
+    COLUMNS.forEach((c) => { row.insertCell().textContent = e[c.key] ?? ''; });
+  });
+  doc.body.replaceChildren(heading, table);
+  printWindow.print();
+};
+
+export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details' }) => {
+  const { selectedEvent, totalEvents, fetchAuditLogs, fetchAllAuditEvents } = useAudit();
   const [currentTab, setCurrentTab] = useState(activeTab);
   const [exportFormat, setExportFormat] = useState('csv');
+  const [isExporting, setIsExporting] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(false);
-  const [refreshInterval, setRefreshInterval] = useState('30s');
+  const [refreshInterval, setRefreshInterval] = useState('30');
 
   useEffect(() => {
     if (isOpen) {
@@ -23,101 +85,53 @@ export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details', aud
     }
   }, [isOpen, activeTab]);
 
+  // Goes on while the panel is closed, until the user leaves Activity Logs
+  useEffect(() => {
+    if (!autoRefresh) return undefined;
+    const timer = setInterval(() => fetchAuditLogs({ quiet: true }), Number(refreshInterval) * 1000);
+    return () => clearInterval(timer);
+  }, [autoRefresh, refreshInterval, fetchAuditLogs]);
+
   if (!isOpen) return null;
 
-  const handleCopy = () => {
-    if (!auditData || auditData.length === 0) {
-      toast.error('No data available to copy');
-      return;
-    }
-    navigator.clipboard.writeText(JSON.stringify(auditData, null, 2));
-    toast.success('Audit logs copied to clipboard!');
-  };
-
-  const handleExport = () => {
-    if (!auditData || auditData.length === 0) {
-      toast.error('No data available to export');
-      return;
-    }
-
+  const withAllEvents = async (action) => {
+    setIsExporting(true);
     try {
-      let content = '';
-      let mimeType = '';
-      let fileExtension = '';
-
-      if (exportFormat === 'json') {
-        content = JSON.stringify(auditData, null, 2);
-        mimeType = 'application/json';
-        fileExtension = 'json';
-      } else if (exportFormat === 'csv') {
-        const headers = ['Timestamp', 'Module', 'Operation', 'User', 'Remote IP', 'Message'];
-        const rows = auditData.map(item => [
-          item.timestamp,
-          item.module,
-          item.operationType || item.action,
-          item.user,
-          item.remoteIp || item.ip,
-          item.message
-        ].map(val => `"${String(val || '').replace(/"/g, '""')}"`).join(','));
-
-        content = [headers.join(','), ...rows].join('\n');
-        mimeType = 'text/csv';
-        fileExtension = 'csv';
-      } else if (exportFormat === 'pdf') {
-        // Fallback for PDF without a library: we generate an HTML table and trigger print
-        const printWindow = window.open('', '_blank');
-        const rowsHtml = auditData.map(item => `
-          <tr>
-            <td>${item.timestamp}</td>
-            <td>${item.module}</td>
-            <td>${item.operationType || item.action}</td>
-            <td>${item.user}</td>
-            <td>${item.remoteIp || item.ip}</td>
-          </tr>
-        `).join('');
-        printWindow.document.write(`
-          <html>
-            <head>
-              <title>Audit Logs Export</title>
-              <style>
-                table { width: 100%; border-collapse: collapse; font-family: var(--font-manrope), var(--font-geist-sans), sans-serif; }
-                th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-                th { background-color: #f2f2f2; }
-              </style>
-            </head>
-            <body>
-              <h2>Audit Logs Report</h2>
-              <table>
-                <thead>
-                  <tr><th>Timestamp</th><th>Module</th><th>Operation</th><th>User</th><th>IP Address</th></tr>
-                </thead>
-                <tbody>${rowsHtml}</tbody>
-              </table>
-            </body>
-          </html>
-        `);
-        printWindow.document.close();
-        printWindow.print();
-        toast.success('Print dialog opened for PDF export');
-        return;
-      }
-
-      // Download file for CSV and JSON
-      const blob = new Blob([content], { type: mimeType });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `audit-logs-export.${fileExtension}`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
-      toast.success(`Successfully exported audit logs as ${exportFormat.toUpperCase()}`);
+      const events = await fetchAllAuditEvents();
+      await action(events);
     } catch (err) {
       console.error('Export error', err);
       toast.error('Failed to export audit logs');
+      throw err;
+    } finally {
+      setIsExporting(false);
     }
+  };
+
+  const handleCopy = () => withAllEvents(async (events) => {
+    if (await copyToClipboard(JSON.stringify(events, null, 2))) toast.success(`${events.length} audit logs copied`);
+    else toast.error('The browser did not allow copying');
+  }).catch(() => {});
+
+  const handleExport = () => {
+    // Opened at the click: later the browser would block it as a pop-up
+    const printWindow = exportFormat === 'pdf' ? window.open('', '_blank') : null;
+    if (exportFormat === 'pdf' && !printWindow) {
+      toast.error('The browser blocked the print window');
+      return;
+    }
+    withAllEvents((events) => {
+      if (printWindow) print(printWindow, events);
+      else if (exportFormat === 'json') download(JSON.stringify(events, null, 2), 'application/json', 'json');
+      else download(`\uFEFF${toCsv(events)}`, 'text/csv;charset=utf-8', 'csv');
+      toast.success(`${events.length} audit logs exported as ${exportFormat.toUpperCase()}`);
+    }).catch(() => printWindow?.close());
+  };
+
+  const handleRefresh = async () => {
+    const isLoaded = await fetchAuditLogs({ quiet: true });
+    if (isLoaded) toast.success('Audit logs refreshed');
+    else if (isLoaded === false) toast.error('Failed to refresh audit logs');
   };
 
   return (
@@ -257,18 +271,19 @@ export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details', aud
 
               <div className={styles.formGroup}>
                 <label>Data Range</label>
-                <div className={styles.infoBox}>Current View (Today)</div>
+                <div className={styles.infoBox}>All {totalEvents} entries that match the filters</div>
               </div>
 
-              <Button className={styles.primaryBtn} onClick={handleExport}>
+              <Button className={styles.primaryBtn} onClick={handleExport} disabled={isExporting || totalEvents === 0}>
                 <Icon icon="mdi:download" width={18} height={18} />
-                Download Report
+                {isExporting ? 'Preparing...' : 'Download Report'}
               </Button>
 
               <div className={styles.divider} />
 
               <h3>Clipboard</h3>
-              <Button variant="secondary" className={styles.secondaryBtn} onClick={handleCopy}>
+              <Button variant="secondary" className={styles.secondaryBtn} onClick={handleCopy}
+                disabled={isExporting || totalEvents === 0}>
                 <Icon icon="mdi:content-copy" width={18} height={18} />
                 Copy All to Clipboard
               </Button>
@@ -292,12 +307,8 @@ export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details', aud
                   <SelectComponent
                     value={refreshInterval}
                     onChange={(e) => setRefreshInterval(e.target.value)}
-                    options={[
-                      { value: '10s', label: '10 seconds' },
-                      { value: '30s', label: '30 seconds' },
-                      { value: '1m', label: '1 minute' },
-                      { value: '5m', label: '5 minutes' },
-                    ]}
+                    options={REFRESH_INTERVALS}
+                    isClearable={false}
                   />
                 </div>
               )}
@@ -305,7 +316,7 @@ export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details', aud
               <Button
                 variant="secondary"
                 className={styles.secondaryBtn}
-                onClick={() => toast.success('Data refresh initiated...')}
+                onClick={handleRefresh}
               >
                 <Icon icon="mdi:refresh" width={18} height={18} />
                 Refresh Now

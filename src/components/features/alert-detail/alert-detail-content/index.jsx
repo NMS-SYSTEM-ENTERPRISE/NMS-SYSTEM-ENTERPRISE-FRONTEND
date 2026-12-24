@@ -44,14 +44,14 @@ const Charts = ({ history }) => {
   const [count, minutes] = useMemo(() => {
     const days = history.perDay.map((item) => item.day);
     return [
-      dailyOption(days, history.perDay.map((item) => item.count), { name: 'Times opened', color: '#06b6d4' }),
+      dailyOption(days, history.perDay.map((item) => item.count), { name: 'Times happened', color: '#06b6d4' }),
       dailyOption(days, history.perDay.map((item) => item.minutes), { name: 'Minutes open', color: '#f97316', unit: 'min' }),
     ];
   }, [history]);
   return (
     <div className={sharedStyles.analyticsRow}>
       <div className={sharedStyles.chartContainer}>
-        <span className={sharedStyles.chartName}>TIMES OPENED PER DAY</span>
+        <span className={sharedStyles.chartName}>TIMES HAPPENED PER DAY</span>
         <AlertChart option={count} />
       </div>
       <div className={sharedStyles.chartContainer}>

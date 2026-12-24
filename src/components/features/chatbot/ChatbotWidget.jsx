@@ -68,8 +68,8 @@ export const ChatbotWidget = () => {
       <div className={styles.chatbotFab} onClick={toggleChat}>
         <Icon
           icon={isOpen ? 'mdi:close' : 'mdi:robot-outline'}
-          width={32}
-          height={32}
+          width={26}
+          height={26}
         />
       </div>
 

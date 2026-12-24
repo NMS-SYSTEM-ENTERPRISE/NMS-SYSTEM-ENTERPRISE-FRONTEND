@@ -1,10 +1,9 @@
 export { AUDIT_SIDEBAR_ITEMS, DEFAULT_AUDIT_VIEW } from './navigation';
 export { DEFAULT_AUDIT_EXPANDED_SECTIONS } from './sections';
 export {
-  AUDIT_MODULE_FILTER_OPTIONS,
-  AUDIT_STATUS_FILTER_OPTIONS,
   DEFAULT_AUDIT_FILTERS,
   AUDIT_FILTER_SIDEBAR_CONFIG,
+  auditFilterParams,
 } from './filters';
 export {
   AUDIT_NAV_ICON_CLASS,

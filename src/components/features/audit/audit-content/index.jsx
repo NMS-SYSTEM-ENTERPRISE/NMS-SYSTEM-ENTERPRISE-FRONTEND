@@ -16,7 +16,6 @@ export const AuditContent = () => {
     showActionSidebar,
     setShowActionSidebar,
     activeActionTab,
-    auditEvents,
     loading,
     activeView,
   } = useAudit();
@@ -48,7 +47,6 @@ export const AuditContent = () => {
         isOpen={showActionSidebar}
         onClose={() => setShowActionSidebar(false)}
         activeTab={activeActionTab}
-        auditData={auditEvents}
       />
     </div>
   );

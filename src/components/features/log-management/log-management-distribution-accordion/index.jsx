@@ -10,17 +10,13 @@ import * as echarts from '@/lib/echarts';
 import { useMemo } from 'react';
 
 export const LogManagementDistributionAccordion = () => {
-  const { expandedSections, toggleSection, displayedEvents } =
+  const { expandedSections, toggleSection, displayedEvents, summary } =
     useLogManagement();
   const isOpen = expandedSections.has('distribution');
 
   // Compute Severity Distribution Data
   const severityDistribution = useMemo(() => {
-    const counts = {};
-    displayedEvents.forEach((e) => {
-      const sev = e.severity?.toLowerCase() || 'info';
-      counts[sev] = (counts[sev] || 0) + 1;
-    });
+    const count = (sev) => summary?.[`${sev}_logs`] || 0;
 
     // Sort severities in typical order
     const order = [
@@ -34,10 +30,10 @@ export const LogManagementDistributionAccordion = () => {
       'debug',
     ];
     return order
-      .filter((sev) => counts[sev] > 0)
+      .filter((sev) => count(sev) > 0)
       .map((sev) => ({
         name: sev.toUpperCase(),
-        value: counts[sev],
+        value: count(sev),
         itemStyle: {
           color:
             sev === 'emergency' ||
@@ -52,21 +48,10 @@ export const LogManagementDistributionAccordion = () => {
                   : '#6b7280',
         },
       }));
-  }, [displayedEvents]);
+  }, [summary]);
 
   // Compute Top Source IPs Data
-  const topSources = useMemo(() => {
-    const counts = {};
-    displayedEvents.forEach((e) => {
-      const src = e.source || 'Unknown';
-      counts[src] = (counts[src] || 0) + 1;
-    });
-
-    return Object.entries(counts)
-      .map(([name, value]) => ({ name, value }))
-      .sort((a, b) => b.value - a.value)
-      .slice(0, 5);
-  }, [displayedEvents]);
+  const topSources = useMemo(() => summary?.top_sources || [], [summary]);
 
   // Doughnut Chart Option
   const doughnutOption = useMemo(() => {

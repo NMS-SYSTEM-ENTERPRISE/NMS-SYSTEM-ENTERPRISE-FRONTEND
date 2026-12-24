@@ -17,16 +17,16 @@ export const LogManagementHeader = () => {
     setFilters,
     setShowFilterSidebar,
     loadSyslogs,
-    filteredEvents,
+    displayedEvents,
   } = useLogManagement();
 
   const handleExport = () => {
-    if (!filteredEvents || filteredEvents.length === 0) {
+    if (!displayedEvents || displayedEvents.length === 0) {
       toast.error('No logs available to export.');
       return;
     }
     const headers = ['Timestamp', 'Category', 'Severity', 'Source', 'Message'];
-    const rows = filteredEvents.map((e) =>
+    const rows = displayedEvents.map((e) =>
       [
         e.timestamp,
         e.category,

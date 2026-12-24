@@ -1,9 +1,10 @@
 .chatbotFab {
   position: fixed;
-  bottom: 2rem;
-  right: 2rem;
-  width: 60px;
-  height: 60px;
+  /* Inside the page bar of the tables, which keeps this corner free (.totalCount in ui/pagination) */
+  bottom: 8px;
+  right: 12px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   background: linear-gradient(
     135deg,
@@ -29,8 +30,8 @@
 
 .chatbotWindow {
   position: fixed;
-  bottom: 5.5rem;
-  right: 2rem;
+  bottom: 72px;
+  right: 12px;
   width: 650px;
   height: 80vh;
   max-height: 850px;

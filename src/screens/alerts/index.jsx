@@ -6,11 +6,10 @@ import { AlertsList } from '@/components/features/alerts/alerts-list';
 import { AlertsOverview } from '@/components/features/alerts/alerts-overview';
 import { AlertsSidebar } from '@/components/features/alerts/alerts-sidebar';
 import { AlertsActionSidebar } from '@/components/features/alerts/alerts-action-sidebar';
-import { AlertsProvider } from '@/contexts/alerts';
 import { useAlerts } from '@/hooks/alerts';
 import styles from './styles.module.css';
 
-const AlertsContent = () => {
+export default function AlertsPage() {
   const { view, isFlap } = useAlerts();
 
   return (
@@ -24,13 +23,5 @@ const AlertsContent = () => {
       </div>
       <AlertsActionSidebar />
     </div>
-  );
-};
-
-export default function AlertsPage() {
-  return (
-    <AlertsProvider>
-      <AlertsContent />
-    </AlertsProvider>
   );
 }

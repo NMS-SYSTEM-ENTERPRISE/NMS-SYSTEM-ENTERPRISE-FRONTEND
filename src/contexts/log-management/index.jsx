@@ -1,13 +1,19 @@
 'use client';
 
-import { createContext, useCallback, useMemo, useState, useEffect } from 'react';
+import { createContext, useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import {
   DEFAULT_LOG_EXPANDED_SECTIONS,
   DEFAULT_LOG_FILTERS,
   DEFAULT_LOG_VIEW,
+  LOG_PAGE_SIZE,
+  LOG_MAX_ROWS,
+  getLogTimeStart,
 } from '@/utils/constants/log-management';
-import { fetchSyslogsApi, fetchNetworkLogsApi } from '@/networking/network-monitoring/log-management-apis';
+import { fetchSyslogsApi } from '@/networking/network-monitoring/log-management-apis';
 import { toast } from 'sonner';
+
+// Category the syslog receiver gives to messages of network devices
+const NETWORK_CATEGORY = 'Network Device';
 
 export const LogManagementContext = createContext(null);
 
@@ -26,77 +32,73 @@ export const LogManagementProvider = ({ children }) => {
   const [filters, setFilters] = useState(DEFAULT_LOG_FILTERS);
 
   const [syslogs, setSyslogs] = useState([]);
-  const [networkLogs, setNetworkLogs] = useState([]);
+  // Counts of every message that matches the filters, not only of the loaded rows
+  const [summary, setSummary] = useState(null);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const lastRequest = useRef(0);
   const [isLoading, setIsLoading] = useState(false);
 
-  const loadSyslogs = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const [sysRes, netRes] = await Promise.all([
-        fetchSyslogsApi({
+  const fetchLogs = useCallback(
+    async (size) => {
+      const request = ++lastRequest.current;
+      try {
+        const response = await fetchSyslogsApi({
           search: searchQuery || undefined,
           severity: filters.severity || undefined,
+          kind: activeView === 'all' ? undefined : activeView,
+          timestamp_from: getLogTimeStart(filters.timeRange),
           page: 1,
-          size: 100,
-        }),
-        fetchNetworkLogsApi({
-          search: searchQuery || undefined,
-          severity: filters.severity || undefined,
-          page: 1,
-          size: 100,
-        })
-      ]);
-      const sysData = sysRes.data || sysRes;
-      setSyslogs(sysData.data || []);
+          size,
+        });
+        // An answer that arrives after a newer request was sent is out of date
+        if (request !== lastRequest.current) return;
+        const result = response.summary ? response : response.data;
+        setSyslogs(result.data || []);
+        setSummary(result.summary);
+      } catch (error) {
+        if (request !== lastRequest.current) return;
+        console.error('Error fetching logs:', error);
+        toast.error('Failed to load logs');
+      } finally {
+        if (request === lastRequest.current) {
+          setIsLoading(false);
+          setIsLoadingMore(false);
+        }
+      }
+    },
+    [searchQuery, filters.severity, filters.timeRange, activeView]
+  );
 
-      const netData = netRes.data || netRes;
-      setNetworkLogs(netData.data || []);
-    } catch (error) {
-      console.error('Error fetching logs:', error);
-      toast.error('Failed to load logs');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [searchQuery, filters.severity]);
+  const loadSyslogs = useCallback(() => {
+    setIsLoading(true);
+    return fetchLogs(LOG_PAGE_SIZE);
+  }, [fetchLogs]);
+
+  const loadMore = useCallback(() => {
+    setIsLoadingMore(true);
+    return fetchLogs(Math.min(syslogs.length + LOG_PAGE_SIZE, LOG_MAX_ROWS));
+  }, [fetchLogs, syslogs.length]);
 
   useEffect(() => {
     loadSyslogs();
   }, [loadSyslogs]);
 
-  const filteredEvents = useMemo(() => {
-    const formattedSyslogs = syslogs.map(log => ({
-      id: `sys-${log.id}`,
-      timestamp: log.timestamp,
-      source: log.source_ip,
-      category: log.category || 'System',
-      severity: log.severity_name?.toLowerCase() || 'info',
-      message: log.message,
-      type: 'Syslog'
-    }));
+  const displayedEvents = useMemo(
+    () =>
+      syslogs
+        .map((log) => ({
+          id: log.id,
+          timestamp: log.timestamp,
+          source: log.source_ip,
+          category: log.category || 'System',
+          severity: log.severity_name?.toLowerCase() || 'info',
+          message: log.message,
+          type: log.category === NETWORK_CATEGORY ? 'Network Log' : 'Syslog',
+        }))
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)),
+    [syslogs]
+  );
 
-    const formattedNetworkLogs = networkLogs.map(log => ({
-      id: `net-${log.id}`,
-      timestamp: log.timestamp,
-      source: log.source_ip,
-      category: log.log_type || 'Network',
-      severity: log.severity?.toLowerCase() || 'info',
-      message: log.message,
-      type: 'Network Log'
-    }));
-
-    const allLogs = [...formattedSyslogs, ...formattedNetworkLogs];
-    return allLogs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-  }, [syslogs, networkLogs]);
-
-  const displayedEvents = useMemo(() => {
-    if (activeView === 'system') {
-      return filteredEvents.filter(e => e.type === 'Syslog');
-    }
-    if (activeView === 'network') {
-      return filteredEvents.filter(e => e.type === 'Network Log');
-    }
-    return filteredEvents;
-  }, [filteredEvents, activeView]);
   const toggleSection = useCallback((sectionId) => {
     setExpandedSections((prev) => {
       const next = new Set(prev);
@@ -146,9 +148,11 @@ export const LogManagementProvider = ({ children }) => {
     setFilters,
     handleFilterChange,
     handleResetFilters,
-    filteredEvents,
     displayedEvents,
+    summary,
     loadSyslogs,
+    loadMore,
+    isLoadingMore,
     isLoading,
   };
 

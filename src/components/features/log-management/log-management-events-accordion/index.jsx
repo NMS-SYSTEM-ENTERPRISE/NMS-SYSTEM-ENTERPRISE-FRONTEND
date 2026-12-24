@@ -5,6 +5,8 @@ import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import sharedStyles from '@/components/features/log-management/shared/styles.module.css';
 import { useLogManagement } from '@/hooks/log-management';
+import { Button } from '@/components/ui/button';
+import { LOG_MAX_ROWS } from '@/utils/constants/log-management';
 import { NoDataFound } from '@/components/ui/no-data-found';
 
 const formatTimestamp = (ts) => {
@@ -14,7 +16,8 @@ const formatTimestamp = (ts) => {
 };
 
 export const LogManagementEventsAccordion = () => {
-  const { expandedSections, toggleSection, displayedEvents, handleEventClick } = useLogManagement();
+  const { expandedSections, toggleSection, displayedEvents, summary, loadMore, isLoadingMore, handleEventClick } =
+    useLogManagement();
   const isOpen = expandedSections.has('events');
 
   const [collapsedGroups, setCollapsedGroups] = useState(new Set());
@@ -50,13 +53,15 @@ export const LogManagementEventsAccordion = () => {
       }
     });
 
+    const count = (...names) => names.reduce((sum, name) => sum + (summary?.[`${name}_logs`] || 0), 0);
+
     return [
-      { id: 'critical', name: 'Critical & Alerts', events: critical, color: '#f43f5e', icon: 'mdi:alert-decagram' },
-      { id: 'error', name: 'Errors', events: error, color: '#ef4444', icon: 'mdi:alert-circle' },
-      { id: 'warning', name: 'Warnings', events: warning, color: '#f59e0b', icon: 'mdi:alert-outline' },
-      { id: 'info', name: 'Informational', events: info, color: '#06b6d4', icon: 'mdi:information-outline' },
+      { id: 'critical', name: 'Critical & Alerts', total: count('critical', 'emergency', 'alert'), events: critical, color: '#f43f5e', icon: 'mdi:alert-decagram' },
+      { id: 'error', name: 'Errors', total: count('error'), events: error, color: '#ef4444', icon: 'mdi:alert-circle' },
+      { id: 'warning', name: 'Warnings', total: count('warning', 'notice'), events: warning, color: '#f59e0b', icon: 'mdi:alert-outline' },
+      { id: 'info', name: 'Informational', total: count('info', 'debug'), events: info, color: '#06b6d4', icon: 'mdi:information-outline' },
     ];
-  }, [displayedEvents]);
+  }, [displayedEvents, summary]);
 
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
@@ -108,7 +113,7 @@ export const LogManagementEventsAccordion = () => {
                           <Icon icon={group.icon} width={16} style={{ color: group.color }} />
                           <span style={{ color: 'var(--text-primary)', fontSize: '13px' }}>{group.name}</span>
                           <span style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', background: 'rgba(255, 255, 255, 0.05)', color: 'var(--text-secondary)', marginLeft: '6px' }}>
-                            {group.events.length}
+                            {group.total}
                           </span>
                         </div>
                       </td>
@@ -158,6 +163,16 @@ export const LogManagementEventsAccordion = () => {
               })}
             </tbody>
           </table>
+          {displayedEvents.length < (summary?.total_logs || 0) && (
+            <div style={{ padding: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', color: 'var(--text-secondary)', fontSize: '12px' }}>
+              Newest {displayedEvents.length} of {summary.total_logs} logs
+              {displayedEvents.length < LOG_MAX_ROWS && (
+                <Button variant="secondary" size="sm" onClick={loadMore} disabled={isLoadingMore}>
+                  {isLoadingMore ? 'Loading...' : 'Load more'}
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

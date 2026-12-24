@@ -1,19 +1,4 @@
-export const AUDIT_MODULE_FILTER_OPTIONS = [
-  { value: '', label: 'All Modules' },
-  { value: 'Monitors', label: 'Monitors' },
-  { value: 'Metric', label: 'Metric' },
-  { value: 'User', label: 'User' },
-  { value: 'Configuration', label: 'Configuration' },
-];
-
-export const AUDIT_STATUS_FILTER_OPTIONS = [
-  { value: 'All', label: 'All' },
-  { value: 'Success', label: 'Success' },
-  { value: 'Failed', label: 'Failed' },
-];
-
 export const DEFAULT_AUDIT_FILTERS = {
-  search: '',
   module: '',
   operationType: 'All',
   user: '',
@@ -27,14 +12,7 @@ export const AUDIT_FILTER_SIDEBAR_CONFIG = [
     key: 'module',
     type: 'select',
     label: 'Module',
-    options: [
-      { value: '', label: 'All' },
-      { value: 'Monitors', label: 'Monitors' },
-      { value: 'Metric', label: 'Metric' },
-      { value: 'User', label: 'User' },
-      { value: 'Configuration', label: 'Configuration' },
-      { value: 'Dependency Mapper', label: 'Dependency Mapper' },
-    ],
+    options: [], // the modules found in the logs, filled in by AuditFilterSidebar
     placeholder: 'Select module',
   },
   {
@@ -45,6 +23,7 @@ export const AUDIT_FILTER_SIDEBAR_CONFIG = [
       { value: 'All', label: 'All' },
       { value: 'Create', label: 'Create' },
       { value: 'Update', label: 'Update' },
+      { value: 'Modify', label: 'Modify' },
       { value: 'Delete', label: 'Delete' },
       { value: 'Login', label: 'Login' },
       { value: 'Logout', label: 'Logout' },
@@ -75,3 +54,15 @@ export const AUDIT_FILTER_SIDEBAR_CONFIG = [
     placeholder: 'Select status',
   },
 ];
+
+const chosen = (value) => (value && value !== 'All' ? value : undefined);
+
+/** The filters as the API expects them; a filter that is not used is left out. */
+export const auditFilterParams = (filters, search) => ({
+  search: search.trim() || undefined,
+  module: chosen(filters.module),
+  action: chosen(filters.operationType),
+  user: filters.user.trim() || undefined,
+  ip_address: filters.remoteIp.trim() || undefined,
+  status: chosen(filters.status)?.toLowerCase(),
+});

@@ -17,23 +17,26 @@ const COLOR_MAP = {
   purple: '--color-chart-purple',
   amber: '--color-warning',
   green: '--color-success',
+  violet: '--color-chart-violet',
+  gray: '--color-text-muted',
 };
 
 const resolveColor = (token) => getCssVar(COLOR_MAP[token]) || '#06b6d4';
 
 export const useTicketingChartOptions = () => {
   return useMemo(() => {
-    const getSparklineOption = (colorToken) => {
+    const getSparklineOption = (data, colorToken) => {
       const color = resolveColor(colorToken);
       return {
         grid: { left: 0, right: 0, top: 0, bottom: 0 },
         xAxis: { type: 'category', show: false },
-        yAxis: { type: 'value', show: false },
+        yAxis: { type: 'value', show: false, min: 0 },
         series: [
           {
             type: 'line',
-            data: Array.from({ length: 20 }, () => Math.floor(Math.random() * 50)),
+            data,
             smooth: true,
+            smoothMonotone: 'x',
             showSymbol: false,
             lineStyle: { width: 2, color },
             areaStyle: { color, opacity: 0.1 },

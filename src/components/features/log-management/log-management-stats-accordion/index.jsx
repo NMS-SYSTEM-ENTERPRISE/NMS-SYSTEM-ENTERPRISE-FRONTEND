@@ -10,33 +10,22 @@ import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 
 export const LogManagementStatsAccordion = () => {
-  const { expandedSections, toggleSection, displayedEvents } =
+  const { expandedSections, toggleSection, displayedEvents, summary } =
     useLogManagement();
-  const { getSummarySparklineOption } = useLogManagementChartOptions();
+  const { getSummarySparklineOption } = useLogManagementChartOptions(summary?.timeline);
   const isOpen = expandedSections.has('stats');
 
-  // Dynamic metrics calculation
-  const totalEvents = displayedEvents?.length || 0;
   const criticalEvents =
-    displayedEvents?.filter(
-      (e) =>
-        e.severity === 'critical' ||
-        e.severity === 'emergency' ||
-        e.severity === 'alert' ||
-        e.severity === 'error'
-    ).length || 0;
-  const warnings =
-    displayedEvents?.filter((e) => e.severity === 'warning').length || 0;
+    (summary?.emergency_logs || 0) +
+    (summary?.alert_logs || 0) +
+    (summary?.critical_logs || 0) +
+    (summary?.error_logs || 0);
 
+  // `series` is the field of the timeline drawn under the number
   const dynamicMetrics = [
-    { id: 'm1', label: 'Total Events', value: totalEvents, colorToken: 'cyan' },
-    {
-      id: 'm2',
-      label: 'Critical / Alert',
-      value: criticalEvents,
-      colorToken: 'violet',
-    },
-    { id: 'm3', label: 'Warnings', value: warnings, colorToken: 'green' },
+    { id: 'm1', label: 'Total Events', value: summary?.total_logs || 0, colorToken: 'cyan', series: 'total' },
+    { id: 'm2', label: 'Critical / Alert', value: criticalEvents, colorToken: 'violet', series: 'critical' },
+    { id: 'm3', label: 'Warnings', value: summary?.warning_logs || 0, colorToken: 'green', series: 'warnings' },
   ];
 
   return (
@@ -110,7 +99,7 @@ export const LogManagementStatsAccordion = () => {
                   </div>
                   <div className={sharedStyles.sparklineWrap}>
                     <LogManagementChart
-                      option={getSummarySparklineOption([], metric.colorToken)}
+                      option={getSummarySparklineOption(metric.series, metric.colorToken)}
                       size="sm"
                     />
                   </div>

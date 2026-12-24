@@ -15,10 +15,13 @@ export const TicketingStats = () => {
   const openCount = summary?.open_tickets || 0;
   const closedCount = summary?.closed_tickets || 0;
 
+  // Small line under each number, last 14 days: opened per day, open at the end of the day, closed per day
+  const perDay = (field) => (summary?.timeline || []).map((item) => item[field]);
+
   const dynamicMetrics = [
-    { id: '1', label: 'Total Tickets', value: total, colorToken: 'cyan', sparkColorToken: 'cyan' },
-    { id: '2', label: 'Open Tickets', value: openCount, colorToken: 'violet', sparkColorToken: 'violet' },
-    { id: '3', label: 'Closed Tickets', value: closedCount, colorToken: 'green', sparkColorToken: 'green' }
+    { id: '1', label: 'Total Tickets', value: total, colorToken: 'cyan', spark: perDay('created') },
+    { id: '2', label: 'Open Tickets', value: openCount, colorToken: 'violet', spark: perDay('open') },
+    { id: '3', label: 'Closed Tickets', value: closedCount, colorToken: 'green', spark: perDay('closed') }
   ];
 
   return (
@@ -37,7 +40,7 @@ export const TicketingStats = () => {
           </div>
           <div className={sharedStyles.statLabel}>{metric.label}</div>
           <div className={sharedStyles.sparklineWrap}>
-            <TicketingChart option={getSparklineOption(metric.sparkColorToken)} size="sm" />
+            <TicketingChart option={getSparklineOption(metric.spark, metric.colorToken)} size="sm" />
           </div>
         </div>
       ))}

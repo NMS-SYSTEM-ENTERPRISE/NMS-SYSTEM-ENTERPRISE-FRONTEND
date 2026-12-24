@@ -3,12 +3,8 @@
 import sharedStyles from '@/components/features/audit/shared/styles.module.css';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { SelectComponent } from '@/components/ui/select';
 import { useAudit } from '@/hooks/audit';
-import {
-  AUDIT_MODULE_FILTER_OPTIONS,
-  AUDIT_STATUS_FILTER_OPTIONS,
-} from '@/utils/constants/audit';
+import { auditFilterParams } from '@/utils/constants/audit';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 
@@ -17,7 +13,6 @@ export const AuditHeader = () => {
     searchQuery,
     setSearchQuery,
     filters,
-    setFilters,
     setShowFilterSidebar,
     fetchAuditLogs,
     loading,
@@ -26,13 +21,7 @@ export const AuditHeader = () => {
     handleOpenActionSidebar,
   } = useAudit();
 
-  const hasFilters =
-    searchQuery.trim() !== '' ||
-    filters.module !== '' ||
-    filters.operationType !== 'All' ||
-    filters.user !== '' ||
-    filters.remoteIp !== '' ||
-    filters.status !== 'All';
+  const hasFilters = Object.values(auditFilterParams(filters, searchQuery)).some(Boolean);
 
   return (
     <header className={sharedStyles.header}>

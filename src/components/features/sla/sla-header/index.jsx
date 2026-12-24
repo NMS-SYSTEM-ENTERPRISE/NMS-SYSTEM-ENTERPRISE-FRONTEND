@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { ManageTargetsButton } from '@/components/features/service-level/manage-targets-button';
 import { Button } from '@/components/ui/button';
 import { useSla } from '@/hooks/sla';
 import { Icon } from '@iconify/react';
@@ -125,8 +126,10 @@ export const SlaHeader = () => {
             {report && (
               <div className={styles.headerPeriod}>
                 <Icon icon="ph:calendar-blank-bold" /> {report.evaluation_window}
-                <span className={styles.headerPeriodDivider}>|</span>
-                <Icon icon="ph:clock-bold" /> {report.total_time}
+                <span className={styles.headerTotal}>
+                  <span className={styles.headerPeriodDivider}>|</span>
+                  <Icon icon="ph:clock-bold" /> {report.total_time}
+                </span>
               </div>
             )}
           </div>
@@ -170,6 +173,7 @@ export const SlaHeader = () => {
           </div>
 
           <div className={styles.headerActions}>
+            <ManageTargetsButton />
             <Button
               variant="outline"
               className={styles.exportBtn}

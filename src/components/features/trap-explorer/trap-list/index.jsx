@@ -9,56 +9,59 @@ import { NoDataFound } from '@/components/ui/no-data-found';
 
 export const TrapList = () => {
   const {
-    paginatedTraps,
-    totalTraps,
+    list,
+    filters,
+    searchQuery,
     currentPage,
     setCurrentPage,
     itemsPerPage,
-    setItemsPerPage,
+    changePageSize,
     expandedTrapIds,
     toggleTrapExpanded,
     setSelectedTrapForHistory,
-    isLoading,
+    handleAcknowledge,
   } = useTrapExplorer();
 
-  if (isLoading) {
+  if (list.isLoading) {
     return <TrapListSkeleton />;
   }
 
-  if (paginatedTraps.length === 0) {
+  if (list.items.length === 0) {
+    const isFiltered = searchQuery || Object.values(filters).some(Boolean);
+    const message = list.hasFailed
+      ? { title: 'Traps Not Available', description: 'The traps could not be loaded. Use the refresh button to try again.' }
+      : isFiltered
+        ? { title: 'No Traps Found', description: 'No SNMP traps match your current filters or search query.' }
+        : { title: 'No Traps Received', description: 'Traps appear here as soon as a device sends one to this server.' };
     return (
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <NoDataFound
-          title="No Traps Found"
-          description="No SNMP traps match your current filters or search query."
-          icon="mdi:inbox-remove-outline"
-        />
+        <NoDataFound {...message} icon="mdi:inbox-remove-outline" />
       </div>
     );
   }
 
   return (
-    /* listContainer is flex-column: header (fixed) → listBody (scrolls) → pagination (fixed) */
+    /* listContainer is flex-column: listBody (scrolls, header sticks to its top) → pagination (fixed) */
     <div className={styles.listContainer}>
-      {/* Column headers — fixed, never scroll */}
-      <div className={styles.tableHeaderRow}>
-        <span>Identity &amp; Trap OID</span>
-        <span>Source Node</span>
-        <span>Count</span>
-        <span>Timestamp</span>
-        <span>Status</span>
-        <span />
-      </div>
-
-      {/* Scrollable rows */}
       <div className={styles.listBody}>
-        {paginatedTraps.map((trap) => (
+        {/* Column headers — inside the scrolling area, so they keep the width of the rows */}
+        <div className={styles.tableHeaderRow}>
+          <span>Trap</span>
+          <span>Source Node</span>
+          <span>Count</span>
+          <span>Timestamp</span>
+          <span>Status</span>
+          <span />
+        </div>
+
+        {list.items.map((trap) => (
           <TrapListRow
             key={trap.id}
             trap={trap}
             isExpanded={expandedTrapIds.has(trap.id)}
             onToggle={() => toggleTrapExpanded(trap.id)}
-            onViewHistory={setSelectedTrapForHistory}
+            onViewHistory={() => setSelectedTrapForHistory(trap)}
+            onAcknowledge={() => handleAcknowledge(trap.id)}
           />
         ))}
       </div>
@@ -67,10 +70,10 @@ export const TrapList = () => {
       <Pagination
         className={styles.pagination}
         currentPage={currentPage}
-        totalItems={totalTraps}
+        totalItems={list.total}
         pageSize={itemsPerPage}
         onPageChange={setCurrentPage}
-        onPageSizeChange={setItemsPerPage}
+        onPageSizeChange={changePageSize}
         pageSizeOptions={[50, 100]}
       />
     </div>

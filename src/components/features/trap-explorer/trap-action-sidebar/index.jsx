@@ -4,45 +4,46 @@ import { TrapLiveStream } from '@/components/features/trap-explorer/trap-live-st
 import { Button } from '@/components/ui/button';
 import { SelectComponent } from '@/components/ui/select';
 import { Icon } from '@iconify/react';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useTrapExplorer } from '@/hooks/trap-explorer';
 import {
   ACKNOWLEDGED_FILTER_OPTIONS,
+  DEFAULT_TRAP_FILTERS,
   SEVERITY_FILTER_OPTIONS,
-  TRAP_OID_FILTER_OPTIONS,
-  VENDOR_FILTER_OPTIONS,
 } from '@/utils/constants/trap-explorer';
 import styles from './styles.module.css';
 
-export const TrapActionSidebar = () => {
-  const {
-    showFilterSidebar,
-    setShowFilterSidebar,
-    searchQuery,
-    setSearchQuery,
-    filters,
-    setFilters,
-    handleResetFilters,
-    handleApplyFilters,
-  } = useTrapExplorer();
-
+/** The choices are kept here until "Apply Filters" (or Enter in the search box). */
+const ActionPanel = ({ onClose }) => {
+  const { searchQuery, changeSearch, filters, changeFilters, resetFilters, list } = useTrapExplorer();
   const [activeView, setActiveView] = useState('filters');
-  const [localSearch, setLocalSearch] = useState(searchQuery || '');
+  const [localSearch, setLocalSearch] = useState(searchQuery);
+  const [draft, setDraft] = useState(filters);
+  const change = (key) => (e) => setDraft((current) => ({ ...current, [key]: e.target.value || '' }));
 
-  useEffect(() => {
-    setLocalSearch(searchQuery || '');
-  }, [searchQuery]);
+  const trapNames = [
+    { value: '', label: 'All' },
+    ...(list.summary?.names || []).map((name) => ({ value: name, label: name })),
+  ];
 
-  const handleSearch = () => setSearchQuery(localSearch);
+  const handleApply = () => {
+    changeFilters(draft);
+    changeSearch(localSearch);
+    onClose();
+  };
+  const handleReset = () => {
+    resetFilters();
+    setDraft(DEFAULT_TRAP_FILTERS);
+    setLocalSearch('');
+  };
+  const handleSearch = () => changeSearch(localSearch);
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') handleSearch();
   };
 
-  if (!showFilterSidebar) return null;
-
   return (
     <>
-      <div className={styles.overlay} onClick={() => setShowFilterSidebar(false)} role="presentation" />
+      <div className={styles.overlay} onClick={onClose} role="presentation" />
 
       <aside className={styles.sidebar}>
         {/* ── Header ── */}
@@ -53,7 +54,7 @@ export const TrapActionSidebar = () => {
             </div>
             <h2 className={styles.title}>Trap Explorer Actions</h2>
           </div>
-          <button className={styles.closeBtn} onClick={() => setShowFilterSidebar(false)} aria-label="Close">
+          <button className={styles.closeBtn} onClick={onClose} aria-label="Close">
             <Icon icon="mdi:close" width={20} />
           </button>
         </div>
@@ -87,7 +88,7 @@ export const TrapActionSidebar = () => {
                   <input
                     type="text"
                     className={styles.searchInput}
-                    placeholder="Search traps by OID, source, message…"
+                    placeholder="Search name, OID, device, message…"
                     value={localSearch}
                     onChange={(e) => setLocalSearch(e.target.value)}
                     onKeyDown={handleKeyDown}
@@ -95,7 +96,7 @@ export const TrapActionSidebar = () => {
                   {localSearch && (
                     <button
                       className={styles.searchClear}
-                      onClick={() => { setLocalSearch(''); setSearchQuery(''); }}
+                      onClick={() => { setLocalSearch(''); changeSearch(''); }}
                       aria-label="Clear search"
                     >
                       <Icon icon="mdi:close-circle" width={14} />
@@ -116,75 +117,44 @@ export const TrapActionSidebar = () => {
 
                 <div className={styles.filterGrid}>
                   <div className={styles.filterGroup}>
-                    <label className={styles.filterLabel}>Trap OID</label>
+                    <label className={styles.filterLabel}>Trap</label>
                     <SelectComponent
-                      value={filters.trapOid || ''}
-                      onChange={(e) => setFilters((prev) => ({ ...prev, trapOid: e.target.value }))}
-                      options={TRAP_OID_FILTER_OPTIONS}
-                      placeholder="Select Trap OID"
+                      value={draft.trapName}
+                      onChange={change('trapName')}
+                      options={trapNames}
+                      placeholder="Any trap"
                     />
                   </div>
 
                   <div className={styles.filterGroup}>
                     <label className={styles.filterLabel}>Severity</label>
                     <SelectComponent
-                      value={filters.severity || ''}
-                      onChange={(e) => setFilters((prev) => ({ ...prev, severity: e.target.value }))}
+                      value={draft.severity}
+                      onChange={change('severity')}
                       options={SEVERITY_FILTER_OPTIONS}
                       placeholder="Select severity"
                     />
                   </div>
 
                   <div className={styles.filterGroup}>
-                    <label className={styles.filterLabel}>Vendor</label>
-                    <SelectComponent
-                      value={filters.vendor || ''}
-                      onChange={(e) => setFilters((prev) => ({ ...prev, vendor: e.target.value }))}
-                      options={VENDOR_FILTER_OPTIONS}
-                      placeholder="Select vendor"
-                    />
-                  </div>
-
-                  <div className={styles.filterGroup}>
                     <label className={styles.filterLabel}>Acknowledged</label>
                     <SelectComponent
-                      value={filters.acknowledged || ''}
-                      onChange={(e) => setFilters((prev) => ({ ...prev, acknowledged: e.target.value }))}
+                      value={draft.acknowledged}
+                      onChange={change('acknowledged')}
                       options={ACKNOWLEDGED_FILTER_OPTIONS}
                       placeholder="Any status"
                     />
                   </div>
 
                   <div className={styles.filterGroup}>
-                    <label className={styles.filterLabel}>Source IP</label>
+                    <label className={styles.filterLabel}>Source</label>
                     <input
                       type="text"
                       className={styles.textInput}
-                      value={filters.source || ''}
-                      onChange={(e) => setFilters((prev) => ({ ...prev, source: e.target.value }))}
-                      placeholder="e.g. 192.168.1.1"
+                      value={draft.source}
+                      onChange={change('source')}
+                      placeholder="IP address or device name"
                     />
-                  </div>
-
-                  <div className={styles.filterGroup}>
-                    <label className={styles.filterLabel}>Count Range</label>
-                    <div className={styles.rangeRow}>
-                      <input
-                        type="number"
-                        className={styles.rangeInput}
-                        value={filters.countMin || ''}
-                        onChange={(e) => setFilters((prev) => ({ ...prev, countMin: e.target.value }))}
-                        placeholder="Min"
-                      />
-                      <span className={styles.rangeDash}>–</span>
-                      <input
-                        type="number"
-                        className={styles.rangeInput}
-                        value={filters.countMax || ''}
-                        onChange={(e) => setFilters((prev) => ({ ...prev, countMax: e.target.value }))}
-                        placeholder="Max"
-                      />
-                    </div>
                   </div>
                 </div>
               </div>
@@ -197,11 +167,11 @@ export const TrapActionSidebar = () => {
         {/* ── Footer (Filters only) ── */}
         {activeView === 'filters' && (
           <div className={styles.footer}>
-            <button className={styles.resetBtn} onClick={handleResetFilters}>
+            <button className={styles.resetBtn} onClick={handleReset}>
               <Icon icon="mdi:refresh" width={16} />
               Reset
             </button>
-            <button className={styles.applyBtn} onClick={() => handleApplyFilters(filters)}>
+            <button className={styles.applyBtn} onClick={handleApply}>
               <Icon icon="mdi:check" width={16} />
               Apply Filters
             </button>
@@ -210,4 +180,9 @@ export const TrapActionSidebar = () => {
       </aside>
     </>
   );
+};
+
+export const TrapActionSidebar = () => {
+  const { showFilterSidebar, setShowFilterSidebar } = useTrapExplorer();
+  return showFilterSidebar ? <ActionPanel onClose={() => setShowFilterSidebar(false)} /> : null;
 };

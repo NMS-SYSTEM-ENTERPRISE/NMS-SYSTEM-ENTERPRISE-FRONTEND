@@ -5,45 +5,48 @@ import { TrapDashboardAccordion } from '@/components/features/trap-explorer/trap
 import { useTrapDashboardCharts } from '@/hooks/trap-explorer/useTrapDashboardCharts';
 import {
   DEFAULT_DASHBOARD_SECTIONS,
-  SEVERITY_LEGEND,
   TRAP_DASHBOARD_SECTIONS,
+  TRAP_SEVERITY,
+  severityOf,
 } from '@/utils/constants/trap-explorer';
-import { useState, useEffect, useContext } from 'react';
-import { TrapExplorerContext } from '@/contexts/trap-explorer';
+import { useEffect, useState } from 'react';
+import { useTrapExplorer } from '@/hooks/trap-explorer';
+import { useTrapQuery } from '@/hooks/trap-explorer/useTrapQuery';
+import { trapSender, trapTime } from '@/utils/network-monitoring/trap-format';
 import { getTrapDashboard } from '@/networking/network-monitoring/network-monitoring-apis';
 import styles from './styles.module.css';
 import { TrapDashboardSkeleton } from '@/components/ui/skeleton-loaders/trap-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
 
-export const TrapDashboard = () => {
-  const [expandedSections, setExpandedSections] = useState(DEFAULT_DASHBOARD_SECTIONS);
-  const [dashboardStats, setDashboardStats] = useState(null);
+const LATEST = { limit: 5 };
 
-  const { filteredTraps, isLoading: trapsLoading } = useContext(TrapExplorerContext);
-  const { volumeChartRef, severityChartRef } = useTrapDashboardCharts(expandedSections.trends, dashboardStats);
-  const [isStatsLoading, setIsStatsLoading] = useState(true);
+export const TrapDashboard = () => {
+  const { refreshKey } = useTrapExplorer();
+  const [expandedSections, setExpandedSections] = useState(DEFAULT_DASHBOARD_SECTIONS);
+  const [stats, setStats] = useState(null); // the last answer stays on screen while a new one loads
+  const [hasFailed, setHasFailed] = useState(false);
+  const latest = useTrapQuery(LATEST, refreshKey);
+  const { volumeChartRef, severityChartRef } = useTrapDashboardCharts(expandedSections.trends, stats);
 
   useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        setIsStatsLoading(true);
-        const data = await getTrapDashboard();
-        setDashboardStats(data);
-      } catch (err) {
-        console.error('Failed to fetch trap dashboard stats:', err);
-      } finally {
-        setIsStatsLoading(false);
-      }
+    let isCurrent = true;
+    getTrapDashboard()
+      .then((data) => {
+        if (!isCurrent) return;
+        setStats(data);
+        setHasFailed(false);
+      })
+      .catch(() => isCurrent && setHasFailed(true));
+    return () => {
+      isCurrent = false;
     };
-    fetchStats();
-    // Refresh stats every minute or whenever traps change (filteredTraps updates when trap_received fires)
-  }, [filteredTraps]);
+  }, [refreshKey]);
 
-  if (trapsLoading || isStatsLoading) {
+  if (!stats && !hasFailed) {
     return <TrapDashboardSkeleton />;
   }
 
-  if (!dashboardStats) {
+  if (!stats) {
     return (
       <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <NoDataFound
@@ -59,25 +62,17 @@ export const TrapDashboard = () => {
     setExpandedSections((prev) => ({ ...prev, [section]: !prev[section] }));
   };
 
-  const dynamicSummaryMetrics = [
-    { key: 'critical', label: 'CRITICAL TRAPS', value: dashboardStats?.criticalTraps?.toLocaleString() || '0', colorToken: 'critical' },
-    { key: 'major', label: 'MAJOR TRAPS', value: dashboardStats?.majorTraps?.toLocaleString() || '0', colorToken: 'major' },
-    { key: 'total', label: 'TOTAL EVENTS', value: dashboardStats?.totalEvents?.toLocaleString() || '0', colorToken: 'cyan' },
-    { key: 'ack', label: 'ACK RATE', value: `${dashboardStats?.ackRate || 0}%`, colorToken: 'success' },
+  const metrics = [
+    { label: 'CRITICAL TRAPS', value: stats.severities.critical, color: TRAP_SEVERITY.critical.color },
+    { label: 'MAJOR TRAPS', value: stats.severities.major, color: TRAP_SEVERITY.major.color },
+    { label: 'ALL TRAPS', value: stats.total, color: 'var(--color-chart-cyan)' },
+    {
+      label: 'ACKNOWLEDGED',
+      value: stats.acknowledgedPercent === null ? '—' : `${stats.acknowledgedPercent}%`,
+      color: 'var(--color-success)',
+    },
   ];
-
-  // Derive incident stream from live traps (latest 5)
-  const incidentStream = (filteredTraps || []).slice(0, 5).map(t => ({
-    title: t.name || t.trapOid,
-    time: t.timestamp.split(' ')[4] || t.timestamp, // rough time extraction
-    desc: t.message || 'No description provided.',
-    node: t.source,
-    severity: t.severity,
-  }));
-
-  // Top sources with percentage maxing out at top count
-  const topSources = dashboardStats?.topSources || [];
-  const maxCount = Math.max(...topSources.map(s => s.count), 1);
+  const maxCount = stats.topSources[0]?.count || 1;
 
   return (
     <div className={styles.dashboard}>
@@ -90,11 +85,11 @@ export const TrapDashboard = () => {
           onToggle={() => toggleSection('summary')}
         >
           <div className={styles.metricGrid}>
-            {dynamicSummaryMetrics.map((metric) => (
-              <div key={metric.key} className={styles.metricTile}>
+            {metrics.map((metric) => (
+              <div key={metric.label} className={styles.metricTile}>
                 <span className={styles.metricLabel}>{metric.label}</span>
-                <span className={`${styles.metricVal} ${styles[`metricVal_${metric.colorToken}`]}`}>
-                  {metric.value}
+                <span className={styles.metricVal} style={{ color: metric.color }}>
+                  {metric.value.toLocaleString()}
                 </span>
               </div>
             ))}
@@ -108,32 +103,30 @@ export const TrapDashboard = () => {
           isOpen={expandedSections.trends}
           onToggle={() => toggleSection('trends')}
         >
-          {dashboardStats?.totalEvents === 0 ? (
+          {stats.total === 0 ? (
             <div style={{ display: 'flex', justifyContent: 'center' }}>
               <NoDataFound
                 title="No Trend Data"
-                description="Not enough trap data in the last 24 hours to generate trend visualizations."
+                description="No traps were received in the last 24 hours."
                 icon="mdi:chart-timeline-variant-shimmer"
               />
             </div>
           ) : (
             <div className={styles.distributionGrid}>
               <div className={styles.distributionCard}>
-                <span className={styles.subHeader}>VOLUME (24H)</span>
+                <span className={styles.subHeader}>TRAPS PER HOUR</span>
                 <div ref={volumeChartRef} className={styles.mainChart} />
               </div>
               <div className={styles.distributionCard}>
-                <span className={styles.subHeader}>SEVERITY DISTRIBUTION</span>
+                <span className={styles.subHeader}>SEVERITY</span>
                 <div className={styles.chartWrap}>
                   <div ref={severityChartRef} className={styles.pieChart} />
                   <div className={styles.customLegend}>
-                    {SEVERITY_LEGEND.map((item, idx) => (
-                      <div key={item.name} className={styles.legendRow}>
-                        <div
-                          className={`${styles.legendColor} ${styles[`legendColor_${item.colorToken}`]}`}
-                        />
-                        <span className={styles.legendName}>{item.name}</span>
-                        <span className={styles.legendVal}>{dashboardStats?.severityChartData?.[idx] || 0}</span>
+                    {Object.entries(TRAP_SEVERITY).map(([key, { label, color }]) => (
+                      <div key={key} className={styles.legendRow}>
+                        <div className={styles.legendColor} style={{ background: color }} />
+                        <span className={styles.legendName}>{label}</span>
+                        <span className={styles.legendVal}>{stats.severities[key].toLocaleString()}</span>
                       </div>
                     ))}
                   </div>
@@ -150,21 +143,21 @@ export const TrapDashboard = () => {
           isOpen={expandedSections.sources}
           onToggle={() => toggleSection('sources')}
         >
-          {topSources.length === 0 ? (
+          {stats.topSources.length === 0 ? (
             <div style={{ display: 'flex', justifyContent: 'center' }}>
               <NoDataFound
                 title="No Top Sources"
-                description="No devices have emitted traps in the current timeframe."
+                description="No device sent a trap in the last 24 hours."
                 icon="mdi:server-network-off"
               />
             </div>
           ) : (
             <div className={styles.sourceGrid}>
-              {topSources.map((src) => (
+              {stats.topSources.map((src) => (
                 <div key={src.ip} className={styles.sourceTile}>
                   <div className={styles.sourceHeader}>
-                    <span className={styles.sourceIP}>{src.ip}</span>
-                    <span className={styles.sourceCount}>{src.count}</span>
+                    <span className={styles.sourceIP} title={src.ip}>{src.name || src.ip}</span>
+                    <span className={styles.sourceCount}>{src.count.toLocaleString()}</span>
                   </div>
                   <SourceProgressBar percent={Math.round((src.count / maxCount) * 100)} />
                 </div>
@@ -180,29 +173,27 @@ export const TrapDashboard = () => {
           isOpen={expandedSections.activity}
           onToggle={() => toggleSection('activity')}
         >
-          {incidentStream.length === 0 ? (
+          {latest.items.length === 0 ? (
             <div style={{ display: 'flex', justifyContent: 'center' }}>
               <NoDataFound
                 title="No Incident Stream"
-                description="No recent live traps to display in the incident feed."
+                description="No traps are stored."
                 icon="mdi:bell-off-outline"
               />
             </div>
           ) : (
             <div className={styles.timeline}>
-              {incidentStream.map((item, i) => (
-                <div key={i} className={styles.timelineItem}>
-                  <div
-                    className={`${styles.timelineNode} ${styles[`timelineNode_${item.severity}`]}`}
-                  />
+              {latest.items.map((trap) => (
+                <div key={trap.id} className={styles.timelineItem}>
+                  <div className={styles.timelineNode} style={{ borderColor: severityOf(trap).color }} />
                   <div className={styles.timelineContent}>
                     <div className={styles.timelineHeader}>
-                      <span className={styles.timelineTitle}>{item.title}</span>
-                      <span className={styles.timelineTime}>{item.time}</span>
+                      <span className={styles.timelineTitle}>{trap.name}</span>
+                      <span className={styles.timelineTime}>{trapTime(trap.timestamp)}</span>
                     </div>
-                    <div className={styles.timelineDesc}>{item.desc}</div>
+                    <div className={styles.timelineDesc}>{trap.message}</div>
                     <div className={styles.timelineMeta}>
-                      <span className={styles.tag}>Node: {item.node}</span>
+                      <span className={styles.tag}>Node: {trapSender(trap)}</span>
                     </div>
                   </div>
                 </div>

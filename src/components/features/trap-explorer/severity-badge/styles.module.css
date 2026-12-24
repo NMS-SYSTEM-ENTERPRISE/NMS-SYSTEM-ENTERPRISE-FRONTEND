@@ -1,0 +1,12 @@
+.badge {
+  display: inline-flex;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-2xs);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  line-height: 1.4;
+  color: var(--severity);
+  background: color-mix(in srgb, var(--severity) 15%, transparent);
+}

@@ -1,0 +1,21 @@
+.button {
+  height: 30px;
+  padding: 0 12px;
+  gap: 6px;
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Little room in the header: the icon with its tooltip */
+@media (max-width: 1599px) {
+  .button {
+    padding: 0 8px;
+  }
+
+  .label {
+    display: none;
+  }
+}

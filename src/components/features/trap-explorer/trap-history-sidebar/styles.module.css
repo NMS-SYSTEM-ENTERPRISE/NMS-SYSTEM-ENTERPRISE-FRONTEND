@@ -90,6 +90,7 @@
 }
 
 .trapSummary {
+  flex-shrink: 0;
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(255, 255, 255, 0.05);
   border-radius: 12px;
@@ -209,22 +210,6 @@
   font-size: 11px;
   color: #64748b;
   font-family: var(--font-geist-mono), monospace;
-}
-
-.logStatus {
-  font-size: 9px;
-  font-weight: 800;
-  text-transform: uppercase;
-  color: #fff;
-  background: #334155;
-  padding: 2px 8px;
-  border-radius: 4px;
-  letter-spacing: 0.5px;
-}
-
-.logItem:first-child .logStatus {
-  background: var(--color-accent-cyan);
-  color: #000;
 }
 
 .logMessage {

@@ -184,3 +184,15 @@
 .searchWrapper {
   width: 100%;
 }
+
+.headerTotal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 1599px) {
+  .headerTotal {
+    display: none;
+  }
+}

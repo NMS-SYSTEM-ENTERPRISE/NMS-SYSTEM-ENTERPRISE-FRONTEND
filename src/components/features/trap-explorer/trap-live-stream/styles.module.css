@@ -160,6 +160,7 @@
 
 /* Trap card */
 .trapItem {
+  flex-shrink: 0;
   display: flex;
   background: var(--color-bg-tertiary);
   border: 1px solid var(--color-border);
@@ -178,12 +179,6 @@
   width: 3px;
   flex-shrink: 0;
 }
-
-.severityBar_critical { background: #ef4444; }
-.severityBar_major    { background: #f97316; }
-.severityBar_minor    { background: #eab308; }
-.severityBar_warning  { background: #eab308; }
-.severityBar_info     { background: var(--color-accent-cyan); }
 
 .trapContent {
   flex: 1;
@@ -210,7 +205,7 @@
 }
 
 .trapSource {
-  max-width: 120px;
+  max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -255,4 +250,13 @@
   gap: 4px;
   font-size: 11px;
   color: #22c55e;
+}
+
+.liveIndicator[data-live='false'] {
+  color: var(--color-text-muted);
+}
+
+.liveIndicator[data-live='false'] .liveDot {
+  background: var(--color-text-muted);
+  animation: none;
 }

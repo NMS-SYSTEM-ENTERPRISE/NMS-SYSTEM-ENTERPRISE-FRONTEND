@@ -185,16 +185,13 @@ export const ALERTS_WEBSOCKET_URL =
 // TRAPS (SNMP) APIS
 // ==========================================
 
-export const getTraps = async ({ skip = 0, limit = 100, severity = null, source = null, search = null, trapOid = null, vendor = null, acknowledged = null, countMin = null, countMax = null } = {}) => {
-  const params = { skip, limit };
-  if (severity) params.severity = severity;
-  if (source) params.source = source;
-  if (search) params.search = search;
-  if (trapOid) params.trapOid = trapOid;
-  if (vendor) params.vendor = vendor;
-  if (acknowledged !== null && acknowledged !== '') params.acknowledged = acknowledged;
-  if (countMin) params.countMin = countMin;
-  if (countMax) params.countMax = countMax;
+/** Filters that are not set are not sent. */
+export const getTraps = async ({ page = 1, limit = 50, severity, acknowledged, source, sourceIp, trapName, search } = {}) => {
+  const filters = { severity, acknowledged, source, source_ip: sourceIp, trap_name: trapName, search };
+  const params = { page, limit };
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') params[key] = value;
+  });
   const response = await authApi.get(`${BASE_URL}/traps`, { params });
   return response.data;
 };

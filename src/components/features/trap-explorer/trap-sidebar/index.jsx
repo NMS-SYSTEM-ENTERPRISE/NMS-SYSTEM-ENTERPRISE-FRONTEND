@@ -3,11 +3,16 @@
 import { Button } from '@/components/ui/button';
 import { Icon } from '@iconify/react';
 import { useTrapExplorer } from '@/hooks/trap-explorer';
-import { TRAP_CATEGORIES } from '@/utils/constants/trap-explorer';
+import { TRAP_SEVERITY } from '@/utils/constants/trap-explorer';
 import styles from './styles.module.css';
 
+const CATEGORIES = [
+  { id: '', label: 'All Traps', icon: 'mdi:view-list', color: 'var(--color-accent-cyan)' },
+  ...Object.entries(TRAP_SEVERITY).map(([id, severity]) => ({ id, ...severity })),
+];
+
 export const TrapSidebar = () => {
-  const { activeCategory, setActiveCategory, isSidebarOpen, setIsSidebarOpen } = useTrapExplorer();
+  const { filters, changeFilters, isSidebarOpen, setIsSidebarOpen } = useTrapExplorer();
 
   return (
     <aside className={`${styles.sidebar} ${!isSidebarOpen ? styles.sidebarCollapsed : ''}`}>
@@ -35,18 +40,19 @@ export const TrapSidebar = () => {
         </div>
 
         <div className={styles.treeChildren}>
-          {TRAP_CATEGORIES.map((category) => (
+          {CATEGORIES.map((category) => (
             <div
-              key={category.id}
+              key={category.label}
               className={`${styles.navItem} ${
-                activeCategory === category.id ? styles.navItemActive : ''
+                filters.severity === category.id ? styles.navItemActive : ''
               }`}
-              onClick={() => setActiveCategory(category.id)}
+              onClick={() => changeFilters({ severity: category.id })}
               title={!isSidebarOpen ? category.label : ''}
             >
               <div className={styles.treeBranch} />
               <div
-                className={`${styles.itemIconWrapper} ${styles[`categoryIcon_${category.colorToken}`]}`}
+                className={styles.itemIconWrapper}
+                style={{ color: category.color }}
               >
                 <Icon icon={category.icon} width={18} />
               </div>

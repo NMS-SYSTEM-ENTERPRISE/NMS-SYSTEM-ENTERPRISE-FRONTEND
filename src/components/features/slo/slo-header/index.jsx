@@ -1,5 +1,6 @@
 'use client';
 
+import { ManageTargetsButton } from '@/components/features/service-level/manage-targets-button';
 import { Button } from '@/components/ui/button';
 import { useSlo } from '@/hooks/slo';
 import { Icon } from '@iconify/react';
@@ -55,6 +56,7 @@ export const SloHeader = () => {
           </div>
 
           <div className={styles.headerActions}>
+            <ManageTargetsButton />
             <Button
               variant={hasFilters ? 'primary' : 'ghost'}
               size="icon"

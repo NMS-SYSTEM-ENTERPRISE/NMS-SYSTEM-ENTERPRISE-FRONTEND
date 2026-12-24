@@ -398,23 +398,6 @@
   box-shadow: 0 0 10px rgba(var(--color-accent-cyan-rgb), 0.3);
 }
 
-.metricVal_critical { color: var(--color-danger); }
-.metricVal_major { color: var(--color-chart-orange); }
-.metricVal_cyan { color: var(--color-chart-cyan); }
-.metricVal_info { color: var(--color-success); }
-
-.legendColor_critical { background: var(--color-danger); }
-.legendColor_major { background: var(--color-chart-orange); }
-.legendColor_minor { background: var(--color-warning); }
-.legendColor_warning { background: var(--color-accent-blue); }
-.legendColor_info { background: var(--color-success); }
-
-.timelineNode_critical { border-color: var(--color-danger); }
-.timelineNode_major { border-color: var(--color-chart-orange); }
-.timelineNode_minor { border-color: var(--color-warning); }
-.timelineNode_warning { border-color: var(--color-accent-blue); }
-.timelineNode_info { border-color: var(--color-success); }
-
 @media (max-width: 1200px) {
   .metricGrid { grid-template-columns: repeat(2, 1fr); }
   .distributionGrid { grid-template-columns: 1fr; gap: 32px; }

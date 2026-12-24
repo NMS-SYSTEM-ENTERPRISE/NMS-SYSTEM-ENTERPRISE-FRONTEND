@@ -2,11 +2,8 @@
 
 import * as echarts from '@/lib/echarts';
 import { useEffect, useRef } from 'react';
-import {
-  TRAP_SEVERITY_CHART_DATA,
-  TRAP_VOLUME_CHART_DATA,
-  TRAP_VOLUME_CHART_LABELS,
-} from '@/utils/dummy-data/trap-explorer';
+import { TRAP_SEVERITY } from '@/utils/constants/trap-explorer';
+import { trapTime } from '@/utils/network-monitoring/trap-format';
 
 const getCssVar = (name) => {
   if (typeof window === 'undefined') return '';
@@ -32,16 +29,8 @@ const withAlpha = (color, alpha) => {
   return color;
 };
 
-const getSeverityColor = (token) => {
-  const map = {
-    critical: '--color-danger',
-    major: '--color-chart-orange',
-    minor: '--color-warning',
-    warning: '--color-accent-blue',
-    info: '--color-success',
-  };
-  return getCssVar(map[token] || '--color-text-muted') || '#6b7280';
-};
+/** 'var(--x)' -> its value: a canvas cannot read CSS variables. */
+const cssColor = (color) => getCssVar(color.slice(4, -1)) || '#6b7280';
 
 export const useTrapDashboardCharts = (trendsOpen, chartData) => {
   const volumeChartRef = useRef(null);
@@ -95,12 +84,13 @@ export const useTrapDashboardCharts = (trendsOpen, chartData) => {
       xAxis: {
         type: 'category',
         boundaryGap: false,
-        data: chartData.volumeChartLabels || [],
+        data: chartData.hours.map((hour) => trapTime(hour.time).replace(/:\d\d(?=\D*$)/, '')),
         axisLine: { lineStyle: { color: border } },
         axisLabel: { color: muted, fontSize: 10 },
       },
       yAxis: {
         type: 'value',
+        minInterval: 1,
         splitLine: { lineStyle: { color: border, type: 'dashed' } },
         axisLabel: { color: muted, fontSize: 10 },
       },
@@ -117,7 +107,7 @@ export const useTrapDashboardCharts = (trendsOpen, chartData) => {
               { offset: 1, color: 'transparent' },
             ]),
           },
-          data: chartData.volumeChartData || [],
+          data: chartData.hours.map((hour) => hour.count),
         },
       ],
     });
@@ -132,16 +122,6 @@ export const useTrapDashboardCharts = (trendsOpen, chartData) => {
 
     const bgPrimary = getCssVar('--color-bg-primary') || '#0b0f19';
 
-    // Convert API data to chart series array
-    const rawData = chartData.severityChartData || [0, 0, 0, 0, 0];
-    const dataItems = [
-      { value: rawData[0], name: 'Critical', colorToken: 'critical' },
-      { value: rawData[1], name: 'Major', colorToken: 'major' },
-      { value: rawData[2], name: 'Minor', colorToken: 'minor' },
-      { value: rawData[3], name: 'Warning', colorToken: 'warning' },
-      { value: rawData[4], name: 'Info', colorToken: 'info' },
-    ];
-
     chart.setOption({
       tooltip: { trigger: 'item' },
       series: [
@@ -153,10 +133,10 @@ export const useTrapDashboardCharts = (trendsOpen, chartData) => {
           avoidLabelOverlap: false,
           itemStyle: { borderRadius: 4, borderColor: bgPrimary, borderWidth: 2 },
           label: { show: false },
-          data: dataItems.map((item) => ({
-            value: item.value,
-            name: item.name,
-            itemStyle: { color: getSeverityColor(item.colorToken) },
+          data: Object.entries(TRAP_SEVERITY).map(([key, { label, color }]) => ({
+            value: chartData.severities[key],
+            name: label,
+            itemStyle: { color: cssColor(color) },
           })),
         },
       ],

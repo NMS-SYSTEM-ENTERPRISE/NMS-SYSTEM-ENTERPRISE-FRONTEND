@@ -147,13 +147,6 @@
   justify-content: center;
 }
 
-.categoryIcon_cyan { color: var(--color-accent-cyan); }
-.categoryIcon_critical { color: var(--color-danger); }
-.categoryIcon_major { color: var(--color-chart-orange); }
-.categoryIcon_minor { color: var(--color-warning); }
-.categoryIcon_warning { color: var(--color-accent-blue); }
-.categoryIcon_info { color: var(--color-success); }
-
 .treeBranch {
   position: absolute;
   left: -11px;

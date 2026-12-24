@@ -1,166 +1,124 @@
 'use client';
 
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { useTrapQuery } from '@/hooks/trap-explorer/useTrapQuery';
 import { DEFAULT_TRAP_FILTERS } from '@/utils/constants/trap-explorer';
-import { getTraps, acknowledgeTrap, TRAPS_WEBSOCKET_URL } from '@/networking/network-monitoring/network-monitoring-apis';
+import { acknowledgeTrap, TRAPS_WEBSOCKET_URL } from '@/networking/network-monitoring/network-monitoring-apis';
 import { openStream } from '@/services/live-stream';
 
 export const TrapExplorerContext = createContext(null);
 
+const LIVE_TRAPS_KEPT = 100;
+const REFRESH_DELAY = 1000; // a burst of traps reloads the lists once
+const RECONNECT_DELAY = 5000;
+
 export const TrapExplorerProvider = ({ children }) => {
-  const [activeCategory, setActiveCategory] = useState('all');
   const [viewMode, setViewMode] = useState('list');
   const [searchQuery, setSearchQuery] = useState('');
+  const [filters, setFilters] = useState(DEFAULT_TRAP_FILTERS);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(50);
   const [showFilterSidebar, setShowFilterSidebar] = useState(false);
   const [showLiveViewer, setShowLiveViewer] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [filters, setFilters] = useState(DEFAULT_TRAP_FILTERS);
   const [selectedTrapForHistory, setSelectedTrapForHistory] = useState(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(50);
   const [expandedTrapIds, setExpandedTrapIds] = useState(new Set());
-  const [selectedTrapIds, setSelectedTrapIds] = useState([]);
+  const [refreshKey, setRefreshKey] = useState(0); // every list of the screen reloads when it changes
+  const [liveTraps, setLiveTraps] = useState([]);
+  const [isLive, setIsLive] = useState(false);
 
-  const [traps, setTraps] = useState([]);
-  const [totalTrapsCount, setTotalTrapsCount] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
+  const query = useMemo(
+    () => ({ ...filters, search: searchQuery, page: currentPage, limit: itemsPerPage }),
+    [filters, searchQuery, currentPage, itemsPerPage]
+  );
+  const list = useTrapQuery(query, refreshKey);
+  const refresh = useCallback(() => setRefreshKey((key) => key + 1), []);
 
-  // Fetch traps from API
-  const fetchTraps = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      const skip = (currentPage - 1) * itemsPerPage;
-      let severity = null;
-      if (activeCategory !== 'all') {
-        severity = activeCategory;
-      } else if (filters.severity) {
-        severity = filters.severity;
-      }
-
-      const res = await getTraps({ 
-        skip, 
-        limit: itemsPerPage, 
-        severity, 
-        source: filters.source || null,
-        search: searchQuery || null,
-        trapOid: filters.trapOid || null,
-        vendor: filters.vendor || null,
-        acknowledged: filters.acknowledged,
-        countMin: filters.countMin || null,
-        countMax: filters.countMax || null
-      });
-      setTraps(res.items || []);
-      setTotalTrapsCount(res.total || 0);
-    } catch (error) {
-      console.error('Failed to fetch traps:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [currentPage, itemsPerPage, activeCategory, filters, searchQuery]);
-
+  // The one live stream of the screen; it reconnects by itself
+  const waiting = useRef(null);
   useEffect(() => {
-    fetchTraps();
-  }, [fetchTraps]);
-
-  // WebSocket Live Updates
-  useEffect(() => {
-    if (!TRAPS_WEBSOCKET_URL) return;
-    const ws = openStream(TRAPS_WEBSOCKET_URL);
-    ws.onmessage = (event) => {
-      try {
-        const payload = JSON.parse(event.data);
-        if (payload.event === 'trap_received') {
-          fetchTraps(); // Refresh the list when a new trap arrives
-        }
-      } catch (err) {
-        console.error('WebSocket parse error:', err);
-      }
+    if (!TRAPS_WEBSOCKET_URL) return undefined;
+    let stream;
+    let retry;
+    let closed = false;
+    const connect = () => {
+      stream = openStream(TRAPS_WEBSOCKET_URL);
+      stream.onopen = () => setIsLive(true);
+      stream.onmessage = (event) => {
+        const trap = JSON.parse(event.data);
+        if (trap.event !== 'trap_received') return;
+        setLiveTraps((traps) => [...traps.slice(1 - LIVE_TRAPS_KEPT), { ...trap, key: `${trap.id}-${trap.count}` }]);
+        waiting.current ??= setTimeout(() => {
+          waiting.current = null;
+          refresh();
+        }, REFRESH_DELAY);
+      };
+      stream.onclose = () => {
+        if (closed) return;
+        setIsLive(false);
+        retry = setTimeout(connect, RECONNECT_DELAY);
+      };
     };
-    return () => ws.close();
-  }, [fetchTraps]);
+    connect();
+    return () => {
+      closed = true;
+      clearTimeout(retry);
+      clearTimeout(waiting.current);
+      waiting.current = null;
+      stream.close();
+    };
+  }, [refresh]);
 
-  useEffect(() => {
+  // A new filter or search starts at the first page
+  const changeFilters = useCallback((changes) => {
+    setFilters((current) => ({ ...current, ...changes }));
     setCurrentPage(1);
-  }, [searchQuery, activeCategory, filters, itemsPerPage]);
-
-  const handleResetFilters = useCallback(() => {
-    setFilters(DEFAULT_TRAP_FILTERS);
-    setSearchQuery('');
   }, []);
-
-  const handleApplyFilters = useCallback((appliedFilters) => {
-    setFilters((prev) => ({ ...prev, ...appliedFilters }));
-    setShowFilterSidebar(false);
+  const changeSearch = useCallback((text) => {
+    setSearchQuery(text.trim());
+    setCurrentPage(1);
   }, []);
+  const changePageSize = useCallback((size) => {
+    setItemsPerPage(size);
+    setCurrentPage(1);
+  }, []);
+  const resetFilters = useCallback(() => {
+    changeFilters(DEFAULT_TRAP_FILTERS);
+    changeSearch('');
+  }, [changeFilters, changeSearch]);
 
   const toggleTrapExpanded = useCallback((id) => {
-    setExpandedTrapIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+    setExpandedTrapIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
       return next;
     });
   }, []);
 
-  const toggleTrapSelected = useCallback((id) => {
-    setSelectedTrapIds((prev) =>
-      prev.includes(id) ? prev.filter((trapId) => trapId !== id) : [...prev, id]
-    );
-  }, []);
-
-  const toggleSelectAllTraps = useCallback(
-    (checked) => {
-      setSelectedTrapIds(checked ? traps.map((t) => t.id) : []);
-    },
-    [traps]
-  );
-
-  const handleAcknowledge = useCallback(async (trapId, acknowledged) => {
+  const handleAcknowledge = useCallback(async (id) => {
     try {
-      await acknowledgeTrap(trapId, acknowledged);
-      fetchTraps();
-    } catch (err) {
-      console.error('Failed to acknowledge trap:', err);
+      await acknowledgeTrap(id, true);
+      refresh();
+    } catch {
+      toast.error('The trap could not be acknowledged');
     }
-  }, [fetchTraps]);
+  }, [refresh]);
 
   const value = {
-    activeCategory,
-    setActiveCategory,
-    viewMode,
-    setViewMode,
-    searchQuery,
-    setSearchQuery,
-    showFilterSidebar,
-    setShowFilterSidebar,
-    showLiveViewer,
-    setShowLiveViewer,
-    isSidebarOpen,
-    setIsSidebarOpen,
-    filters,
-    setFilters,
-    selectedTrapForHistory,
-    setSelectedTrapForHistory,
-    currentPage,
-    setCurrentPage,
-    itemsPerPage,
-    setItemsPerPage,
-    filteredTraps: traps,
-    paginatedTraps: traps,
-    totalTraps: totalTrapsCount,
-    isLoading,
-    fetchTraps,
+    viewMode, setViewMode,
+    searchQuery, changeSearch,
+    filters, changeFilters, resetFilters,
+    currentPage, setCurrentPage, itemsPerPage, changePageSize,
+    showFilterSidebar, setShowFilterSidebar,
+    showLiveViewer, setShowLiveViewer,
+    isSidebarOpen, setIsSidebarOpen,
+    selectedTrapForHistory, setSelectedTrapForHistory,
+    expandedTrapIds, toggleTrapExpanded,
+    list, refresh, refreshKey,
+    liveTraps, isLive,
     handleAcknowledge,
-    expandedTrapIds,
-    selectedTrapIds,
-    toggleTrapExpanded,
-    toggleTrapSelected,
-    toggleSelectAllTraps,
-    handleResetFilters,
-    handleApplyFilters,
   };
 
-  return (
-    <TrapExplorerContext.Provider value={value}>{children}</TrapExplorerContext.Provider>
-  );
+  return <TrapExplorerContext.Provider value={value}>{children}</TrapExplorerContext.Provider>;
 };

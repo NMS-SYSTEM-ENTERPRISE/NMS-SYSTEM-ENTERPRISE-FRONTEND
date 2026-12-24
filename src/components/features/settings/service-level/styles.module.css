@@ -52,3 +52,8 @@
   flex: none;
   border-bottom: 1px solid var(--color-border);
 }
+
+/* Long headings take two lines on a small screen */
+.table table th {
+  white-space: normal;
+}

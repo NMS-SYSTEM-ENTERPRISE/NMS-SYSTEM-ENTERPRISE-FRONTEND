@@ -5,6 +5,8 @@
 
 /* ── Outer container fills the contentArea ─────────────────── */
 .listContainer {
+  /* minmax(0, …): long text is shortened instead of pushing the columns out of line */
+  --trap-columns: minmax(0, 2.4fr) minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 1.4fr) minmax(0, 1.1fr) 76px;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -18,8 +20,11 @@
 
 /* ── Sub-header: column labels ──────────────────────────────── */
 .tableHeaderRow {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: grid;
-  grid-template-columns: 2.4fr 1.4fr 0.8fr 1.4fr 1.1fr 76px;
+  grid-template-columns: var(--trap-columns);
   padding: 0 16px;
   height: 40px;
   align-items: center;
@@ -84,7 +89,7 @@
 /* ── Row main grid ──────────────────────────────────────────── */
 .rowMain {
   display: grid;
-  grid-template-columns: 2.4fr 1.4fr 0.8fr 1.4fr 1.1fr 76px;
+  grid-template-columns: var(--trap-columns);
   align-items: center;
   padding: 0 16px;
   height: 52px;
@@ -117,53 +122,14 @@
   flex-shrink: 0;
 }
 
+.rowIconExpanded {
+  background: var(--severity);
+  color: var(--color-bg-primary);
+}
+
 .rowIconDefault {
+  color: var(--severity);
   background: rgba(255, 255, 255, 0.04);
-}
-
-.rowIconExpanded_critical {
-  background: var(--color-danger);
-  color: #fff;
-}
-
-.rowIconExpanded_major {
-  background: var(--color-chart-orange);
-  color: #fff;
-}
-
-.rowIconExpanded_minor {
-  background: var(--color-warning);
-  color: #000;
-}
-
-.rowIconExpanded_warning {
-  background: var(--color-accent-blue);
-  color: #fff;
-}
-
-.rowIconExpanded_info {
-  background: var(--color-success);
-  color: #fff;
-}
-
-.severityIcon_critical {
-  color: var(--color-danger);
-}
-
-.severityIcon_major {
-  color: var(--color-chart-orange);
-}
-
-.severityIcon_minor {
-  color: var(--color-warning);
-}
-
-.severityIcon_warning {
-  color: var(--color-accent-blue);
-}
-
-.severityIcon_info {
-  color: var(--color-success);
 }
 
 .rowInfo {
@@ -185,9 +151,6 @@
 .rowSub {
   font-size: 10.5px;
   color: var(--color-text-muted);
-  display: flex;
-  align-items: center;
-  gap: 3px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -211,6 +174,13 @@
   border-radius: 6px;
   font-family: var(--font-geist-mono), monospace;
   max-width: 100%;
+}
+
+.sourceText svg {
+  flex-shrink: 0;
+}
+
+.sourceName {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -479,26 +449,6 @@
   z-index: 2;
   border: 2px solid var(--color-bg-secondary);
   box-shadow: 0 0 0 3px var(--color-bg-secondary);
-}
-
-.timelinePoint_critical {
-  background: var(--color-danger);
-}
-
-.timelinePoint_major {
-  background: var(--color-chart-orange);
-}
-
-.timelinePoint_minor {
-  background: var(--color-warning);
-}
-
-.timelinePoint_warning {
-  background: var(--color-accent-blue);
-}
-
-.timelinePoint_info {
-  background: var(--color-success);
 }
 
 .timelineHeader {

@@ -19,7 +19,7 @@
 }
 
 /* The long headings take two lines on a small screen */
-.table th {
+.table table th {
   white-space: normal;
 }
 

@@ -1,15 +1,9 @@
-export { TRAP_CATEGORIES } from './categories';
-export { TRAP_SEVERITY, LIVE_LOG_SEVERITY_MAP } from './severity';
+export { TRAP_SEVERITY, severityOf } from './severity';
 export {
   DEFAULT_TRAP_FILTERS,
-  TRAP_OID_FILTER_OPTIONS,
-  VENDOR_FILTER_OPTIONS,
+  TRAP_FILTER_LABELS,
   SEVERITY_FILTER_OPTIONS,
   ACKNOWLEDGED_FILTER_OPTIONS,
+  filterText,
 } from './filters';
-export {
-  TRAP_DASHBOARD_SECTIONS,
-  DEFAULT_DASHBOARD_SECTIONS,
-  TRAP_SUMMARY_METRICS,
-  SEVERITY_LEGEND,
-} from './dashboard';
+export { TRAP_DASHBOARD_SECTIONS, DEFAULT_DASHBOARD_SECTIONS } from './dashboard';

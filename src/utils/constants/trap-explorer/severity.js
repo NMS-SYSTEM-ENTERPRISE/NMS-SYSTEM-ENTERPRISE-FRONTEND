@@ -1,14 +1,9 @@
-/** Trap severity metadata — icons and badge variants (colors via CSS modules). */
+/** One colour per trap severity, the same on the whole screen (green is only for "acknowledged"). */
 export const TRAP_SEVERITY = {
-  critical: { icon: 'mdi:alert-circle', label: 'Critical', colorToken: 'critical', badgeVariant: 'danger' },
-  major: { icon: 'mdi:alert', label: 'Major', colorToken: 'major', badgeVariant: 'warning' },
-  minor: { icon: 'mdi:alert-outline', label: 'Minor', colorToken: 'minor', badgeVariant: 'warning' },
-  warning: { icon: 'mdi:alert-octagon', label: 'Warning', colorToken: 'warning', badgeVariant: 'info' },
-  info: { icon: 'mdi:information', label: 'Info', colorToken: 'info', badgeVariant: 'success' },
+  critical: { label: 'Critical', icon: 'mdi:alert-circle', color: 'var(--color-danger)' },
+  major: { label: 'Major', icon: 'mdi:alert', color: 'var(--color-chart-orange)' },
+  warning: { label: 'Warning', icon: 'mdi:alert-octagon', color: 'var(--color-warning)' },
+  info: { label: 'Info', icon: 'mdi:information', color: 'var(--color-accent-blue)' },
 };
 
-export const LIVE_LOG_SEVERITY_MAP = {
-  Critical: 'critical',
-  Warning: 'warning',
-  Info: 'info',
-};
+export const severityOf = (trap) => TRAP_SEVERITY[trap.severity] || TRAP_SEVERITY.info;

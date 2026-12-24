@@ -51,7 +51,6 @@ export const MODULE_LABELS = {
   alerts: 'Alerts & Traps',
   reports: 'Reports',
   ncm: 'Network Configuration Management',
-  automation: 'Device Automation',
   log_management: 'Log Management',
   ticketing: 'Ticketing',
   flow: 'Flow Analysis',

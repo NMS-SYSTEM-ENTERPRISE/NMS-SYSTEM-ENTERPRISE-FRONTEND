@@ -52,22 +52,24 @@ export const CreateUserSidebar = ({
     }
   }, [isOpen]);
 
+  // LDAP and SSO users change their password at the company account
+  const hasPassword = !isEditing || user.authSource === 'local';
+
   const validationRules = useMemo(
     () => ({
       firstName: required('First Name is required'),
       lastName: required('Last Name is required'),
       email: required('Email Address is required'),
       username: required('User Name is required'),
-      password: required('Password is required'),
+      // On a change an empty password keeps the old one
+      password: (value) => (!isEditing && !value ? 'Password is required' : null),
       confirmPassword: (value, values) => {
-        if (!value?.trim()) return 'Confirm Password is required';
-        if (values.password !== value) return 'Passwords do not match';
+        if ((values.password || '') !== (value || '')) return 'Passwords do not match';
         return null;
       },
-      groupId: required('Groups selection is required'),
       roleId: required('Role selection is required'),
     }),
-    []
+    [isEditing]
   );
 
   const { getFieldError, handleBlur, validateAll, revalidateField } = useFormValidation(
@@ -82,13 +84,8 @@ export const CreateUserSidebar = ({
     if (field === 'password') revalidateField('confirmPassword');
   };
 
-  const handleSubmit = () => {
-    if (validateAll()) {
-      onSubmit();
-      return true;
-    }
-    return false;
-  };
+  // false keeps the form open
+  const handleSubmit = () => (validateAll() ? onSubmit() : false);
 
   return (
     <FilterSidebar
@@ -152,10 +149,13 @@ export const CreateUserSidebar = ({
           />
         </FormField>
 
-        <FormField label="Password" required>
+        {hasPassword && (
+        <>
+        <FormField label="Password" required={!isEditing}>
           <Input
             type="password"
-            placeholder="Do not use simple password"
+            placeholder={isEditing ? 'Empty = no change' : 'Do not use simple password'}
+            autoComplete="new-password"
             value={user.password}
             onChange={(e) => updateField('password', e.target.value)}
             onBlur={() => handleBlur('password')}
@@ -163,7 +163,7 @@ export const CreateUserSidebar = ({
           />
         </FormField>
 
-        <FormField label="Confirm Password" required>
+        <FormField label="Confirm Password" required={!isEditing}>
           <Input
             type="password"
             placeholder="Same as the password field"
@@ -173,6 +173,8 @@ export const CreateUserSidebar = ({
             error={getFieldError('confirmPassword')}
           />
         </FormField>
+        </>
+        )}
 
         <FormField label="Status">
           <ToggleSwitch
@@ -182,7 +184,7 @@ export const CreateUserSidebar = ({
           />
         </FormField>
 
-        <FormField label="Groups" required>
+        <FormField label="Group">
           <SelectComponent
             className={mainStyles.formSelect}
             value={user.groupId}

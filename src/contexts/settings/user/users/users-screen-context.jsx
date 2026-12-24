@@ -47,7 +47,8 @@ export const UsersScreenProvider = ({ children }) => {
     email: user.email || '',
     username: user.username || '',
     mobile: user.mobile_number || '',
-    status: user.status,
+    status: user.status === 'ACTIVE',
+    authSource: user.auth_source,
     groups: user.groups?.length > 0 ? user.groups[0].name : '',
     role: user.role ? user.role.name : '',
     groupId: user.groups?.length > 0 ? user.groups[0].id : '',
@@ -71,13 +72,13 @@ export const UsersScreenProvider = ({ children }) => {
       username: newUser.username,
       mobile_number: newUser.mobile || null,
       status: newUser.status,
-      role_id: newUser.roleId ? Number(newUser.roleId) : 1,
-      user_profile_id: 1,
-      timezone: 'UTC',
-      date_format: 'MM/DD/YYYY',
-      time_format: '24-hour',
-      group_ids: newUser.groupId ? [Number(newUser.groupId)] : [1],
+      role_id: Number(newUser.roleId),
     };
+
+    // The form shows one group: others of the user stay when it was not changed
+    if (!editingItem || newUser.groupId !== editingItem.groupId) {
+      payload.group_ids = newUser.groupId ? [Number(newUser.groupId)] : [];
+    }
 
     if (newUser.password) {
       payload.password = newUser.password;
@@ -91,6 +92,7 @@ export const UsersScreenProvider = ({ children }) => {
         setEditingItem(null);
         fetchUsers();
       }
+      return !!success;
     } else {
       const success = await createUser(payload);
       if (success) {
@@ -98,6 +100,7 @@ export const UsersScreenProvider = ({ children }) => {
         setNewUser(EMPTY_USER);
         fetchUsers();
       }
+      return !!success;
     }
   }, [newUser, editingItem, editUser, createUser, fetchUsers]);
 

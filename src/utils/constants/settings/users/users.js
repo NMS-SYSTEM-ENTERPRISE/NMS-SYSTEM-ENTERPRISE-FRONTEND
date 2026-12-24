@@ -14,26 +14,11 @@ export const USERS_COLUMNS = [
   { key: 'email', label: 'Email Address' },
   { key: 'mobile', label: 'Mobile Number' },
   { key: 'username', label: 'User Name' },
+  { key: 'authSource', label: 'Signs in with' },
   { key: 'status', label: 'Status' },
   { key: 'groups', label: 'Group' },
   { key: 'role', label: 'Role' },
   { key: 'actions', label: 'Actions', align: 'right' },
-];
-
-// ─── Select options ───────────────────────────────────────────
-
-/** Groups available for user assignment. */
-export const GROUP_OPTIONS = [
-  { value: 1, label: 'IT Infrastructure' },
-  { value: 2, label: 'Operators' },
-  { value: 3, label: 'Viewers' },
-];
-
-/** Roles available for user assignment. */
-export const ROLE_OPTIONS = [
-  { value: 1, label: 'User' },
-  { value: 2, label: 'Admin' },
-  { value: 3, label: 'Operator' },
 ];
 
 // ─── Form defaults ────────────────────────────────────────────

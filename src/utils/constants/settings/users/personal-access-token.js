@@ -13,7 +13,6 @@ export const TOKEN_COLUMNS = [
   { key: 'description', label: 'Description' },
   { key: 'userName',    label: 'User Name' },
   { key: 'token',       label: 'Token' },
-  { key: 'createdBy',   label: 'Created By' },
   { key: 'createdTime', label: 'Created Time' },
   { key: 'expiresAt',   label: 'Expires At' },
   { key: 'status',      label: 'Status' },
@@ -21,15 +20,6 @@ export const TOKEN_COLUMNS = [
 ];
 
 // ─── Select options ───────────────────────────────────────────
-
-/**
- * Users who can be assigned as token owners.
- * Replace with a dynamic user list from the API in production.
- */
-export const TOKEN_USER_OPTIONS = [
-  { value: 'admin', label: 'admin' },
-  { value: 'ronak', label: 'ronak' },
-];
 
 /** Token validity period options. */
 export const TOKEN_VALIDITY_OPTIONS = [
@@ -54,5 +44,5 @@ export const TOKEN_TIMELINE_STEPS = [
   { title: 'Token Naming', description: 'Assign a descriptive name so the token can be easily identified later.' },
   { title: 'Expiration Policy', description: 'Set an expiration timeframe (e.g., 30 Days) to maintain security hygiene.' },
   { title: 'Assign Target User', description: 'Select the user account this token will authenticate as.' },
-  { title: 'Generate & Copy', description: 'Upon creation, securely copy the token string as it will not be shown again.' }
+  { title: 'Generate & Copy', description: 'Upon creation, securely copy the token string as it cannot be shown again.' }
 ];

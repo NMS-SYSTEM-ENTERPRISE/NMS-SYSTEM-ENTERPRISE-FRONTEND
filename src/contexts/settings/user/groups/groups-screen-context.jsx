@@ -62,6 +62,7 @@ export const GroupsScreenProvider = ({ children }) => {
         setEditingItem(null);
         fetchGroups();
       }
+      return !!success;
     } else {
       const success = await createGroup(payload);
       if (success) {
@@ -69,6 +70,7 @@ export const GroupsScreenProvider = ({ children }) => {
         setNewGroup(EMPTY_GROUP);
         fetchGroups();
       }
+      return !!success;
     }
   }, [newGroup, editingItem, editGroup, createGroup, fetchGroups]);
 

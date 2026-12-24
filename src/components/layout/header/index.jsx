@@ -79,7 +79,7 @@ const pageMap = {
 export const Header = () => {
   const router = useRouter();
   const pathname = usePathname();
-  const { logOut } = useAuthContext();
+  const { signOut } = useAuthContext();
   const { showUserProfile, closeUserProfile, setShowUserProfile } =
     useAppData();
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -98,7 +98,8 @@ export const Header = () => {
       (pathname?.startsWith('/virtualization/') && pageMap['/virtualization']) ||
       (pathname?.startsWith('/alerts/') && pageMap['/alerts']) ||
       (pathname?.startsWith('/slo/') && pageMap['/slo']) ||
-      (pathname?.startsWith('/reports/') && pageMap['/reports']) || {
+      (pathname?.startsWith('/reports/') && pageMap['/reports']) ||
+      (pathname?.startsWith('/settings/') && pageMap['/settings']) || {
         label: 'Dashboard',
         icon: 'lucide:layout-dashboard',
       };
@@ -141,7 +142,7 @@ export const Header = () => {
         'User'
       : 'Guest User',
     email: currentUser?.email || '',
-    role: 'Administrator', // Could be mapped from permissions if available later
+    role: currentUser?.role?.name || currentUser?.role,
     initials: currentUser
       ? (
           currentUser.first_name?.[0] ||
@@ -157,9 +158,9 @@ export const Header = () => {
     setShowUserProfile(false);
   };
 
-  const confirmSignOut = () => {
+  const confirmSignOut = async () => {
     closeUserProfile();
-    logOut();
+    await signOut();
     localStorage.clear();
     router.push('/');
     setShowLogoutConfirm(false);
@@ -221,10 +222,12 @@ export const Header = () => {
           <div className={styles.profileInfo}>
             <h3 className={styles.userName}>{userData.name}</h3>
             <p className={styles.userEmail}>{userData.email}</p>
-            <span className={styles.userRole}>
-              <Icon icon="mdi:shield-account" width={12} height={12} />
-              {userData.role}
-            </span>
+            {userData.role && (
+              <span className={styles.userRole}>
+                <Icon icon="mdi:shield-account" width={12} height={12} />
+                {userData.role}
+              </span>
+            )}
           </div>
         </div>
 

@@ -73,14 +73,6 @@ export const OverallFlowAnalysis = () => {
       locked: true
     });
 
-    // Empty: keeps the last address clear of the assistant button in the corner
-    elements.push({
-      group: 'nodes',
-      data: { id: 'space_right', label: '', isLabel: true },
-      position: { x: xDst + 200, y: 40 },
-      locked: true
-    });
-
     // Rows as far apart as the screen allows; the services spread over the same height
     const startY = 95;
     const rows = Math.max(data.sources.length, data.destinations.length, data.services.length * 1.7);

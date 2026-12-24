@@ -41,13 +41,8 @@ export const CreateRoleSidebar = ({
     revalidateField(field);
   };
 
-  const handleSubmit = () => {
-    if (validateAll()) {
-      onSubmit();
-      return true;
-    }
-    return false;
-  };
+  // false keeps the form open
+  const handleSubmit = () => (validateAll() ? onSubmit() : false);
 
   const toggleModule = (name) =>
     setExpandedModules((prev) => ({ ...prev, [name]: !prev[name] }));

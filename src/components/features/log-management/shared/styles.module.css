@@ -1005,10 +1005,8 @@
   opacity: 0.5;
 }
 
-/* The chat button covers the last 80px on the right */
 .pagination {
   flex-shrink: 0;
-  padding-right: 90px;
   border-width: 1px 0 0;
   border-radius: 0;
 }

@@ -8,7 +8,6 @@ export const MetricChartContainer = ({
   onRemoveMetric,
   onUpdateMetric,
   onExpandChart,
-  onShareWidget,
 }) => {
   if (metrics.length === 0) {
     return (
@@ -36,7 +35,6 @@ export const MetricChartContainer = ({
           onRemove={() => onRemoveMetric(metric.id)}
           onUpdate={(updates) => onUpdateMetric(metric.id, updates)}
           onExpand={() => onExpandChart(metric)}
-          onShare={() => onShareWidget(metric)}
         />
       ))}
     </div>

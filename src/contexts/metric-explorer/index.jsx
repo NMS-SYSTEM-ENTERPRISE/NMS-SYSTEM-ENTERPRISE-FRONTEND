@@ -39,7 +39,6 @@ export const MetricExplorerProvider = ({ children }) => {
   const [metricTabs, setMetricTabs] = useState([buildEmptyWorkspace()]);
   const [activeTabId, setActiveTabId] = useState('local-1');
   const [expandedChart, setExpandedChart] = useState(null);
-  const [shareWidget, setShareWidget] = useState(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [monitors, setMonitors] = useState([]);
   const [metricsCatalog, setMetricsCatalog] = useState([]);
@@ -352,8 +351,6 @@ export const MetricExplorerProvider = ({ children }) => {
     activeTab,
     expandedChart,
     setExpandedChart,
-    shareWidget,
-    setShareWidget,
     isSidebarOpen,
     setIsSidebarOpen,
     renamingTab,

@@ -81,13 +81,8 @@ export const CreateProfileSidebar = ({
     revalidateField(field);
   };
 
-  const handleSubmit = () => {
-    if (validateAll()) {
-      onSubmit();
-      return true;
-    }
-    return false;
-  };
+  // false keeps the form open
+  const handleSubmit = () => (validateAll() ? onSubmit() : false);
 
   return (
     <FilterSidebar

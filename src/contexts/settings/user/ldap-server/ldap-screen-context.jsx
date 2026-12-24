@@ -4,6 +4,14 @@ import { createContext, useCallback, useEffect, useMemo, useState } from 'react'
 import { useLdap } from '@/hooks/settings/user/ldap-server/useLdap';
 import { EMPTY_LDAP_SERVER } from '@/utils/constants/settings/users/ldap-server';
 
+// The API never sends the password back
+const toForm = (server) => ({
+  ...server,
+  secondary_host: server.secondary_host || '',
+  ldap_groups: server.ldap_groups || '',
+  password: '',
+});
+
 export const LdapScreenContext = createContext(null);
 
 export const LdapScreenProvider = ({ children }) => {
@@ -24,7 +32,7 @@ export const LdapScreenProvider = ({ children }) => {
     setIsLoading(true);
     const params = {
       page: currentPage,
-      records_per_page: pageSize,
+      limit: pageSize,
       search: searchTags.join(' ') || undefined,
     };
     const res = await getAllLdaps(params);
@@ -52,7 +60,7 @@ export const LdapScreenProvider = ({ children }) => {
 
   const handleEdit = useCallback((server) => {
     setEditingItem(server);
-    setNewServer({ ...EMPTY_LDAP_SERVER, ...server, password: '' });
+    setNewServer(toForm(server));
     setShowAddModal(true);
   }, []);
 
@@ -74,22 +82,19 @@ export const LdapScreenProvider = ({ children }) => {
   }, [itemToDelete, deleteLdap, fetchLdaps, closeDeleteModal]);
 
   const handleApply = useCallback(async () => {
-    let res;
-    if (editingItem) {
-      res = await editLdap(editingItem.id, newServer);
-    } else {
-      res = await createLdap(newServer);
-    }
+    const payload = { ...newServer, port: Number(newServer.port) };
+    const res = editingItem ? await editLdap(editingItem.id, payload) : await createLdap(payload);
     if (res) {
       closeModal();
       setNewServer(EMPTY_LDAP_SERVER);
       fetchLdaps();
     }
+    return !!res;
   }, [editingItem, newServer, editLdap, createLdap, closeModal, fetchLdaps]);
 
   const handleReset = useCallback(() => {
     setNewServer(
-      editingItem ? { ...EMPTY_LDAP_SERVER, ...editingItem, password: '' } : EMPTY_LDAP_SERVER
+      editingItem ? toForm(editingItem) : EMPTY_LDAP_SERVER
     );
   }, [editingItem]);
 

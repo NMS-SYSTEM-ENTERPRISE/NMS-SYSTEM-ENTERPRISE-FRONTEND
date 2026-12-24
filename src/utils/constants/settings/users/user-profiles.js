@@ -24,26 +24,6 @@ export const PREVIEW_COLUMNS = [
   { key: 'groups', label: 'Groups' },
 ];
 
-// ─── Select options ───────────────────────────────────────────
-
-/** Users available to assign to a profile. */
-export const PROFILE_USER_OPTIONS = [
-  { value: 'Admin', label: 'Admin' },
-  { value: 'John Doe', label: 'John Doe' },
-];
-
-/** Roles available to assign to a profile. */
-export const PROFILE_ROLE_OPTIONS = [
-  { value: 'Admin', label: 'Admin' },
-  { value: 'Operator', label: 'Operator' },
-];
-
-/** Groups available to assign to a profile. */
-export const PROFILE_GROUP_OPTIONS = [
-  { value: 'Network', label: 'Network' },
-  { value: 'Server', label: 'Server' },
-];
-
 // ─── Form defaults ────────────────────────────────────────────
 
 /** Default (empty) state for the Create User Profile form. */

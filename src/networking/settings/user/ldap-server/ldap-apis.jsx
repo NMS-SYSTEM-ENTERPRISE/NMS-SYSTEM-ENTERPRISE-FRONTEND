@@ -7,9 +7,6 @@ export const allLdapApi = async (params = {}) =>
 export const createLdapApi = async (data) =>
   authApi.post(LDAP_ENDPOINTS.CREATE_LDAP, data);
 
-export const getLdapByIdApi = async (id) =>
-  authApi.get(LDAP_ENDPOINTS.GET_LDAP_BY_ID.replace('{id}', id));
-
 export const updateLdapApi = async (id, data) =>
   authApi.put(LDAP_ENDPOINTS.UPDATE_LDAP.replace('{id}', id), data);
 

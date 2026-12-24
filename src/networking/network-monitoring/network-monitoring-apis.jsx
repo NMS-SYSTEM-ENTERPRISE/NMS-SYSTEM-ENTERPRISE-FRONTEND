@@ -127,11 +127,6 @@ export const deleteMetricExplorerWorkspace = async (workspaceId) => {
   return response.data;
 };
 
-export const shareMetricExplorerWidget = async (payload) => {
-  const response = await authApi.post(`${BASE_URL}/metric-explorer/share`, payload);
-  return response.data;
-};
-
 export const getOverallNetFlow = async (params = {}) => {
   const response = await authApi.get(`${BASE_URL}/netpath/overall-flow`, { params });
   return response.data;

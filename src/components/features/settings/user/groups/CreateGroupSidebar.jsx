@@ -34,11 +34,8 @@ export const CreateGroupSidebar = ({
     revalidateField(field);
   };
 
-  const handleSave = () => {
-    if (validateAll()) {
-      onSubmit();
-    }
-  };
+  // false keeps the form open
+  const handleSave = () => (validateAll() ? onSubmit() : false);
 
   return (
     <FilterSidebar

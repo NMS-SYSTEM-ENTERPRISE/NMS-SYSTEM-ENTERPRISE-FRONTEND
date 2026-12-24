@@ -2,16 +2,14 @@ import { FilterSidebar } from '@/components/ui/filter-sidebar';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { SelectComponent } from '@/components/ui/select';
-import {
-  TOKEN_USER_OPTIONS as USER_OPTIONS,
-  TOKEN_VALIDITY_OPTIONS as VALIDITY_OPTIONS,
-} from '@/utils/constants/settings/users';
+import { allUsersApi } from '@/networking/settings/user/users/user-apis';
+import { TOKEN_VALIDITY_OPTIONS as VALIDITY_OPTIONS } from '@/utils/constants/settings/users';
 import { TokenInputRow } from './TokenInputRow';
 import { useFormValidation, required, selectRequired } from '@/hooks/useFormValidation';
 import mainStyles from '@/screens/settings/shared-settings-styles.module.css';
 import localStyles from './styles.module.css';
 import classNames from 'classnames';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 /** Create Personal Access Token slide-in sidebar */
 export const CreateTokenSidebar = ({
@@ -25,13 +23,23 @@ export const CreateTokenSidebar = ({
   onInfoClick,
   onGenerate,
 }) => {
+  const [userOptions, setUserOptions] = useState([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    allUsersApi({ limit: 500 })
+      .then(({ data }) => setUserOptions(data.items.map((u) => ({ value: u.id, label: u.username }))))
+      .catch((error) => console.error('Failed to load the users:', error));
+  }, [isOpen]);
+
   const validationRules = useMemo(
     () => ({
       name: required('Token Name is required'),
       user: selectRequired('User selection is required'),
       validity: selectRequired('Validity selection is required'),
+      token: (value) => (!isEditing && !value ? 'Click Generate to make the token' : null),
     }),
-    []
+    [isEditing]
   );
 
   const { getFieldError, handleBlur, validateAll, revalidateField } = useFormValidation(
@@ -45,13 +53,8 @@ export const CreateTokenSidebar = ({
     revalidateField(field);
   };
 
-  const handleSubmit = () => {
-    if (validateAll()) {
-      onSubmit();
-      return true;
-    }
-    return false;
-  };
+  // false keeps the form open
+  const handleSubmit = () => (validateAll() ? onSubmit() : false);
 
   return (
     <FilterSidebar
@@ -90,7 +93,8 @@ export const CreateTokenSidebar = ({
           value={token.user}
           onChange={(e) => updateField('user', e.target.value)}
           onBlur={() => handleBlur('user')}
-          options={USER_OPTIONS}
+          options={userOptions}
+          isDisabled={isEditing}
           placeholder="Select"
           error={getFieldError('user')}
         />
@@ -108,9 +112,15 @@ export const CreateTokenSidebar = ({
         />
       </FormField>
 
-      <FormField label="Personal Access Token">
-        <TokenInputRow value={token.token} onGenerate={() => onGenerate?.()} />
-      </FormField>
+      {/* Only when it is made: the NMS does not keep the token itself */}
+      {!isEditing && (
+        <FormField label="Personal Access Token" required>
+          <TokenInputRow value={token.token} onGenerate={onGenerate} />
+          <p className={classNames(mainStyles.helpText, localStyles.helpTextSub)}>
+            {getFieldError('token') || 'Copy the token now. It cannot be shown again after saving.'}
+          </p>
+        </FormField>
+      )}
 
       <p className={classNames(mainStyles.helpText, localStyles.helpTextMain)}>
         For more information:{' '}

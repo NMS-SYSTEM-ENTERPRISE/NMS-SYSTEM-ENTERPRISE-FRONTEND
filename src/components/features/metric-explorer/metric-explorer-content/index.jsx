@@ -1,21 +1,17 @@
 'use client';
-import { shareMetricExplorerWidget } from '@/networking/network-monitoring/network-monitoring-apis';
 import { ChartModal } from '@/components/features/metric-explorer/chart-modal';
 import { MetricChartContainer } from '@/components/features/metric-explorer/metric-chart-container';
 import { MetricExplorerSidebar } from '@/components/features/metric-explorer/metric-explorer-sidebar';
 import sharedStyles from '@/components/features/metric-explorer/shared/styles.module.css';
-import { ShareWidgetModal } from '@/components/features/metric-explorer/share-widget-modal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { Popup } from '@/components/ui/popup';
 import { useMetricExplorer } from '@/hooks/metric-explorer';
-import { useToast } from '@/hooks/useToast';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 
 export const MetricExplorerContent = () => {
-  const { showSuccess, showError } = useToast();
   const {
     metricTabs,
     activeTabId,
@@ -23,8 +19,6 @@ export const MetricExplorerContent = () => {
     activeTab,
     expandedChart,
     setExpandedChart,
-    shareWidget,
-    setShareWidget,
     isSidebarOpen,
     setIsSidebarOpen,
     renamingTab,
@@ -48,23 +42,6 @@ export const MetricExplorerContent = () => {
     confirmRename,
     confirmDelete,
   } = useMetricExplorer();
-
-  const handleShareWidget = async ({ shareWith, message }) => {
-    try {
-      if (shareWidget) {
-        await shareMetricExplorerWidget({
-          shareWith,
-          message,
-          metricName: shareWidget.displayName || shareWidget.name,
-          monitorName: shareWidget.monitor
-        });
-      }
-      showSuccess(`Widget successfully shared with ${shareWith}`);
-      setShareWidget(null);
-    } catch (error) {
-      showError('Failed to share widget. Please try again.');
-    }
-  };
 
   return (
     <div className={sharedStyles.metricExplorer}>
@@ -181,7 +158,6 @@ export const MetricExplorerContent = () => {
               onRemoveMetric={handleRemoveMetric}
               onUpdateMetric={handleUpdateMetric}
               onExpandChart={setExpandedChart}
-              onShareWidget={setShareWidget}
             />
           </div>
         </div>
@@ -192,14 +168,6 @@ export const MetricExplorerContent = () => {
           metric={expandedChart}
           onClose={() => setExpandedChart(null)}
           onSaveAsWidget={() => setExpandedChart(null)}
-        />
-      )}
-
-      {shareWidget && (
-        <ShareWidgetModal
-          metric={shareWidget}
-          onClose={() => setShareWidget(null)}
-          onShare={handleShareWidget}
         />
       )}
 

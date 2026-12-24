@@ -213,7 +213,7 @@
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 4px 72px 4px var(--ncm-s4, 16px); /* right: room for the chat button */
+  padding: 4px var(--ncm-s4, 16px);
   min-height: var(--ncm-footer-h, 36px);
   box-sizing: border-box;
   border-top: 1px solid var(--color-border);

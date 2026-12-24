@@ -15,7 +15,6 @@ export const MetricChart = ({
   onRemove,
   onUpdate,
   onExpand,
-  onShare,
 }) => {
   const chartRef = useRef(null);
   const chartInstance = useRef(null);
@@ -201,9 +200,6 @@ export const MetricChart = ({
           />
           <Button variant="ghost" className={styles.actionBtn} onClick={onExpand}>
             <Icon icon="mdi:fullscreen" width={16} height={16} />
-          </Button>
-          <Button variant="ghost" className={styles.actionBtn} onClick={onShare}>
-            <Icon icon="mdi:share-variant" width={16} height={16} />
           </Button>
 
           <Popup

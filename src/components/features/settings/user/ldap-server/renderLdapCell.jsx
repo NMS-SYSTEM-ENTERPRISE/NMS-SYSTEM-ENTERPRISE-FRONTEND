@@ -1,4 +1,5 @@
 import { ActionCell } from '@/components/ui/action-cell';
+import { Badge } from '@/components/ui/badge';
 import styles from '@/screens/settings/shared-settings-styles.module.css';
 
 export const renderLdapCell = (server, col, handleEdit, handleDelete) => {
@@ -10,9 +11,11 @@ export const renderLdapCell = (server, col, handleEdit, handleDelete) => {
     case 'ldap_groups':
       return (
         <span className={styles.destinationBadge}>
-          {server.ldap_groups || 'None'}
+          {server.ldap_groups || 'All users'}
         </span>
       );
+    case 'ldap_auth':
+      return <Badge variant={server.ldap_auth ? 'success' : 'warning'}>{server.ldap_auth ? 'On' : 'Off'}</Badge>;
     case 'server_type':
       return server.server_type;
     case 'actions':

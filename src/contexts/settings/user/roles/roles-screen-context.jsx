@@ -73,6 +73,7 @@ export const RolesScreenProvider = ({ children }) => {
         setEditingItem(null);
         fetchRoles();
       }
+      return !!success;
     } else {
       const success = await createRole(payload);
       if (success) {
@@ -80,6 +81,7 @@ export const RolesScreenProvider = ({ children }) => {
         setNewRole(EMPTY_ROLE);
         fetchRoles();
       }
+      return !!success;
     }
   }, [newRole, editingItem, editRole, createRole, fetchRoles]);
 

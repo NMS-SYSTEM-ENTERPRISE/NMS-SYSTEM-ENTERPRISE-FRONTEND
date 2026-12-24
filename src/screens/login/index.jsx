@@ -1,36 +1,162 @@
 'use client';
-import { loginApi } from '@/networking/auth/auth-apis';
+import {
+  loginApi,
+  requestPasswordResetApi,
+  requestTfaResetApi,
+  resetPasswordApi,
+  tfaSetupApi,
+  verifyTfaApi,
+  verifyTfaResetApi,
+} from '@/networking/auth/auth-apis';
 import { Icon } from '@iconify/react';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import Image from 'next/image';
 import NetworkBackground from './NetworkBackground';
 import { snrLogo } from '@/resources/images/logo';
 import Link from 'next/link';
 import { useAuthContext } from '@/hooks/useauth';
+import { useToast } from '@/hooks/useToast';
 import styles from './styles.module.css';
 
+const EMPTY_FORM = { username: '', password: '', email: '', code: '', newPassword: '', confirmPassword: '' };
+
+// The steps of this page: title and button text
+const STEPS = {
+  password: { title: ['Sign In', 'To Your Account'], button: 'Sign In' },
+  code: { title: ['Enter', 'Your Code'], button: 'Verify' },
+  lostPhone: { title: ['Lost', 'Your Phone?'], button: 'Continue' },
+  forgot: { title: ['Forgot', 'Your Password?'], button: 'Send Code' },
+  newPassword: { title: ['Choose', 'A New Password'], button: 'Change Password' },
+};
+
 const LoginScreen = () => {
-  const router = useRouter();
+  const [step, setStep] = useState('password');
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [tfa, setTfa] = useState(null); // { token, message, qrCode, secret, byApp }
+  const [isBusy, setIsBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [formData, setFormData] = useState({
-    username: '',
-    password: '',
-  });
-  const { userLogin, isLoading: isAuthLoading } = useAuthContext();
+  const { userLogin, isLoading } = useAuthContext();
+  const { showSuccess, showError } = useToast();
+  const busy = isBusy || isLoading;
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+  const goTo = (next) => {
+    setForm((prev) => ({ ...prev, code: '', newPassword: '', confirmPassword: '' }));
+    setStep(next);
   };
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    await userLogin({
-      username_or_email: formData.username,
-      password: formData.password,
+  const startAgain = () => {
+    setTfa(null);
+    setForm((prev) => ({ ...EMPTY_FORM, username: prev.username }));
+    setStep('password');
+  };
+
+  /** Runs a call that is not the login itself; null when it failed */
+  const call = async (request) => {
+    setIsBusy(true);
+    try {
+      return (await request()).data;
+    } catch (error) {
+      showError(error?.detail || error?.message || 'Something went wrong. Please try again.');
+      return null;
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  /** The QR code for the authenticator app */
+  const openAppSetup = async (token) => {
+    const setup = await call(() => tfaSetupApi({ pre_auth_token: token }));
+    if (!setup) return;
+    setTfa({
+      token,
+      message: 'Scan this picture with your authenticator app, then enter the code it shows.',
+      qrCode: setup.qr_code,
+      secret: setup.secret,
     });
+    goTo('code');
   };
+
+  const submit = {
+    password: async () => {
+      const answer = await userLogin(() =>
+        loginApi({ username_or_email: form.username, password: form.password })
+      );
+      if (!answer) return;
+      const token = answer.pre_auth_token;
+      if (answer.is_setup_required) return openAppSetup(token);
+      setTfa({ token, message: answer.message, byApp: answer.message.includes('authenticator') });
+      goTo('code');
+    },
+    code: () => userLogin(() => verifyTfaApi({ pre_auth_token: tfa.token, otp_code: form.code })),
+    lostPhone: async () => {
+      const done = await call(() => verifyTfaResetApi({ pre_auth_token: tfa.token, otp_code: form.code }));
+      if (done) await openAppSetup(tfa.token);
+    },
+    forgot: async () => {
+      const sent = await call(() => requestPasswordResetApi({ email: form.email }));
+      if (!sent) return;
+      showSuccess(sent.message);
+      goTo('newPassword');
+    },
+    newPassword: async () => {
+      const done = await call(() =>
+        resetPasswordApi({
+          email: form.email,
+          otp_code: form.code,
+          new_password: form.newPassword,
+          confirm_password: form.confirmPassword,
+        })
+      );
+      if (!done) return;
+      showSuccess(done.message);
+      startAgain();
+    },
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    submit[step]();
+  };
+
+  const handleLostPhone = async () => {
+    const sent = await call(() => requestTfaResetApi({ pre_auth_token: tfa.token }));
+    if (!sent) return;
+    showSuccess(sent.message);
+    goTo('lostPhone');
+  };
+
+  const input = (name, label, props = {}) => {
+    const isPassword = props.type === 'password';
+    return (
+      <div className={styles.formGroup}>
+        <label htmlFor={name}>{label}</label>
+        <div className={styles.inputWrapper}>
+          <input
+            id={name}
+            name={name}
+            className={styles.loginInput}
+            value={form[name]}
+            onChange={(e) => setForm((prev) => ({ ...prev, [name]: e.target.value }))}
+            required
+            {...props}
+            type={isPassword && showPassword ? 'text' : props.type || 'text'}
+          />
+          {isPassword && (
+            <button
+              type="button"
+              className={styles.passwordToggle}
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+            >
+              <Icon icon={showPassword ? 'lucide:eye-off' : 'lucide:eye'} width={18} />
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const codeInput = input('code', 'Code', { inputMode: 'numeric', autoComplete: 'one-time-code', autoFocus: true });
 
   return (
     <div className={styles.pageWrapper}>
@@ -72,74 +198,83 @@ const LoginScreen = () => {
           <div className={styles.rightHeader}>
             <span className={styles.greeting}>NetMonitor System</span>
             <h2 className={styles.rightTitle}>
-              <span>Sign In</span> To Your Account
+              <span>{STEPS[step].title[0]}</span> {STEPS[step].title[1]}
             </h2>
           </div>
 
-          <form onSubmit={handleLogin}>
-            <div className={styles.formGroup}>
-              <label htmlFor="username">Username or Email</label>
-              <div className={styles.inputWrapper}>
-                <input
-                  type="text"
-                  id="username"
-                  name="username"
-                  className={styles.loginInput}
-                  placeholder="e.g. admin@nms.com"
-                  value={formData.username}
-                  onChange={handleInputChange}
-                  required
-                />
-              </div>
-            </div>
+          <form onSubmit={handleSubmit} key={step}>
+            {step === 'password' && (
+              <>
+                {input('username', 'Username or Email', { placeholder: 'e.g. admin@nms.com', autoComplete: 'username' })}
+                {input('password', 'Password', {
+                  type: 'password',
+                  placeholder: '••••••••',
+                  autoComplete: 'current-password',
+                })}
+              </>
+            )}
 
-            <div className={styles.formGroup}>
-              <label htmlFor="password">Password</label>
-              <div className={styles.inputWrapper}>
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  id="password"
-                  name="password"
-                  className={styles.loginInput}
-                  placeholder="••••••••"
-                  value={formData.password}
-                  onChange={handleInputChange}
-                  required
-                />
-                <button
-                  type="button"
-                  className={styles.passwordToggle}
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  <Icon
-                    icon={showPassword ? 'lucide:eye-off' : 'lucide:eye'}
-                    width={18}
-                  />
-                </button>
-              </div>
-            </div>
+            {step === 'code' && (
+              <>
+                <p className={styles.stepText}>{tfa.message}</p>
+                {tfa.qrCode && (
+                  <div className={styles.qrCode}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={tfa.qrCode} alt="QR code for the authenticator app" width={150} height={150} />
+                    <span>
+                      No camera? Type this key in the app: <code>{tfa.secret}</code>
+                    </span>
+                  </div>
+                )}
+                {codeInput}
+              </>
+            )}
+
+            {step === 'lostPhone' && (
+              <>
+                <p className={styles.stepText}>
+                  Enter the code from your e-mail. Then you can set up the authenticator app again.
+                </p>
+                {codeInput}
+              </>
+            )}
+
+            {step === 'forgot' && (
+              <>
+                <p className={styles.stepText}>
+                  We send a code to your e-mail address. If you use your company (LDAP) account, change the password there.
+                </p>
+                {input('email', 'Email', { type: 'email', autoComplete: 'email', autoFocus: true })}
+              </>
+            )}
+
+            {step === 'newPassword' && (
+              <>
+                {codeInput}
+                {input('newPassword', 'New Password', { type: 'password', autoComplete: 'new-password' })}
+                {input('confirmPassword', 'New Password Again', { type: 'password', autoComplete: 'new-password' })}
+              </>
+            )}
 
             <div className={styles.actionsArea}>
-              <label className={styles.rememberMe}>
-                <input type="checkbox" />
-                <span>Remember me</span>
-              </label>
-              <a href="#" className={styles.forgotPass}>
-                Forgot password?
-              </a>
+              {step === 'password' ? (
+                <button type="button" className={styles.forgotPass} onClick={() => goTo('forgot')}>
+                  Forgot password?
+                </button>
+              ) : (
+                <button type="button" className={styles.forgotPass} onClick={startAgain}>
+                  Back to sign in
+                </button>
+              )}
+              {step === 'code' && tfa.byApp && (
+                <button type="button" className={styles.forgotPass} onClick={handleLostPhone} disabled={busy}>
+                  Lost your phone?
+                </button>
+              )}
             </div>
 
-            <button
-              type="submit"
-              className={styles.submitBtn}
-              disabled={isAuthLoading}
-            >
-              {isAuthLoading ? (
-                <Icon icon="line-md:loading-twotone-loop" width={24} />
-              ) : (
-                'Sign In'
-              )}
+            <button type="submit" className={styles.submitBtn} disabled={busy}>
+              {busy ? <Icon icon="line-md:loading-twotone-loop" width={24} /> : STEPS[step].button}
             </button>
           </form>
 

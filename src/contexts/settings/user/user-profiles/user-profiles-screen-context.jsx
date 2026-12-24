@@ -60,9 +60,9 @@ export const UserProfilesScreenProvider = ({ children }) => {
     const payload = {
       name: newProfile.name,
       description: newProfile.description,
-      role_id: parseInt(newProfile.role, 10) || 1,
-      group_ids: [parseInt(newProfile.groups, 10) || 1],
-      user_id: parseInt(newProfile.user, 10) || 1,
+      role_id: Number(newProfile.role),
+      group_ids: [Number(newProfile.groups)],
+      user_id: Number(newProfile.user),
     };
     if (editingItem) {
       payload.id = editingItem.id;
@@ -72,6 +72,7 @@ export const UserProfilesScreenProvider = ({ children }) => {
         setEditingItem(null);
         fetchProfiles();
       }
+      return !!success;
     } else {
       const success = await createUserProfile(payload);
       if (success) {
@@ -79,6 +80,7 @@ export const UserProfilesScreenProvider = ({ children }) => {
         setNewProfile(EMPTY_PROFILE);
         fetchProfiles();
       }
+      return !!success;
     }
   }, [newProfile, editingItem, editUserProfile, createUserProfile, fetchProfiles]);
 

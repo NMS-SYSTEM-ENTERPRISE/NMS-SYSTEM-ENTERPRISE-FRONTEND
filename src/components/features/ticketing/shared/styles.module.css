@@ -1060,9 +1060,8 @@
 }
 
 .latestRow {
-  /* the chat button must not cover the date */
   display: grid;
-  grid-template-columns: 80px minmax(0, 1fr) 120px 190px;
+  grid-template-columns: 80px minmax(0, 1fr) 120px 150px;
   align-items: center;
   gap: 12px;
   width: 100%;

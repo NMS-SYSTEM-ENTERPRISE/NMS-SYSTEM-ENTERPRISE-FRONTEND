@@ -547,7 +547,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  padding: 12px 88px 12px 20px; /* room for the chat button */
+  padding: 12px 20px;
   border-top: 1px solid var(--color-border);
   background-color: var(--color-bg-secondary);
 }

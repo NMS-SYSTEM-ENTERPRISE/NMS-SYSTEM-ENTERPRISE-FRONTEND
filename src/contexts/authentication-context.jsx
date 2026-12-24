@@ -1,5 +1,5 @@
 import { useToast } from '@/hooks/useToast';
-import { loginApi } from '@/networking/auth/auth-apis';
+import { logoutApi } from '@/networking/auth/auth-apis';
 import { setAxiosSession } from '@/services/auth';
 import { getDataFromToken, isTokenExpired } from '@/services/jwt';
 import { ROUTE_PATHS } from '@/utils/constants/route-paths';
@@ -18,27 +18,22 @@ const AuthContext = createContext();
 const AuthProvider = (props) => {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
-  const { showSuccess, showError, showInfo } = useToast();
+  const { showSuccess, showError } = useToast();
 
   //  States
   const [isInitialized, setIsInitialized] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [authError, setAuthError] = useState(null);
   const [userData, setUserData] = useState(null);
-  const [userType, setUserType] = useState(null);
 
   //  Logout
   const logOut = useCallback(() => {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('loggedIn');
     localStorage.removeItem('userData');
-    localStorage.removeItem('userType');
     setUserData(null);
     setAxiosSession(null);
     setIsLoggedIn(false);
-    setUserType(null);
-    // showInfo("You have been logged out.");
-  }, [showInfo]);
+  }, []);
 
   //  Initialize
   const initialize = useCallback(async () => {
@@ -53,7 +48,6 @@ const AuthProvider = (props) => {
         setAxiosSession(token);
         try {
           const tokenData = await getDataFromToken(token);
-          setUserType(tokenData.user_type);
           if (loggedIn && tokenData.user_type === 'User') {
             setUserData(tokenData);
           }
@@ -71,7 +65,6 @@ const AuthProvider = (props) => {
       console.error('Auth initialization error:', error);
       setIsInitialized(true);
       setIsLoggedIn(false);
-      setAuthError(error.message);
       logOut();
     }
   }, [logOut]);
@@ -85,97 +78,43 @@ const AuthProvider = (props) => {
     if (savedUser) setUserData(JSON.parse(savedUser));
   }, []);
 
-  //  Login
+  //  Sign Out: the server ends the session too, which frees the licensed seat
+  const signOut = useCallback(async () => {
+    try {
+      await logoutApi();
+    } catch (error) {
+      console.error('The server could not end the session:', error);
+    }
+    logOut();
+  }, [logOut]);
+
+  //  Login: `request` is the password step or, with two-factor authentication, the code step.
+  //  Returns the answer when a second step is needed, otherwise opens the dashboard.
   const userLogin = useCallback(
-    async (loginData) => {
+    async (request) => {
       setIsLoading(true);
       try {
-        const response = await loginApi(loginData);
-        const { status, statusText, data } = response;
+        const { data } = await request();
+        if (data.requires_tfa) return data;
 
-        if (status === 200 || statusText === 'OK') {
-          // Extract token from nested structure
-          const accessToken =
-            data?.token?.access_token || data?.access_token || data?.token;
-
-          // Extract user data from response
-          const userData = data?.user || data;
-          let userRole =
-            userData?.role || userData?.account_type || userData?.user_type;
-
-          // Validate token exists and is a string
-          if (!accessToken || typeof accessToken !== 'string') {
-            console.error('Invalid token received:', {
-              tokenType: typeof accessToken,
-              tokenValue: accessToken,
-              responseData: data,
-            });
-            const errorMsg = 'Invalid token received from server';
-            setAuthError(errorMsg);
-            showError(errorMsg);
-            return;
-          }
-
-          // Try to decode userRole from token if not in response body
-          if (!userRole) {
-            try {
-              const tokenData = await getDataFromToken(accessToken);
-              userRole = tokenData?.user_type || tokenData?.role || 'User';
-            } catch (e) {
-              userRole = 'User'; // safe fallback
-            }
-          }
-
-          // Validate user data exists
-          if (!userData) {
-            console.error('Invalid user data received:', {
-              userData,
-              responseData: data,
-            });
-            const errorMsg = 'Invalid user data received from server';
-            setAuthError(errorMsg);
-            showError(errorMsg);
-            return;
-          }
-
-          setAxiosSession(accessToken);
-          localStorage.setItem('accessToken', accessToken);
-          localStorage.setItem('loggedIn', 'true');
-          localStorage.setItem('userData', JSON.stringify(userData));
-          localStorage.setItem('userType', userRole);
-
-          setUserType(userRole);
-          setIsLoggedIn(true);
-          setUserData(userData);
-
-          showSuccess(
-            data?.message ||
-            userData?.message ||
-            'Login successful! Welcome back.'
-          );
-          router.push(ROUTE_PATHS.DASHBOARD);
-        } else {
-          const errorMsg =
-            data?.message ||
-            response?.message ||
-            'Login failed. Please try again.';
-          setAuthError(errorMsg);
-          showError(errorMsg);
-        }
+        const { access_token: accessToken, user } = data;
+        setAxiosSession(accessToken);
+        localStorage.setItem('accessToken', accessToken);
+        localStorage.setItem('loggedIn', 'true');
+        localStorage.setItem('userData', JSON.stringify(user));
+        setUserData(user);
+        setIsLoggedIn(true);
+        showSuccess('Login successful! Welcome back.');
+        router.push(ROUTE_PATHS.DASHBOARD);
       } catch (error) {
-        const errorMsg =
-          error?.detail || error?.message || 'Login failed. Please try again.';
-        setAuthError(errorMsg);
-        showError(errorMsg);
-        console.error('Login error:', error);
+        showError(error?.detail || error?.message || 'Login failed. Please try again.');
       } finally {
         setIsLoading(false);
       }
+      return null;
     },
     [router, showSuccess, showError]
   );
-
-
 
   //  Context Value
   const memoizedValue = useMemo(
@@ -183,24 +122,17 @@ const AuthProvider = (props) => {
       isInitialized,
       isLoggedIn,
       isLoading,
-      authError,
       userData,
-      userType,
       userLogin,
-      logOut,
-      setAuthError,
-      setUserData,
-      setUserType,
+      signOut,
     }),
     [
       isInitialized,
       isLoggedIn,
       isLoading,
-      authError,
       userData,
-      userType,
       userLogin,
-      logOut,
+      signOut,
     ]
   );
 

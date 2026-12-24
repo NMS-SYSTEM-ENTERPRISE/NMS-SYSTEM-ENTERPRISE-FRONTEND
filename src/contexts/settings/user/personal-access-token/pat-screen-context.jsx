@@ -43,13 +43,12 @@ export const PatScreenProvider = ({ children }) => {
       name: t.name || '',
       description: t.description || '',
       user: t.user_id || '',
-      userName: t.user?.username || `User ID: ${t.user_id}`,
-      createdBy: t.created_by?.username || 'System Admin',
-      validity: t.validity_days || '',
-      token: t.token || '',
+      userName: t.user.username,
+      validity: t.validity_days,
+      token: t.token_hint || '',
       createdTime: t.created_at ? new Date(t.created_at).toLocaleString() : '',
       expiresAt: t.expires_at ? new Date(t.expires_at).toLocaleString() : '',
-      status: t.status ? 'Active' : 'Inactive',
+      status: !t.status ? 'Inactive' : t.expires_at && new Date(t.expires_at) < new Date() ? 'Expired' : 'Active',
     }),
     []
   );
@@ -64,29 +63,31 @@ export const PatScreenProvider = ({ children }) => {
   }, []);
 
   const handleSubmit = useCallback(async () => {
-    const payload = {
-      name: newToken.name,
-      description: newToken.description,
-      token: newToken.token,
-      user_id: parseInt(newToken.user, 10) || 9,
-      validity_days: parseInt(newToken.validity, 10) || 30,
-      status: true,
-    };
+    const payload = { name: newToken.name, description: newToken.description };
     if (editingItem) {
       payload.id = editingItem.id;
+      // The validity counts from today, so it is sent only when it was changed
+      if (Number(newToken.validity) !== editingItem.validity) payload.validity_days = Number(newToken.validity);
       const success = await editPat(payload);
       if (success) {
         setShowCreate(false);
         setEditingItem(null);
         fetchTokens();
       }
+      return !!success;
     } else {
-      const success = await createPat(payload);
+      const success = await createPat({
+        ...payload,
+        token: newToken.token,
+        user_id: Number(newToken.user),
+        validity_days: Number(newToken.validity),
+      });
       if (success) {
         setShowCreate(false);
         setNewToken(EMPTY_TOKEN);
         fetchTokens();
       }
+      return !!success;
     }
   }, [newToken, editingItem, editPat, createPat, fetchTokens]);
 

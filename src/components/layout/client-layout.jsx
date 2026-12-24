@@ -1,6 +1,5 @@
 'use client';
 
-import { ChatbotWidget } from '@/components/features/chatbot/ChatbotWidget';
 import { AdminNotice, isAdminArea } from '@/components/layout/admin-notice';
 import { Header } from '@/components/layout/header';
 import { LicenseBanner } from '@/components/layout/license-banner';
@@ -67,7 +66,6 @@ export default function ClientLayout({ children }) {
           {isPathAllowed(pathname) ? page : <ModuleNotLicensed pathname={pathname} />}
         </main>
       </div>
-      <ChatbotWidget />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 import { DestinationList } from '@/components/features/netpath/destination-list';
-import { formatTime, uniqueSorted } from '@/components/features/netpath/helpers';
+import { uniqueSorted } from '@/components/features/netpath/helpers';
 import styles from '@/components/features/netpath/netpath.module.css';
 import { OverallNetFlowModal } from '@/components/features/netpath/overall-netflow-modal';
 import { PathView } from '@/components/features/netpath/path-view';
@@ -9,6 +9,7 @@ import { SelectComponent } from '@/components/ui/select';
 import { analyzeNetPath, getNetPathDevices } from '@/networking/network-monitoring/network-monitoring-apis';
 import { Icon } from '@iconify/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatTime } from '@/utils/time';
 
 const REFRESH_MS = 60000;
 const SEARCH_DELAY_MS = 300;
@@ -180,7 +181,7 @@ export const NetPathContent = () => {
           Network map
         </Button>
         <div className={styles.updated}>
-          <span>{shown ? `Updated ${formatTime(shown.generated_at)}` : ''}</span>
+          <span>{shown ? `Updated ${formatTime(shown.generated_at, { seconds: true })}` : ''}</span>
           <Button
             variant="secondary"
             className={styles.iconButton}

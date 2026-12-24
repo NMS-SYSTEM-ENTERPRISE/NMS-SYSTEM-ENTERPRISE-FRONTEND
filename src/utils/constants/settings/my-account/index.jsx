@@ -1,11 +1,3 @@
-export const TIMEZONE_OPTIONS = [
-  { value: 'UTC', label: 'UTC' },
-  { value: 'America/New_York', label: 'America/New_York' },
-  { value: 'Europe/London', label: 'Europe/London' },
-  { value: 'Asia/Tokyo', label: 'Asia/Tokyo' },
-  { value: 'Asia/Kolkata', label: 'Asia/Kolkata' },
-];
-
 export const DATE_FORMAT_OPTIONS = [
   { value: 'MM/DD/YYYY', label: 'MM/DD/YYYY' },
   { value: 'DD/MM/YYYY', label: 'DD/MM/YYYY' },

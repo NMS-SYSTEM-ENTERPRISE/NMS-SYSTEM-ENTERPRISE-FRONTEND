@@ -1,0 +1,11 @@
+.number {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+}
+
+.note {
+  margin: var(--margin-sm) 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}

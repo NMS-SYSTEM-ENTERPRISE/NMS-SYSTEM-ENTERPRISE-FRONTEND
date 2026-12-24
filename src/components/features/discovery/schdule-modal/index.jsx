@@ -5,6 +5,7 @@ import { SelectComponent } from '@/components/ui/select';
 import { Icon } from '@iconify/react';
 import { useState } from 'react';
 import styles from './styles.module.css';
+import { formatDay, formatTimeOfDay } from '@/utils/time';
 
 // YYYY-MM-DD of a date in the browser's local zone
 const toLocalDay = (value) => {
@@ -251,7 +252,7 @@ export const ScheduleModal = ({ profile, profileName, onClose, onSave }) => {
                   {scheduleData.frequency === 'hourly' &&
                     `Runs every ${scheduleData.interval} hour(s)`}
                   {scheduleData.frequency === 'daily' &&
-                    `Runs daily at ${scheduleData.time}`}
+                    `Runs daily at ${formatTimeOfDay(scheduleData.time)}`}
                   {scheduleData.frequency === 'weekly' &&
                     `Runs weekly on ${
                       [
@@ -263,14 +264,14 @@ export const ScheduleModal = ({ profile, profileName, onClose, onSave }) => {
                         'Friday',
                         'Saturday',
                       ][parseInt(scheduleData.dayOfWeek)]
-                    } at ${scheduleData.time}`}
+                    } at ${formatTimeOfDay(scheduleData.time)}`}
                   {scheduleData.frequency === 'monthly' &&
-                    `Runs monthly on day ${scheduleData.dayOfMonth} at ${scheduleData.time}` +
+                    `Runs monthly on day ${scheduleData.dayOfMonth} at ${formatTimeOfDay(scheduleData.time)}` +
                       (parseInt(scheduleData.dayOfMonth, 10) > 28 ? ' (last day in shorter months)' : '')}
                 </p>
                 <p className={styles.summaryDates}>
-                  Starting from {scheduleData.startDate}
-                  {scheduleData.endDate && ` until ${scheduleData.endDate}`}
+                  Starting from {formatDay(scheduleData.startDate)}
+                  {scheduleData.endDate && ` until ${formatDay(scheduleData.endDate)}`}
                 </p>
               </div>
 

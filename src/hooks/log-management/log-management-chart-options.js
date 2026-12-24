@@ -1,4 +1,5 @@
 import { ALL_LOGS_COLOR, LOG_SEVERITIES, SOURCES_COLOR, severityColor } from '@/utils/constants/log-management';
+import { formatShortDay, formatShortDayTime, formatTime } from '@/utils/time';
 
 const TEXT = '#9ca3af';
 const GRID_LINE = 'rgba(255, 255, 255, 0.06)';
@@ -43,11 +44,7 @@ export const buildSparklineOption = (timeline, { field, color }) => ({
 export const buildTimelineOption = (timeline) => {
   const isDaily = timeline.length > 1 && new Date(timeline[1].time) - new Date(timeline[0].time) >= DAY;
   const isLong = timeline.length > 1 && new Date(timeline.at(-1).time) - new Date(timeline[0].time) >= DAY;
-  const label = (time) =>
-    new Date(time).toLocaleString('en-GB', {
-      ...((isDaily || isLong) && { day: '2-digit', month: 'short' }),
-      ...(!isDaily && { hour: '2-digit', minute: '2-digit' }),
-    });
+  const label = isDaily ? formatShortDay : isLong ? formatShortDayTime : formatTime;
   return {
     tooltip: { ...tooltip, trigger: 'axis' },
     legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, icon: 'roundRect', textStyle: { color: TEXT, fontSize: 12 } },

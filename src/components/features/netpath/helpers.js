@@ -30,9 +30,6 @@ export const formatBps = (bps) => {
   return `${value >= 100 || i === 0 ? Math.round(value) : +value.toFixed(1)} ${units[i]}`;
 };
 
-export const formatTime = (value) =>
-  value ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
-
 // Red / orange text for values that need attention
 export const levelColor = (value, warning, critical) => {
   if (value == null || value < warning) return undefined;

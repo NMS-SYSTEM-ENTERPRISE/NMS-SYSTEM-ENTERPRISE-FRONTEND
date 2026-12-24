@@ -1,6 +1,6 @@
 import { STATUS_LABEL, formatPercent, groupLabel } from '@/utils/constants/service-level';
-import { format } from 'date-fns';
 import snrLogo from '@/assets/images/snr-logo-xl.svg';
+import { formatDayTime } from '@/utils/time';
 
 // ─── Columns ──────────────────────────────────────────────────────────────────
 
@@ -166,7 +166,7 @@ const PageFooter = ({ pageNum, totalPages }) => (
 // ─── Main Export Component ────────────────────────────────────────────────────
 
 export const SlaPdfTemplate = ({ report, pageRefs }) => {
-  const exportDate = format(new Date(), 'yyyy-MM-dd HH:mm:ss');
+  const exportDate = formatDayTime(new Date());
 
   // Pre-chunk rows — no row ever crosses a page boundary
   const pages = [];
@@ -196,7 +196,7 @@ export const SlaPdfTemplate = ({ report, pageRefs }) => {
             marginBottom: '16px',
           }}
         >
-          <PageHeader exportDate={exportDate} evaluationWindow={report.evaluation_window} totalTime={`${report.total_time} | General target ${report.availability_target}%`} />
+          <PageHeader exportDate={exportDate} evaluationWindow={`${formatDayTime(report.window_start)} - ${formatDayTime(report.window_end)}`} totalTime={`${report.total_time} | General target ${report.availability_target}%`} />
           <div style={{ flex: 1, overflow: 'hidden', minHeight: 0 }}>
             <DataTable rows={rows} />
           </div>

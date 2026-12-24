@@ -27,9 +27,6 @@ export const formatPercent = (percent) => (percent > 0 ? `${percent}%` : '< 0.1%
 
 export const formatNumber = (value) => (value || 0).toLocaleString();
 
-export const formatTime = (time) =>
-  new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
 /** The name of a device, when it says more than its address. */
 export const deviceName = (ip, name) => (name && name !== ip ? name : null);
 

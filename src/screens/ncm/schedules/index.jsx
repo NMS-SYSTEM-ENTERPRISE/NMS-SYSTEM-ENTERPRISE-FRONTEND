@@ -44,6 +44,7 @@ import {
 } from '../shared/ncm-utils';
 import styles from '../shared/ncm.module.css';
 import local from './schedules.module.css';
+import { formatTimeOfDay } from '@/utils/time';
 
 const DAYS = [
   'Sunday',
@@ -266,11 +267,11 @@ const describeTiming = (s) => {
     case 'HOURLY':
       return `Every ${s.schedule_interval || 1} h`;
     case 'DAILY':
-      return `Daily at ${s.schedule_time || '00:00'}`;
+      return `Daily at ${formatTimeOfDay(s.schedule_time || '00:00')}`;
     case 'WEEKLY':
-      return `${DAYS[s.schedule_day ?? 0]}s at ${s.schedule_time || '00:00'}`;
+      return `${DAYS[s.schedule_day ?? 0]}s at ${formatTimeOfDay(s.schedule_time || '00:00')}`;
     case 'MONTHLY':
-      return `Monthly at ${s.schedule_time || '00:00'}`;
+      return `Monthly at ${formatTimeOfDay(s.schedule_time || '00:00')}`;
     default:
       return s.schedule_type;
   }

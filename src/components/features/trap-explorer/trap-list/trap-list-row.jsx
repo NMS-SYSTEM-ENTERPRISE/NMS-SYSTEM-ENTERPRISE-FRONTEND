@@ -7,8 +7,9 @@ import clsx from 'clsx';
 import { toast } from 'sonner';
 import { severityOf } from '@/utils/constants/trap-explorer';
 import { copyToClipboard } from '@/utils/copyToClipboard';
-import { timesReceived, trapDate, trapSender, trapTime } from '@/utils/network-monitoring/trap-format';
+import { timesReceived, trapSender } from '@/utils/network-monitoring/trap-format';
 import styles from './styles.module.css';
+import { formatDay, formatTime } from '@/utils/time';
 
 const Meta = ({ label, value, accent = false }) => (
   value ? (
@@ -57,8 +58,8 @@ export const TrapListRow = ({ trap, isExpanded, onToggle, onViewHistory, onAckno
 
         <div className={styles.columnTime}>
           <span className={styles.timeLabel}>Last Seen</span>
-          <span className={styles.timeValue}>{trapDate(trap.timestamp)}</span>
-          <span className={styles.rowSub}>{trapTime(trap.timestamp)}</span>
+          <span className={styles.timeValue}>{formatDay(trap.timestamp)}</span>
+          <span className={styles.rowSub}>{formatTime(trap.timestamp, { seconds: true })}</span>
         </div>
 
         <div className={styles.rowStatus}>
@@ -139,7 +140,7 @@ export const TrapListRow = ({ trap, isExpanded, onToggle, onViewHistory, onAckno
                   <div className={styles.timelineContent}>
                     <div className={styles.timelineHeader}>
                       <span className={styles.timelineLabel}>Last received</span>
-                      <span className={styles.timelineTime}>{trapTime(trap.timestamp)}</span>
+                      <span className={styles.timelineTime}>{formatTime(trap.timestamp, { seconds: true })}</span>
                     </div>
                     <div className={styles.timelineSub}>{timesReceived(trap.count)}</div>
                   </div>

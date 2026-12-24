@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './styles.module.css';
 import { getFlowDashboard } from '@/networking/network-monitoring/network-monitoring-apis';
 import { useFlowData } from '@/hooks/flow';
-import { deviceName, formatBytes, formatNumber, formatPercent, formatTime, withColors } from '@/utils/flow/look';
+import { deviceName, formatBytes, formatNumber, formatPercent, withColors } from '@/utils/flow/look';
 import { FlowViewSkeleton } from '@/components/ui/skeleton-loaders/flow-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
+import { formatTime } from '@/utils/time';
 
 export const FlowDashboard = () => {
   const { data, error, isLoading } = useFlowData(getFlowDashboard);

@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { getApmTraceDetail } from '@/networking/apm/apm-apis';
 import { LineChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'recharts';
 import styles from './styles.module.css';
+import { formatDayTime } from '@/utils/time';
 
 // Mock trace detail data
 const TRACE_DETAILS = {
@@ -175,17 +176,7 @@ const TraceDetail = () => {
           <div className={styles.metric}>
             <div className={styles.metricLabel}>Time</div>
             <div className={styles.metricValue}>
-              {trace.timestamp_formatted ||
-                (trace.timestamp
-                  ? new Date(trace.timestamp).toLocaleString('en-IN', {
-                      month: 'short',
-                      day: 'numeric',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                      second: '2-digit',
-                      hour12: true,
-                    })
-                  : '—')}
+              {formatDayTime(trace.timestamp, { seconds: true })}
             </div>
           </div>
         </div>

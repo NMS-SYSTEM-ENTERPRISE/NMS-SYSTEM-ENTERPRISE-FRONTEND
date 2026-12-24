@@ -13,6 +13,7 @@ import { SlaPdfTemplate } from '../sla-pdf-template';
 import watermarkSrc from '@/assets/images/snr-edatas-favicon.png';
 import { getSlaReport } from '@/networking/network-monitoring/network-monitoring-apis';
 import styles from './styles.module.css';
+import { formatDayTime } from '@/utils/time';
 
 const loadImageDataUrl = (src) =>
   new Promise((resolve) => {
@@ -125,7 +126,7 @@ export const SlaHeader = () => {
             <h1 className={styles.headerTitle}>SLA Report</h1>
             {report && (
               <div className={styles.headerPeriod}>
-                <Icon icon="ph:calendar-blank-bold" /> {report.evaluation_window}
+                <Icon icon="ph:calendar-blank-bold" /> {formatDayTime(report.window_start)} - {formatDayTime(report.window_end)}
                 <span className={styles.headerTotal}>
                   <span className={styles.headerPeriodDivider}>|</span>
                   <Icon icon="ph:clock-bold" /> {report.total_time}

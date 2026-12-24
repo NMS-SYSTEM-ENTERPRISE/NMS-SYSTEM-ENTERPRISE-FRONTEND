@@ -14,6 +14,7 @@ import { useAlertDetail } from '@/hooks/alert-detail';
 import { getAlertById, getAlertHistory } from '@/networking/network-monitoring/network-monitoring-apis';
 import { ALERT_DETAIL_SECTIONS } from '@/utils/constants/alert-detail';
 import { DEFAULT_DEVICE_STYLE, DEVICE_CATEGORY_STYLES } from '@/utils/constants/alerts';
+import { formatDayTime } from '@/utils/time';
 
 const REFRESH_EVERY = 30000;
 
@@ -148,8 +149,8 @@ export const AlertDetailContent = () => {
               <div className={sharedStyles.intelSection}>
                 <span className={sharedStyles.intelTitle}>THIS ALERT</span>
                 <div className={sharedStyles.metaGrid}>
-                  <Meta label="First seen">{alert.firstSeen}</Meta>
-                  <Meta label={alert.isActive ? 'Last seen' : 'Cleared'}>{alert.lastSeen}</Meta>
+                  <Meta label="First seen">{formatDayTime(alert.firstSeen, { seconds: true })}</Meta>
+                  <Meta label={alert.isActive ? 'Last seen' : 'Cleared'}>{formatDayTime(alert.lastSeen, { seconds: true })}</Meta>
                   <Meta label="Value">{alert.value}</Meta>
                   <Meta label="Ticket">{alert.incidentDetails || 'No ticket'}</Meta>
                   <Meta label="Acknowledged">{alert.acknowledged ? 'Yes' : 'No'}</Meta>
@@ -176,14 +177,14 @@ export const AlertDetailContent = () => {
                         <div className={sharedStyles.nodeDot} />
                         <div className={sharedStyles.timelinePulse} />
                       </div>
-                      <span className={sharedStyles.nodeTime}>{item.firstSeen}</span>
+                      <span className={sharedStyles.nodeTime}>{formatDayTime(item.firstSeen, { seconds: true })}</span>
                     </div>
                     <div className={sharedStyles.eventCard}>
                       <div className={sharedStyles.eventHeader}>
                         <span className={sharedStyles.eventType}>{item.isActive ? 'OPEN' : 'CLEARED'}</span>
                       </div>
                       <div className={sharedStyles.nodeMsg}>
-                        {item.isActive ? `Open for ${item.duration}` : `Open for ${item.duration}, cleared ${item.lastSeen}`}
+                        {item.isActive ? `Open for ${item.duration}` : `Open for ${item.duration}, cleared ${formatDayTime(item.lastSeen, { seconds: true })}`}
                       </div>
                       <div className={sharedStyles.eventMeta}>
                         <span className={sharedStyles.metaBadge}>{item.value}</span>

@@ -2,6 +2,7 @@
 
 import * as echarts from '@/lib/echarts';
 import { useEffect, useRef } from 'react';
+import { formatShortDay } from '@/utils/time';
 
 const getCssVar = (varName) => {
   if (typeof window === 'undefined') return '';
@@ -66,7 +67,7 @@ export const useSloDetailCharts = ({ sloData, openSections }) => {
     charts.current.trend = chart;
 
     const { trend } = sloData;
-    const times = trend.map((point) => point.label);
+    const times = trend.map((point) => formatShortDay(point.day));
     const values = trend.map((point) => point.value);
     const lowest = Math.min(sloData.target, ...values.filter((value) => value !== null));
 
@@ -152,7 +153,7 @@ export const useSloDetailCharts = ({ sloData, openSections }) => {
     const chart = echarts.init(burndownChartRef.current);
     charts.current.burndown = chart;
 
-    const labels = sloData.burndown.map((point) => point.label);
+    const labels = sloData.burndown.map((point) => formatShortDay(point.day));
     const values = sloData.burndown.map((point) => point.value);
 
     const lineColor = getCssVar('--color-chart-cyan') || '#06b6d4';
@@ -222,7 +223,7 @@ export const useSloDetailCharts = ({ sloData, openSections }) => {
       grid: { left: 5, right: 5, top: 10, bottom: 0, containLabel: true },
       xAxis: {
         type: 'category',
-        data: series.map((point) => point.label),
+        data: series.map((point) => formatShortDay(point.day)),
         axisLabel: { show: false },
         axisLine: { show: false },
       },

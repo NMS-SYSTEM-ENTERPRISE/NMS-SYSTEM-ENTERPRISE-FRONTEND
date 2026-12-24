@@ -1,3 +1,4 @@
+import { PasswordRules, passwordError, usePasswordRules } from '@/components/features/settings/shared/password-rules';
 import { FilterSidebar } from '@/components/ui/filter-sidebar';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -52,6 +53,8 @@ export const CreateUserSidebar = ({
     }
   }, [isOpen]);
 
+  const passwordRules = usePasswordRules(isOpen);
+
   // LDAP and SSO users change their password at the company account
   const hasPassword = !isEditing || user.authSource === 'local';
 
@@ -62,14 +65,17 @@ export const CreateUserSidebar = ({
       email: required('Email Address is required'),
       username: required('User Name is required'),
       // On a change an empty password keeps the old one
-      password: (value) => (!isEditing && !value ? 'Password is required' : null),
+      password: (value) => {
+        if (!value) return isEditing ? null : 'Password is required';
+        return passwordError(passwordRules, value);
+      },
       confirmPassword: (value, values) => {
         if ((values.password || '') !== (value || '')) return 'Passwords do not match';
         return null;
       },
       roleId: required('Role selection is required'),
     }),
-    [isEditing]
+    [isEditing, passwordRules]
   );
 
   const { getFieldError, handleBlur, validateAll, revalidateField } = useFormValidation(
@@ -154,13 +160,14 @@ export const CreateUserSidebar = ({
         <FormField label="Password" required={!isEditing}>
           <Input
             type="password"
-            placeholder={isEditing ? 'Empty = no change' : 'Do not use simple password'}
+            placeholder={isEditing ? 'Empty = no change' : ''}
             autoComplete="new-password"
             value={user.password}
             onChange={(e) => updateField('password', e.target.value)}
             onBlur={() => handleBlur('password')}
             error={getFieldError('password')}
           />
+          {(!isEditing || user.password) && <PasswordRules rules={passwordRules} password={user.password} />}
         </FormField>
 
         <FormField label="Confirm Password" required={!isEditing}>

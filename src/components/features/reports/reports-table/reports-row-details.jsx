@@ -2,6 +2,7 @@
 
 import { Icon } from '@iconify/react';
 import sharedStyles from '@/components/features/reports/shared/styles.module.css';
+import { formatDayTime } from '@/utils/time';
 
 const SHOWN_NAMES = 3;
 
@@ -25,7 +26,7 @@ const InfoRow = ({ icon, color, label, value, title }) => (
 export const ReportsRowDetails = ({ report }) => {
   const { devices, groups, metrics } = report;
   const created = report.created_at
-    ? new Date(report.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+    ? formatDayTime(report.created_at)
     : 'Part of the NMS';
 
   return (

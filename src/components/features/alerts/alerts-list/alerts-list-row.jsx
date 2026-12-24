@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { DeviceBadge } from '@/components/features/alerts/shared/device-badge';
 import sharedStyles from '@/components/features/alerts/shared/styles.module.css';
 import { getAlertSeverityClassSuffix } from '@/utils/constants/alerts';
+import { formatDayTime } from '@/utils/time';
 
 const Detail = ({ label, children }) => (
   <div className={sharedStyles.metaItem}>
@@ -70,8 +71,8 @@ export const AlertsListRow = ({ alert, number, isExpanded, onToggle, onAcknowled
             <div className={sharedStyles.detailSection}>
               <span className={sharedStyles.detailTitle}>When</span>
               <div className={sharedStyles.metaGrid}>
-                <Detail label="First seen">{alert.firstSeen}</Detail>
-                <Detail label={alert.isActive ? 'Last seen' : 'Cleared'}>{alert.lastSeen}</Detail>
+                <Detail label="First seen">{formatDayTime(alert.firstSeen, { seconds: true })}</Detail>
+                <Detail label={alert.isActive ? 'Last seen' : 'Cleared'}>{formatDayTime(alert.lastSeen, { seconds: true })}</Detail>
               </div>
             </div>
             <div className={sharedStyles.detailSection}>

@@ -9,7 +9,7 @@ import styles from './styles.module.css';
 
 import { useAppData } from '@/contexts/AppDataContext';
 import { useAuthContext } from '@/hooks/useauth';
-import { getMainDashboard } from '@/networking/dashboard/dashboard-apis';
+import { formatDay, formatShortDay } from '@/utils/time';
 
 // Page mapping for current route to display name and icon
 const pageMap = {
@@ -79,15 +79,12 @@ const pageMap = {
 export const Header = () => {
   const router = useRouter();
   const pathname = usePathname();
-  const { signOut } = useAuthContext();
+  const { signOut, userData: currentUser } = useAuthContext();
   const { showUserProfile, closeUserProfile, setShowUserProfile } =
     useAppData();
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [selectedDateRange, setSelectedDateRange] = useState(null);
-  const [currentUser, setCurrentUser] = useState(null);
-  const [infrastructureSummary, setInfrastructureSummary] = useState(null);
-  const [summaryLoading, setSummaryLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState({ label: '', icon: '' });
 
   useEffect(() => {
@@ -107,31 +104,11 @@ export const Header = () => {
   }, [pathname]);
 
   useEffect(() => {
-    try {
-      const stored =
-        localStorage.getItem('user') || localStorage.getItem('userData');
-      if (stored) setCurrentUser(JSON.parse(stored));
-    } catch (e) {
-      console.error('Failed to parse user', e);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (showUserProfile) {
-      setSummaryLoading(true);
-      getMainDashboard()
-        .then((data) => {
-          setInfrastructureSummary(data.statistics);
-        })
-        .catch((error) => {
-          console.error('Error fetching infrastructure summary:', error);
-          setInfrastructureSummary(null);
-        })
-        .finally(() => {
-          setSummaryLoading(false);
-        });
-    }
-  }, [showUserProfile]);
+    if (!showUserProfile) return undefined;
+    const closeOnEscape = (e) => e.key === 'Escape' && setShowUserProfile(false);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [showUserProfile, setShowUserProfile]);
 
   const userData = {
     name: currentUser
@@ -176,15 +153,16 @@ export const Header = () => {
     }
 
     const { mode, dates } = selectedDateRange;
+    const dayKey = (day) => format(day, 'yyyy-MM-dd');
 
     if (mode === 'range' && dates?.from) {
-      const fromStr = format(dates.from, 'MMM dd');
-      const toStr = dates.to ? format(dates.to, 'MMM dd') : '...';
+      const fromStr = formatShortDay(dayKey(dates.from));
+      const toStr = dates.to ? formatShortDay(dayKey(dates.to)) : '...';
       return `${fromStr} - ${toStr}`;
     }
 
     if (mode === 'single' && dates?.length > 0) {
-      return format(dates[0], 'MMM dd, yyyy');
+      return formatDay(dayKey(dates[0]));
     }
 
     if (mode === 'multiple' && dates?.length > 0) {
@@ -193,119 +171,6 @@ export const Header = () => {
 
     return 'Select Date Range';
   };
-
-  const UserProfilePopover = ({ onClose }) => (
-    <div className={styles.userProfilePopover}>
-      {/* Sidebar Header */}
-      <div className={styles.sidebarHeader}>
-        <div className={styles.sidebarHeaderTitle}>
-          <Icon icon="mdi:account-circle" width={20} height={20} />
-          <span>User Profile</span>
-        </div>
-        <button className={styles.sidebarCloseButton} onClick={onClose}>
-          <Icon icon="mdi:close" width={18} height={18} />
-        </button>
-      </div>
-
-      {/* Scrollable Content */}
-      <div className={styles.profileContent}>
-        {/* User Profile Header */}
-        <div className={styles.profileHeader}>
-          <div className={styles.avatarWrapper}>
-            <div className={styles.avatar}>
-              <span className={styles.avatarInitials}>{userData.initials}</span>
-            </div>
-            <div
-              className={`${styles.statusIndicator} ${styles[`status-${userData.status}`]}`}
-            />
-          </div>
-          <div className={styles.profileInfo}>
-            <h3 className={styles.userName}>{userData.name}</h3>
-            <p className={styles.userEmail}>{userData.email}</p>
-            {userData.role && (
-              <span className={styles.userRole}>
-                <Icon icon="mdi:shield-account" width={12} height={12} />
-                {userData.role}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className={styles.divider} />
-
-        {/* Menu Items */}
-        <div className={styles.menuSection}>
-          <button
-            className={styles.menuItem}
-            onClick={() => {
-              router.push('/settings/my-account');
-              onClose();
-            }}
-          >
-            <Icon icon="mdi:account-circle" width={18} height={18} />
-            <span>My Profile</span>
-          </button>
-        </div>
-
-        <div className={styles.divider} />
-
-        {/* Infrastructure Summary Section */}
-        <div className={styles.infrastructureSummarySection}>
-          <div className={styles.summaryLabel}>
-            <Icon icon="mdi:server-network" width={16} height={16} />
-            <span>Infrastructure Summary</span>
-          </div>
-
-          {summaryLoading ? (
-            <div className={styles.summaryLoadingState}>
-              <div className={styles.loadingSpinner} />
-              <span>Loading...</span>
-            </div>
-          ) : infrastructureSummary ? (
-            <div className={styles.summaryStats}>
-              <div className={styles.summaryStatItem}>
-                <div className={styles.summaryStatValue}>
-                  {infrastructureSummary.total}
-                </div>
-                <div className={styles.summaryStatLabel}>Total Devices</div>
-              </div>
-              <div className={styles.summaryStatItem}>
-                <div
-                  className={`${styles.summaryStatValue} ${styles.statusOnline}`}
-                >
-                  {infrastructureSummary.online}
-                </div>
-                <div className={styles.summaryStatLabel}>Online</div>
-              </div>
-              <div className={styles.summaryStatItem}>
-                <div
-                  className={`${styles.summaryStatValue} ${styles.statusOffline}`}
-                >
-                  {infrastructureSummary.offline}
-                </div>
-                <div className={styles.summaryStatLabel}>Offline</div>
-              </div>
-            </div>
-          ) : (
-            <div className={styles.summaryEmptyState}>
-              <Icon icon="mdi:alert-circle-outline" width={20} height={20} />
-              <span>Unable to load summary</span>
-            </div>
-          )}
-        </div>
-
-        <div className={styles.divider} />
-
-        {/* Footer */}
-        <div className={styles.profileFooter}>
-          <button className={styles.logoutButton} onClick={handleSignOutClick}>
-            <Icon icon="mdi:logout" width={18} height={18} />
-            Sign Out
-          </button>
-        </div>
-      </div>
-    </div>
-  );
 
   return (
     <>
@@ -349,6 +214,34 @@ export const Header = () => {
               <Icon icon="mdi:chevron-down" width={14} height={14} />
             </div>
           </Button>
+
+          {showUserProfile && (
+            <>
+              <div className={styles.userMenuOverlay} onClick={() => setShowUserProfile(false)} />
+              <div className={styles.userMenu}>
+                <div className={styles.userMenuHead}>
+                  <span className={styles.userName}>{userData.name}</span>
+                  {userData.email && <span className={styles.userEmail}>{userData.email}</span>}
+                  {userData.role && <span className={styles.userRole}>{userData.role}</span>}
+                </div>
+                <button
+                  type="button"
+                  className={styles.menuItem}
+                  onClick={() => {
+                    setShowUserProfile(false);
+                    router.push('/settings/my-account');
+                  }}
+                >
+                  <Icon icon="mdi:account-circle" width={18} height={18} />
+                  My Profile
+                </button>
+                <button type="button" className={`${styles.menuItem} ${styles.menuItemDanger}`} onClick={handleSignOutClick}>
+                  <Icon icon="mdi:logout" width={18} height={18} />
+                  Sign Out
+                </button>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Date Time Picker Sidebar */}
@@ -365,21 +258,6 @@ export const Header = () => {
                 onClose={() => setShowDatePicker(false)}
                 onApply={handleDateTimeApply}
               />
-            </div>
-          </div>
-        )}
-
-        {/* User Profile Sidebar */}
-        {showUserProfile && (
-          <div
-            className={styles.userProfileOverlay}
-            onClick={() => setShowUserProfile(false)}
-          >
-            <div
-              className={styles.userProfileWrapper}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <UserProfilePopover onClose={() => closeUserProfile()} />
             </div>
           </div>
         )}

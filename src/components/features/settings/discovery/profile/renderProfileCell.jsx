@@ -1,13 +1,14 @@
 import { Badge } from '@/components/ui/badge';
 import { Icon } from '@iconify/react';
 import styles from '@/screens/settings/shared-settings-styles.module.css';
+import { formatDayTime, formatTimeOfDay } from '@/utils/time';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 // Human-readable schedule, e.g. "Every 6 h", "Daily 02:00", "Weekly Mon 02:00"
 const describeSchedule = (profile) => {
   const type = profile.schedule_type || 'Once';
-  const time = profile.schedule_time || '';
+  const time = formatTimeOfDay(profile.schedule_time);
   switch (type) {
     case 'Hourly': {
       const hours = Math.max(1, Math.round((profile.schedule_interval || 60) / 60));
@@ -107,8 +108,8 @@ export const renderProfileCell = (
             <span>{label}</span>
           </div>
           {next && profile.status === 'Scheduled' && (
-            <span style={{ opacity: 0.7, fontSize: '0.85em' }} title={next.toString()}>
-              Next: {next.toLocaleString()}
+            <span style={{ opacity: 0.7, fontSize: '0.85em' }} title={formatDayTime(next, { seconds: true })}>
+              Next: {formatDayTime(next)}
             </span>
           )}
         </div>

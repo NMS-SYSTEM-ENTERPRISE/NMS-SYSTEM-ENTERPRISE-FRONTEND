@@ -10,7 +10,6 @@ import { DiscoveryProfileProvider } from '@/contexts/discovery-settings/discover
 import { DiscoveryTagsProvider } from '@/contexts/discovery-settings/discovery-profile/tags-context';
 import { GroupProvider } from '@/contexts/settings/user/groups/group-context';
 import { LdapProvider } from '@/contexts/settings/user/ldap-server/ldap-context';
-import { PasswordPolicyProvider } from '@/contexts/settings/user/password-settings/password-policy-context';
 import { PatProvider } from '@/contexts/settings/user/personal-access-token/pat-context';
 import { RoleProvider } from '@/contexts/settings/user/roles/role-context';
 import { SsoProvider } from '@/contexts/settings/user/single-sign-on/sso-context';
@@ -29,25 +28,23 @@ export function Providers({ children }) {
               <GroupProvider>
                 <UserProfileProvider>
                   <PatProvider>
-                    <PasswordPolicyProvider>
-                      <LdapProvider>
-                        <SsoProvider>
-                          <CredentialTagsProvider>
-                            <CredentialGroupsProvider>
-                              <CredentialProfileProvider>
-                                <DiscoveryTagsProvider>
-                                  <DiscoveryGroupsProvider>
-                                    <DiscoveryProfileProvider>
-                                      {children}
-                                    </DiscoveryProfileProvider>
-                                  </DiscoveryGroupsProvider>
-                                </DiscoveryTagsProvider>
-                              </CredentialProfileProvider>
-                            </CredentialGroupsProvider>
-                          </CredentialTagsProvider>
-                        </SsoProvider>
-                      </LdapProvider>
-                    </PasswordPolicyProvider>
+                    <LdapProvider>
+                      <SsoProvider>
+                        <CredentialTagsProvider>
+                          <CredentialGroupsProvider>
+                            <CredentialProfileProvider>
+                              <DiscoveryTagsProvider>
+                                <DiscoveryGroupsProvider>
+                                  <DiscoveryProfileProvider>
+                                    {children}
+                                  </DiscoveryProfileProvider>
+                                </DiscoveryGroupsProvider>
+                              </DiscoveryTagsProvider>
+                            </CredentialProfileProvider>
+                          </CredentialGroupsProvider>
+                        </CredentialTagsProvider>
+                      </SsoProvider>
+                    </LdapProvider>
                   </PatProvider>
                 </UserProfileProvider>
               </GroupProvider>

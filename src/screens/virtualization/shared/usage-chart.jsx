@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatBytes, formatMhz, formatSpeed, REFRESH_MS, UNITS, axisUnit } from './format';
 import { Panel } from './parts';
 import styles from './virtualization.module.css';
+import { formatShortDayTime, formatTime } from '@/utils/time';
 
 const PERIODS = [
   { hours: 24, label: '24 hours' },
@@ -26,13 +27,7 @@ const SPACE_CHARTS = [
   { key: 'used_bytes', title: 'Used space', icon: 'lucide:database', color: '#06b6d4', format: formatBytes, units: UNITS.bytes },
 ];
 
-const timeText = (value, hours) =>
-  new Date(value).toLocaleString('en-IN', {
-    ...(hours > 24 && { day: '2-digit', month: 'short' }),
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+const timeText = (value, hours) => (hours > 24 ? formatShortDayTime(value) : formatTime(value));
 
 /** One value over time. A break in the line means the vCenter has no values for that time. */
 const LineChart = ({ points, chart, stepSeconds, hours }) => {

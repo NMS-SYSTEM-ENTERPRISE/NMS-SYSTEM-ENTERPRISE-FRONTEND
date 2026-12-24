@@ -5,8 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@iconify/react';
 import { useEffect, useRef, useState } from 'react';
 import { useTrapExplorer } from '@/hooks/trap-explorer';
-import { trapSender, trapTime } from '@/utils/network-monitoring/trap-format';
+import { trapSender } from '@/utils/network-monitoring/trap-format';
 import styles from './styles.module.css';
+import { formatTime } from '@/utils/time';
 
 /** The traps that arrived since the page was opened. */
 const Viewer = ({ onClose }) => {
@@ -90,7 +91,7 @@ const Viewer = ({ onClose }) => {
             <tbody>
               {logs.map((log) => (
                 <tr key={log.key} className={styles.logRow}>
-                  <td className={styles.timeCell}>{trapTime(log.timestamp)}</td>
+                  <td className={styles.timeCell}>{formatTime(log.timestamp, { seconds: true })}</td>
                   <td>
                     <SeverityBadge trap={log} />
                   </td>

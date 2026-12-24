@@ -7,6 +7,7 @@ import { useDiscoveryProfile } from '@/hooks/discovery-settings/discovery-profil
 import { Icon } from '@iconify/react';
 import { useEffect, useState } from 'react';
 import styles from './styles.module.css';
+import { formatDayTime } from '@/utils/time';
 
 const DEVICES_COLUMNS = [
   { key: 'monitor', label: 'MONITOR' },
@@ -93,7 +94,7 @@ export const AssignCredentialModal = ({ profile, onClose, onAssign }) => {
         );
       case 'last_seen':
         return device.last_seen_at ? (
-          <span className={styles.mutedDate}>{new Date(device.last_seen_at).toLocaleString()}</span>
+          <span className={styles.mutedDate}>{formatDayTime(device.last_seen_at)}</span>
         ) : (
           <span className={styles.mutedText}>N/A</span>
         );

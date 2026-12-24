@@ -6,6 +6,7 @@ import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import styles from './styles.module.css';
+import { formatDayTime } from '@/utils/time';
 
 const MetricCard = ({ icon, label, value, color }) => (
   <div className={styles.metricCard}>
@@ -399,7 +400,7 @@ export const DeviceDetailSidebar = ({
                           {metric.memory ?? '-'}%
                         </div>
                         <div className={styles.eventTime}>
-                          {new Date(metric.time).toLocaleString()}
+                          {formatDayTime(metric.time)}
                           {metric.latency_ms != null && ` • ${metric.latency_ms < 1 ? '<1' : metric.latency_ms} ms`}
                         </div>
                       </div>
@@ -446,7 +447,7 @@ export const DeviceDetailSidebar = ({
                       )}
                       {event.time && (
                         <div className={styles.eventTime}>
-                          {new Date(event.time).toLocaleString()}
+                          {formatDayTime(event.time)}
                         </div>
                       )}
                     </div>

@@ -12,6 +12,7 @@ import {
 } from '@/utils/flow/look';
 import { FlowViewSkeleton } from '@/components/ui/skeleton-loaders/flow-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
+import { formatDay, formatTime } from '@/utils/time';
 
 const NO_FILTERS = { sourceIp: '', destIp: '', protocol: '', port: '' };
 
@@ -278,8 +279,8 @@ export const FlowExplorer = () => {
                       <tr key={idx} className={styles.flowRow}>
                         <td className={styles.timeCell}>
                           <div style={{ display: 'flex', flexDirection: 'column' }}>
-                            <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--color-text-primary)' }}>{new Date(flow.time).toLocaleTimeString()}</span>
-                            <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{new Date(flow.time).toLocaleDateString()}</span>
+                            <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--color-text-primary)' }}>{formatTime(flow.time, { seconds: true })}</span>
+                            <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{formatDay(flow.time)}</span>
                           </div>
                         </td>
                         <td>

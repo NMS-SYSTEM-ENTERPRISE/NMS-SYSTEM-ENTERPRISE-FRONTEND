@@ -3,6 +3,4 @@ export const USER_ENDPOINTS = {
   CREATE_USER: 'user-settings/users/',
   EDIT_USER: 'user-settings/users/',
   DELETE_USER: 'user-settings/users/{user_id}',
-  GET_USER_ME: 'user-settings/users/me',
-  UPDATE_USER_ME: 'user-settings/users/me',
 };

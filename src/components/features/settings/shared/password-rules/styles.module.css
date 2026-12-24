@@ -1,0 +1,23 @@
+/* Information only: it must not look or act like something to click */
+.rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm) var(--gap-xl);
+  margin: var(--margin-md) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-secondary);
+  font-size: var(--font-sm);
+  cursor: default;
+  user-select: none;
+}
+
+.rules li {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-sm);
+}
+
+.met svg {
+  color: var(--color-success);
+}

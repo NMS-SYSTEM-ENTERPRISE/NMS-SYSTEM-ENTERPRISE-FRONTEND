@@ -12,11 +12,12 @@ import {
 import { useEffect, useState } from 'react';
 import { useTrapExplorer } from '@/hooks/trap-explorer';
 import { useTrapQuery } from '@/hooks/trap-explorer/useTrapQuery';
-import { trapSender, trapTime } from '@/utils/network-monitoring/trap-format';
+import { trapSender } from '@/utils/network-monitoring/trap-format';
 import { getTrapDashboard } from '@/networking/network-monitoring/network-monitoring-apis';
 import styles from './styles.module.css';
 import { TrapDashboardSkeleton } from '@/components/ui/skeleton-loaders/trap-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
+import { formatTime } from '@/utils/time';
 
 const LATEST = { limit: 5 };
 
@@ -189,7 +190,7 @@ export const TrapDashboard = () => {
                   <div className={styles.timelineContent}>
                     <div className={styles.timelineHeader}>
                       <span className={styles.timelineTitle}>{trap.name}</span>
-                      <span className={styles.timelineTime}>{trapTime(trap.timestamp)}</span>
+                      <span className={styles.timelineTime}>{formatTime(trap.timestamp, { seconds: true })}</span>
                     </div>
                     <div className={styles.timelineDesc}>{trap.message}</div>
                     <div className={styles.timelineMeta}>

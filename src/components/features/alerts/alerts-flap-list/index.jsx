@@ -7,6 +7,7 @@ import { AlertsTable } from '@/components/features/alerts/shared/alerts-table';
 import { DeviceBadge } from '@/components/features/alerts/shared/device-badge';
 import sharedStyles from '@/components/features/alerts/shared/styles.module.css';
 import { useAlerts } from '@/hooks/alerts';
+import { formatDayTime } from '@/utils/time';
 
 export const AlertsFlapList = () => {
   const router = useRouter();
@@ -46,7 +47,7 @@ export const AlertsFlapList = () => {
             </span>
             <span className={sharedStyles.flapCount}>{flap.count}</span>
             <span className={sharedStyles.durationText}>{flap.totalDuration}</span>
-            <span className={sharedStyles.durationText}>{flap.lastChange}</span>
+            <span className={sharedStyles.durationText}>{formatDayTime(flap.lastChange, { seconds: true })}</span>
             <span className={`${sharedStyles.badgeVal} ${flap.isActive ? sharedStyles.valDown : sharedStyles.valCleared}`}>
               {flap.isActive ? 'Open' : 'Cleared'}
             </span>

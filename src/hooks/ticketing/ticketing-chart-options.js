@@ -1,4 +1,5 @@
 import { TICKET_STATUSES } from '@/utils/constants/ticketing';
+import { formatShortDay } from '@/utils/time';
 
 const CREATED_COLOR = '#22d3ee';
 const WORKLOAD_COLOR = '#a78bfa';
@@ -60,8 +61,7 @@ export const buildPerDayOption = (timeline) => ({
   grid: { left: 4, right: 4, top: 34, bottom: 0, containLabel: true },
   xAxis: {
     type: 'category',
-    data: timeline.map(({ day }) =>
-      new Date(`${day}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })),
+    data: timeline.map(({ day }) => formatShortDay(day)),
     axisLine: { lineStyle: { color: GRID_LINE } },
     axisTick: { show: false },
     axisLabel: { color: TEXT, fontSize: 11 },

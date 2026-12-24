@@ -17,6 +17,7 @@ import {
 import { errorMessage, formatDateTime, timeAgo } from '../shared/ncm-utils';
 import styles from '../shared/ncm.module.css';
 import ov from './overview.module.css';
+import { formatTime } from '@/utils/time';
 
 const REFRESH_MS = 120000;
 const FAILED_JOB = ['FAILED', 'TIMEOUT'];
@@ -389,7 +390,7 @@ const NcmOverview = () => {
               title={`Refreshes automatically every ${REFRESH_MS / 60000} minutes`}
             >
               {loadedAt
-                ? `Updated ${loadedAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}`
+                ? `Updated ${formatTime(loadedAt)}`
                 : 'Loading…'}
             </span>
             {failedSections.length > 0 && (

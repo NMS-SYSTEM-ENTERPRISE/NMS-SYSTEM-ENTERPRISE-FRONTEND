@@ -7,11 +7,11 @@ import {
   formatBps,
   formatLatency,
   formatPercent,
-  formatTime,
   levelColor,
   statusOf,
 } from '../helpers';
 import styles from '../netpath.module.css';
+import { formatTime } from '@/utils/time';
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
@@ -226,7 +226,7 @@ export const PathView = ({ analysis }) => {
       </div>
       <p className={styles.footnote}>
         Shortest route over the cables the switches report (LLDP and MAC tables). Port values were read at{' '}
-        {formatTime(destination.polled_at || hops[0].polled_at)}.
+        {formatTime(destination.polled_at || hops[0].polled_at, { seconds: true })}.
       </p>
     </>
   );

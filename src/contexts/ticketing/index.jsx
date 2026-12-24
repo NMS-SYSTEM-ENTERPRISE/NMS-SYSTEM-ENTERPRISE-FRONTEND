@@ -11,6 +11,7 @@ import {
 } from '@/utils/constants/ticketing';
 import { fetchAssigneesApi, fetchTicketsApi } from '@/networking/network-monitoring/ticketing-apis';
 import { toast } from 'sonner';
+import { formatDayTime } from '@/utils/time';
 
 export const TicketingContext = createContext(null);
 
@@ -18,17 +19,7 @@ const TYPING_PAUSE = 300; // ms without a key press before the server is asked
 const LATEST_TICKETS = 5; // on the dashboard
 const REFRESH_EVERY = 30000; // ms; alerts open and resolve tickets by themselves
 
-const formatDate = (value) => {
-  if (!value) return '';
-  const date = new Date(value);
-  return isNaN(date)
-    ? value
-    : date.toLocaleString('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      day: '2-digit', month: 'short', year: 'numeric',
-      hour: '2-digit', minute: '2-digit', hour12: true,
-    });
-};
+const formatDate = (value) => (value ? formatDayTime(value) : '');
 
 /** The history is one text: "[2026-12-24 10:12:08 IST] STEP: text", with an empty line between the entries. */
 const parseHistory = (notes) => {

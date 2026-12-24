@@ -6,8 +6,9 @@ import { Icon } from '@iconify/react';
 import { useMemo } from 'react';
 import { useTrapExplorer } from '@/hooks/trap-explorer';
 import { useTrapQuery } from '@/hooks/trap-explorer/useTrapQuery';
-import { timesReceived, trapDate, trapSender, trapTime } from '@/utils/network-monitoring/trap-format';
+import { timesReceived, trapSender } from '@/utils/network-monitoring/trap-format';
 import styles from './styles.module.css';
+import { formatDayTime } from '@/utils/time';
 
 const HISTORY_ROWS = 50;
 
@@ -82,7 +83,7 @@ const HistoryPanel = ({ trap, onClose }) => {
                   <div className={styles.logDot} />
                   <div className={styles.logInfo}>
                     <div className={styles.logHeader}>
-                      <span className={styles.logTime}>{trapDate(item.timestamp)}, {trapTime(item.timestamp)}</span>
+                      <span className={styles.logTime}>{formatDayTime(item.timestamp, { seconds: true })}</span>
                       <Badge variant={item.acknowledged ? 'success' : 'info'}>
                         {item.acknowledged ? 'Acknowledged' : 'New trap'}
                       </Badge>

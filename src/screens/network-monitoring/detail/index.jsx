@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { FiArrowLeft, FiDownload, FiMaximize, FiRefreshCw } from 'react-icons/fi';
 import * as XLSX from 'xlsx';
 import styles from './styles.module.css';
+import { formatDayTime } from '@/utils/time';
 
 const NetworkMonitoringDetail = () => {
   const router = useRouter();
@@ -156,7 +157,7 @@ const NetworkMonitoringDetail = () => {
             deviceData?.timestamp
           ),
         ],
-        ['Export Date', new Date().toLocaleString('en-GB')],
+        ['Export Date', formatDayTime(new Date())],
         ['Category', decodedCategory],
         ['Device Group', deviceData?.frontend_data?.system_information?.device_group || 'N/A'],
         ['Vendor', deviceData?.frontend_data?.system_information?.vendor || 'N/A'],
@@ -290,21 +291,7 @@ const NetworkMonitoringDetail = () => {
   const tabs = NETWORK_DETAIL_TABS;
 
   // Format the last updated time safely
-  const formatPollTime = (dateString) => {
-    if (!dateString) return '-';
-    const d = new Date(dateString);
-    if (isNaN(d.getTime())) return '-';
-    return d
-      .toLocaleString('en-GB', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      })
-      .replace(' ', ', ');
-  };
+  const formatPollTime = (time) => formatDayTime(time, { seconds: true });
 
   const lastPollTime = formatPollTime(
     deviceData?.last_polled_at ||

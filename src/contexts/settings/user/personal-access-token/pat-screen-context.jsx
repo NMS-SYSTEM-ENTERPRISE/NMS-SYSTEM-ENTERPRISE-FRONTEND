@@ -3,6 +3,7 @@
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { usePat } from '@/hooks/settings/user/personal-access-token/usePat';
 import { EMPTY_TOKEN } from '@/utils/constants/settings/users/personal-access-token';
+import { formatDayTime } from '@/utils/time';
 
 export const PatScreenContext = createContext(null);
 
@@ -46,8 +47,8 @@ export const PatScreenProvider = ({ children }) => {
       userName: t.user.username,
       validity: t.validity_days,
       token: t.token_hint || '',
-      createdTime: t.created_at ? new Date(t.created_at).toLocaleString() : '',
-      expiresAt: t.expires_at ? new Date(t.expires_at).toLocaleString() : '',
+      createdTime: t.created_at ? formatDayTime(t.created_at) : '',
+      expiresAt: t.expires_at ? formatDayTime(t.expires_at) : '',
       status: !t.status ? 'Inactive' : t.expires_at && new Date(t.expires_at) < new Date() ? 'Expired' : 'Active',
     }),
     []

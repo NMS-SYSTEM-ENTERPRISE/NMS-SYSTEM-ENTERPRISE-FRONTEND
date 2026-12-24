@@ -1,0 +1,31 @@
+/* Space above the next part of a form */
+.part {
+  margin-top: var(--margin-lg);
+}
+
+.readOnly {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--gap-md);
+  margin-bottom: var(--margin-md);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap-md);
+  color: var(--color-text-secondary);
+  font-size: var(--font-sm);
+}
+
+.note {
+  margin-bottom: var(--margin-lg);
+}

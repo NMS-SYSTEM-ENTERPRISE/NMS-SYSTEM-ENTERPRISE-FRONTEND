@@ -88,14 +88,14 @@ const AuthProvider = (props) => {
     logOut();
   }, [logOut]);
 
-  //  Login: `request` is the password step or, with two-factor authentication, the code step.
-  //  Returns the answer when a second step is needed, otherwise opens the dashboard.
+  //  Login: `request` is the password, the two-factor code or the new password after an expired one.
+  //  Returns the answer when one more step is needed, otherwise opens the dashboard.
   const userLogin = useCallback(
     async (request) => {
       setIsLoading(true);
       try {
         const { data } = await request();
-        if (data.requires_tfa) return data;
+        if (!data.access_token) return data;
 
         const { access_token: accessToken, user } = data;
         setAxiosSession(accessToken);
@@ -116,6 +116,16 @@ const AuthProvider = (props) => {
     [router, showSuccess, showError]
   );
 
+  //  After a change in My Account: the top bar shows it at once, and after a reload
+  const updateUserData = useCallback(
+    (changes) => {
+      const user = { ...userData, ...changes };
+      localStorage.setItem('userData', JSON.stringify(user));
+      setUserData(user);
+    },
+    [userData]
+  );
+
   //  Context Value
   const memoizedValue = useMemo(
     () => ({
@@ -123,6 +133,7 @@ const AuthProvider = (props) => {
       isLoggedIn,
       isLoading,
       userData,
+      updateUserData,
       userLogin,
       signOut,
     }),
@@ -131,6 +142,7 @@ const AuthProvider = (props) => {
       isLoggedIn,
       isLoading,
       userData,
+      updateUserData,
       userLogin,
       signOut,
     ]

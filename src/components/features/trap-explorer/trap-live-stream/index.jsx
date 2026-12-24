@@ -6,8 +6,9 @@ import { Icon } from '@iconify/react';
 import { useTrapExplorer } from '@/hooks/trap-explorer';
 import { useTrapQuery } from '@/hooks/trap-explorer/useTrapQuery';
 import { severityOf } from '@/utils/constants/trap-explorer';
-import { trapSender, trapTime } from '@/utils/network-monitoring/trap-format';
+import { trapSender } from '@/utils/network-monitoring/trap-format';
 import styles from './styles.module.css';
+import { formatTime } from '@/utils/time';
 
 const LATEST = { limit: 50 };
 
@@ -76,7 +77,7 @@ export const TrapLiveStream = () => {
                   <div className={styles.trapHeader}>
                     <div className={styles.trapTime}>
                       <Icon icon="mdi:clock-outline" width={12} />
-                      {trapTime(trap.timestamp)}
+                      {formatTime(trap.timestamp, { seconds: true })}
                     </div>
                     <div className={styles.trapSource}>
                       <Icon icon="mdi:server" width={12} />

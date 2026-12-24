@@ -1,3 +1,5 @@
+import { formatShortDayTime, formatTime } from '@/utils/time';
+
 // Device history charts on a real time axis: every chart of a page covers the same window
 // (the hours the history API was asked for), points sit at the time they were measured, and
 // a stretch without measurements is drawn as a gap instead of being squeezed out.
@@ -30,16 +32,6 @@ export const timePoints = (history, field) => {
 
 export const hasValues = (points) => points.some(([, v]) => v != null);
 
-const pad = (n) => String(n).padStart(2, '0');
-const clock = (ms) => {
-  const d = new Date(ms);
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
-const dateClock = (ms) => {
-  const d = new Date(ms);
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${clock(ms)}`;
-};
-
 // The x axis of every history chart: the last `hours` up to now
 export const timeAxis = (hours = HISTORY_HOURS, labelColor = '#9ca3af') => {
   const max = Date.now();
@@ -48,7 +40,7 @@ export const timeAxis = (hours = HISTORY_HOURS, labelColor = '#9ca3af') => {
     min: max - hours * 3600 * 1000,
     max,
     splitNumber: 6,
-    axisLabel: { color: labelColor, formatter: (v) => clock(v), hideOverlap: true },
+    axisLabel: { color: labelColor, formatter: (v) => formatTime(v), hideOverlap: true },
     axisLine: { lineStyle: { color: '#374151' } },
     splitLine: { show: false },
   };
@@ -66,6 +58,6 @@ export const timeTooltip = (unit = '', base = {}) => ({
       return `${p.marker}${p.seriesName}: ${v == null ? '-' : `${v}${unit ? ` ${unit}` : ''}`}`;
     });
     const t = Array.isArray(list[0].value) ? list[0].value[0] : list[0].axisValue;
-    return [dateClock(t), ...lines].join('<br/>');
+    return [formatShortDayTime(t), ...lines].join('<br/>');
   },
 });

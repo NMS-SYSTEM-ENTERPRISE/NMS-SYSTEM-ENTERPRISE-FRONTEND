@@ -1,3 +1,5 @@
+import { formatShortDay } from '@/utils/time';
+
 const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 // An alert has the same colour in every chart
@@ -15,8 +17,7 @@ const alertColors = (names) => {
   return (name) => ALERT_COLORS[name] || OTHER_COLORS[others.indexOf(name) % OTHER_COLORS.length];
 };
 
-export const dayLabel = (day) =>
-  new Date(`${day}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+export const dayLabel = formatShortDay;
 
 const tooltip = () => ({
   backgroundColor: cssVar('--color-bg-primary'),

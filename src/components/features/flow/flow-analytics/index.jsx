@@ -5,9 +5,10 @@ import { TopTalkersWidget } from '../top-talkers-widget';
 import styles from './styles.module.css';
 import { getFlowAnalytics, getFlowDashboard } from '@/networking/network-monitoring/network-monitoring-apis';
 import { useFlowData } from '@/hooks/flow';
-import { formatPercent, formatTime, withColors } from '@/utils/flow/look';
+import { formatPercent, withColors } from '@/utils/flow/look';
 import { FlowViewSkeleton } from '@/components/ui/skeleton-loaders/flow-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
+import { formatTime } from '@/utils/time';
 
 const loadAnalytics = async (params) => {
   const [analytics, dashboard] = await Promise.all([getFlowAnalytics(params), getFlowDashboard(params)]);

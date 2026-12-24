@@ -14,5 +14,4 @@ export * from './groups';
 export * from './user-profiles';
 export * from './ldap-server';
 export * from './personal-access-token';
-export * from './password-settings';
 export * from './single-sign-on';

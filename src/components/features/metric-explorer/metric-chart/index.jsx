@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { MetricChartSkeleton } from '@/components/ui/skeleton-loaders/metric-explorer-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
 import styles from './styles.module.css';
+import { formatDay, formatTime } from '@/utils/time';
 
 export const MetricChart = ({
   metric,
@@ -44,10 +45,7 @@ export const MetricChart = ({
 
     const timeLabels = data.map((d, i) => {
       if (i % Math.ceil(data.length / 8) === 0 || i === data.length - 1) {
-        const date = new Date(d.timestamp);
-        const hours = date.getHours().toString().padStart(2, '0');
-        const minutes = date.getMinutes().toString().padStart(2, '0');
-        return `${hours}:${minutes}`;
+        return formatTime(d.timestamp);
       }
       return '';
     });
@@ -113,22 +111,9 @@ export const MetricChart = ({
         },
         formatter: (params) => {
           const point = data[params[0].dataIndex];
-          const date = new Date(point.timestamp);
-          const dateStr = date.toLocaleDateString('en-US', {
-            weekday: 'short',
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric'
-          });
-          const timeStr = date.toLocaleTimeString('en-US', {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit'
-          });
-
           return `
             <div style="font-weight: 500; margin-bottom: 8px; color: #9ca3af;">
-              ${dateStr} <span style="opacity: 0.7; margin-left: 4px;">${timeStr}</span>
+              ${formatDay(point.timestamp)} <span style="opacity: 0.7; margin-left: 4px;">${formatTime(point.timestamp, { seconds: true })}</span>
             </div>
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px;">
               <span style="display: flex; align-items: center; gap: 6px;">
@@ -161,11 +146,10 @@ export const MetricChart = ({
     if (!data || data.length === 0) return;
     const header = ['Timestamp', 'Date', 'Time', 'Metric', 'Value', 'Unit'];
     const rows = data.map((d) => {
-      const date = new Date(d.timestamp);
       return [
         d.timestamp,
-        date.toLocaleDateString(),
-        date.toLocaleTimeString(),
+        formatDay(d.timestamp),
+        formatTime(d.timestamp, { seconds: true }),
         displayTitle,
         d.value,
         unit

@@ -1,3 +1,5 @@
+import { formatDayTime, formatTime } from '@/utils/time';
+
 /**
  * Shared helpers for NCM screens (pure functions, no React).
  */
@@ -25,30 +27,10 @@ export const errorMessage = (err, fallback = 'Request failed') => {
   return JSON.stringify(detail);
 };
 
-export const formatDateTime = (value) => {
-  if (!value) return '—';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return String(value);
-  return d.toLocaleString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-};
+export const formatDateTime = (value) => (value ? formatDayTime(value) : '—');
 
-/** "hh:mm" of a time (footer "Updated 14:02"). */
-export const formatClock = (value = Date.now()) => {
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleTimeString('en-IN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-};
+/** The time only (footer "Updated 14:02"). */
+export const formatClock = (value = Date.now()) => formatTime(value);
 
 export const timeAgo = (value) => {
   if (!value) return 'never';

@@ -7,6 +7,9 @@ export const loginApi = async (data) =>
 export const verifyTfaApi = async (data) =>
   authApi.post(AUTH_ENDPOINTS.VERIFY_TFA, data);
 
+export const replaceExpiredPasswordApi = async (data) =>
+  authApi.post(AUTH_ENDPOINTS.NEW_PASSWORD, data);
+
 export const tfaSetupApi = async (data) =>
   authApi.post(AUTH_ENDPOINTS.TFA_SETUP, data);
 

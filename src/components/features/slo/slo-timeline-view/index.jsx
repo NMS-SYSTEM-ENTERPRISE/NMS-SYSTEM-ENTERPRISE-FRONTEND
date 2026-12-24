@@ -3,6 +3,7 @@
 import { useSlo } from '@/hooks/slo';
 import { groupLabel } from '@/utils/constants/service-level';
 import styles from './styles.module.css';
+import { formatDay } from '@/utils/time';
 
 /** The days of the last two weeks on which a target was missed. */
 export const SloTimelineView = () => {
@@ -16,7 +17,7 @@ export const SloTimelineView = () => {
       {timeline.map((day) => (
         <div key={day.date} className={styles.timelineDay}>
           <div className={styles.timelineDayHeader}>
-            <span>{day.date}</span>
+            <span>{formatDay(day.date)}</span>
           </div>
           <div className={styles.timelineItems}>
             {day.events.map((item) => (

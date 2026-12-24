@@ -3,6 +3,7 @@ import * as echarts from '@/lib/echarts';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import styles from './styles.module.css';
+import { formatDayTime, formatTime } from '@/utils/time';
 
 export const ChartModal = ({ metric, onClose, onSaveAsWidget }) => {
   const [timeRange, setTimeRange] = useState(metric.timeRange || '24h');
@@ -31,10 +32,7 @@ export const ChartModal = ({ metric, onClose, onSaveAsWidget }) => {
 
     const timeLabels = data.map((d, i) => {
       if (i % Math.ceil(data.length / 12) === 0 || i === data.length - 1) {
-        const date = new Date(d.timestamp);
-        const hours = date.getHours().toString().padStart(2, '0');
-        const minutes = date.getMinutes().toString().padStart(2, '0');
-        return `${hours}:${minutes}`;
+        return formatTime(d.timestamp);
       }
       return '';
     });
@@ -83,16 +81,7 @@ export const ChartModal = ({ metric, onClose, onSaveAsWidget }) => {
         trigger: 'axis',
         formatter: (params) => {
           const point = data[params[0].dataIndex];
-          const date = new Date(point.timestamp);
-          const weekday = date.toLocaleDateString('en-US', { weekday: 'short' });
-          const month = date.toLocaleDateString('en-US', { month: 'short' });
-          const day = date.getDate();
-          const year = date.getFullYear();
-          const hours = date.getHours().toString().padStart(2, '0');
-          const minutes = date.getMinutes().toString().padStart(2, '0');
-          const seconds = date.getSeconds().toString().padStart(2, '0');
-          const period = date.getHours() >= 12 ? 'PM' : 'AM';
-          return `${weekday}, ${month} ${day}, ${year} ${hours}:${minutes}:${seconds} ${period}<br/>${name}: <strong>${formatValue(point.value)}</strong>`;
+          return `${formatDayTime(point.timestamp, { seconds: true })}<br/>${name}: <strong>${formatValue(point.value)}</strong>`;
         },
       },
     };
@@ -126,23 +115,8 @@ export const ChartModal = ({ metric, onClose, onSaveAsWidget }) => {
 
   const formatDateRange = () => {
     if (!hasData) return 'No data available';
-    const endDate = new Date(data[data.length - 1].timestamp);
-    const startDate = new Date(data[0].timestamp);
-
-    const format = (date) => {
-      const weekday = date.toLocaleDateString('en-US', { weekday: 'short' });
-      const month = date.toLocaleDateString('en-US', { month: 'short' });
-      const day = date.getDate();
-      const year = date.getFullYear();
-      const hours = date.getHours().toString().padStart(2, '0');
-      const minutes = date.getMinutes().toString().padStart(2, '0');
-      const seconds = date.getSeconds().toString().padStart(2, '0');
-      const period = date.getHours() >= 12 ? 'PM' : 'AM';
-
-      return `${weekday}, ${month} ${day}, ${year} ${hours}:${minutes}:${seconds} ${period}`;
-    };
-
-    return `${format(startDate)}\n${format(endDate)}`;
+    const text = ({ timestamp }) => formatDayTime(timestamp, { seconds: true });
+    return `${text(data[0])}\n${text(data[data.length - 1])}`;
   };
 
   return (

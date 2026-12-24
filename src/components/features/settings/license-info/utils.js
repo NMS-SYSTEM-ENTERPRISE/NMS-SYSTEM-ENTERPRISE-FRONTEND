@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatDay, formatDayTime } from '@/utils/time';
 
 /** Readable message from an API error (axios interceptor rejects with response.data). */
 export const apiError = (err, fallback = 'Something went wrong') => {
@@ -21,21 +22,8 @@ export const apiError = (err, fallback = 'Something went wrong') => {
   return err.message || fallback;
 };
 
-export const formatDate = (value) => {
-  if (!value) return '—';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime())
-    ? '—'
-    : d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
-};
-
-export const formatDateTime = (value) => {
-  if (!value) return '—';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime())
-    ? '—'
-    : d.toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-};
+export const formatDate = formatDay;
+export const formatDateTime = formatDayTime;
 
 /** 'just now', '5 min ago', '3 h ago', '2 d ago' */
 export const timeAgo = (value) => {

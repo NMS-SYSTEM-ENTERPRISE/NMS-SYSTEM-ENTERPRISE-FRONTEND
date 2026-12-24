@@ -10,6 +10,7 @@ import {
   moduleLabel,
 } from '@/utils/constants/audit';
 import { getAuditLogs, getAuditAnalytics } from '@/networking/settings/system/audit-logs/audit-apis';
+import { formatDayTime } from '@/utils/time';
 
 export const AuditContext = createContext(null);
 
@@ -17,24 +18,13 @@ const TYPING_PAUSE = 300; // ms without a key press before the server is asked
 const EXPORT_PAGE = 500; // the most entries the server sends at once
 
 const toEvent = (item) => {
-  // The timestamp already includes a timezone offset (e.g., +05:30).
-  // Adding 'Z' makes it invalid. Let the browser parse it natively.
-  const dateObj = new Date(item.timestamp);
-  const formattedTime = isNaN(dateObj)
-    ? item.timestamp
-    : dateObj.toLocaleString('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      year: 'numeric', month: 'short', day: 'numeric',
-      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
-    });
-
   return {
     id: String(item.id),
     operationType: item.action,
     message: describeEvent(item),
     module: moduleLabel(item.module),
     user: item.username || item.user_id || 'System',
-    timestamp: formattedTime,
+    timestamp: formatDayTime(item.timestamp, { seconds: true }),
     status: item.status_code >= 400 ? 'Failed' : 'Success',
     statusText: `${item.status_code >= 400 ? 'Failed' : 'Success'} (${item.status_code ?? 'no answer code'})`,
     remoteIp: item.ip_address || 'N/A',

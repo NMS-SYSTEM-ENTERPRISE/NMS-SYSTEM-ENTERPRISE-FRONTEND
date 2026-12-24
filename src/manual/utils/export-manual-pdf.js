@@ -1,6 +1,7 @@
 import snrLogo from '@/assets/images/snr-logo-xl.svg';
 import { MANUAL_CATEGORIES, MANUAL_FEATURES } from './features-data';
 import { MANUAL_IMAGE_MAP } from './image-map';
+import { formatDayTime } from '@/utils/time';
 
 const MARGIN = 48;
 const HEADER_BOTTOM = 58;
@@ -64,7 +65,7 @@ export const exportManualToPdf = async () => {
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const contentBottom = pageHeight - FOOTER_TOP_OFFSET - 12;
-  const generatedAt = new Date().toLocaleString();
+  const generatedAt = formatDayTime(new Date());
   const exportDate = new Date().toISOString().split('T')[0];
 
   const logoSrc = resolveImageSrc(snrLogo);

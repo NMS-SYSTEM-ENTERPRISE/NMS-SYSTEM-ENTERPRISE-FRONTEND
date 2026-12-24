@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Input } from '@/components/ui/input';
 import styles from './styles.module.css';
+import { formatDayTime } from '@/utils/time';
 
 // Mock service data
 const SERVICE_DATA = {
@@ -401,14 +402,7 @@ const ServiceDetail = () => {
             </button>
           </div>
           <span className={styles.timestamp}>
-            {new Date().toLocaleString('en-US', {
-              weekday: 'short',
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
+            {formatDayTime(new Date())}
           </span>
         </div>
       </div>

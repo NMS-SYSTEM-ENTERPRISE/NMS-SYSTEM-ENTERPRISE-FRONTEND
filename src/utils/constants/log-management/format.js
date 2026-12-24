@@ -1,9 +1,6 @@
-export const formatLogTime = (timestamp) =>
-  new Date(timestamp).toLocaleString('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    day: '2-digit', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
-  });
+import { formatDayTime } from '@/utils/time';
+
+export const formatLogTime = (timestamp) => formatDayTime(timestamp, { seconds: true });
 
 // A cell that starts with one of these is run as a formula by Excel
 const cell = (value) => {

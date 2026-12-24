@@ -14,6 +14,7 @@ import {
 } from '@/utils/network-monitoring/build-responsive-layouts';
 import { portLoad, portSpeed, portTypeName } from '@/utils/network-monitoring/port-format';
 import { HISTORY_HOURS, timeAxis, timePoints, timeTooltip } from '@/utils/network-monitoring/history-chart';
+import { formatShortDayTime } from '@/utils/time';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -142,15 +143,7 @@ const NetworkDetail = ({ data }) => {
 
     // Time the device did not answer pings in the history window: each DOWN record
     // lasts until the next record. Group contiguous DOWN records into outage intervals.
-    const fmtTime = (d) =>
-      d.toLocaleString('en-IN', {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: true,
-      });
+    const fmtTime = (d) => formatShortDayTime(d, { seconds: true });
     const fmtDur = (sec) => {
       const totalSec = Math.round(sec);
       if (totalSec < 60) return `${totalSec} s`;

@@ -3,6 +3,7 @@
 import { Icon } from '@iconify/react';
 import sharedStyles from '@/components/features/reports/detail/shared/styles.module.css';
 import { useReportsDetail } from '@/hooks/reports-detail';
+import { formatDayTime } from '@/utils/time';
 
 export const ReportDetailMetadata = () => {
   const { report } = useReportsDetail();
@@ -37,7 +38,7 @@ export const ReportDetailMetadata = () => {
           <Icon icon="mdi:calendar-clock" width={14} className={sharedStyles.metaIconGreen} />
           Generated At
         </span>
-        <span className={sharedStyles.metaCapsule}>{report.generatedAt}</span>
+        <span className={sharedStyles.metaCapsule}>{formatDayTime(report.generatedAt)}</span>
       </div>
     </div>
   );

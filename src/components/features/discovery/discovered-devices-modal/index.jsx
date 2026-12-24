@@ -10,6 +10,7 @@ import { useDiscoveryProfile } from '@/hooks/discovery-settings/discovery-profil
 import { Icon } from '@iconify/react';
 import { useEffect, useState } from 'react';
 import styles from './styles.module.css';
+import { formatDayTime } from '@/utils/time';
 
 const DEVICES_COLUMNS = [
   { key: 'select', label: '' },
@@ -101,7 +102,7 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
         const variant = st === 'Commissioned' ? 'success' : st === 'Alive' ? 'info' : st === 'Dead' ? 'danger' : 'neutral';
         return <Badge variant={variant} dot>{st}</Badge>;
       case 'discovered_at':
-        return <span className={styles.tableMuted}>{row.discovered_at ? new Date(row.discovered_at).toLocaleString() : '-'}</span>;
+        return <span className={styles.tableMuted}>{row.discovered_at ? formatDayTime(row.discovered_at) : '-'}</span>;
       case 'device_type':
         return row.classified_type || row.device_type || <span className={styles.tableMuted}>N/A</span>;
       case 'device_group':

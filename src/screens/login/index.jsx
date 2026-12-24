@@ -1,6 +1,7 @@
 'use client';
 import {
   loginApi,
+  replaceExpiredPasswordApi,
   requestPasswordResetApi,
   requestTfaResetApi,
   resetPasswordApi,
@@ -27,13 +28,14 @@ const STEPS = {
   code: { title: ['Enter', 'Your Code'], button: 'Verify' },
   lostPhone: { title: ['Lost', 'Your Phone?'], button: 'Continue' },
   forgot: { title: ['Forgot', 'Your Password?'], button: 'Send Code' },
+  expired: { title: ['Choose', 'A New Password'], button: 'Save And Sign In' },
   newPassword: { title: ['Choose', 'A New Password'], button: 'Change Password' },
 };
 
 const LoginScreen = () => {
   const [step, setStep] = useState('password');
   const [form, setForm] = useState(EMPTY_FORM);
-  const [tfa, setTfa] = useState(null); // { token, message, qrCode, secret, byApp }
+  const [tfa, setTfa] = useState(null); // { token, message, qrCode, secret, byApp } of the step after the password
   const [isBusy, setIsBusy] = useState(false);
   const logos = useLogos();
   const [showPassword, setShowPassword] = useState(false);
@@ -78,18 +80,33 @@ const LoginScreen = () => {
     goTo('code');
   };
 
+  /** True when the password is too old: a new one is the last step */
+  const openExpired = (answer) => {
+    if (!answer.requires_new_password) return false;
+    setTfa({ token: answer.pre_auth_token, message: answer.message });
+    goTo('expired');
+    return true;
+  };
+
   const submit = {
     password: async () => {
       const answer = await userLogin(() =>
         loginApi({ username_or_email: form.username, password: form.password })
       );
-      if (!answer) return;
+      if (!answer || openExpired(answer)) return;
       const token = answer.pre_auth_token;
       if (answer.is_setup_required) return openAppSetup(token);
       setTfa({ token, message: answer.message, byApp: answer.message.includes('authenticator') });
       goTo('code');
     },
-    code: () => userLogin(() => verifyTfaApi({ pre_auth_token: tfa.token, otp_code: form.code })),
+    code: async () => {
+      const answer = await userLogin(() => verifyTfaApi({ pre_auth_token: tfa.token, otp_code: form.code }));
+      if (answer) openExpired(answer);
+    },
+    expired: () => {
+      if (form.newPassword !== form.confirmPassword) return showError('The passwords do not match.');
+      return userLogin(() => replaceExpiredPasswordApi({ pre_auth_token: tfa.token, new_password: form.newPassword }));
+    },
     lostPhone: async () => {
       const done = await call(() => verifyTfaResetApi({ pre_auth_token: tfa.token, otp_code: form.code }));
       if (done) await openAppSetup(tfa.token);
@@ -254,9 +271,9 @@ const LoginScreen = () => {
               </>
             )}
 
-            {step === 'newPassword' && (
+            {(step === 'newPassword' || step === 'expired') && (
               <>
-                {codeInput}
+                {step === 'expired' ? <p className={styles.stepText}>{tfa.message}</p> : codeInput}
                 {input('newPassword', 'New Password', { type: 'password', autoComplete: 'new-password' })}
                 {input('confirmPassword', 'New Password Again', { type: 'password', autoComplete: 'new-password' })}
               </>

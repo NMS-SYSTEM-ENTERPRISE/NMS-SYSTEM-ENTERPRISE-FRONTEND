@@ -6,6 +6,7 @@ import {
   USER_COLOR,
   moduleLabel,
 } from '@/utils/constants/audit';
+import { formatShortDay } from '@/utils/time';
 
 const TEXT = '#9ca3af';
 const GRID_LINE = 'rgba(255, 255, 255, 0.06)';
@@ -98,8 +99,7 @@ export const buildTimelineOption = (trend) => ({
   xAxis: {
     type: 'category',
     boundaryGap: false,
-    data: trend.map(({ day }) =>
-      new Date(`${day}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })),
+    data: trend.map(({ day }) => formatShortDay(day)),
     axisLine: { lineStyle: { color: GRID_LINE } },
     axisTick: { show: false },
     axisLabel: { color: TEXT, fontSize: 11 },

@@ -5,6 +5,10 @@ import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import 'react-day-picker/style.css';
 import styles from './styles.module.css';
+import { formatDay, formatTimeOfDay } from '@/utils/time';
+
+/** A day clicked in the calendar */
+const dayText = (day) => formatDay(format(day, 'yyyy-MM-dd'));
 
 export const MultiDateTimePicker = ({ onClose, onApply }) => {
   const [selectedDates, setSelectedDates] = useState([]);
@@ -90,12 +94,12 @@ export const MultiDateTimePicker = ({ onClose, onApply }) => {
 
   const formatSelectedDates = () => {
     if (mode === 'range' && rangeDate?.from) {
-      const fromStr = format(rangeDate.from, 'MMM dd, yyyy');
-      const toStr = rangeDate.to ? format(rangeDate.to, 'MMM dd, yyyy') : '...';
+      const fromStr = dayText(rangeDate.from);
+      const toStr = rangeDate.to ? dayText(rangeDate.to) : '...';
       return `${fromStr} - ${toStr}`;
     }
     if (mode === 'single' && selectedDates.length > 0) {
-      return format(selectedDates[0], 'MMM dd, yyyy');
+      return dayText(selectedDates[0]);
     }
     if (mode === 'multiple' && selectedDates.length > 0) {
       return `${selectedDates.length} date(s) selected`;
@@ -230,7 +234,7 @@ export const MultiDateTimePicker = ({ onClose, onApply }) => {
               >
                 {timeOptions.map((time) => (
                   <option key={`start-${time}`} value={time}>
-                    {time}
+                    {formatTimeOfDay(time)}
                   </option>
                 ))}
               </select>
@@ -247,7 +251,7 @@ export const MultiDateTimePicker = ({ onClose, onApply }) => {
               >
                 {timeOptions.map((time) => (
                   <option key={`end-${time}`} value={time}>
-                    {time}
+                    {formatTimeOfDay(time)}
                   </option>
                 ))}
               </select>
@@ -261,7 +265,7 @@ export const MultiDateTimePicker = ({ onClose, onApply }) => {
           <div className={styles.summaryValue}>{formatSelectedDates()}</div>
           <div className={styles.summaryTime}>
             <Icon icon="mdi:clock-outline" width={14} height={14} />
-            {startTime} - {endTime}
+            {formatTimeOfDay(startTime)} - {formatTimeOfDay(endTime)}
           </div>
         </div>
       </div>

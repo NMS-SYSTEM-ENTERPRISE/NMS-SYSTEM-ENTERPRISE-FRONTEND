@@ -3,7 +3,7 @@
 import * as echarts from '@/lib/echarts';
 import { useEffect, useRef } from 'react';
 import { TRAP_SEVERITY } from '@/utils/constants/trap-explorer';
-import { trapTime } from '@/utils/network-monitoring/trap-format';
+import { formatTime } from '@/utils/time';
 
 const getCssVar = (name) => {
   if (typeof window === 'undefined') return '';
@@ -84,7 +84,7 @@ export const useTrapDashboardCharts = (trendsOpen, chartData) => {
       xAxis: {
         type: 'category',
         boundaryGap: false,
-        data: chartData.hours.map((hour) => trapTime(hour.time).replace(/:\d\d(?=\D*$)/, '')),
+        data: chartData.hours.map((hour) => formatTime(hour.time)),
         axisLine: { lineStyle: { color: border } },
         axisLabel: { color: muted, fontSize: 10 },
       },

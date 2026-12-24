@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { SelectComponent } from '@/components/ui/select';
 import { Icon } from '@iconify/react';
 import styles from './styles.module.css';
+import { formatTimeOfDay } from '@/utils/time';
 
 const ScheduleMaintenanceModal = ({ monitor, onClose, onSchedule }) => {
   const [formData, setFormData] = useState({
@@ -74,7 +75,7 @@ const ScheduleMaintenanceModal = ({ monitor, onClose, onSchedule }) => {
                     { value: '', label: 'Select' },
                     ...Array.from({ length: 24 }, (_, i) => ({
                       value: i,
-                      label: `${i.toString().padStart(2, '0')}:00`,
+                      label: formatTimeOfDay(`${i.toString().padStart(2, '0')}:00`),
                     })),
                   ]}
                   placeholder="Select"
@@ -115,7 +116,7 @@ const ScheduleMaintenanceModal = ({ monitor, onClose, onSchedule }) => {
                     { value: '', label: 'Select' },
                     ...Array.from({ length: 24 }, (_, i) => ({
                       value: i,
-                      label: `${i.toString().padStart(2, '0')}:00`,
+                      label: formatTimeOfDay(`${i.toString().padStart(2, '0')}:00`),
                     })),
                   ]}
                   placeholder="Select"

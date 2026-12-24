@@ -10,6 +10,7 @@ const ROUTE_MODULES = [
   ['/dashboard', 'network_monitoring'],
   ['/network-monitoring', 'network_monitoring'],
   ['/metric-explorer', 'network_monitoring'],
+  ['/virtualization', 'network_monitoring'],
   ['/network-topology', 'topology'],
   ['/apm', 'apm'],
   // Analytics

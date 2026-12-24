@@ -32,6 +32,12 @@ const menuGroups = [
         badge: null,
       },
       {
+        icon: 'lucide:boxes',
+        label: 'Virtualization',
+        path: '/virtualization',
+        badge: null,
+      },
+      {
         icon: 'lucide:git-branch',
         label: 'Topology Map',
         path: '/network-topology',

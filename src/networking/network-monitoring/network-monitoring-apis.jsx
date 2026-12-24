@@ -159,7 +159,7 @@ export const getOverallFlowAnalysis = async (params = {}) => {
 // ALERTS (FAULT MANAGEMENT) APIS
 // ==========================================
 
-/** source: metric | log | flow | trap | netroute (the tabs of the Alert Center) */
+/** source: metric | log | flow | trap | netroute | virtualization (the tabs of the Alert Center) */
 export const getAlerts = async ({ page = 1, limit = 50, source, active, severity, search } = {}) => {
   const params = { page, limit, source, active, severity: severity || undefined, search: search || undefined };
   const response = await authApi.get(`${BASE_URL}/alerts`, { params });

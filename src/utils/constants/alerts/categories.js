@@ -21,6 +21,10 @@ export const ALERT_CATEGORIES = [
     empty: 'The hourly traceroute reaches the devices.',
   },
   {
+    id: 'virtualization', name: 'Virtualization', icon: 'lucide:boxes', title: 'Virtualization Alerts',
+    empty: 'Every vCenter is read, its hosts are connected, its datastores have space and no critical alarm waits for someone.',
+  },
+  {
     id: 'flap', name: 'Flap View', icon: 'mdi:swap-vertical', title: 'Flapping Alerts',
     empty: 'No alert keeps opening and closing.',
   },

@@ -1,0 +1,522 @@
+.frame {
+  --line: var(--color-chart-slate);
+  --focus: var(--color-chart-cyan);
+  --surface: var(--color-bg-secondary);
+  flex: 1 1 0;
+  min-height: 420px;
+  display: flex;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.frame:fullscreen {
+  border: none;
+  border-radius: 0;
+}
+.area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px 24px;
+}
+.full {
+  position: absolute;
+  top: 14px;
+  right: 22px;
+  z-index: 4;
+  background: var(--surface);
+}
+
+/* ── Anything that can be selected ── */
+.item {
+  cursor: pointer;
+  border-radius: 4px;
+}
+.item:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.faded {
+  opacity: 0.25;
+}
+.mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ok {
+  color: var(--color-success);
+}
+.warning {
+  color: var(--color-warning);
+}
+.critical {
+  color: #f87171;
+}
+.off {
+  color: var(--color-text-muted);
+}
+/* A ring, so "off" differs from the others without its colour too */
+.mark.off {
+  background: none;
+  border: 2px solid currentColor;
+}
+.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--color-text-primary);
+  font-size: 15px;
+}
+.name > svg {
+  flex: none;
+  color: var(--color-text-secondary);
+}
+.name strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.sub {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.reason {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.value {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+
+/* ── vCenter, then its datacenters on a line below it ── */
+.vcenter + .vcenter {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-border);
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.level {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  font-size: 14px;
+  color: var(--color-text-primary);
+}
+.level:hover,
+.vm:hover {
+  background: var(--color-bg-hover);
+}
+.level.selected,
+.vm.selected {
+  background: var(--color-bg-hover);
+  box-shadow: inset 0 0 0 1px var(--focus);
+}
+/* One step down the tree: a line from the object above, which ends at the last one */
+.twig {
+  --elbow: 23px;
+  position: relative;
+  margin-left: 16px;
+  padding: 8px 0 0 20px;
+}
+.clusterTwig {
+  --elbow: 32px;
+  padding-top: 12px;
+}
+.twig::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--line);
+}
+.twig:last-child::before {
+  bottom: auto;
+  height: var(--elbow);
+}
+.twig::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: var(--elbow);
+  width: 20px;
+  border-top: 1px solid var(--line);
+}
+
+/* ── Cluster at the left, a column for every host ── */
+.cluster {
+  --gap: 14px;
+  display: grid;
+  grid-template-columns: 200px repeat(var(--hosts), minmax(var(--narrowest, 176px), 320px));
+  column-gap: var(--gap);
+}
+.side {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--surface);
+}
+.tall {
+  grid-row: span 2;
+}
+.clusterHead {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-accent);
+}
+.column {
+  display: flex;
+  flex-direction: column;
+}
+/* So the lines to the machines start at the box */
+.sameHeight > .host {
+  flex: 1;
+}
+.wire {
+  --wire: var(--line);
+  flex: 1;
+  align-self: center;
+  border-left: 2px solid var(--wire);
+}
+.host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border-accent);
+}
+.host:hover,
+.clusterHead.item:hover,
+.bar:hover {
+  border-color: var(--color-text-muted);
+}
+.warningEdge {
+  border-color: var(--color-warning);
+}
+.criticalEdge {
+  border-color: #f87171;
+}
+.host.selected,
+.clusterHead.selected,
+.bar.selected {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+.hostName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.hostCount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+/* The hosts of a cluster hang on one line */
+.host::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: 20px;
+  width: calc(var(--gap) + 1px);
+  border-top: 1px solid var(--line);
+}
+.load {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 3px 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.load dt {
+  color: var(--color-text-secondary);
+}
+.load dd {
+  margin: 0;
+}
+
+/* ── Machines under their host ── */
+.machines {
+  margin-left: 19px;
+  align-self: start;
+}
+.machines > .sub {
+  display: block;
+  padding: 8px 0 4px 14px;
+  border-left: 1px solid var(--line);
+}
+.vm {
+  position: relative;
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  align-items: center;
+  gap: 1px 8px;
+  margin-left: 8px;
+  padding: 5px 0 5px 6px;
+  color: var(--color-text-primary);
+}
+.vm::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: 0;
+  width: 8px;
+  height: 15px;
+  box-sizing: border-box;
+  border: solid var(--line);
+  border-width: 0 0 1px 1px;
+}
+.vm:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 15px;
+  bottom: 0;
+  border-left: 1px solid var(--line);
+}
+.vmName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+}
+.vmLoad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  grid-column: 2;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.vmLoad b {
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+/* ── Datastores and networks: bars across the hosts ── */
+.bar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  height: 56px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border-accent);
+}
+.cross {
+  --bar: var(--line);
+  --wire: var(--line);
+  position: relative;
+  height: 68px;
+}
+/* middle of the label beside it */
+.through::before,
+.end::before {
+  content: '';
+  position: absolute;
+  top: 38px;
+  left: calc(var(--gap) * -1);
+  right: 0;
+  height: 4px;
+  background: var(--bar);
+}
+.end::before {
+  right: 50%;
+}
+.down::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(50% - 1px);
+  height: 40px;
+  border-left: 2px solid var(--wire);
+}
+.goesOn::after {
+  height: 100%;
+}
+.hotBar {
+  --bar: var(--focus);
+  z-index: 1;
+}
+.hotHost,
+.wire.hotHost {
+  --wire: var(--focus);
+}
+.plug {
+  position: absolute;
+  z-index: 1;
+  top: 40px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 3px 9px;
+  border: 2px solid var(--line);
+  border-radius: 4px;
+  background: var(--color-bg-tertiary);
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--color-text-primary);
+}
+button.plug {
+  font-family: inherit;
+  cursor: pointer;
+}
+button.plug:hover {
+  border-color: var(--color-text-secondary);
+  background: var(--color-bg-hover);
+}
+button.plug:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+button.plugSelected,
+button.plugSelected:hover {
+  border-color: var(--focus);
+  background: var(--focus);
+  color: #04131a;
+  font-weight: 600;
+}
+.plug.empty {
+  color: var(--color-text-secondary);
+}
+.hotBar .plug,
+.hotHost .plug {
+  border-color: var(--focus);
+}
+
+.loose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+.chip {
+  padding: 6px 10px;
+  border: 1px solid var(--color-border-accent);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  padding: 9px 20px;
+  border-top: 1px solid var(--color-border);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.legend .help {
+  margin-left: auto;
+}
+
+/* ── Panel of the selected object ── */
+.details {
+  flex: 0 0 300px;
+  padding: 14px;
+  border-left: 1px solid var(--color-border);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.details dl > div {
+  grid-template-columns: 110px minmax(0, 1fr);
+}
+.detailsHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.detailsHead > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.detailsHead span {
+  display: block;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.group h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.group a {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  align-items: center;
+  gap: 1px 8px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.group a:hover {
+  background: var(--color-bg-hover);
+}
+.group .sub {
+  grid-column: 2;
+}
+.alarms {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.alarms > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.open {
+  align-self: flex-start;
+  text-decoration: none;
+}

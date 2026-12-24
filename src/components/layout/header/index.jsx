@@ -15,6 +15,7 @@ import { getInfrastructureSummary } from '@/networking/dashboard/infrastructure-
 const pageMap = {
   '/dashboard': { label: 'Control Center', icon: 'lucide:layout-dashboard' },
   '/network-monitoring': { label: 'Device Monitoring', icon: 'lucide:network' },
+  '/virtualization': { label: 'Virtualization', icon: 'lucide:boxes' },
   '/network-topology': { label: 'Topology Map', icon: 'lucide:git-branch' },
   '/metric-explorer': { label: 'Metrics & KPIs', icon: 'lucide:activity' },
   '/apm': { label: 'Performance Insights', icon: 'lucide:gauge' },
@@ -94,6 +95,7 @@ export const Header = () => {
       (/^\/ncm\/devices\/[^/]+$/.test(pathname || '') &&
         pageMap['/ncm/devices/[id]']) ||
       (pathname?.startsWith('/ncm/') && pageMap['/ncm']) ||
+      (pathname?.startsWith('/virtualization/') && pageMap['/virtualization']) ||
       (pathname?.startsWith('/alerts/') && pageMap['/alerts']) ||
       (pathname?.startsWith('/slo/') && pageMap['/slo']) ||
       (pathname?.startsWith('/reports/') && pageMap['/reports']) || {

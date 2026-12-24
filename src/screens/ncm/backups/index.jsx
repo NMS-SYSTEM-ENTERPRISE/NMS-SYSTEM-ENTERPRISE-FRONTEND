@@ -37,6 +37,7 @@ import {
   SearchBox,
   useConfirm,
   useLoader,
+  useNcmAdmin,
 } from '../shared/components';
 import {
   errorMessage,
@@ -141,6 +142,7 @@ const ConfigBackups = () => {
   const [bulkJob, setBulkJob] = useState(null);
   const [jobOpen, setJobOpen] = useState(false);
   const [ask, confirmDialog] = useConfirm();
+  const isAdmin = useNcmAdmin();
 
   // A link with ?device=<id> (e.g. from Drift or Devices) selects that device
   useEffect(() => {
@@ -513,15 +515,15 @@ const ConfigBackups = () => {
               onClick={() => showDiff(undefined, v.id, true)}
               disabled={v.is_baseline}
             />
-            <IconButton
-              icon="lucide:flag"
-              title={
-                v.is_baseline ? 'Already the baseline' : 'Set as baseline…'
-              }
-              onClick={() => setBaseline(v)}
-              disabled={v.is_baseline}
-            />
             <AdminOnly>
+              <IconButton
+                icon="lucide:flag"
+                title={
+                  v.is_baseline ? 'Already the baseline' : 'Set as baseline…'
+                }
+                onClick={() => setBaseline(v)}
+                disabled={v.is_baseline}
+              />
               <IconButton
                 icon="lucide:history"
                 title="Restore this version (opens Rollback)"
@@ -592,7 +594,11 @@ const ConfigBackups = () => {
                 styles.segment,
                 policy === value && styles.segmentActive
               )}
-              disabled={policyBusy || policyInfo?.storage_available === false}
+              disabled={
+                !isAdmin ||
+                policyBusy ||
+                policyInfo?.storage_available === false
+              }
               onClick={() => {
                 if (policy === value) return;
                 setApplyExisting(true);
@@ -603,24 +609,26 @@ const ConfigBackups = () => {
             </button>
           ))}
         </div>
-        <span className={local.policyGroup}>
-          <Button
-            variant="ghost"
-            size="sm"
-            title="One time: make the LATEST backup of every device its baseline now (accept all current configurations as known-good). The policy does not change."
-            onClick={() => setBaselineAll('latest')}
-          >
-            Accept all now
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            title="One time: make the FIRST (oldest) backup of every device its baseline again. The policy does not change."
-            onClick={() => setBaselineAll('first')}
-          >
-            Reset to first
-          </Button>
-        </span>
+        <AdminOnly>
+          <span className={local.policyGroup}>
+            <Button
+              variant="ghost"
+              size="sm"
+              title="One time: make the LATEST backup of every device its baseline now (accept all current configurations as known-good). The policy does not change."
+              onClick={() => setBaselineAll('latest')}
+            >
+              Accept all now
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              title="One time: make the FIRST (oldest) backup of every device its baseline again. The policy does not change."
+              onClick={() => setBaselineAll('first')}
+            >
+              Reset to first
+            </Button>
+          </span>
+        </AdminOnly>
       </div>
     </>
   );
@@ -728,6 +736,7 @@ const ConfigBackups = () => {
   return (
     <NcmPage
       title="Backups"
+      adminNote="Only administrators can change baselines or restore a version. You can view, compare and start backups."
       icon="lucide:archive"
       description="A version is stored only when the configuration changes; ⚠ = latest backup differs from the baseline."
       actions={actions}
@@ -1067,20 +1076,20 @@ const ConfigBackups = () => {
                       >
                         <Icon icon="lucide:history" width={13} /> Roll back…
                       </Button>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        title="Accept this configuration as known-good: it becomes the baseline (nothing is sent to the device)"
+                        onClick={() => {
+                          const v = viewer.accept;
+                          setViewer(null);
+                          applyBaseline(v);
+                        }}
+                      >
+                        <Icon icon="lucide:flag" width={13} /> Accept v
+                        {viewer.accept.version_number} as baseline
+                      </Button>
                     </AdminOnly>
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      title="Accept this configuration as known-good: it becomes the baseline (nothing is sent to the device)"
-                      onClick={() => {
-                        const v = viewer.accept;
-                        setViewer(null);
-                        applyBaseline(v);
-                      }}
-                    >
-                      <Icon icon="lucide:flag" width={13} /> Accept v
-                      {viewer.accept.version_number} as baseline
-                    </Button>
                   </span>
                 )}
               </div>

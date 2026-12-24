@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * Deployments, rollbacks, templates and routes can only be changed by administrators (the API
- * refuses everybody else). NcmPage reads the role once; these helpers hide what cannot be used.
+ * What changes devices, logins, schedules or baselines is for administrators only (the API
+ * refuses everybody else). The NCM layout reads the role once; these helpers hide what cannot
+ * be used.
  */
 import { useIsAdmin } from '@/hooks/settings/useIsAdmin';
 import { createContext, useContext } from 'react';

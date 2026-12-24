@@ -23,6 +23,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  AdminOnly,
   ConfirmDialog,
   DataTable,
   DevicePicker,
@@ -234,16 +235,18 @@ const Compliance = () => {
     description:
       "Checks the latest backup of every device against your rules. Nothing is changed on the devices.",
     actions: (
-      <Button
-        variant="primary"
-        size="sm"
-        onClick={() => {
-          setNewPolicyRequest(true);
-          setTab('policies');
-        }}
-      >
-        <Icon icon="lucide:plus" width={14} /> New policy
-      </Button>
+      <AdminOnly>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => {
+            setNewPolicyRequest(true);
+            setTab('policies');
+          }}
+        >
+          <Icon icon="lucide:plus" width={14} /> New policy
+        </Button>
+      </AdminOnly>
     ),
     tabs: <PageTabs tabs={TABS} value={tab} onChange={switchTab} />,
     footerStatus: summaryState.error ? (
@@ -294,20 +297,22 @@ const Compliance = () => {
       </>
     ),
     evaluateAll: (
-      <Button
-        variant="secondary"
-        size="sm"
-        disabled={runningAll}
-        title="Check every enrolled device against all active policies now (background, read-only)"
-        onClick={() => setConfirmAll(true)}
-      >
-        <Icon
-          icon={runningAll ? 'lucide:loader-2' : 'lucide:play'}
-          width={13}
-          className={runningAll ? 'spin' : undefined}
-        />{' '}
-        Evaluate all
-      </Button>
+      <AdminOnly>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={runningAll}
+          title="Check every enrolled device against all active policies now (background, read-only)"
+          onClick={() => setConfirmAll(true)}
+        >
+          <Icon
+            icon={runningAll ? 'lucide:loader-2' : 'lucide:play'}
+            width={13}
+            className={runningAll ? 'spin' : undefined}
+          />{' '}
+          Evaluate all
+        </Button>
+      </AdminOnly>
     ),
   };
 
@@ -351,6 +356,7 @@ const Compliance = () => {
 const CompliancePage = ({ page, filters, footerActions, children }) => (
   <NcmPage
     title={page.title}
+    adminNote="Only administrators can change policies and rules or evaluate all devices."
     icon={page.icon}
     description={page.description}
     actions={page.actions}
@@ -622,11 +628,13 @@ const PoliciesTab = ({
               Policies{' '}
               <span className={styles.cellSub}>({activeCount} active)</span>
             </span>
-            <IconButton
-              icon="lucide:plus"
-              title="New policy"
-              onClick={newPolicy}
-            />
+            <AdminOnly>
+              <IconButton
+                icon="lucide:plus"
+                title="New policy"
+                onClick={newPolicy}
+              />
+            </AdminOnly>
           </div>
           <div className={styles.fillList}>
             {policiesState.loading && !allPolicies.length && (
@@ -699,36 +707,38 @@ const PoliciesTab = ({
                   </span>
                 </span>
                 <span className={clsx(styles.rowActions, styles.noWrap)}>
-                  <IconButton
-                    icon="lucide:pencil"
-                    title="Edit policy"
-                    onClick={() => setPolicyForm(policyToForm(selected))}
-                  />
-                  {selected.active && (
+                  <AdminOnly>
                     <IconButton
-                      icon="lucide:ban"
-                      title="Disable policy (and its rules)"
-                      danger
-                      onClick={() => setDisable({ policy: selected })}
+                      icon="lucide:pencil"
+                      title="Edit policy"
+                      onClick={() => setPolicyForm(policyToForm(selected))}
                     />
-                  )}
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    disabled={!selected.active}
-                    onClick={() =>
-                      setRuleForm({
-                        name: '',
-                        description: '',
-                        rule_type: 'MUST_EXIST',
-                        pattern: '',
-                        expected_value: '',
-                        severity: selected.severity,
-                      })
-                    }
-                  >
-                    <Icon icon="lucide:plus" width={14} /> New rule
-                  </Button>
+                    {selected.active && (
+                      <IconButton
+                        icon="lucide:ban"
+                        title="Disable policy (and its rules)"
+                        danger
+                        onClick={() => setDisable({ policy: selected })}
+                      />
+                    )}
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={!selected.active}
+                      onClick={() =>
+                        setRuleForm({
+                          name: '',
+                          description: '',
+                          rule_type: 'MUST_EXIST',
+                          pattern: '',
+                          expected_value: '',
+                          severity: selected.severity,
+                        })
+                      }
+                    >
+                      <Icon icon="lucide:plus" width={14} /> New rule
+                    </Button>
+                  </AdminOnly>
                 </span>
               </div>
               <DataTable
@@ -811,26 +821,28 @@ const PoliciesTab = ({
                   }
                   return (
                     <div className={clsx(styles.rowActions, styles.noWrap)}>
-                      <IconButton
-                        icon="lucide:pencil"
-                        title="Edit rule"
-                        onClick={() =>
-                          setRuleForm({
-                            ...r,
-                            expected_value: r.expected_value || '',
-                          })
-                        }
-                      />
-                      {r.active && (
+                      <AdminOnly>
                         <IconButton
-                          icon="lucide:ban"
-                          title="Disable rule"
-                          danger
+                          icon="lucide:pencil"
+                          title="Edit rule"
                           onClick={() =>
-                            setDisable({ policy: selected, rule: r })
+                            setRuleForm({
+                              ...r,
+                              expected_value: r.expected_value || '',
+                            })
                           }
                         />
-                      )}
+                        {r.active && (
+                          <IconButton
+                            icon="lucide:ban"
+                            title="Disable rule"
+                            danger
+                            onClick={() =>
+                              setDisable({ policy: selected, rule: r })
+                            }
+                          />
+                        )}
+                      </AdminOnly>
                     </div>
                   );
                 }}

@@ -11,7 +11,7 @@ import { setBaselinePolicyApi } from '@/networking/ncm/ncm-apis';
 import clsx from 'clsx';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { ConfirmDialog } from '../shared/components';
+import { ConfirmDialog, useNcmAdmin } from '../shared/components';
 import { errorMessage, formatDateTime } from '../shared/ncm-utils';
 import styles from '../shared/ncm.module.css';
 import bp from './baseline-policy.module.css';
@@ -34,6 +34,7 @@ export const BaselinePolicyDialog = ({ isOpen, onClose, info, onChanged }) => {
   const [target, setTarget] = useState(null); // policy awaiting confirmation
   const [applyExisting, setApplyExisting] = useState(true);
   const [busy, setBusy] = useState(false);
+  const isAdmin = useNcmAdmin();
   const current = info?.policy;
 
   const save = async () => {
@@ -88,7 +89,9 @@ export const BaselinePolicyDialog = ({ isOpen, onClose, info, onChanged }) => {
                     key={o.value}
                     type="button"
                     className={clsx(bp.option, isCurrent && bp.optionActive)}
-                    disabled={isCurrent || !info.storage_available || busy}
+                    disabled={
+                      !isAdmin || isCurrent || !info.storage_available || busy
+                    }
                     onClick={() => setTarget(o.value)}
                   >
                     <span className={bp.radio} aria-hidden>

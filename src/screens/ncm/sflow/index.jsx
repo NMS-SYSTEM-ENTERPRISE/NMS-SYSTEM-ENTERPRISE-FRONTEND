@@ -18,6 +18,7 @@ import clsx from 'clsx';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  AdminOnly,
   DataTable,
   FooterStat,
   FormRow,
@@ -425,7 +426,9 @@ const DevicesTab = ({ state, ask, setFooter }) => {
         return (
           <div className={clsx(styles.rowActions, styles.noWrap)}>
             <IconButton icon="lucide:scan-search" title='Check: read "show sflow" (no change)' disabled={checking[d.device_id] === true} onClick={() => check([d])} />
-            <IconButton icon="lucide:settings-2" title="Configure sFlow…" onClick={() => setConfiguring([d])} />
+            <AdminOnly>
+              <IconButton icon="lucide:settings-2" title="Configure sFlow…" onClick={() => setConfiguring([d])} />
+            </AdminOnly>
           </div>
         );
       default:
@@ -455,9 +458,11 @@ const DevicesTab = ({ state, ask, setFooter }) => {
           <Button variant="secondary" size="sm" disabled={anyChecking} onClick={() => check(selectedRows)}>
             <Icon icon="lucide:scan-search" width={14} /> Check {selected.length}
           </Button>
-          <Button variant="primary" size="sm" onClick={() => setConfiguring(selectedRows)}>
-            <Icon icon="lucide:settings-2" width={14} /> Configure {selected.length}…
-          </Button>
+          <AdminOnly>
+            <Button variant="primary" size="sm" onClick={() => setConfiguring(selectedRows)}>
+              <Icon icon="lucide:settings-2" width={14} /> Configure {selected.length}…
+            </Button>
+          </AdminOnly>
         </div>
       )}
 
@@ -675,6 +680,7 @@ const SFlow = () => {
   return (
     <NcmPage
       title="sFlow"
+      adminNote="Only administrators can configure sFlow. You can view and check the switches."
       icon="lucide:activity"
       description="sFlow export on Aruba CX switches (direct SSH). Check is read-only; Configure previews the commands first and asks before changing a switch."
       tabs={<PageTabs tabs={TABS} value={tab} onChange={(k) => setParams({ tab: k === 'devices' ? null : k }, { push: true })} />}

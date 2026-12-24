@@ -23,6 +23,7 @@ import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  AdminOnly,
   ChangeWarn,
   DataTable,
   FilterSelect,
@@ -36,6 +37,7 @@ import {
   StatusBadge,
   useConfirm,
   useLoader,
+  useNcmAdmin,
   usePolling,
 } from '../shared/components';
 import {
@@ -131,6 +133,7 @@ const DeviceEnrollment = () => {
   const [moreOpen, setMoreOpen] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(null);
   const [ask, confirmDialog] = useConfirm();
+  const isAdmin = useNcmAdmin();
   // Every device seen on any page, so bulk confirms can name devices selected on other pages
   const known = useRef({});
 
@@ -449,26 +452,30 @@ const DeviceEnrollment = () => {
                   disabled={Boolean(action)}
                   onClick={() => backupNow(d)}
                 />
-                <IconButton
-                  icon="lucide:unplug"
-                  title="Remove from NCM"
-                  danger
-                  onClick={() => confirmUnenroll(d)}
-                />
+                <AdminOnly>
+                  <IconButton
+                    icon="lucide:unplug"
+                    title="Remove from NCM"
+                    danger
+                    onClick={() => confirmUnenroll(d)}
+                  />
+                </AdminOnly>
               </>
             ) : (
-              <IconButton
-                icon="lucide:log-in"
-                title="Enroll"
-                disabled={Boolean(action)}
-                onClick={() =>
-                  setEnrollModal({
-                    deviceIds: [d.device_id],
-                    mode: 'enroll',
-                    label: devLabel(d),
-                  })
-                }
-              />
+              <AdminOnly>
+                <IconButton
+                  icon="lucide:log-in"
+                  title="Enroll"
+                  disabled={Boolean(action)}
+                  onClick={() =>
+                    setEnrollModal({
+                      deviceIds: [d.device_id],
+                      mode: 'enroll',
+                      label: devLabel(d),
+                    })
+                  }
+                />
+              </AdminOnly>
             )}
           </div>
         );
@@ -526,21 +533,24 @@ const DeviceEnrollment = () => {
   return (
     <NcmPage
       title="Devices"
+      adminNote="Only administrators can add devices to NCM or remove them. You can view, test and back up devices."
       icon="lucide:server"
       description="Bring inventory devices under configuration management: test access, enroll with credentials, or auto-enroll by trying credential profiles in order."
       actions={
-        <Button
-          variant="primary"
-          onClick={() => setAutoModal({ deviceIds: [] })}
-          disabled={jobRunning || !profiles}
-          title={
-            jobRunning
-              ? 'An auto-enrollment is already running'
-              : 'Enroll the inventory (or a type / vendor / group) by trying credential profiles in your order'
-          }
-        >
-          <Icon icon="lucide:wand-sparkles" width={15} /> Auto-Enroll
-        </Button>
+        <AdminOnly>
+          <Button
+            variant="primary"
+            onClick={() => setAutoModal({ deviceIds: [] })}
+            disabled={jobRunning || !profiles}
+            title={
+              jobRunning
+                ? 'An auto-enrollment is already running'
+                : 'Enroll the inventory (or a type / vendor / group) by trying credential profiles in your order'
+            }
+          >
+            <Icon icon="lucide:wand-sparkles" width={15} /> Auto-Enroll
+          </Button>
+        </AdminOnly>
       }
       subheader={
         <>
@@ -623,22 +633,24 @@ const DeviceEnrollment = () => {
               >
                 <Icon icon="lucide:plug-zap" width={14} /> Test
               </Button>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => openBulk('enroll')}
-              >
-                <Icon icon="lucide:log-in" width={14} /> Enroll
-              </Button>
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={jobRunning || !profiles}
-                title="Try credential profiles in order on the selected devices"
-                onClick={() => setAutoModal({ deviceIds: selected })}
-              >
-                <Icon icon="lucide:wand-sparkles" width={14} /> Auto-enroll
-              </Button>
+              <AdminOnly>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => openBulk('enroll')}
+                >
+                  <Icon icon="lucide:log-in" width={14} /> Enroll
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={jobRunning || !profiles}
+                  title="Try credential profiles in order on the selected devices"
+                  onClick={() => setAutoModal({ deviceIds: selected })}
+                >
+                  <Icon icon="lucide:wand-sparkles" width={14} /> Auto-enroll
+                </Button>
+              </AdminOnly>
               <Button size="sm" variant="ghost" onClick={() => setSelected([])}>
                 Clear
               </Button>
@@ -646,7 +658,9 @@ const DeviceEnrollment = () => {
           ) : (
             <span className={local.footerMeta}>
               <span className={styles.muted}>
-                Select rows to test or enroll in bulk
+                {isAdmin
+                  ? 'Select rows to test or enroll in bulk'
+                  : 'Select rows to test them'}
               </span>
               {updatedAt && (
                 <span
@@ -1069,14 +1083,16 @@ const EnrollModal = ({ request, profileOptions, onClose, onDone }) => {
             )}
 
             {isTest && (
-              <label className={styles.checkboxRow}>
-                <input
-                  type="checkbox"
-                  checked={form.auto_enroll}
-                  onChange={(e) => set('auto_enroll', e.target.checked)}
-                />
-                Enroll devices that pass the test
-              </label>
+              <AdminOnly>
+                <label className={styles.checkboxRow}>
+                  <input
+                    type="checkbox"
+                    checked={form.auto_enroll}
+                    onChange={(e) => set('auto_enroll', e.target.checked)}
+                  />
+                  Enroll devices that pass the test
+                </label>
+              </AdminOnly>
             )}
             {!isTest && (
               <div className={`${styles.notice} ${styles.noticeInfo}`}>

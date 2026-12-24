@@ -335,6 +335,7 @@ const DriftDetection = () => {
   return (
     <NcmPage
       title="Changes"
+      adminNote="Only administrators can change baselines, check all devices or roll back."
       icon="lucide:git-compare"
       description="What differs between the latest backup of each device and its baseline, the version you trust."
       actions={
@@ -344,26 +345,28 @@ const DriftDetection = () => {
           onClick={() => setPolicyOpen(true)}
           title={
             policyState.data
-              ? `Baseline policy: ${policyState.data.label}. Click to change.`
+              ? `Baseline policy: ${policyState.data.label}`
               : 'Baseline policy'
           }
         >
           <Icon icon="lucide:flag" width={15} /> Baseline:{' '}
           {POLICY_TEXT[policyState.data?.policy]?.short || '…'}
         </Button>
-        <Button
-          variant="primary"
-          title="Compare the latest stored backup of every enrolled device with its baseline now (background). It does not take new backups: use Back up all in Backups to fetch fresh configurations."
-          onClick={() => setConfirmAll(true)}
-          disabled={Boolean(running)}
-        >
-          <Icon
-            icon={running === 'all' ? 'lucide:loader-2' : 'lucide:scan-search'}
-            width={15}
-            className={running === 'all' ? 'spin' : undefined}
-          />{' '}
-          Check all
-        </Button>
+        <AdminOnly>
+          <Button
+            variant="primary"
+            title="Compare the latest stored backup of every enrolled device with its baseline now (background). It does not take new backups: use Back up all in Backups to fetch fresh configurations."
+            onClick={() => setConfirmAll(true)}
+            disabled={Boolean(running)}
+          >
+            <Icon
+              icon={running === 'all' ? 'lucide:loader-2' : 'lucide:scan-search'}
+              width={15}
+              className={running === 'all' ? 'spin' : undefined}
+            />{' '}
+            Check all
+          </Button>
+        </AdminOnly>
         </>
       }
       subheader={

@@ -18,6 +18,7 @@ import clsx from 'clsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  AdminOnly,
   ConfirmDialog,
   DataTable,
   DeviceLabel,
@@ -33,6 +34,7 @@ import {
   useConfirm,
   useDeviceNames,
   useLoader,
+  useNcmAdmin,
 } from '../shared/components';
 import {
   errorMessage,
@@ -321,6 +323,7 @@ const BackupSchedules = () => {
   const [running, setRunning] = useState(null); // schedule id | 'all'
   const [confirmRun, setConfirmRun] = useState(null);
   const [ask, confirmDialog] = useConfirm();
+  const isAdmin = useNcmAdmin();
 
   const { data: options } = useLoader(() => getDeviceFilterOptionsApi(), []);
   const deviceNames = useDeviceNames();
@@ -523,15 +526,19 @@ const BackupSchedules = () => {
           <span
             onClick={(e) => e.stopPropagation()}
             title={
-              s.is_active
-                ? 'Active: click to pause'
-                : 'Paused: click to activate'
+              isAdmin
+                ? s.is_active
+                  ? 'Active: click to pause'
+                  : 'Paused: click to activate'
+                : s.is_active
+                  ? 'Active'
+                  : 'Paused'
             }
           >
             <ToggleSwitch
               size="sm"
               checked={s.is_active}
-              disabled={toggling === s.id}
+              disabled={!isAdmin || toggling === s.id}
               onChange={() => toggle(s)}
             />
           </span>
@@ -648,17 +655,19 @@ const BackupSchedules = () => {
               disabled={Boolean(running) || !s.is_active}
               onClick={() => setConfirmRun(s)}
             />
-            <IconButton
-              icon="lucide:pencil"
-              title="Edit"
-              onClick={() => openEdit(s)}
-            />
-            <IconButton
-              icon="lucide:trash-2"
-              title="Delete…"
-              danger
-              onClick={() => askDelete(s)}
-            />
+            <AdminOnly>
+              <IconButton
+                icon="lucide:pencil"
+                title="Edit"
+                onClick={() => openEdit(s)}
+              />
+              <IconButton
+                icon="lucide:trash-2"
+                title="Delete…"
+                danger
+                onClick={() => askDelete(s)}
+              />
+            </AdminOnly>
           </div>
         );
       default:
@@ -757,6 +766,7 @@ const BackupSchedules = () => {
   return (
     <NcmPage
       title="Backup Schedules"
+      adminNote="Only administrators can add, change, pause or delete schedules. You can run them now."
       icon="lucide:calendar-clock"
       description="Automatic backups of enrolled devices: all, one device, a group, or by type / vendor / group / IP. Times in IST."
       actions={
@@ -776,9 +786,11 @@ const BackupSchedules = () => {
             />{' '}
             Run all active
           </Button>
-          <Button variant="primary" onClick={() => setForm({ ...EMPTY })}>
-            <Icon icon="lucide:plus" width={16} /> New schedule
-          </Button>
+          <AdminOnly>
+            <Button variant="primary" onClick={() => setForm({ ...EMPTY })}>
+              <Icon icon="lucide:plus" width={16} /> New schedule
+            </Button>
+          </AdminOnly>
         </>
       }
       subheader={subheader}
@@ -804,7 +816,7 @@ const BackupSchedules = () => {
           data={schedules}
           keyExtractor={(s) => s.id}
           renderCell={renderCell}
-          onRowClick={openEdit}
+          onRowClick={isAdmin ? openEdit : undefined}
           isLoading={loading && !data}
           emptyTitle={filtered ? 'No schedule matches' : 'No backup schedules'}
           emptyMessage={

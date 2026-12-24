@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AdminProvider, NotAdmin } from './admin';
+import { NotAdmin } from './admin';
 import {
   NcmLayoutContext,
   bpAtLeast,
@@ -73,117 +73,115 @@ export const NcmPage = ({
 
   return (
     <NcmLayoutContext.Provider value={ctx}>
-      <AdminProvider>
-        <div
-          ref={shellRef}
-          className={clsx(styles.shell, navCollapsed && styles.shellCompact)}
-          data-density="compact"
-          data-bp={bp}
-        >
-          <nav className={styles.sideNav} aria-label="Network Config (NCM)">
-            <div className={styles.sideNavTitle} title="Network Config (NCM)">
-              <Icon icon="lucide:file-cog" width={16} />
-              <span>Network Config (NCM)</span>
-            </div>
-            {NCM_NAV.map((section, i) => (
-              <div key={section.group || i} className={styles.sideNavGroup}>
-                {section.group && (
-                  <div className={styles.sideNavGroupLabel}>
-                    {section.group}
-                  </div>
-                )}
-                {section.items.map((tab) => {
-                  const isActive = active === tab.path;
-                  return (
-                    <Link
-                      key={tab.path}
-                      href={tab.path}
-                      title={tab.label}
-                      aria-current={isActive ? 'page' : undefined}
-                      className={clsx(
-                        styles.sideNavItem,
-                        isActive && styles.sideNavItemActive
-                      )}
-                    >
-                      <Icon icon={tab.icon} width={16} />
-                      <span>{tab.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            ))}
-            <div className={styles.sideNavFooter}>
-              <button
-                type="button"
-                className={styles.navToggle}
-                title={navCollapsed ? 'Expand menu' : 'Collapse menu'}
-                aria-label={navCollapsed ? 'Expand menu' : 'Collapse menu'}
-                onClick={() =>
-                  setNavPref(navCollapsed ? 'expanded' : 'collapsed')
-                }
-              >
-                <Icon
-                  icon={
-                    navCollapsed
-                      ? 'lucide:panel-left-open'
-                      : 'lucide:panel-left-close'
-                  }
-                  width={16}
-                />
-              </button>
-            </div>
-          </nav>
-          <div className={styles.page}>
-            <header className={styles.pageHeader}>
-              <div
-                className={styles.pageHeading}
-                style={{ alignItems: 'center' }}
-              >
-                <h2 className={styles.pageTitle}>
-                  {icon && <Icon icon={icon} width={20} />}
-                  <span className={styles.pageTitleText}>{title}</span>
-                </h2>
-                {description && (
-                  <span className={styles.pageSubtitle} title={description}>
-                    {description}
-                  </span>
-                )}
-              </div>
-              <div className={styles.headerRight}>
-                <GlossaryPopover />
-                {actions && (
-                  <div className={styles.headerActions}>{actions}</div>
-                )}
-              </div>
-            </header>
-            {adminNote && (
-              <NotAdmin>
-                <p className={styles.adminNote}>{adminNote}</p>
-              </NotAdmin>
-            )}
-            {tabs && <div className={styles.tabsRow}>{tabs}</div>}
-            {subheader && (
-              <div className={styles.pageSubheader}>{subheader}</div>
-            )}
-            <div className={styles.pageBody}>{children}</div>
-            {footer && (
-              <footer className={styles.pageFooter}>
-                <div className={styles.pageFooterStatus}>{footer.status}</div>
-                <div className={styles.pageFooterRight}>
-                  {active !== '/ncm/backups' && <RunningBackup />}
-                </div>
-                {/* Refresh / run buttons sit in the bottom-right corner */}
-                {footer.actions && (
-                  <div className={styles.pageFooterActions}>
-                    {footer.actions}
-                  </div>
-                )}
-              </footer>
-            )}
+      <div
+        ref={shellRef}
+        className={clsx(styles.shell, navCollapsed && styles.shellCompact)}
+        data-density="compact"
+        data-bp={bp}
+      >
+        <nav className={styles.sideNav} aria-label="Network Config (NCM)">
+          <div className={styles.sideNavTitle} title="Network Config (NCM)">
+            <Icon icon="lucide:file-cog" width={16} />
+            <span>Network Config (NCM)</span>
           </div>
-          <NcmCommandPalette />
+          {NCM_NAV.map((section, i) => (
+            <div key={section.group || i} className={styles.sideNavGroup}>
+              {section.group && (
+                <div className={styles.sideNavGroupLabel}>
+                  {section.group}
+                </div>
+              )}
+              {section.items.map((tab) => {
+                const isActive = active === tab.path;
+                return (
+                  <Link
+                    key={tab.path}
+                    href={tab.path}
+                    title={tab.label}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={clsx(
+                      styles.sideNavItem,
+                      isActive && styles.sideNavItemActive
+                    )}
+                  >
+                    <Icon icon={tab.icon} width={16} />
+                    <span>{tab.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+          <div className={styles.sideNavFooter}>
+            <button
+              type="button"
+              className={styles.navToggle}
+              title={navCollapsed ? 'Expand menu' : 'Collapse menu'}
+              aria-label={navCollapsed ? 'Expand menu' : 'Collapse menu'}
+              onClick={() =>
+                setNavPref(navCollapsed ? 'expanded' : 'collapsed')
+              }
+            >
+              <Icon
+                icon={
+                  navCollapsed
+                    ? 'lucide:panel-left-open'
+                    : 'lucide:panel-left-close'
+                }
+                width={16}
+              />
+            </button>
+          </div>
+        </nav>
+        <div className={styles.page}>
+          <header className={styles.pageHeader}>
+            <div
+              className={styles.pageHeading}
+              style={{ alignItems: 'center' }}
+            >
+              <h2 className={styles.pageTitle}>
+                {icon && <Icon icon={icon} width={20} />}
+                <span className={styles.pageTitleText}>{title}</span>
+              </h2>
+              {description && (
+                <span className={styles.pageSubtitle} title={description}>
+                  {description}
+                </span>
+              )}
+            </div>
+            <div className={styles.headerRight}>
+              <GlossaryPopover />
+              {actions && (
+                <div className={styles.headerActions}>{actions}</div>
+              )}
+            </div>
+          </header>
+          {adminNote && (
+            <NotAdmin>
+              <p className={styles.adminNote}>{adminNote}</p>
+            </NotAdmin>
+          )}
+          {tabs && <div className={styles.tabsRow}>{tabs}</div>}
+          {subheader && (
+            <div className={styles.pageSubheader}>{subheader}</div>
+          )}
+          <div className={styles.pageBody}>{children}</div>
+          {footer && (
+            <footer className={styles.pageFooter}>
+              <div className={styles.pageFooterStatus}>{footer.status}</div>
+              <div className={styles.pageFooterRight}>
+                {active !== '/ncm/backups' && <RunningBackup />}
+              </div>
+              {/* Refresh / run buttons sit in the bottom-right corner */}
+              {footer.actions && (
+                <div className={styles.pageFooterActions}>
+                  {footer.actions}
+                </div>
+              )}
+            </footer>
+          )}
         </div>
-      </AdminProvider>
+        <NcmCommandPalette />
+      </div>
     </NcmLayoutContext.Provider>
   );
 };

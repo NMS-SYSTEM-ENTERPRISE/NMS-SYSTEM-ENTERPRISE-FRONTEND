@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  AdminOnly,
   DataTable,
   DevicePicker,
   FooterStat,
@@ -27,6 +28,7 @@ import {
   StatusBadge,
   useConfirm,
   useLoader,
+  useNcmAdmin,
 } from '../shared/components';
 import { errorMessage, formatDateTime, timeAgo } from '../shared/ncm-utils';
 import styles from '../shared/ncm.module.css';
@@ -177,6 +179,7 @@ const CredentialProfiles = () => {
   const [form, setForm] = useState(null); // null = closed, {...} = open
   const [saving, setSaving] = useState(false);
   const [ask, confirmDialog] = useConfirm();
+  const isAdmin = useNcmAdmin();
   const [devicesFor, setDevicesFor] = useState(null);
 
   const {
@@ -508,22 +511,24 @@ const CredentialProfiles = () => {
               disabled={!p.is_active}
               onClick={() => setTesting(p)}
             />
-            <IconButton
-              icon="lucide:pencil"
-              title="Edit"
-              onClick={() => openEdit(p)}
-            />
-            <IconButton
-              icon={p.is_active ? 'lucide:pause' : 'lucide:play'}
-              title={p.is_active ? 'Deactivate' : 'Activate'}
-              onClick={() => toggleActive(p)}
-            />
-            <IconButton
-              icon="lucide:trash-2"
-              title="Delete"
-              danger
-              onClick={() => confirmDelete(p)}
-            />
+            <AdminOnly>
+              <IconButton
+                icon="lucide:pencil"
+                title="Edit"
+                onClick={() => openEdit(p)}
+              />
+              <IconButton
+                icon={p.is_active ? 'lucide:pause' : 'lucide:play'}
+                title={p.is_active ? 'Deactivate' : 'Activate'}
+                onClick={() => toggleActive(p)}
+              />
+              <IconButton
+                icon="lucide:trash-2"
+                title="Delete"
+                danger
+                onClick={() => confirmDelete(p)}
+              />
+            </AdminOnly>
           </div>
         );
       default:
@@ -545,12 +550,15 @@ const CredentialProfiles = () => {
   return (
     <NcmPage
       title="Credential Profiles"
+      adminNote="Only administrators can add, change or delete credential profiles."
       icon="lucide:key-round"
       description="SSH / Telnet logins used for backups, deployments and rollbacks. Passwords are stored encrypted and never shown."
       actions={
-        <Button variant="primary" onClick={openCreate}>
-          <Icon icon="lucide:plus" width={16} /> New profile
-        </Button>
+        <AdminOnly>
+          <Button variant="primary" onClick={openCreate}>
+            <Icon icon="lucide:plus" width={16} /> New profile
+          </Button>
+        </AdminOnly>
       }
       subheader={
         <div className={styles.subheaderEnd}>
@@ -627,7 +635,7 @@ const CredentialProfiles = () => {
         data={rows}
         keyExtractor={(p) => p.profile_id}
         renderCell={renderCell}
-        onRowClick={openEdit}
+        onRowClick={isAdmin ? openEdit : undefined}
         isLoading={loading}
         emptyTitle={
           profiles.length ? 'No profile matches' : 'No credential profiles'
@@ -635,7 +643,7 @@ const CredentialProfiles = () => {
         emptyMessage={
           profiles.length
             ? 'Clear the search or choose All.'
-            : 'Click + Profile to add an SSH or Telnet login, then enroll devices with it.'
+            : 'An administrator adds an SSH or Telnet login here, then devices can be enrolled with it.'
         }
       />
 

@@ -30,18 +30,13 @@ const ROUTE_MODULES = [
   ['/credential-profile', 'discovery'],
   // Settings pages that belong to a module
   ['/settings/discovery', 'discovery'],
-  ['/settings/rediscover-settings', 'discovery'],
-  ['/settings/network-config', 'ncm'],
   ['/settings/service-level', 'sla'],
   ['/settings/log', 'log_management'],
   ['/settings/log-settings', 'log_management'],
-  ['/settings/log-overview', 'log_management'],
   ['/settings/snmp-trap', 'alerts'],
-  ['/settings/monitor/rediscover', 'discovery'],
   ['/settings/monitor/netroute', 'netpath'],
   ['/settings/monitor/topology-scanner', 'topology'],
   ['/settings/plugin/topology', 'topology'],
-  ['/settings/plugin/log-parser', 'log_management'],
 ].sort((a, b) => b[0].length - a[0].length);
 
 export const MODULE_LABELS = {

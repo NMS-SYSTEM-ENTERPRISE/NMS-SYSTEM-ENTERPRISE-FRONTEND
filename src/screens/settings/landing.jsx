@@ -22,22 +22,13 @@ const SettingsLanding = () => {
       path: '/settings/user/users',
       color: '#4CAF50',
     },
-    /*
     {
       icon: 'mdi:cog',
       title: 'System Settings',
-      description: 'Configure system-wide settings and parameters',
-      path: '/settings/system/two-factor-auth',
-      color: '#FF9800',
+      description: 'Mail server, two factor login, data retention and rebranding',
+      path: '/settings/system/mail-server',
+      color: '#607D8B',
     },
-    {
-      icon: 'mdi:shield',
-      title: 'Compliance',
-      description: 'Manage compliance policies and benchmarks',
-      path: '/settings/compliance/policy',
-      color: '#E91E63',
-    },
-    */
     {
       icon: 'mdi:radio',
       title: 'Discovery Settings',
@@ -52,15 +43,6 @@ const SettingsLanding = () => {
       path: '/settings/service-level',
       color: '#FF9800',
     },
-    /*
-    {
-      icon: 'mdi:file-document',
-      title: 'Log Settings',
-      description: 'Manage log collection and forwarding',
-      path: '/settings/log-settings',
-      color: '#607D8B',
-    },
-    */
   ];
 
   return (

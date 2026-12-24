@@ -159,6 +159,14 @@
   transition: transform 0.3s ease;
 }
 
+/* The logo from Settings > Rebranding */
+.ownLogo {
+  margin-left: 12px; /* in line with the text below */
+  max-width: 200px;
+  max-height: 65px;
+  object-fit: contain;
+}
+
 .logoImageWrapper:hover {
   transform: translateY(-2px);
 }

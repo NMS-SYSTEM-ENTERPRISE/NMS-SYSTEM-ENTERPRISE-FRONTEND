@@ -1,149 +1,103 @@
-"use client";
-import { SelectComponent } from '@/components/ui/select';
-import { Icon } from '@iconify/react';
-import { useState } from 'react';
+'use client';
+
+import { Badge } from '@/components/ui/badge';
+import { Table } from '@/components/ui/table';
+import { useToast } from '@/hooks/useToast';
+import { getDeploymentApi } from '@/networking/settings/system/system-apis';
+import { formatBytes } from '@/utils/flow/look';
+import { formatAge, formatDayTime } from '@/utils/time';
+import { useEffect, useState } from 'react';
 import styles from '../../shared-settings-styles.module.css';
-const MOCK_DEPLOYMENTS = [
-  {
-    id: 1,
-    hostname: 'AIOps',
-    type: 'DATASTORE',
-    deployment: 'STANDALONE',
-    ip: '172.16.14.71',
-    state: 'Running',
-    usedCount: 0,
-    duration: '3 days 50 minutes 19 seconds',
-    version: '8.0.23',
-  },
-  {
-    id: 2,
-    hostname: 'AIOps',
-    type: 'APP',
-    deployment: 'STANDALONE',
-    ip: '172.16.14.71',
-    state: 'Running',
-    usedCount: 3,
-    duration: '3 days 50 minutes 24 seconds',
-    version: '8.0.23',
-  },
+import own from './styles.module.css';
+
+const REFRESH_MS = 30000;
+const COLUMNS = [
+  { key: 'name', label: 'Service' },
+  { key: 'running', label: 'State' },
+  { key: 'purpose', label: 'What it does' },
+  { key: 'started_at', label: 'Running for' },
+  { key: 'version', label: 'Version' },
+  { key: 'detail', label: 'Details' },
 ];
+
+const used = (part, total) => `${formatBytes(part)} of ${formatBytes(total)} (${Math.round((100 * part) / total)}%)`;
+
+const serverFacts = (server) => [
+  ['Host name', server.hostname],
+  ['IP address', server.ip_address],
+  ['NMS version', server.nms_version || 'Unknown'],
+  ['Operating system', server.operating_system],
+  ['Type', server.environment],
+  ['Running for', formatAge(server.started_at)],
+  ['CPU cores', server.cpu_cores],
+  ['Memory used', used(server.memory_used_bytes, server.memory_total_bytes)],
+  ['Disk used', used(server.disk_used_bytes, server.disk_total_bytes)],
+];
+
+const renderCell = (service, { key }) => {
+  if (key === 'running')
+    return <Badge variant={service.running ? 'success' : 'danger'}>{service.running ? 'Running' : 'Stopped'}</Badge>;
+  if (key === 'started_at' && service.started_at)
+    return <span title={`Since ${formatDayTime(service.started_at)}`}>{formatAge(service.started_at)}</span>;
+  return service[key] || '–';
+};
+
 const DeploymentSettings = () => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const filteredDeployments = MOCK_DEPLOYMENTS.filter((deployment) =>
-    deployment.hostname.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    deployment.ip.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const [data, setData] = useState(null);
+  const { showError } = useToast();
+
+  useEffect(() => {
+    let shown = false; // a failed refresh keeps the last values
+    const load = () =>
+      getDeploymentApi()
+        .then((answer) => {
+          shown = true;
+          setData(answer.data);
+        })
+        .catch((error) => !shown && showError(error?.detail || 'The server details could not be loaded.'));
+    load();
+    const timer = setInterval(load, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [showError]);
+
   return (
-    <>
-      <div className={styles.mainContent}>
-<div className={styles.contentArea}>
-          <div className={styles.contentHeader}>
-            <div>
-              <h2 className={styles.pageTitle}>Deployment Settings</h2>
-            </div>
+    <div className={styles.mainContent}>
+      <div className={`${styles.contentArea} ${styles.formPageContent}`}>
+        <div className={styles.contentHeader}>
+          <div>
+            <h2 className={styles.pageTitle}>Deployment Settings</h2>
+            <p className={styles.pageDescription}>This server and the parts of the NMS that run on it.</p>
           </div>
-          <div className={styles.toolbar}>
-            <div className={styles.searchBox}>
-              <Icon icon="mdi:magnify" width={18} height={18} />
-              <input
-                type="text"
-                placeholder="Search"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-            <button className={styles.btnSettings}>
-              <Icon icon="mdi:cog" width={18} height={18} />
-            </button>
-          </div>
-          <div className={styles.tableContainer}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>
-                    HOSTNAME <Icon icon="mdi:arrow-up" width={14} height={14} />
-                  </th>
-                  <th>TYPE</th>
-                  <th>DEPLOYMENT</th>
-                  <th>IP</th>
-                  <th>STATE</th>
-                  <th>USED COUNT</th>
-                  <th>DURATION</th>
-                  <th>VERSION</th>
-                  <th>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredDeployments.map((deployment) => (
-                  <tr key={deployment.id}>
-                    <td>
-                      <div style={{display: 'flex', alignItems: 'center', gap: 'var(--gap-sm)'}}>
-                        <Icon icon="mdi:arrow-up" width={14} height={14} style={{color: 'var(--color-success)'}} />
-                        {deployment.hostname}
-                      </div>
-                    </td>
-                    <td>
-                      <span className={styles.badgeInfo}>{deployment.type}</span>
-                    </td>
-                    <td>
-                      <span className={styles.badgeInfo}>{deployment.deployment}</span>
-                    </td>
-                    <td>{deployment.ip}</td>
-                    <td>
-                      <span className={styles.badgeSuccess}>{deployment.state}</span>
-                    </td>
-                    <td>
-                      <span className={styles.badgeInfo} style={{borderRadius: '50%', width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0}}>{deployment.usedCount}</span>
-                    </td>
-                    <td>
-                      <div style={{display: 'flex', alignItems: 'center', gap: 'var(--gap-xs)'}}>
-                        <Icon icon="mdi:clock-outline" width={14} height={14} />
-                        {deployment.duration}
-                      </div>
-                    </td>
-                    <td>{deployment.version}</td>
-                    <td>
-                      <div className={styles.actions}>
-                        <button className={styles.actionBtn} title="More">
-                          <Icon icon="mdi:dots-vertical" width={18} height={18} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+        </div>
+
+        <div className={styles.settingsFormPanel}>
+          {data && (
+            <div className={styles.settingsSection}>
+              <h3 className={styles.sectionTitle}>Server</h3>
+              <dl className={own.facts}>
+                {serverFacts(data.server).map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
-          <div className={styles.pagination}>
-            <button className={styles.paginationBtn}>
-              <Icon icon="mdi:chevron-double-left" width={18} height={18} />
-            </button>
-            <button className={styles.paginationBtn}>
-              <Icon icon="mdi:chevron-left" width={18} height={18} />
-            </button>
-            <span className={styles.pageNumber}>1</span>
-            <button className={styles.paginationBtn}>
-              <Icon icon="mdi:chevron-right" width={18} height={18} />
-            </button>
-            <button className={styles.paginationBtn}>
-              <Icon icon="mdi:chevron-double-right" width={18} height={18} />
-            </button>
-            <SelectComponent
-              className={styles.itemsPerPageSelect}
-              value={50}
-              onChange={() => {}}
-              options={[
-                { value: 50, label: '50' },
-              ]}
-              placeholder="50"
-              isSearchable={false}
+              </dl>
+            </div>
+          )}
+          <div className={styles.settingsSection}>
+            <h3 className={styles.sectionTitle}>Services</h3>
+            <Table
+              columns={COLUMNS}
+              data={data?.services || []}
+              keyExtractor={(service) => service.name}
+              renderCell={renderCell}
+              isLoading={!data}
             />
-            <span className={styles.paginationInfo}>Items per page</span>
-            <span className={styles.paginationTotal}>1 - 2 of 2 Items</span>
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 };
+
 export default DeploymentSettings;

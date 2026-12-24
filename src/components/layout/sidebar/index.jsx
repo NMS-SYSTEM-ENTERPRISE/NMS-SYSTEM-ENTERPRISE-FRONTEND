@@ -6,6 +6,7 @@ import { Icon } from '@iconify/react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
+import { useLogos } from '@/hooks/settings/useLogos';
 import styles from './styles.module.css';
 
 const menuGroups = [
@@ -173,6 +174,7 @@ const menuGroups = [
 export const Sidebar = () => {
   const [isCollapsed, setIsCollapsed] = useState(false); // Default Open
   const pathname = usePathname();
+  const logos = useLogos();
 
   const [alertCount, setAlertCount] = useState(0);
   const [ticketCount, setTicketCount] = useState(0);
@@ -244,7 +246,8 @@ export const Sidebar = () => {
     >
       {/* Logo Section */}
       <div className={styles.logoSection}>
-        {!isCollapsed && (
+        {!isCollapsed && logos?.menu && <img src={logos.menu} alt="Logo" className={styles.ownLogo} />}
+        {!isCollapsed && logos && !logos.menu && (
           <div className={styles.logoWrapper}>
             <div className={styles.snrLogoContainer}>
               <img

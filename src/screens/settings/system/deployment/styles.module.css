@@ -1,0 +1,23 @@
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap-lg) var(--gap-xl);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--color-text-secondary);
+  font-size: var(--font-xs);
+}
+
+.facts dd {
+  margin: 4px 0 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-sm);
+}
+
+@media (max-width: 900px) {
+  .facts {
+    grid-template-columns: 1fr;
+  }
+}

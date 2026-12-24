@@ -1,6 +1,7 @@
 'use client';
 
 import { useIsAdmin } from '@/hooks/settings/useIsAdmin';
+import { NOT_CONNECTED } from '@/utils/constants/settings/not-connected';
 import styles from './styles.module.css';
 
 // The API refuses non-admins here: these pages hold passwords, tokens or the change log
@@ -32,6 +33,9 @@ export const AdminNotice = ({ pathname, children }) => {
         <p className={styles.notice}>
           {adminOnly ? 'Only administrators can open this page.' : 'Only administrators can change these settings.'}
         </p>
+      )}
+      {isAdmin && isUnder(pathname, NOT_CONNECTED) && (
+        <p className={styles.notice}>Not connected yet: this page shows sample data and saves nothing.</p>
       )}
       {!(adminOnly && isAdmin === false) && children}
     </>

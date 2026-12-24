@@ -12,6 +12,7 @@ import { Icon } from '@iconify/react';
 import { useState } from 'react';
 import Image from 'next/image';
 import NetworkBackground from './NetworkBackground';
+import { useLogos } from '@/hooks/settings/useLogos';
 import { snrLogo } from '@/resources/images/logo';
 import Link from 'next/link';
 import { useAuthContext } from '@/hooks/useauth';
@@ -34,6 +35,7 @@ const LoginScreen = () => {
   const [form, setForm] = useState(EMPTY_FORM);
   const [tfa, setTfa] = useState(null); // { token, message, qrCode, secret, byApp }
   const [isBusy, setIsBusy] = useState(false);
+  const logos = useLogos();
   const [showPassword, setShowPassword] = useState(false);
   const { userLogin, isLoading } = useAuthContext();
   const { showSuccess, showError } = useToast();
@@ -184,14 +186,18 @@ const LoginScreen = () => {
         <div className={styles.cardRight}>
           <div className={styles.logoTopRight}>
             <div className={styles.logoImageWrapper}>
-              <Image
-                src={snrLogo}
-                alt="SNR Edatas"
-                width={200}
-                height={65}
-                priority
-                style={{ objectFit: 'contain' }}
-              />
+              {logos?.login ? (
+                <img src={logos.login} alt="Logo" className={styles.ownLogo} />
+              ) : (
+                <Image
+                  src={snrLogo}
+                  alt="SNR Edatas"
+                  width={200}
+                  height={65}
+                  priority
+                  style={{ objectFit: 'contain', visibility: logos ? 'visible' : 'hidden' }}
+                />
+              )}
             </div>
           </div>
 

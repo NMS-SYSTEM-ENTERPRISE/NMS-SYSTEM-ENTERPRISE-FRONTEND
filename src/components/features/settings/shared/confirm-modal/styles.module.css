@@ -1,0 +1,22 @@
+.text {
+  max-width: 520px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-sm);
+  line-height: 1.6;
+}
+
+.text p {
+  margin: 0 0 var(--margin-md);
+}
+
+.text ul {
+  margin: 0 0 var(--margin-md);
+  padding-left: 20px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gap-md);
+  margin-top: var(--margin-lg);
+}

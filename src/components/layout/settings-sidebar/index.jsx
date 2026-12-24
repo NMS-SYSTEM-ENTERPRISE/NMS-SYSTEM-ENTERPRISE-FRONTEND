@@ -54,18 +54,6 @@ const settingsMenuItems = [
   },
   { icon: 'mdi:target-variant', label: 'Service Level', path: '/settings/service-level' },
   {
-    icon: 'mdi:shield',
-    label: 'Compliance Settings',
-    badge: 'BETA',
-    path: '/settings/compliance',
-    subItems: [
-      { label: 'Compliance Policy', path: '/settings/compliance/policy' },
-      { label: 'Benchmark', path: '/settings/compliance/benchmark' },
-      { label: 'Rules', path: '/settings/compliance/rules' },
-    ],
-  },
-
-  {
     icon: 'mdi:radio',
     label: 'Discovery Settings',
     path: '/settings/discovery',
@@ -74,71 +62,23 @@ const settingsMenuItems = [
       { label: 'Discovery Profile', path: '/settings/discovery/profile' },
     ],
   },
-
   {
     icon: 'mdi:monitor',
     label: 'Monitor Settings',
     path: '/settings/monitor',
     subItems: [
-      {
-        label: 'Device Monitor Settings',
-        path: '/settings/monitor/device',
-      },
-      {
-        label: 'Cloud Monitor Settings',
-        path: '/settings/monitor/cloud',
-      },
-      {
-        label: 'Agent Monitor Settings',
-        path: '/settings/monitor/agent',
-      },
-      {
-        label: 'Service Check Monitor Settings',
-        path: '/settings/monitor/service-check',
-      },
-      {
-        label: 'Process Monitor Settings',
-        path: '/settings/monitor/process',
-      },
-      {
-        label: 'Service Monitor Settings',
-        path: '/settings/monitor/service',
-      },
-      {
-        label: 'File/Directory Settings',
-        path: '/settings/monitor/file-directory',
-      },
-      {
-        label: 'SNMP Device Catalog',
-        path: '/settings/monitor/snmp-catalog',
-      },
-      {
-        label: 'Rediscover Settings',
-        path: '/settings/monitor/rediscover',
-      },
-      {
-        label: 'NetRoute Settings',
-        path: '/settings/monitor/netroute',
-        badge: 'BETA',
-      },
-      {
-        label: 'Topology Scanner',
-        path: '/settings/monitor/topology-scanner',
-      },
-      {
-        label: 'Monitoring Hour',
-        path: '/settings/monitor/monitoring-hour',
-      },
-      {
-        label: 'Custom Monitoring Field',
-        path: '/settings/monitor/custom-field',
-      },
+      { label: 'Cloud Monitor Settings', path: '/settings/monitor/cloud' },
+      { label: 'Agent Monitor Settings', path: '/settings/monitor/agent' },
+      { label: 'Service Check Monitor Settings', path: '/settings/monitor/service-check' },
+      { label: 'Process Monitor Settings', path: '/settings/monitor/process' },
+      { label: 'Service Monitor Settings', path: '/settings/monitor/service' },
+      { label: 'File/Directory Settings', path: '/settings/monitor/file-directory' },
+      { label: 'SNMP Device Catalog', path: '/settings/monitor/snmp-catalog' },
+      { label: 'NetRoute Settings', path: '/settings/monitor/netroute' },
+      { label: 'Topology Scanner', path: '/settings/monitor/topology-scanner' },
+      { label: 'Monitoring Hour', path: '/settings/monitor/monitoring-hour' },
+      { label: 'Custom Monitoring Field', path: '/settings/monitor/custom-field' },
     ],
-  },
-  {
-    icon: 'mdi:wifi',
-    label: 'Network Config Settings',
-    path: '/settings/network-config',
   },
   {
     icon: 'mdi:radio',
@@ -160,7 +100,6 @@ const settingsMenuItems = [
       { label: 'Log Inventory', path: '/settings/log/inventory' },
       { label: 'Collection Profile', path: '/settings/log/collection-profile' },
       { label: 'Log Forwarder', path: '/settings/log/forwarder' },
-      { label: 'Agent Monitor', path: '/settings/log/agent-monitor' },
     ],
   },
   {
@@ -169,9 +108,7 @@ const settingsMenuItems = [
     path: '/settings/plugin',
     subItems: [
       { label: 'Runbook', path: '/settings/plugin/runbook' },
-      { label: 'Metric', path: '/settings/plugin/metric' },
       { label: 'Topology', path: '/settings/plugin/topology' },
-      { label: 'Log Parser Plugin', path: '/settings/plugin/log-parser' },
     ],
   },
   {
@@ -327,9 +264,6 @@ const SettingsSidebar = () => {
                       >
                         <div className={styles.treeBranch} />
                         {subItem.label}
-                        {subItem.badge && (
-                          <span className={styles.badge}>{subItem.badge}</span>
-                        )}
                       </NavLink>
                     ))}
                   </div>

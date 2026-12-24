@@ -2,13 +2,14 @@
 
 import { FilterSidebar } from '@/components/ui/filter-sidebar';
 import { useLogManagement } from '@/hooks/log-management';
-import { LOG_FILTER_SIDEBAR_CONFIG } from '@/utils/constants/log-management';
+import { logFilterFields } from '@/utils/constants/log-management';
 
 export const LogManagementFilterSidebar = () => {
   const {
     showFilterSidebar,
     setShowFilterSidebar,
     filters,
+    sources,
     handleFilterChange,
     handleResetFilters,
   } = useLogManagement();
@@ -18,10 +19,9 @@ export const LogManagementFilterSidebar = () => {
       isOpen={showFilterSidebar}
       onClose={() => setShowFilterSidebar(false)}
       title="Log Search Filters"
-      filters={LOG_FILTER_SIDEBAR_CONFIG}
+      filters={logFilterFields(filters, sources)}
       filterValues={filters}
       onFilterChange={handleFilterChange}
-      onApply={() => setShowFilterSidebar(false)}
       onReset={handleResetFilters}
     />
   );

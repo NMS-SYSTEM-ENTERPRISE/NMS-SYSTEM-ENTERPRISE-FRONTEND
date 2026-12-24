@@ -27,6 +27,7 @@ const pageMap = {
   '/ticketing': { label: 'Support Desk', icon: 'lucide:ticket' },
   '/audit': { label: 'Activity Logs', icon: 'lucide:file-text' },
   '/log-management': { label: 'Log Explorer', icon: 'lucide:file-stack' },
+  '/log-management/live-trail': { label: 'Live Trail', icon: 'lucide:file-stack' },
   '/reports': { label: 'Report Builder', icon: 'lucide:bar-chart-3' },
   '/settings': { label: 'System Settings', icon: 'lucide:settings' },
   '/settings/service-level': { label: 'Service Level Settings', icon: 'lucide:target' },

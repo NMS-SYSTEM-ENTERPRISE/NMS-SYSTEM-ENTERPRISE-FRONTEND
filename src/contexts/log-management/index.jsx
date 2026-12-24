@@ -1,103 +1,145 @@
 'use client';
 
-import { createContext, useCallback, useMemo, useRef, useState, useEffect } from 'react';
+import { createContext, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  DEFAULT_LOG_EXPANDED_SECTIONS,
   DEFAULT_LOG_FILTERS,
-  DEFAULT_LOG_VIEW,
-  LOG_PAGE_SIZE,
-  LOG_MAX_ROWS,
-  getLogTimeStart,
+  LOG_EXPORT_PAGE,
+  logFilterParams,
 } from '@/utils/constants/log-management';
-import { fetchSyslogsApi } from '@/networking/network-monitoring/log-management-apis';
+import { fetchLogSourcesApi, fetchSyslogsApi } from '@/networking/network-monitoring/log-management-apis';
 import { toast } from 'sonner';
-
-// Category the syslog receiver gives to messages of network devices
-const NETWORK_CATEGORY = 'Network Device';
 
 export const LogManagementContext = createContext(null);
 
+const TYPING_PAUSE = 300; // ms without a key press before the server is asked
+const REFRESH_EVERY = 30 * 1000;
+
+const toEvent = (log) => ({
+  id: log.id,
+  timestamp: log.timestamp,
+  source: log.source_ip,
+  category: log.category || 'Unknown',
+  severity: log.severity_name,
+  text: log.text,
+  eventId: log.event_id,
+  message: log.message, // as it was received
+});
+
 export const LogManagementProvider = ({ children }) => {
-  const [activeView, setActiveView] = useState('all');
+  const [activeView, setView] = useState('all');
   const [layoutView, setLayoutView] = useState('dashboard');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [expandedSections, setExpandedSections] = useState(
-    () => new Set(DEFAULT_LOG_EXPANDED_SECTIONS)
-  );
-  const [showFilterSidebar, setShowFilterSidebar] = useState(false);
-  const [showWidgetSidebar, setShowWidgetSidebar] = useState(false);
-  const [selectedEvent, setSelectedEvent] = useState(null);
-  const [showEventDetail, setShowEventDetail] = useState(false);
+  const [searchQuery, setSearch] = useState('');
   const [filters, setFilters] = useState(DEFAULT_LOG_FILTERS);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [showFilterSidebar, setShowFilterSidebar] = useState(false);
+  const [expandedSections, setExpandedSections] = useState(() => new Set(['stats', 'trends', 'distribution']));
+  const [selectedEvent, setSelectedEvent] = useState(null);
 
-  const [syslogs, setSyslogs] = useState([]);
-  // Counts of every message that matches the filters, not only of the loaded rows
+  const [events, setEvents] = useState([]);
+  // Counts of every log that matches the filters, not only of this page
   const [summary, setSummary] = useState(null);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [sources, setSources] = useState([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
+  // What the logs on the screen belong to; different from the chosen filters or page = still loading
+  const [loaded, setLoaded] = useState({ filters: null, page: null });
   const lastRequest = useRef(0);
-  const [isLoading, setIsLoading] = useState(false);
+  const typingPause = useRef(0);
+  const newestLog = useRef(null); // the time of the first log of page 1
 
-  const fetchLogs = useCallback(
-    async (size) => {
-      const request = ++lastRequest.current;
-      try {
-        const response = await fetchSyslogsApi({
-          search: searchQuery || undefined,
-          severity: filters.severity || undefined,
-          kind: activeView === 'all' ? undefined : activeView,
-          timestamp_from: getLogTimeStart(filters.timeRange),
-          page: 1,
-          size,
-        });
-        // An answer that arrives after a newer request was sent is out of date
-        if (request !== lastRequest.current) return;
-        const result = response.summary ? response : response.data;
-        setSyslogs(result.data || []);
-        setSummary(result.summary);
-      } catch (error) {
-        if (request !== lastRequest.current) return;
-        console.error('Error fetching logs:', error);
-        toast.error('Failed to load logs');
-      } finally {
-        if (request === lastRequest.current) {
-          setIsLoading(false);
-          setIsLoadingMore(false);
-        }
+  const filterKey = JSON.stringify([filters, searchQuery, activeView]);
+  const pageKey = `${page}/${pageSize}`;
+  const loadedFilters = useRef(null);
+
+  /** Returns false when the logs could not be loaded. The logs on the screen stay until new ones arrive. */
+  const fetchLogs = useCallback(async () => {
+    const request = ++lastRequest.current; // an older, slower answer must not replace a newer one
+    setIsRefreshing(true);
+    try {
+      const params = logFilterParams(filters, searchQuery, activeView);
+      // Newer logs would move the rows to the next pages: these end where page 1 began
+      if (page > 1 && newestLog.current) params.timestamp_to = newestLog.current;
+      const result = await fetchSyslogsApi({ ...params, page, size: pageSize });
+      if (request !== lastRequest.current) return true;
+      if (page > 1 && result.data.length === 0) {
+        setPage(1); // the page no longer exists
+        return true;
       }
-    },
-    [searchQuery, filters.severity, filters.timeRange, activeView]
-  );
-
-  const loadSyslogs = useCallback(() => {
-    setIsLoading(true);
-    return fetchLogs(LOG_PAGE_SIZE);
-  }, [fetchLogs]);
-
-  const loadMore = useCallback(() => {
-    setIsLoadingMore(true);
-    return fetchLogs(Math.min(syslogs.length + LOG_PAGE_SIZE, LOG_MAX_ROWS));
-  }, [fetchLogs, syslogs.length]);
+      if (page === 1) newestLog.current = result.data[0]?.timestamp;
+      setEvents(result.data.map(toEvent));
+      // Unchanged numbers keep the same object, so the charts are not drawn again at every refresh
+      setSummary((prev) => (JSON.stringify(prev) === JSON.stringify(result.summary) ? prev : result.summary));
+      setHasFailed(false);
+    } catch (error) {
+      if (request !== lastRequest.current) return true;
+      console.error('Failed to load logs', error);
+      setHasFailed(true);
+      if (loadedFilters.current !== filterKey) setEvents([]); // they belong to other filters
+      setLoaded({ filters: filterKey, page: pageKey });
+      return false;
+    } finally {
+      if (request === lastRequest.current) setIsRefreshing(false);
+    }
+    loadedFilters.current = filterKey;
+    setLoaded({ filters: filterKey, page: pageKey });
+    return true;
+  }, [filters, searchQuery, activeView, filterKey, page, pageSize, pageKey]);
 
   useEffect(() => {
-    loadSyslogs();
-  }, [loadSyslogs]);
+    const first = setTimeout(fetchLogs, typingPause.current);
+    typingPause.current = 0;
+    const refresh = setInterval(fetchLogs, REFRESH_EVERY);
+    return () => {
+      clearTimeout(first);
+      clearInterval(refresh);
+    };
+  }, [fetchLogs]);
 
-  const displayedEvents = useMemo(
-    () =>
-      syslogs
-        .map((log) => ({
-          id: log.id,
-          timestamp: log.timestamp,
-          source: log.source_ip,
-          category: log.category || 'System',
-          severity: log.severity_name?.toLowerCase() || 'info',
-          message: log.message,
-          type: log.category === NETWORK_CATEGORY ? 'Network Log' : 'Syslog',
-        }))
-        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)),
-    [syslogs]
-  );
+  // Other logs start at page 1 again
+  const setActiveView = useCallback((view) => {
+    setView(view);
+    setPage(1);
+  }, []);
+
+  const setSearchQuery = useCallback((text) => {
+    typingPause.current = TYPING_PAUSE;
+    setSearch(text);
+    setPage(1);
+  }, []);
+
+  const changePageSize = useCallback((size) => {
+    setPageSize(size);
+    setPage(1);
+  }, []);
+
+  useEffect(() => {
+    fetchLogSourcesApi().then(setSources).catch((error) => console.error('Failed to load log sources', error));
+  }, []);
+
+  const refreshLogs = useCallback(async () => {
+    if (!(await fetchLogs())) toast.error('The logs could not be loaded');
+  }, [fetchLogs]);
+
+  /** Every log that matches the filters, not only this page. */
+  const fetchAllLogs = useCallback(async () => {
+    // A fixed end: a log that arrives meanwhile would move the pages
+    const params = { timestamp_to: new Date().toISOString() };
+    Object.entries(logFilterParams(filters, searchQuery, activeView)).forEach(([key, value]) => {
+      if (value) params[key] = value;
+    });
+    const found = [];
+    let page = 1;
+    let pages = 1;
+    do {
+      const result = await fetchSyslogsApi({ ...params, page, size: LOG_EXPORT_PAGE });
+      found.push(...result.data.map(toEvent));
+      pages = result.total_pages;
+      page += 1;
+    } while (page <= pages);
+    return found;
+  }, [filters, searchQuery, activeView]);
 
   const toggleSection = useCallback((sectionId) => {
     setExpandedSections((prev) => {
@@ -108,21 +150,15 @@ export const LogManagementProvider = ({ children }) => {
     });
   }, []);
 
-  const handleEventClick = useCallback((event) => {
-    setSelectedEvent(event);
-    setShowEventDetail(true);
-  }, []);
-
-  const closeEventDetail = useCallback(() => {
-    setShowEventDetail(false);
-  }, []);
-
   const handleFilterChange = useCallback((key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
+    setPage(1);
   }, []);
 
   const handleResetFilters = useCallback(() => {
-    setFilters({ ...DEFAULT_LOG_FILTERS, severity: '', timeRange: 'today' });
+    setFilters(DEFAULT_LOG_FILTERS);
+    setSearch('');
+    setPage(1);
   }, []);
 
   const value = {
@@ -132,28 +168,30 @@ export const LogManagementProvider = ({ children }) => {
     setLayoutView,
     searchQuery,
     setSearchQuery,
-    isSidebarOpen,
-    setIsSidebarOpen,
-    expandedSections,
-    toggleSection,
-    showFilterSidebar,
-    setShowFilterSidebar,
-    showWidgetSidebar,
-    setShowWidgetSidebar,
-    selectedEvent,
-    showEventDetail,
-    handleEventClick,
-    closeEventDetail,
     filters,
-    setFilters,
     handleFilterChange,
     handleResetFilters,
-    displayedEvents,
+    isSidebarOpen,
+    setIsSidebarOpen,
+    showFilterSidebar,
+    setShowFilterSidebar,
+    expandedSections,
+    toggleSection,
+    selectedEvent,
+    setSelectedEvent,
+    events,
     summary,
-    loadSyslogs,
-    loadMore,
-    isLoadingMore,
-    isLoading,
+    sources,
+    isLoading: loaded.filters !== filterKey, // the skeleton: first load and new filters
+    isPageLoading: loaded.page !== pageKey,
+    isRefreshing,
+    hasFailed,
+    refreshLogs,
+    page,
+    setPage,
+    pageSize,
+    changePageSize,
+    fetchAllLogs,
   };
 
   return (

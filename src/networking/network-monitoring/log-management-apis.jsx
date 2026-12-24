@@ -1,9 +1,11 @@
 import { authApi } from '@/services/axios';
 
-export const LOG_MANAGEMENT_ENDPOINTS = {
-  SYSLOGS: 'log-management/syslogs',
-};
+const SYSLOGS_URL = 'log-management/syslogs';
 
-export const fetchSyslogsApi = async (params = {}) => {
-  return authApi.get(LOG_MANAGEMENT_ENDPOINTS.SYSLOGS, { params });
-};
+/** One page of the logs that match the filters, and the summary of all of them. */
+export const fetchSyslogsApi = async (params = {}) =>
+  (await authApi.get(SYSLOGS_URL, { params })).data;
+
+/** The devices and servers with stored logs: [{ ip, name }]. */
+export const fetchLogSourcesApi = async () =>
+  (await authApi.get(`${SYSLOGS_URL}/sources`)).data;

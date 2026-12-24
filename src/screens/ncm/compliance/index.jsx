@@ -27,6 +27,7 @@ import {
   DataTable,
   DevicePicker,
   FooterStat,
+  FilterSelect,
   FormRow,
   IconButton,
   NcmPage,
@@ -159,7 +160,7 @@ const TABS = [
 
 /** One Compliance screen: Policies tab (rules) + Results tab (which devices pass/fail).
  *  Opens on Results; ?tab=policies opens Policies. */
-const Compliance = ({ defaultTab = 'results' }) => {
+const Compliance = () => {
   const searchParams = useSearchParams();
   // Deep links: /ncm/compliance?device=ID (that device's results), ?tab=results|policies&status=…
   const urlDevice = Number(searchParams.get('device')) || null;
@@ -169,7 +170,7 @@ const Compliance = ({ defaultTab = 'results' }) => {
       ? 'results'
       : urlTab === 'policies'
         ? 'policies'
-        : defaultTab
+        : 'results'
   );
   const [resultsFilter, setResultsFilter] = useState(() =>
     urlDevice || searchParams.get('status') != null
@@ -231,7 +232,7 @@ const Compliance = ({ defaultTab = 'results' }) => {
     title: 'Compliance',
     icon: 'lucide:shield-check',
     description:
-      "Checks every device's latest backed-up configuration against your rules (e.g. SSH on, no telnet, no 'public' SNMP community) and lists the devices that break them. Read-only: nothing is changed on the devices.",
+      "Checks the latest backup of every device against your rules. Nothing is changed on the devices.",
     actions: (
       <Button
         variant="primary"
@@ -726,7 +727,7 @@ const PoliciesTab = ({
                       })
                     }
                   >
-                    <Icon icon="lucide:plus" width={14} /> Rule
+                    <Icon icon="lucide:plus" width={14} /> New rule
                   </Button>
                 </span>
               </div>
@@ -1431,19 +1432,12 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
         </button>
       )}
       {policies.length > 1 && (
-        <select
-          className={clsx(styles.nativeSelect, styles.toolbarSelect)}
+        <FilterSelect
           value={filters.policy_id}
-          onChange={(e) => set('policy_id', e.target.value)}
-          aria-label="Policy"
-        >
-          <option value="">All policies</option>
-          {policies.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+          onChange={(v) => set('policy_id', v || '')}
+          options={policies.map((p) => ({ value: String(p.id), label: p.name }))}
+          placeholder="Policy"
+        />
       )}
       <div className={styles.toolbarField}>
         <DevicePicker

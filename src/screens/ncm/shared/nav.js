@@ -1,13 +1,4 @@
-/**
- * NCM side navigation (spec §3.1) — pure data, shared by NcmPage and the command palette.
- */
-
-/* ── Navigation (§3.1: 10 items, 2 groups) ─────────────────────────────────── */
-
-/**
- * [{ group?, items: [{ path, label, icon, exact?, aliases? }] }]
- * `aliases`: old routes that still highlight the item until they redirect.
- */
+/** NCM side menu, shared by NcmPage and the search palette (Ctrl+K). */
 export const NCM_NAV = [
   {
     items: [
@@ -26,13 +17,16 @@ export const NCM_NAV = [
         path: '/ncm/devices',
         label: 'Devices',
         icon: 'lucide:server',
-        aliases: ['/ncm/backups'],
+      },
+      {
+        path: '/ncm/backups',
+        label: 'Backups',
+        icon: 'lucide:archive',
       },
       {
         path: '/ncm/changes',
         label: 'Changes',
         icon: 'lucide:git-compare',
-        aliases: ['/ncm/drift'],
       },
       {
         path: '/ncm/compliance',
@@ -43,7 +37,6 @@ export const NCM_NAV = [
         path: '/ncm/jobs',
         label: 'Jobs',
         icon: 'lucide:list-checks',
-        aliases: ['/ncm/deployments', '/ncm/rollback'],
       },
     ],
   },
@@ -98,21 +91,10 @@ export const JOB_TABS = [
   },
 ];
 
-/** Nav item active for a pathname: the longest matching path (or alias) wins. */
-export const activeNavPath = (pathname) => {
-  if (!pathname) return null;
-  let best = null;
-  let bestLen = -1;
-  NCM_TABS.forEach((it) => {
-    [it.path, ...(it.aliases || [])].forEach((p) => {
-      const hit = it.exact
-        ? pathname === p
-        : pathname === p || pathname.startsWith(`${p}/`);
-      if (hit && p.length > bestLen) {
-        best = it.path;
-        bestLen = p.length;
-      }
-    });
-  });
-  return best;
-};
+/** The side menu item of a pathname. */
+export const activeNavPath = (pathname = '') =>
+  NCM_TABS.find((t) =>
+    t.exact
+      ? pathname === t.path
+      : pathname === t.path || pathname.startsWith(`${t.path}/`)
+  )?.path;

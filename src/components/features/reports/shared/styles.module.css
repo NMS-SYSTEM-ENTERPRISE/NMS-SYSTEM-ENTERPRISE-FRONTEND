@@ -6,13 +6,6 @@
   overflow: hidden;
 }
 
-.reports_content {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  overflow: hidden;
-}
-
 .contentWrapper {
   display: flex;
   width: 100%;
@@ -85,52 +78,6 @@
 .collapseBtn:hover {
   color: var(--color-accent-cyan);
   background-color: rgba(255, 255, 255, 0.05);
-}
-
-/* Tab Navigator */
-.tabs {
-  display: flex;
-  background: rgba(255, 255, 255, 0.02);
-  padding: 4px;
-  margin: 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  transition: opacity 0.2s, visibility 0.2s;
-}
-
-.sidebarCollapsed .tabs {
-  opacity: 0;
-  visibility: hidden;
-  height: 0;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-}
-
-.tab {
-  flex: 1;
-  background: none;
-  border: none;
-  color: var(--color-text-secondary);
-  padding: 6px 12px;
-  cursor: pointer;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  transition: all 0.2s;
-  border-radius: 6px;
-}
-
-.tab:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.tabActive {
-  color: #000 !important;
-  background: var(--color-accent-cyan);
-  font-weight: 800;
 }
 
 /* Tree Navigation */
@@ -322,11 +269,6 @@
   gap: 16px;
 }
 
-.toolbarLeft {
-  display: flex;
-  align-items: center;
-}
-
 .resultCount {
   font-size: 12px;
   color: var(--color-text-muted);
@@ -409,6 +351,7 @@
 .tableBody {
   flex: 1;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overflow-x: hidden;
 }
 
@@ -432,7 +375,8 @@
 /* Table Header */
 .tableHeaderRow {
   display: grid;
-  grid-template-columns: 40px 2.5fr 1.5fr 1fr 1fr 0.8fr 60px;
+  grid-template-columns: 40px 2fr 2fr 1.1fr 0.9fr 0.8fr 60px;
+  gap: 12px;
   padding: 12px 16px;
   background: var(--color-bg-tertiary);
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
@@ -444,6 +388,7 @@
   position: sticky;
   top: 0;
   z-index: 10;
+  padding-right: 24px; /* the scrollbar of the rows */
 }
 
 /* Accordion Row */
@@ -462,7 +407,8 @@
 
 .rowMain {
   display: grid;
-  grid-template-columns: 40px 2.5fr 1.5fr 1fr 1fr 0.8fr 60px;
+  grid-template-columns: 40px 2fr 2fr 1.1fr 0.9fr 0.8fr 60px;
+  gap: 12px;
   padding: 12px 16px;
   align-items: center;
   cursor: pointer;
@@ -527,64 +473,6 @@
   gap: 8px;
   color: var(--color-text-secondary);
   font-size: 12px;
-}
-
-.descIcon {
-  font-size: 14px;
-}
-
-/* Schedule Toggle */
-.scheduleToggle {
-  position: relative;
-  width: 70px;
-  height: 28px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 14px;
-  cursor: pointer;
-  transition: all 0.2s;
-  display: flex;
-  align-items: center;
-  padding: 0 4px;
-}
-
-.scheduleToggle:hover {
-  border-color: var(--color-accent-cyan);
-}
-
-.scheduleToggleOn {
-  background: rgba(16, 185, 129, 0.15);
-  border-color: #10b981;
-}
-
-.toggleCircle {
-  position: absolute;
-  left: 3px;
-  width: 20px;
-  height: 20px;
-  background: #fff;
-  border-radius: 50%;
-  transition: transform 0.2s;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-}
-
-.scheduleToggleOn .toggleCircle {
-  transform: translateX(42px);
-  background: #10b981;
-}
-
-.toggleLabel {
-  margin-left: auto;
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--color-text-muted);
-  font-family: var(--font-geist-mono), monospace;
-}
-
-.scheduleToggleOn .toggleLabel {
-  color: #10b981;
-  margin-left: 4px;
-  margin-right: auto;
 }
 
 /* Download Button */
@@ -699,18 +587,6 @@
   white-space: nowrap;
 }
 
-.capsuleActive {
-  background: rgba(34, 197, 94, 0.1) !important;
-  border-color: rgba(34, 197, 94, 0.3) !important;
-  color: rgb(34, 197, 94) !important;
-}
-
-.capsuleInactive {
-  background: rgba(107, 114, 128, 0.1) !important;
-  border-color: rgba(107, 114, 128, 0.2) !important;
-  color: var(--color-text-muted) !important;
-}
-
 /* Popup Menu */
 .popupBackdrop {
   position: fixed;
@@ -797,66 +673,25 @@
   padding: 0 !important;
 }
 
-.paginationControls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.pageBtn {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  color: var(--color-text-primary);
-  min-width: 32px;
-  height: 32px;
-  padding: 0 8px;
-  border-radius: 6px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  font-family: var(--font-geist-mono), monospace;
-  font-weight: 600;
-  transition: all 0.2s;
-}
-
-.pageBtn:hover {
-  background: rgba(6, 182, 212, 0.05);
-  border-color: var(--color-accent-cyan);
-  color: var(--color-accent-cyan);
-}
-
-.pageDots {
-  color: var(--color-text-secondary);
-  padding: 0 4px;
-}
-
-.itemsSelect {
-  color: var(--color-text-primary);
-  border-radius: 6px;
-  font-size: 13px;
-  cursor: pointer;
-  outline: none;
-}
-
-.paginationText {
-  font-size: 12px;
-  color: var(--color-text-muted);
-  margin-right: 12px;
-}
-
-.paginationInfo {
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  font-family: var(--font-geist-mono), monospace;
-  font-weight: 600;
-}
-
 /* Chevron for Accordion */
 .chevron {
   color: var(--color-text-muted);
   transition: transform 0.3s;
   display: flex;
+  justify-content: center;
+}
+
+.searchBar {
+  width: 240px;
+}
+
+.kindSelect {
+  width: 200px;
+}
+
+.emptyContainer {
+  flex: 1;
+  display: flex;
+  align-items: center;
   justify-content: center;
 }

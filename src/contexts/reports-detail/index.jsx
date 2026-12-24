@@ -1,58 +1,84 @@
 'use client';
 
-import { createContext, useMemo, useState, useEffect } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { getReportDetail } from '@/networking/network-monitoring/network-monitoring-apis';
+import { toast } from 'sonner';
+import { downloadReport, getReportDetail } from '@/networking/network-monitoring/network-monitoring-apis';
 
 export const ReportsDetailContext = createContext(null);
 
 export const ReportsDetailProvider = ({ children }) => {
   const { reportId } = useParams();
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setSize] = useState(50);
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(null); // 'missing' or 'failed'
+  const [isDownloading, setIsDownloading] = useState(false);
 
-  useEffect(() => {
-    if (!reportId) return;
-    const fetchDetail = async () => {
-      try {
-        setLoading(true);
-        const data = await getReportDetail(reportId);
-        setReport(data);
-      } catch (err) {
-        console.error('Failed to fetch report detail:', err);
-        setError('Failed to load report detail');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchDetail();
+  /** Makes the report again. The rows on the screen stay until the new ones arrive. */
+  const loadReport = useCallback(async () => {
+    setLoading(true);
+    try {
+      setReport(await getReportDetail(reportId));
+      setError(null);
+    } catch (err) {
+      console.error('Failed to load the report:', err);
+      setError(err?.detail === 'Report not found' ? 'missing' : 'failed');
+      toast.error('The report could not be loaded');
+    }
+    setLoading(false);
   }, [reportId]);
 
-  const filteredData = useMemo(
-    () => {
-      if (!report || !report.data) return [];
-      return report.data.filter(
-        (row) =>
-          row.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          row.ip?.includes(searchQuery)
-      );
-    },
-    [report, searchQuery]
-  );
+  useEffect(() => {
+    loadReport();
+  }, [loadReport]);
+
+  const filteredData = useMemo(() => {
+    if (!report) return [];
+    const search = searchQuery.trim().toLowerCase();
+    if (!search) return report.data;
+    return report.data.filter((row) =>
+      report.columns.some(({ key }) => String(row[key] ?? '').toLowerCase().includes(search))
+    );
+  }, [report, searchQuery]);
+
+  const setSearchQuery = useCallback((text) => {
+    setSearch(text);
+    setCurrentPage(1);
+  }, []);
+  const setPageSize = useCallback((size) => {
+    setSize(size);
+    setCurrentPage(1);
+  }, []);
+
+  const handleDownload = useCallback(async () => {
+    setIsDownloading(true);
+    try {
+      await downloadReport(reportId, report.title);
+    } catch (err) {
+      console.error('Failed to download the report:', err);
+      toast.error('The report could not be downloaded');
+    }
+    setIsDownloading(false);
+  }, [reportId, report]);
 
   const value = {
     report,
+    loading,
+    error,
+    loadReport,
     searchQuery,
     setSearchQuery,
     filteredData,
-    reportId,
-    loading,
-    error,
+    currentPage,
+    setCurrentPage,
+    pageSize,
+    setPageSize,
+    isDownloading,
+    handleDownload,
   };
 
-  return (
-    <ReportsDetailContext.Provider value={value}>{children}</ReportsDetailContext.Provider>
-  );
+  return <ReportsDetailContext.Provider value={value}>{children}</ReportsDetailContext.Provider>;
 };

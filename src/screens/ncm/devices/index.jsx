@@ -31,6 +31,7 @@ import {
   IconButton,
   NcmPage,
   PageTabs,
+  RefreshButton,
   SearchBox,
   StatusBadge,
   useConfirm,
@@ -332,7 +333,7 @@ const DeviceEnrollment = () => {
       ),
     },
     { key: 'device_name', label: 'Device', sortable: true, width: 170 },
-    { key: 'vendor', label: 'Vendor / Platform', sortable: true, width: 130 },
+    { key: 'vendor', label: 'Vendor / Platform', sortable: true, width: 160 },
     { key: 'device_group', label: 'Group', sortable: true },
     { key: 'ncm_status', label: 'NCM Status', sortable: true },
     { key: 'capability_status', label: 'Capability', sortable: true },
@@ -529,7 +530,7 @@ const DeviceEnrollment = () => {
       description="Bring inventory devices under configuration management: test access, enroll with credentials, or auto-enroll by trying credential profiles in order."
       actions={
         <Button
-          variant="cyan"
+          variant="primary"
           onClick={() => setAutoModal({ deviceIds: [] })}
           disabled={jobRunning || !profiles}
           title={
@@ -631,7 +632,7 @@ const DeviceEnrollment = () => {
               </Button>
               <Button
                 size="sm"
-                variant="cyan"
+                variant="primary"
                 disabled={jobRunning || !profiles}
                 title="Try credential profiles in order on the selected devices"
                 onClick={() => setAutoModal({ deviceIds: selected })}
@@ -655,12 +656,7 @@ const DeviceEnrollment = () => {
                   · Updated {timeAgo(updatedAt)}
                 </span>
               )}
-              <IconButton
-                icon="lucide:refresh-cw"
-                title="Refresh"
-                spinning={loading}
-                onClick={() => reload()}
-              />
+              <RefreshButton loading={loading} onClick={() => reload()} />
             </span>
           ),
       }}

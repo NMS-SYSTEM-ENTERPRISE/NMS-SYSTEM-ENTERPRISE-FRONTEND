@@ -30,16 +30,20 @@ import clsx from 'clsx';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  AdminOnly,
   DataTable,
+  FilterSelect,
   FooterStat,
   FormRow,
   IconButton,
   NcmPage,
   PageTabs,
+  RefreshButton,
   SearchBox,
   StatusBadge,
   useConfirm,
   useLoader,
+  useNcmAdmin,
   useUrlParams,
 } from '../shared/components';
 import { errorMessage, formatDateTime, timeAgo } from '../shared/ncm-utils';
@@ -88,17 +92,6 @@ const TABS = [
     hint: 'Bastion servers NCM logs in to first',
   },
 ];
-
-const RefreshBtn = ({ loading, onClick }) => (
-  <Button variant="secondary" size="sm" onClick={onClick} disabled={loading}>
-    <Icon
-      icon={loading ? 'lucide:loader-2' : 'lucide:refresh-cw'}
-      width={14}
-      className={loading ? 'spin' : undefined}
-    />{' '}
-    Refresh
-  </Button>
-);
 
 const ModeBadge = ({ mode }) => {
   const m = modeOf(mode);
@@ -214,7 +207,8 @@ const SetRouteModal = ({ devices, policies, onClose, onDone, ask }) => {
   );
 };
 
-const DevicesTab = ({ policies, policiesLoading, ask, setFooter, initialPolicy }) => {
+const DevicesTab = ({ policies, ask, setFooter, initialPolicy }) => {
+  const isAdmin = useNcmAdmin();
   const [search, setSearch] = useState('');
   const [mode, setMode] = useState('');
   const [policyFilter, setPolicyFilter] = useState(initialPolicy || '');
@@ -274,7 +268,7 @@ const DevicesTab = ({ policies, policiesLoading, ask, setFooter, initialPolicy }
           )}
         </>
       ),
-      actions: <RefreshBtn loading={loading} onClick={() => reload()} />,
+      actions: <RefreshButton loading={loading} onClick={() => reload()} />,
     });
   }, [data, loading, rows.length, total, search, mode, policyFilter, enrolled]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -283,7 +277,7 @@ const DevicesTab = ({ policies, policiesLoading, ask, setFooter, initialPolicy }
     .filter(Boolean);
 
   const columns = [
-    {
+    isAdmin && {
       key: 'select',
       width: 44,
       label: <input type="checkbox" checked={allOnPage} onChange={toggleAll} aria-label="Select page" />,
@@ -294,7 +288,7 @@ const DevicesTab = ({ policies, policiesLoading, ask, setFooter, initialPolicy }
     { key: 'policy', label: 'Route policy' },
     { key: 'route', label: 'Effective route' },
     { key: 'actions', label: '', align: 'right', width: 90 },
-  ];
+  ].filter(Boolean);
 
   const renderCell = (d, col) => {
     switch (col.key) {
@@ -365,7 +359,9 @@ const DevicesTab = ({ policies, policiesLoading, ask, setFooter, initialPolicy }
       case 'actions':
         return (
           <div className={clsx(styles.rowActions, styles.noWrap)}>
-            <IconButton icon="lucide:route" title="Set route" onClick={() => setEditing([d])} />
+            <AdminOnly>
+              <IconButton icon="lucide:route" title="Set route" onClick={() => setEditing([d])} />
+            </AdminOnly>
           </div>
         );
       default:
@@ -396,30 +392,21 @@ const DevicesTab = ({ policies, policiesLoading, ask, setFooter, initialPolicy }
             </button>
           ))}
         </div>
-        <select
-          className={clsx(styles.nativeSelect, styles.toolbarSelect)}
+        <FilterSelect
           value={policyFilter}
-          onChange={(e) => setPolicyFilter(e.target.value)}
-          disabled={policiesLoading}
-          aria-label="Route policy"
-        >
-          <option value="">Any route policy</option>
-          {policies.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        <select
-          className={clsx(styles.nativeSelect, styles.toolbarSelect)}
+          onChange={(v) => setPolicyFilter(v || '')}
+          options={policies.map((p) => ({ value: String(p.id), label: p.name }))}
+          placeholder="Route policy"
+        />
+        <FilterSelect
           value={enrolled}
-          onChange={(e) => setEnrolled(e.target.value)}
-          aria-label="NCM status"
-        >
-          <option value="">All devices</option>
-          <option value="true">Managed in NCM</option>
-          <option value="false">Not in NCM yet</option>
-        </select>
+          onChange={(v) => setEnrolled(v || '')}
+          options={[
+            { value: 'true', label: 'Managed in NCM' },
+            { value: 'false', label: 'Not in NCM yet' },
+          ]}
+          placeholder="NCM status"
+        />
         <SearchBox value={search} onChange={setSearch} placeholder="Search device name or IP…" />
       </div>
 
@@ -439,11 +426,12 @@ const DevicesTab = ({ policies, policiesLoading, ask, setFooter, initialPolicy }
 
       <DataTable
         height="lg"
+        className={local.fillTable}
         columns={columns}
         data={rows}
         keyExtractor={(d) => d.device_id}
         renderCell={renderCell}
-        onRowClick={(d) => setEditing([d])}
+        onRowClick={isAdmin ? (d) => setEditing([d]) : undefined}
         isLoading={loading && !data}
         emptyTitle={search || mode || policyFilter ? 'No device matches' : 'No NCM devices'}
         emptyMessage={search || mode || policyFilter ? 'Clear the filters.' : 'Enroll devices in NCM first.'}
@@ -628,6 +616,7 @@ const PolicyModal = ({ initial, jumpHosts, onClose, onSaved }) => {
 };
 
 const PoliciesTab = ({ policiesState, jumpHosts, ask, setFooter, openDevices, createRequest }) => {
+  const isAdmin = useNcmAdmin();
   const { data, loading, error, reload } = policiesState;
   const [search, setSearch] = useState('');
   const [form, setForm] = useState(null);
@@ -649,7 +638,7 @@ const PoliciesTab = ({ policiesState, jumpHosts, ask, setFooter, openDevices, cr
           <FooterStat label="devices assigned" value={data ? policies.reduce((s, p) => s + (p.device_count || 0), 0) : null} />
         </>
       ),
-      actions: <RefreshBtn loading={loading} onClick={() => reload()} />,
+      actions: <RefreshButton loading={loading} onClick={() => reload()} />,
     });
   }, [data, loading]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -753,11 +742,13 @@ const PoliciesTab = ({ policiesState, jumpHosts, ask, setFooter, openDevices, cr
         return p.enabled ? <StatusBadge label="Enabled" tone="ok" /> : <StatusBadge label="Disabled" tone="neutral" />;
       case 'actions':
         return (
+          <AdminOnly>
           <div className={clsx(styles.rowActions, styles.noWrap)}>
             <IconButton icon="lucide:pencil" title="Edit" onClick={() => openEdit(p)} />
             <IconButton icon={p.enabled ? 'lucide:pause' : 'lucide:play'} title={p.enabled ? 'Disable' : 'Enable'} onClick={() => toggle(p)} />
             <IconButton icon="lucide:trash-2" title="Delete" danger onClick={() => remove(p)} />
           </div>
+          </AdminOnly>
         );
       default:
         return p[col.key];
@@ -777,10 +768,10 @@ const PoliciesTab = ({ policiesState, jumpHosts, ask, setFooter, openDevices, cr
         data={rows}
         keyExtractor={(p) => p.id}
         renderCell={renderCell}
-        onRowClick={openEdit}
+        onRowClick={isAdmin ? openEdit : undefined}
         isLoading={loading && !data}
         emptyTitle={policies.length ? 'No policy matches' : 'No route policies'}
-        emptyMessage={policies.length ? 'Clear the search.' : 'Click "New route policy" to define a jump host path.'}
+        emptyMessage={policies.length ? 'Clear the search.' : 'Not needed while NCM reaches the devices directly.'}
       />
       {form && (
         <PolicyModal
@@ -802,6 +793,7 @@ const PoliciesTab = ({ policiesState, jumpHosts, ask, setFooter, openDevices, cr
 const EMPTY_JH = { name: '', hostname: '', port: 22, username: '', password: '', site: '', enabled: true };
 
 const JumpHostsTab = ({ jhState, ask, setFooter, onChanged, createRequest }) => {
+  const isAdmin = useNcmAdmin();
   const { data, loading, error, reload } = jhState;
   const [search, setSearch] = useState('');
   const [form, setForm] = useState(null);
@@ -824,7 +816,7 @@ const JumpHostsTab = ({ jhState, ask, setFooter, onChanged, createRequest }) => 
           <FooterStat label="enabled" value={data ? hosts.filter((j) => j.enabled).length : null} tone="ok" />
         </>
       ),
-      actions: <RefreshBtn loading={loading} onClick={() => reload()} />,
+      actions: <RefreshButton loading={loading} onClick={() => reload()} />,
     });
   }, [data, loading]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -939,6 +931,7 @@ const JumpHostsTab = ({ jhState, ask, setFooter, onChanged, createRequest }) => 
       }
       case 'actions':
         return (
+          <AdminOnly>
           <div className={clsx(styles.rowActions, styles.noWrap)}>
             <IconButton icon="lucide:plug" title="Test SSH login (no commands are run)" onClick={() => runTest(j)} />
             <IconButton
@@ -948,6 +941,7 @@ const JumpHostsTab = ({ jhState, ask, setFooter, onChanged, createRequest }) => 
             />
             <IconButton icon="lucide:trash-2" title="Delete" danger onClick={() => remove(j)} />
           </div>
+          </AdminOnly>
         );
       default:
         return j[col.key];
@@ -967,10 +961,14 @@ const JumpHostsTab = ({ jhState, ask, setFooter, onChanged, createRequest }) => 
         data={rows}
         keyExtractor={(j) => j.id}
         renderCell={renderCell}
-        onRowClick={(j) => setForm({ ...EMPTY_JH, ...j, password: '', site: j.site || '', username: j.username || '' })}
+        onRowClick={
+          isAdmin
+            ? (j) => setForm({ ...EMPTY_JH, ...j, password: '', site: j.site || '', username: j.username || '' })
+            : undefined
+        }
         isLoading={loading && !data}
         emptyTitle={hosts.length ? 'No jump host matches' : 'No jump hosts'}
-        emptyMessage={hosts.length ? 'Clear the search.' : 'Click "New jump host" to add a bastion server.'}
+        emptyMessage={hosts.length ? 'Clear the search.' : 'Not needed while NCM reaches the devices directly.'}
       />
       <Modal isOpen={Boolean(form)} onClose={() => !saving && setForm(null)} title={form?.id ? 'Edit Jump Host' : 'New Jump Host'}>
         {form && (
@@ -1037,25 +1035,30 @@ const Routing = () => {
 
   const newButton =
     tab === 'policies' ? (
-      <Button variant="primary" size="sm" onClick={() => setCreateReq((r) => ({ ...r, policies: r.policies + 1 }))}>
-        <Icon icon="lucide:plus" width={14} /> New route policy
-      </Button>
+      <AdminOnly>
+        <Button variant="primary" size="sm" onClick={() => setCreateReq((r) => ({ ...r, policies: r.policies + 1 }))}>
+          <Icon icon="lucide:plus" width={14} /> New route policy
+        </Button>
+      </AdminOnly>
     ) : tab === 'jump-hosts' ? (
-      <Button variant="primary" size="sm" onClick={() => setCreateReq((r) => ({ ...r, 'jump-hosts': r['jump-hosts'] + 1 }))}>
-        <Icon icon="lucide:plus" width={14} /> New jump host
-      </Button>
+      <AdminOnly>
+        <Button variant="primary" size="sm" onClick={() => setCreateReq((r) => ({ ...r, 'jump-hosts': r['jump-hosts'] + 1 }))}>
+          <Icon icon="lucide:plus" width={14} /> New jump host
+        </Button>
+      </AdminOnly>
     ) : null;
 
   return (
     <NcmPage
       title="Routing"
+      adminNote="Only administrators can change routes, route policies and jump hosts."
       icon="lucide:route"
       description="How NCM reaches each device over SSH: directly, or through jump hosts. Only the connection path changes; nothing is changed on the devices."
       actions={newButton}
       tabs={<PageTabs tabs={tabs} value={tab} onChange={go} />}
       footer={footer}
     >
-      {tab === 'devices' && <DevicesTab policies={policies} policiesLoading={policiesState.loading} ask={ask} setFooter={setFooter} initialPolicy={params.policy} />}
+      {tab === 'devices' && <DevicesTab policies={policies} ask={ask} setFooter={setFooter} initialPolicy={params.policy} />}
       {tab === 'policies' && (
         <PoliciesTab
           policiesState={policiesState}

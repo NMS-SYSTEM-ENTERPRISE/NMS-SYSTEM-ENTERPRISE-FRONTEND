@@ -10,7 +10,6 @@ import {
   deleteDeploymentApi,
   getConfigDiffApi,
   getDeploymentApi,
-  getTemplateVersionApi,
   listConfigVersionsApi,
   listDeploymentsApi,
   listTemplateVariablesApi,
@@ -25,6 +24,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  AdminOnly,
   CodeView,
   ConfirmDialog,
   DataTable,
@@ -37,6 +37,7 @@ import {
   IconButton,
   NcmPage,
   PageTabs,
+  RefreshButton,
   SearchBox,
   StatusBadge,
   useConfirm,
@@ -48,7 +49,9 @@ import { JOB_TABS } from '../shared/nav';
 import {
   JOB_TERMINAL,
   errorMessage,
+  formatClock,
   formatDateTime,
+  prettyStatus,
   timeAgo,
 } from '../shared/ncm-utils';
 import styles from '../shared/ncm.module.css';
@@ -56,11 +59,11 @@ import { VariableInputs, compactVars } from '../templates';
 import js from './jobs.module.css';
 
 /* ════════════════════════════════════════════════════════════════════════════
- * Job helpers shared by Deployments and Rollback & Recovery (both run the same
+ * Job helpers shared by Deployments and Rollbacks (both run the same
  * VALIDATING → PRE_BACKUP → LOCKING → APPLYING → VERIFYING pipeline).
  * ════════════════════════════════════════════════════════════════════════════ */
 
-export const STAGES = [
+const STAGES = [
   'PENDING',
   'VALIDATING',
   'PRE_BACKUP',
@@ -107,7 +110,7 @@ const FAIL_STAGE = {
   VERIFICATION_FAILED: 'VERIFYING',
 };
 
-/** Status filter chips. Chips with several statuses are fetched per status and merged. */
+/** Status filter chips. */
 export const STATUS_CHIPS = [
   { key: '', label: 'All' },
   {
@@ -132,66 +135,16 @@ export const STATUS_CHIPS = [
   { key: 'CANCELLED', label: 'Cancelled', statuses: ['CANCELLED'] },
 ];
 
-const MERGE_LIMIT = 500;
-
-/** One page of jobs for a status chip. */
-export const fetchJobPage = async (
-  listApi,
-  filters,
-  chipKey,
-  page,
-  pageSize
-) => {
-  const statuses = STATUS_CHIPS.find((c) => c.key === chipKey)?.statuses;
-  if (!statuses) return listApi({ ...filters, page, page_size: pageSize });
-  if (statuses.length === 1)
-    return listApi({
-      ...filters,
-      status: statuses[0],
-      page,
-      page_size: pageSize,
-    });
-  const parts = await Promise.all(
-    statuses.map((status) =>
-      listApi({ ...filters, status, page: 1, page_size: MERGE_LIMIT })
-    )
-  );
-  const all = parts
-    .flatMap((p) => p?.items || [])
-    .sort((a, b) => b.job_id - a.job_id);
-  return {
-    items: all.slice((page - 1) * pageSize, page * pageSize),
-    total: all.length,
-    truncated: parts.some((p) => (p?.total || 0) > MERGE_LIMIT),
-  };
-};
-
-/** Counts per chip for the current (non-status) filters: 6 COUNT queries. */
-export const fetchJobCounts = async (listApi, filters) => {
-  const count = (status) =>
-    listApi({ ...filters, status, page: 1, page_size: 1 }).then(
-      (r) => r?.total || 0
-    );
-  const [all, completed, failed, timeout, noChange, cancelled] =
-    await Promise.all([
-      count(undefined),
-      count('COMPLETED'),
-      count('FAILED'),
-      count('TIMEOUT'),
-      count('NO_CHANGE'),
-      count('CANCELLED'),
-    ]);
-  return {
-    all,
-    RUNNING: Math.max(
-      0,
-      all - completed - failed - timeout - noChange - cancelled
-    ),
-    COMPLETED: completed,
-    FAILED: failed + timeout,
-    NO_CHANGE: noChange,
-    CANCELLED: cancelled,
-  };
+/** Jobs per chip, from the status counts the job list returns. */
+const chipCounts = (byStatus) => {
+  if (!byStatus) return null;
+  const sum = (statuses) =>
+    statuses.reduce((n, status) => n + (byStatus[status] || 0), 0);
+  const counts = { all: sum(Object.keys(byStatus)) };
+  STATUS_CHIPS.forEach((c) => {
+    if (c.key) counts[c.key] = sum(c.statuses);
+  });
+  return counts;
 };
 
 /** Job list + counts for a history screen; polls while anything is running. */
@@ -199,32 +152,32 @@ export const useJobHistory = (listApi, filters, chip) => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const list = useLoader(
-    () => fetchJobPage(listApi, filters, chip, page, pageSize),
+    () =>
+      listApi({
+        ...filters,
+        status: STATUS_CHIPS.find((c) => c.key === chip)?.statuses?.join(','),
+        page,
+        page_size: pageSize,
+      }),
     [filters, chip, page, pageSize]
   );
-  const counts = useLoader(() => fetchJobCounts(listApi, filters), [filters]);
-  const [updatedAt, setUpdatedAt] = useState(null);
-  useEffect(() => {
-    if (list.data) setUpdatedAt(new Date());
-  }, [list.data]);
+  const counts = useMemo(
+    () => chipCounts(list.data?.status_counts),
+    [list.data]
+  );
   const jobs = list.data?.items || [];
   const live =
-    jobs.some((j) => !JOB_TERMINAL.includes(j.status)) ||
-    (counts.data?.RUNNING || 0) > 0;
-  const refresh = (silent = false) => {
-    list.reload(silent);
-    counts.reload(true);
-  };
+    jobs.some((j) => !JOB_TERMINAL.includes(j.status)) || counts?.RUNNING > 0;
+  const refresh = list.reload;
   usePolling(() => refresh(true), 4000, live);
   return {
     jobs,
     total: list.data?.total || 0,
-    truncated: Boolean(list.data?.truncated),
     loading: list.loading,
     error: list.error,
-    counts: counts.data,
+    counts,
     live,
-    updatedAt,
+    updatedAt: list.updatedAt,
     refresh,
     page,
     setPage,
@@ -233,8 +186,8 @@ export const useJobHistory = (listApi, filters, chip) => {
   };
 };
 
-/** Status chips for the subheader (counts live in the footer, not repeated here). */
-export const StatusChips = ({ value, onChange, running }) => (
+/** Status chips with the number of jobs in each. */
+export const StatusChips = ({ value, onChange, counts }) => (
   <div className={styles.chipRow} role="tablist" aria-label="Status">
     {STATUS_CHIPS.map((c) => (
       <button
@@ -246,10 +199,10 @@ export const StatusChips = ({ value, onChange, running }) => (
         className={clsx(styles.chip, value === c.key && styles.chipActive)}
         onClick={() => onChange(c.key)}
       >
-        {c.key === 'RUNNING' && running > 0 && (
+        {c.key === 'RUNNING' && counts?.RUNNING > 0 && (
           <span className={js.chipRunning} />
         )}
-        {c.label}
+        {c.label} {counts?.[c.key || 'all'] ?? ''}
       </button>
     ))}
   </div>
@@ -304,15 +257,10 @@ export const jobFooter = ({ history, chip, setChip, noun }) => {
           )}{' '}
           {history.live ? 'live · ' : ''}
           {history.updatedAt
-            ? history.updatedAt.toLocaleTimeString('en-IN', { hour12: false })
+            ? formatClock(history.updatedAt)
             : '—'}
         </span>
-        <IconButton
-          icon="lucide:refresh-cw"
-          title="Refresh"
-          spinning={history.loading}
-          onClick={() => history.refresh()}
-        />
+        <RefreshButton loading={history.loading} onClick={() => history.refresh()} />
       </>
     ),
   };
@@ -389,7 +337,7 @@ export const JobStatusCell = ({ job }) => {
       )}
       {!running && job.error_code && job.status !== 'NO_CHANGE' && (
         <div className={clsx(styles.cellSub, styles.ellipsis)}>
-          {job.error_code}
+          {prettyStatus(job.error_code)}
         </div>
       )}
       {!running && !job.error_code && verify && (
@@ -496,8 +444,8 @@ export const VersionRef = ({ id, map, deviceId }) => {
       className={styles.linkButton}
       title={
         v
-          ? `Backup v${v.version_number} · ${formatDateTime(v.collected_at)} · ${(v.source || '').toLowerCase()} — open Config Backups`
-          : `Config version id ${id} — open Config Backups`
+          ? `Backup v${v.version_number} · ${formatDateTime(v.collected_at)} · ${(v.source || '').toLowerCase()} — open Backups`
+          : `Config version id ${id} — open Backups`
       }
       onClick={(e) => e.stopPropagation()}
     >
@@ -558,7 +506,7 @@ export const AppliedDiff = ({ deviceId, fromId, toId }) => {
 export const ErrorBox = ({ job }) =>
   job.error_message && job.status !== 'NO_CHANGE' ? (
     <div className={js.errorBox}>
-      {job.error_code && <strong>{job.error_code}</strong>}
+      {job.error_code && <strong>{prettyStatus(job.error_code)}</strong>}
       {job.error_message}
     </div>
   ) : null;
@@ -591,6 +539,10 @@ export const WizardSteps = ({ steps, active, onPick }) => (
   </div>
 );
 
+/** "v3" of the template a job deployed */
+const templateVersion = (job) =>
+  job.template_version_number ? `v${job.template_version_number}` : '';
+
 export const deviceText = (id, names) => {
   const d = names?.[id];
   return d ? `${d.name} (${d.ip})` : `Device #${id}`;
@@ -601,36 +553,6 @@ export const deviceText = (id, names) => {
  * ════════════════════════════════════════════════════════════════════════════ */
 
 const MAX_DEVICES = 25;
-
-/** template_version_id → { version_number, status } (cached per id). */
-const useTemplateVersionInfo = (ids) => {
-  const [map, setMap] = useState({});
-  const asked = useRef(new Set());
-  const key = [...new Set((ids || []).filter(Boolean))].sort().join(',');
-  useEffect(() => {
-    const missing = (key ? key.split(',') : []).filter(
-      (id) => !asked.current.has(id)
-    );
-    if (!missing.length) return;
-    missing.forEach((id) => asked.current.add(id));
-    Promise.all(
-      missing.map((id) =>
-        getTemplateVersionApi(Number(id))
-          .then((v) => [id, v])
-          .catch(() => [id, null])
-      )
-    ).then((pairs) =>
-      setMap((m) => {
-        const next = { ...m };
-        pairs.forEach(([id, v]) => {
-          if (v) next[id] = v;
-        });
-        return next;
-      })
-    );
-  }, [key]);
-  return map;
-};
 
 const Deployments = () => {
   const router = useRouter();
@@ -649,7 +571,11 @@ const Deployments = () => {
   });
   const [chip, setChipState] = useState('');
   const [wizard, setWizard] = useState(
-    presetTemplate ? { template_id: presetTemplate } : null
+    presetTemplate
+      ? { template_id: presetTemplate }
+      : searchParams.get('new')
+        ? {}
+        : null
   );
   const [detail, setDetail] = useState(null);
   const [ask, confirmDialog] = useConfirm();
@@ -665,10 +591,6 @@ const Deployments = () => {
 
   const history = useJobHistory(listDeploymentsApi, filters, chip);
   const { jobs } = history;
-  const versionInfo = useTemplateVersionInfo([
-    ...jobs.map((j) => j.template_version_id),
-    detail?.template_version_id,
-  ]);
   const [configVersions, forgetVersions] = useConfigVersionMap(
     detail ? [detail.device_id] : []
   );
@@ -682,7 +604,7 @@ const Deployments = () => {
     history.setPage(1);
   };
 
-  // ?job=ID (links from Rollback & Recovery / Overview) opens that job
+  // ?job=ID (links from Rollbacks / Overview) opens that job
   useEffect(() => {
     if (!presetJob) return;
     getDeploymentApi(presetJob)
@@ -709,7 +631,7 @@ const Deployments = () => {
 
   const closeDetail = () => {
     setDetail(null);
-    if (presetJob) router.replace('/ncm/deployments');
+    if (presetJob) router.replace('/ncm/jobs');
   };
 
   const askCancel = (job) =>
@@ -743,7 +665,7 @@ const Deployments = () => {
       changes: [
         'Only the job record is deleted',
         'The device configuration is NOT changed or rolled back',
-        'Its pre- and post-deployment backups stay in Config Backups',
+        'Its pre- and post-deployment backups stay in Backups',
       ],
       danger: true,
       confirmLabel: 'Delete record',
@@ -759,9 +681,9 @@ const Deployments = () => {
       },
     });
 
-  // Roll back = guided flow on Rollback & Recovery (diff vs current + confirmation there)
+  // Roll back = guided flow on Rollbacks (diff vs current + confirmation there)
   const rollbackHref = (job) =>
-    `/ncm/rollback?device=${job.device_id}&version=${job.pre_backup_config_version_id}&deployment=${job.job_id}`;
+    `/ncm/jobs?tab=restores&device=${job.device_id}&version=${job.pre_backup_config_version_id}&deployment=${job.job_id}`;
   const canRollback = (job) =>
     Boolean(job.pre_backup_config_version_id) &&
     JOB_TERMINAL.includes(job.status);
@@ -795,8 +717,7 @@ const Deployments = () => {
         );
       case 'device_id':
         return <DeviceLabel id={j.device_id} names={deviceNames} />;
-      case 'template': {
-        const v = versionInfo[j.template_version_id];
+      case 'template':
         return (
           <div>
             <div
@@ -806,15 +727,9 @@ const Deployments = () => {
             >
               {templateName(j.template_id)}
             </div>
-            <div
-              className={styles.cellSub}
-              title={v ? `Version status now: ${v.status}` : undefined}
-            >
-              {v ? `v${v.version_number}` : `version #${j.template_version_id}`}
-            </div>
+            <div className={styles.cellSub}>{templateVersion(j)}</div>
           </div>
         );
-      }
       case 'status':
         return <JobStatusCell job={j} />;
       case 'change':
@@ -827,19 +742,23 @@ const Deployments = () => {
         return (
           <div className={styles.rowActions}>
             {CANCELLABLE.includes(j.status) && (
-              <IconButton
-                icon="lucide:square"
-                title="Cancel job (before it applies)"
-                danger
-                onClick={() => askCancel(j)}
-              />
+              <AdminOnly>
+                <IconButton
+                  icon="lucide:square"
+                  title="Cancel job (before it applies)"
+                  danger
+                  onClick={() => askCancel(j)}
+                />
+              </AdminOnly>
             )}
             {canRollback(j) && (
-              <IconButton
-                icon="lucide:undo-2"
-                title="Roll back to the pre-deployment backup (review the diff first)"
-                onClick={() => router.push(rollbackHref(j))}
-              />
+              <AdminOnly>
+                <IconButton
+                  icon="lucide:undo-2"
+                  title="Roll back to the pre-deployment backup (review the diff first)"
+                  onClick={() => router.push(rollbackHref(j))}
+                />
+              </AdminOnly>
             )}
             <IconButton
               icon="lucide:chevron-right"
@@ -859,20 +778,23 @@ const Deployments = () => {
   return (
     <NcmPage
       title="Jobs"
+      adminNote="Only administrators can start, cancel or delete deployments."
       icon="lucide:list-checks"
       tabs={<PageTabs tabs={JOB_TABS} value="deployments" />}
-      description="Deployments push a template's ACTIVE version to enrolled devices. Every job validates, takes a pre-deployment backup, locks the device, applies and saves, then verifies with a post-deployment backup."
+      description="Send a template to devices. Every job backs up the device first, applies and saves the change, then verifies it."
       actions={
-        <Button variant="primary" onClick={() => setWizard({})}>
-          <Icon icon="lucide:plus" width={16} /> New deployment
-        </Button>
+        <AdminOnly>
+          <Button variant="primary" onClick={() => setWizard({})}>
+            <Icon icon="lucide:plus" width={16} /> New deployment
+          </Button>
+        </AdminOnly>
       }
       subheader={
         <>
           <StatusChips
             value={chip}
             onChange={setChip}
-            running={history.counts?.RUNNING || 0}
+            counts={history.counts}
           />
           <div className={styles.subheaderEnd}>
             <SearchBox
@@ -924,15 +846,9 @@ const Deployments = () => {
               ? errorMessage(history.error)
               : filtered
                 ? 'Clear the status chip or filters to see all jobs.'
-                : 'Click “New deployment” to push a template to a device.'
+                : 'A deployment pushes a template to one or more devices.'
           }
         />
-        {history.truncated && (
-          <div className={js.truncNote}>
-            Showing the newest {MERGE_LIMIT} jobs per status — narrow the
-            filters to see older ones.
-          </div>
-        )}
         <div className={js.tableFoot}>
           <Pagination
             currentPage={history.page}
@@ -948,22 +864,24 @@ const Deployments = () => {
       </div>
 
       {wizard && (
-        <DeploymentWizard
-          initial={wizard}
-          templates={templates}
-          deviceNames={deviceNames}
-          onClose={() => {
-            setWizard(null);
-            if (presetTemplate) router.replace('/ncm/deployments');
-          }}
-          onDone={(created) => {
-            setWizard(null);
-            if (presetTemplate) router.replace('/ncm/deployments');
-            history.refresh(true);
-            if (created.length === 1) setDetail(created[0]);
-            else if (created.length > 1) setChip('RUNNING');
-          }}
-        />
+        <AdminOnly>
+          <DeploymentWizard
+            initial={wizard}
+            templates={templates}
+            deviceNames={deviceNames}
+            onClose={() => {
+              setWizard(null);
+              if (searchParams.toString()) router.replace('/ncm/jobs');
+            }}
+            onDone={(created) => {
+              setWizard(null);
+              if (searchParams.toString()) router.replace('/ncm/jobs');
+              history.refresh(true);
+              if (created.length === 1) setDetail(created[0]);
+              else if (created.length > 1) setChip('RUNNING');
+            }}
+          />
+        </AdminOnly>
       )}
 
       <Modal
@@ -976,7 +894,6 @@ const Deployments = () => {
           <DeploymentDetail
             job={detail}
             templateName={templateName}
-            version={versionInfo[detail.template_version_id]}
             configVersions={configVersions}
             deviceNames={deviceNames}
             onCancel={() => askCancel(detail)}
@@ -1009,7 +926,6 @@ const Deployments = () => {
 const DeploymentDetail = ({
   job,
   templateName,
-  version,
   configVersions,
   deviceNames,
   onCancel,
@@ -1037,30 +953,35 @@ const DeploymentDetail = ({
           </span>
         )}
         <span className={styles.muted}>
-          {templateName(job.template_id)}
-          {version ? ` v${version.version_number}` : ''} →{' '}
+          {templateName(job.template_id)} {templateVersion(job)} →{' '}
           {deviceText(job.device_id, deviceNames)}
         </span>
         <div className={js.detailHeadEnd}>
           {CANCELLABLE.includes(job.status) && (
-            <Button variant="danger" size="sm" onClick={onCancel}>
-              <Icon icon="lucide:square" width={13} /> Cancel job
-            </Button>
+            <AdminOnly>
+              <Button variant="danger" size="sm" onClick={onCancel}>
+                <Icon icon="lucide:square" width={13} /> Cancel job
+              </Button>
+            </AdminOnly>
           )}
           {rollbackHref && (
-            <Button
-              variant="secondary"
-              size="sm"
-              title="Opens Rollback & Recovery with this pre-deployment backup: review the diff, then confirm"
-              onClick={() => router.push(rollbackHref)}
-            >
-              <Icon icon="lucide:undo-2" width={13} /> Roll back…
-            </Button>
+            <AdminOnly>
+              <Button
+                variant="secondary"
+                size="sm"
+                title="Opens Rollbacks with this pre-deployment backup: review the diff, then confirm"
+                onClick={() => router.push(rollbackHref)}
+              >
+                <Icon icon="lucide:undo-2" width={13} /> Roll back…
+              </Button>
+            </AdminOnly>
           )}
           {terminal && (
-            <Button variant="secondary" size="sm" onClick={onRetry}>
-              <Icon icon="lucide:repeat" width={13} /> Deploy again…
-            </Button>
+            <AdminOnly>
+              <Button variant="secondary" size="sm" onClick={onRetry}>
+                <Icon icon="lucide:repeat" width={13} /> Deploy again…
+              </Button>
+            </AdminOnly>
           )}
         </div>
       </div>
@@ -1076,16 +997,7 @@ const DeploymentDetail = ({
         <dt>Template</dt>
         <dd>
           {templateName(job.template_id)}{' '}
-          <span
-            className={styles.muted}
-            title={
-              version ? `This version is ${version.status} now` : undefined
-            }
-          >
-            {version
-              ? `v${version.version_number}`
-              : `version #${job.template_version_id}`}
-          </span>
+          <span className={styles.muted}>{templateVersion(job)}</span>
         </dd>
         <dt>Change</dt>
         <dd>{job.change_summary || <ChangeCell job={job} />}</dd>
@@ -1122,12 +1034,12 @@ const DeploymentDetail = ({
             deviceId={job.device_id}
           />
           {rollbackHref && (
-            <>
+            <AdminOnly>
               {' · '}
               <Link href={rollbackHref} className={styles.linkButton}>
                 roll back to it…
               </Link>
-            </>
+            </AdminOnly>
           )}
         </dd>
         <dt>Post-deployment backup</dt>
@@ -1178,9 +1090,11 @@ const DeploymentDetail = ({
           <Icon icon="lucide:archive" width={14} /> Device backups
         </Button>
         {terminal && (
-          <Button variant="secondary" onClick={onDelete}>
-            <Icon icon="lucide:trash-2" width={14} /> Delete record
-          </Button>
+          <AdminOnly>
+            <Button variant="secondary" onClick={onDelete}>
+              <Icon icon="lucide:trash-2" width={14} /> Delete record
+            </Button>
+          </AdminOnly>
         )}
       </div>
     </div>

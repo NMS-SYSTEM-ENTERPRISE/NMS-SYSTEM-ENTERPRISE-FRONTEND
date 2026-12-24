@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import {
   FooterStat,
   NcmPage,
+  RefreshButton,
   StatusBadge,
   useLoader,
   usePolling,
@@ -135,7 +136,7 @@ const JobSection = ({ title, icon, data, names, href, empty, go }) => {
                 key={j.job_id}
                 type="button"
                 className={ov.job}
-                onClick={() => go(`${href}?job=${j.job_id}`)}
+                onClick={() => go(`${href}&job=${j.job_id}`)}
                 title={[
                   j.description || j.change_summary,
                   j.error_message && `Error: ${j.error_message}`,
@@ -222,7 +223,7 @@ const NcmOverview = () => {
       count: errorN + backupFailedN,
       label: 'Login / backup failed',
       sub: `${errorN} cannot log in · ${backupFailedN} backup failed`,
-      hint: 'ERROR: NCM could not log in (unreachable, port closed, wrong credentials).\nBACKUP FAILED: login worked but fetching the configuration failed.\nClick to open these devices in Device Enrollment.',
+      hint: 'ERROR: NCM could not log in (unreachable, port closed, wrong credentials).\nBACKUP FAILED: login worked but fetching the configuration failed.\nClick to open these devices in Devices.',
       href: '/ncm/devices?ncm_status=BACKUP_FAILED,ERROR',
       okText: 'Every enrolled device is reachable',
     },
@@ -234,7 +235,7 @@ const NcmOverview = () => {
       label: '⚠ Changed from baseline',
       sub: `${bt.recent_change || 0} changed in the last 7 days`,
       hint: 'Latest backup differs from the baseline (uptime / clock lines ignored). Review the diff, then accept it as the new baseline or roll back.',
-      href: '/ncm/drift?status=DRIFT_DETECTED',
+      href: '/ncm/changes?status=DRIFT_DETECTED',
       okText: 'All configurations match their baseline',
     },
     cp && {
@@ -256,7 +257,7 @@ const NcmOverview = () => {
       label: 'Schedules with failed devices',
       sub: 'Some devices failed in the last run',
       hint: 'Active backup schedules whose last run had at least one failed device.',
-      href: '/ncm/backups?tab=schedules',
+      href: '/ncm/schedules',
       okText: 'Every schedule ran without failures',
     },
     sch &&
@@ -270,7 +271,7 @@ const NcmOverview = () => {
         label: 'Active backup schedules',
         sub: 'Backups only run when started manually',
         hint: `${plural(active, 'device')} enrolled but no active backup schedule${sch.total ? ` (${sch.total} paused)` : ''}. Create a daily schedule so changes are caught automatically.`,
-        href: '/ncm/backups?tab=schedules',
+        href: '/ncm/schedules',
       },
     bt && {
       key: 'noBackup',
@@ -291,7 +292,7 @@ const NcmOverview = () => {
       label: 'Failed deployments',
       sub: 'Among the 5 most recent',
       hint: 'Failed or timed-out deployment jobs among the latest five. Check the device and roll back from its pre-deployment backup if needed.',
-      href: '/ncm/deployments',
+      href: '/ncm/jobs?tab=deployments',
       okText: d.recent_deployments.total
         ? 'Recent deployments succeeded'
         : 'No deployments yet',
@@ -304,7 +305,7 @@ const NcmOverview = () => {
       label: 'Failed rollbacks',
       sub: 'Among the 5 most recent',
       hint: 'Failed or timed-out rollback jobs among the latest five.',
-      href: '/ncm/rollback',
+      href: '/ncm/jobs?tab=restores',
       okText: d.recent_rollbacks.total
         ? 'Recent rollbacks succeeded'
         : 'No rollbacks yet',
@@ -333,7 +334,7 @@ const NcmOverview = () => {
       done: active > 0,
     },
     {
-      path: '/ncm/backups?tab=schedules',
+      path: '/ncm/schedules',
       icon: 'lucide:calendar-clock',
       title: 'Schedule backups',
       text: 'Hourly, daily, weekly or monthly backups for a device, a group, all devices, or by type, vendor and IP range.',
@@ -405,19 +406,7 @@ const NcmOverview = () => {
           </>
         ),
         actions: (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => res.reload()}
-            disabled={res.loading}
-          >
-            <Icon
-              icon={res.loading ? 'lucide:loader-2' : 'lucide:refresh-cw'}
-              width={14}
-              className={res.loading ? 'spin' : undefined}
-            />{' '}
-            Refresh
-          </Button>
+          <RefreshButton loading={res.loading} onClick={() => res.reload()} />
         ),
       }}
     >
@@ -588,7 +577,7 @@ const NcmOverview = () => {
                           label: 'Not configured',
                           value: notConfigured,
                           tone: 'idle',
-                          hint: 'Never enrolled. Use Auto-Enroll on Device Enrollment.',
+                          hint: 'Never enrolled. Use Auto-Enroll on the Devices page.',
                           href: '/ncm/devices?ncm_status=NOT_CONFIGURED',
                         },
                         ...otherStatuses.map(([k, v]) => ({
@@ -630,7 +619,7 @@ const NcmOverview = () => {
                           value: bt.in_sync || 0,
                           tone: 'ok',
                           hint: 'Latest backup equals the baseline',
-                          href: '/ncm/drift?status=NO_DRIFT',
+                          href: '/ncm/changes?status=NO_DRIFT',
                         },
                         {
                           key: 'd',
@@ -638,7 +627,7 @@ const NcmOverview = () => {
                           value: bt.drift || 0,
                           tone: 'warn',
                           hint: 'Latest backup differs from the baseline',
-                          href: '/ncm/drift?status=DRIFT_DETECTED',
+                          href: '/ncm/changes?status=DRIFT_DETECTED',
                         },
                         {
                           key: 'nb',
@@ -646,7 +635,7 @@ const NcmOverview = () => {
                           value: bt.no_baseline || 0,
                           tone: 'idle',
                           hint: 'Has backups but no baseline',
-                          href: '/ncm/backups',
+                          href: '/ncm/backups?state=NO_BASELINE',
                         },
                         {
                           key: 'nk',
@@ -654,7 +643,7 @@ const NcmOverview = () => {
                           value: bt.no_backup || 0,
                           tone: 'idle',
                           hint: 'Enrolled but never backed up',
-                          href: '/ncm/backups',
+                          href: '/ncm/backups?state=NO_BACKUP',
                         },
                       ]}
                     />
@@ -747,7 +736,7 @@ const NcmOverview = () => {
                           ? `${sch.active} active of ${sch.total} backup schedules`
                           : sectionErrors.schedules
                       }
-                      onClick={() => go('/ncm/backups?tab=schedules')}
+                      onClick={() => go('/ncm/schedules')}
                     >
                       <Icon icon="lucide:calendar-clock" width={13} />
                       <span className={ov.legendLabel}>Backup schedules</span>
@@ -780,7 +769,7 @@ const NcmOverview = () => {
                 icon="lucide:rocket"
                 data={d.recent_deployments}
                 names={d.device_names}
-                href="/ncm/deployments"
+                href="/ncm/jobs?tab=deployments"
                 empty="No deployments yet. Render a template and deploy it from Templates."
                 go={go}
               />
@@ -789,8 +778,8 @@ const NcmOverview = () => {
                 icon="lucide:history"
                 data={d.recent_rollbacks}
                 names={d.device_names}
-                href="/ncm/rollback"
-                empty="No rollbacks yet. Restore any backup version from Rollback & Recovery."
+                href="/ncm/jobs?tab=restores"
+                empty="No rollbacks yet. Restore any backup version from Jobs → Rollbacks."
                 go={go}
               />
             </>

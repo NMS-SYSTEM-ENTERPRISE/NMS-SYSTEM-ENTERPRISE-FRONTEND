@@ -37,9 +37,9 @@ const pageMap = {
     label: 'Network Config (NCM) · Devices',
     icon: 'lucide:server',
   },
-  '/ncm/devices/[id]': {
-    label: 'Network Config (NCM) · Device',
-    icon: 'lucide:server',
+  '/ncm/backups': {
+    label: 'Network Config (NCM) · Backups',
+    icon: 'lucide:archive',
   },
   '/ncm/changes': {
     label: 'Network Config (NCM) · Changes',
@@ -52,14 +52,6 @@ const pageMap = {
   '/ncm/jobs': {
     label: 'Network Config (NCM) · Jobs',
     icon: 'lucide:list-checks',
-  },
-  '/ncm/jobs/deploy/new': {
-    label: 'Network Config (NCM) · New Deployment',
-    icon: 'lucide:rocket',
-  },
-  '/ncm/jobs/restore/new': {
-    label: 'Network Config (NCM) · New Restore',
-    icon: 'lucide:history',
   },
   '/ncm/templates': {
     label: 'Network Config (NCM) · Config Templates',
@@ -103,7 +95,8 @@ export const Header = () => {
         pageMap['/ncm/devices/[id]']) ||
       (pathname?.startsWith('/ncm/') && pageMap['/ncm']) ||
       (pathname?.startsWith('/alerts/') && pageMap['/alerts']) ||
-      (pathname?.startsWith('/slo/') && pageMap['/slo']) || {
+      (pathname?.startsWith('/slo/') && pageMap['/slo']) ||
+      (pathname?.startsWith('/reports/') && pageMap['/reports']) || {
         label: 'Dashboard',
         icon: 'lucide:layout-dashboard',
       };

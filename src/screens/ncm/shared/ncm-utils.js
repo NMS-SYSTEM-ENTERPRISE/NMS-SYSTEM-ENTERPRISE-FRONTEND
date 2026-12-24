@@ -1,6 +1,5 @@
 /**
  * Shared helpers for NCM screens (pure functions, no React).
- * Spec: ncm_spec_v2.md §0.10, §2.5, §2.8, §2.16, §0.35.
  */
 
 // FastAPI errors arrive as { detail: string | object | [{loc,msg}] } (axios interceptor
@@ -40,26 +39,6 @@ export const formatDateTime = (value) => {
   });
 };
 
-/** Absolute time with seconds and zone label: "08-Dec-2026 02:00:14 IST" (hover text). */
-export const formatDateTimeFull = (value) => {
-  if (!value) return '—';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return String(value);
-  const p = (n) => String(n).padStart(2, '0');
-  const mon = d.toLocaleString('en-US', { month: 'short' });
-  let zone = '';
-  try {
-    zone =
-      new Intl.DateTimeFormat('en-IN', { timeZoneName: 'short' })
-        .formatToParts(d)
-        .find((x) => x.type === 'timeZoneName')?.value || '';
-  } catch {
-    zone = '';
-  }
-  if (zone === 'GMT+5:30') zone = 'IST';
-  return `${p(d.getDate())}-${mon}-${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}${zone ? ` ${zone}` : ''}`;
-};
-
 /** "hh:mm" of a time (footer "Updated 14:02"). */
 export const formatClock = (value = Date.now()) => {
   const d = new Date(value);
@@ -81,94 +60,13 @@ export const timeAgo = (value) => {
   return `${Math.floor(diff / 86400)} d ago`;
 };
 
-/** Short age without "ago": "3 h", "2 d", "12 min". */
-export const ageShort = (value) => {
-  if (!value) return '—';
-  const s = (Date.now() - new Date(value).getTime()) / 1000;
-  if (Number.isNaN(s)) return '—';
-  if (s < 60) return '<1 min';
-  if (s < 3600) return `${Math.floor(s / 60)} min`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h`;
-  return `${Math.floor(s / 86400)} d`;
-};
-
-/* ── Staleness (§0.10) ─────────────────────────────────────────────────────── */
+/* ── Staleness ─────────────────────────────────────────────────────── */
 
 /** One stale threshold for all NCM (one missed nightly run). */
 export const NCM_STALE_HOURS = 26;
 
-/**
- * staleness(ts, hours = NCM_STALE_HOURS) →
- *   { never, stale, ageHours, label, tone }
- *   label: "3 h ago" | "Stale 3 d" | "Never"
- */
-export const staleness = (ts, hours = NCM_STALE_HOURS) => {
-  if (!ts)
-    return {
-      never: true,
-      stale: false,
-      ageHours: null,
-      label: 'Never',
-      tone: 'neutral',
-    };
-  const t = new Date(ts).getTime();
-  if (Number.isNaN(t))
-    return {
-      never: false,
-      stale: false,
-      ageHours: null,
-      label: '—',
-      tone: 'neutral',
-    };
-  const ageHours = (Date.now() - t) / 3600e3;
-  const stale = ageHours > hours;
-  return {
-    never: false,
-    stale,
-    ageHours,
-    label: stale ? `Stale ${ageShort(ts)}` : timeAgo(ts),
-    tone: stale ? 'medium' : 'ok',
-  };
-};
-export const isStale = (ts, hours = NCM_STALE_HOURS) =>
-  !!ts && staleness(ts, hours).stale;
+/* ── Status semantics ────────────────────────────────────── */
 
-/**
- * Backup health of one device (§2.8 "Backup"): 'failed' | 'never' | 'stale' | 'ok' | 'unmanaged'.
- * device: { ncm_status, last_backup_at }.
- */
-export const backupHealth = (device, hours = NCM_STALE_HOURS) => {
-  if (!device) return 'never';
-  if (device.ncm_status === 'NOT_CONFIGURED') return 'unmanaged';
-  if (device.ncm_status === 'BACKUP_FAILED') return 'failed';
-  if (!device.last_backup_at) return 'never';
-  return isStale(device.last_backup_at, hours) ? 'stale' : 'ok';
-};
-
-/* ── Status semantics (§2.5, normative) ────────────────────────────────────── */
-
-/** Tone → CSS token / class suffix. */
-export const NCM_TONES = [
-  'critical',
-  'high',
-  'medium',
-  'ok',
-  'active',
-  'info',
-  'neutral',
-  'unknown',
-];
-/** Tone severity for worst-of (higher = worse). */
-export const TONE_RANK = {
-  critical: 7,
-  high: 6,
-  medium: 5,
-  unknown: 4,
-  active: 3,
-  info: 2,
-  neutral: 1,
-  ok: 0,
-};
 export const TONE_ICON = {
   critical: 'lucide:circle-x',
   high: 'lucide:git-compare',
@@ -213,14 +111,14 @@ export const NCM_STATUS = {
   ),
   // Drift
   DRIFT: S(
-    'high',
-    'Drift',
+    'medium',
+    'Changed',
     'Latest version differs from the Baseline.',
     'lucide:git-compare'
   ),
   DRIFT_DETECTED: S(
-    'high',
-    'Drift',
+    'medium',
+    'Changed',
     'Latest version differs from the Baseline.',
     'lucide:git-compare'
   ),
@@ -321,43 +219,6 @@ export const NCM_STATUS = {
   SCHEDULED: S('info', 'Scheduled', 'Runs on its schedule.'),
 };
 
-/** Values whose meaning depends on the domain (`kind` prop of StatusBadge). */
-export const NCM_STATUS_BY_KIND = {
-  ncm: {
-    ERROR: S(
-      'critical',
-      'Login failed',
-      'NCM could not log in to the device. Run Test Login.'
-    ),
-    ACTIVE: NCM_STATUS.ACTIVE,
-  },
-  compliance: {
-    ERROR: S(
-      'medium',
-      'Error',
-      'The rule could not be evaluated.',
-      'lucide:circle-alert'
-    ),
-    PENDING: NCM_STATUS.NOT_EVALUATED,
-  },
-  drift: {
-    ERROR: S('medium', 'Error', 'Drift could not be computed.'),
-    PENDING: S('unknown', 'Not checked', 'Not compared yet.'),
-  },
-  job: {
-    ERROR: S('critical', 'Failed', 'Did not complete.'),
-  },
-  template: {
-    ACTIVE: S('ok', 'Active', 'Used for new deployments.'),
-  },
-  schedule: {
-    ACTIVE: S('ok', 'Active', 'Runs on its schedule.'),
-  },
-  profile: {
-    ACTIVE: S('ok', 'Active', 'Can be used by devices.'),
-  },
-};
-
 export const prettyStatus = (status) =>
   status
     ? String(status)
@@ -366,61 +227,12 @@ export const prettyStatus = (status) =>
         .replace(/^\w/, (c) => c.toUpperCase())
     : '—';
 
-/** statusInfo('ERROR', 'ncm') → { tone, icon, label, hint } (unknown values: neutral + pretty label). */
-export const statusInfo = (status, kind) => {
+/** { tone, icon, label, hint } of a backend status (unknown ones: neutral). */
+export const statusInfo = (status) => {
   if (status == null || status === '') return null;
-  const k = kind && NCM_STATUS_BY_KIND[kind]?.[status];
-  const base =
-    k || NCM_STATUS[status] || NCM_STATUS[String(status).toUpperCase()];
+  const base = NCM_STATUS[String(status).toUpperCase()];
   return base || S('neutral', prettyStatus(status), String(status));
 };
-
-/** Worst tone of many statuses/tones (§2.5 worst-of rule). */
-export const worstTone = (tones = []) =>
-  tones.reduce(
-    (w, t) => ((TONE_RANK[t] ?? -1) > (TONE_RANK[w] ?? -1) ? t : w),
-    'ok'
-  );
-
-// Legacy: Status → Badge variant (kept for screens still using <Badge>)
-const VARIANTS = {
-  ACTIVE: 'success',
-  CAPABLE: 'success',
-  COMPLETED: 'success',
-  COMPLIANT: 'success',
-  NO_DRIFT: 'success',
-  VERIFIED: 'success',
-  SUCCESS: 'success',
-  enrolled: 'success',
-  NOT_CONFIGURED: 'neutral',
-  UNTESTED: 'neutral',
-  PENDING: 'neutral',
-  NO_CHANGE: 'neutral',
-  CANCELLED: 'neutral',
-  SKIPPED: 'neutral',
-  already_active: 'info',
-  VALIDATING: 'info',
-  PRE_BACKUP: 'info',
-  LOCKING: 'info',
-  APPLYING: 'cyan',
-  VERIFYING: 'cyan',
-  running: 'cyan',
-  DRIFT_DETECTED: 'warning',
-  BACKUP_FAILED: 'danger',
-  NOT_VERIFIED: 'warning',
-  MEDIUM: 'warning',
-  LOW: 'info',
-  ERROR: 'danger',
-  FAILED: 'danger',
-  failed: 'danger',
-  TIMEOUT: 'danger',
-  UNMANAGEABLE: 'danger',
-  NON_COMPLIANT: 'danger',
-  HIGH: 'danger',
-  CRITICAL: 'danger',
-};
-
-export const statusVariant = (status) => VARIANTS[status] || 'neutral';
 
 export const JOB_TERMINAL = [
   'COMPLETED',
@@ -429,13 +241,7 @@ export const JOB_TERMINAL = [
   'CANCELLED',
   'TIMEOUT',
 ];
-export const isJobTerminal = (status) =>
-  JOB_TERMINAL.includes(String(status || '').toUpperCase()) ||
-  status === 'INTERRUPTED';
-
-export const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
-
-/* ── Glossary (§2.8, UI copy contract) ─────────────────────────────────────── */
+/* ── Glossary ─────────────────────────────────────── */
 
 export const NCM_GLOSSARY = {
   'NCM status': {
@@ -469,10 +275,10 @@ export const NCM_GLOSSARY = {
   },
   Baseline: {
     definition:
-      'The version you trust for a device (★). Drift is measured against it.',
+      'The version you trust for a device (★). Changes are measured against it.',
   },
   Latest: { definition: 'The newest stored version of a device.' },
-  Drift: {
+  Changed: {
     definition:
       'The latest version differs from the Baseline. Shown as +added/−removed lines.',
   },
@@ -533,151 +339,9 @@ export const NCM_GLOSSARY = {
   },
 };
 
-/* ── Device / CLI error translation (§2.16, M9) ────────────────────────────── */
+/* ── Versions / changes ────────────────────────────────────────────── */
 
-const ERRORS = {
-  NO_CREDENTIALS: {
-    title: 'No credential profile',
-    fix: 'Assign a credential profile on the Access tab, then run Test Login.',
-    link: 'access',
-  },
-  AUTH_FAILED: {
-    title: 'Login rejected',
-    fix: 'The user name or password was refused. Check the credential profile and run Test Login.',
-    link: 'access',
-  },
-  AUTHENTICATION_FAILED: null,
-  TIMEOUT: {
-    title: 'Device did not answer',
-    fix: 'Check that the device is reachable from the NMS (port, ACL, jump host), then run Test Login.',
-    link: 'access',
-  },
-  ENABLE_FAILED: {
-    title: 'Enable password refused',
-    fix: 'Set the correct enable secret in the credential profile.',
-    link: 'access',
-  },
-  BACKUP_FAILED: {
-    title: 'Could not read the configuration',
-    fix: 'Login worked but the show command failed. Check the platform on the Access tab and retry.',
-    link: 'access',
-  },
-  UNSUPPORTED_PLATFORM: {
-    title: 'Platform not supported',
-    fix: 'Set the correct platform first (Access tab).',
-    link: 'access',
-  },
-  HOST_KEY_MISMATCH: {
-    title: 'SSH host key changed',
-    fix: 'The device presented a different SSH key. Verify the device before trusting it.',
-    link: 'access',
-  },
-};
-ERRORS.AUTHENTICATION_FAILED = ERRORS.AUTH_FAILED;
-ERRORS.NETWORK_UNREACHABLE = ERRORS.TIMEOUT;
-
-const ERROR_FALLBACK = {
-  title: 'Unknown reason',
-  fix: "Couldn't determine the reason (no error stored for this attempt). Run Test Login.",
-  link: 'access',
-};
-
-/**
- * Translate a device/CLI error code (or raw message) → { code, title, fix, link }.
- * `link` is a device-page tab key. Unknown → honest fallback (M9).
- */
-export const deviceErrorInfo = (code, message) => {
-  let key = code ? String(code).toUpperCase() : '';
-  if (!ERRORS[key] && message) {
-    const m = String(message).toLowerCase();
-    if (/auth|password|denied|login incorrect/.test(m)) key = 'AUTH_FAILED';
-    else if (/time ?out|timed out|unreachable|no route|refused/.test(m))
-      key = 'TIMEOUT';
-    else if (/enable/.test(m)) key = 'ENABLE_FAILED';
-    else if (/credential/.test(m)) key = 'NO_CREDENTIALS';
-    else if (/platform|unsupported/.test(m)) key = 'UNSUPPORTED_PLATFORM';
-  }
-  const e = ERRORS[key];
-  return {
-    code: e ? key : code || null,
-    ...(e || ERROR_FALLBACK),
-    raw: message || null,
-  };
-};
-
-/** Platform guard (M5): `cisco_ios` on an Aruba/Tejas device blocks device-changing actions. */
-export const platformMismatch = (device) =>
-  !!device &&
-  String(device.platform || '').toLowerCase() === 'cisco_ios' &&
-  /aruba|tejas/i.test(String(device.vendor || ''));
-export const PLATFORM_GUARD_MSG =
-  'Set the correct platform first (Access tab).';
-
-/* ── Versions / changes (§0.35) ────────────────────────────────────────────── */
-
-/**
- * Derive Planned/Unplanned and "Captured by" for a version by joining job version ids.
- * jobs: { deployments?: [], rollbacks?: [] } (list rows of GET /deployments, /rollbacks).
- * → { origin: 'PLANNED'|'UNPLANNED'|null, capturedBy, jobType, jobId }
- */
-export const derivePlanned = (version, jobs = {}) => {
-  if (!version)
-    return { origin: null, capturedBy: '—', jobType: null, jobId: null };
-  const id = version.id ?? version.version_id;
-  for (const d of jobs.deployments || []) {
-    const jid = d.job_id ?? d.id;
-    if (d.post_deployment_config_version_id === id)
-      return {
-        origin: 'PLANNED',
-        capturedBy: `Post-deploy #${jid}`,
-        jobType: 'deployment',
-        jobId: jid,
-      };
-    if (d.pre_backup_config_version_id === id)
-      return {
-        origin: 'UNPLANNED',
-        capturedBy: `Pre-deploy #${jid}`,
-        jobType: 'deployment',
-        jobId: jid,
-      };
-  }
-  for (const r of jobs.rollbacks || []) {
-    const jid = r.job_id ?? r.id;
-    if (r.post_rollback_config_version_id === id)
-      return {
-        origin: 'PLANNED',
-        capturedBy: `Post-restore #${jid}`,
-        jobType: 'restore',
-        jobId: jid,
-      };
-    if (r.pre_rollback_backup_config_version_id === id)
-      return {
-        origin: 'UNPLANNED',
-        capturedBy: `Pre-restore #${jid}`,
-        jobType: 'restore',
-        jobId: jid,
-      };
-  }
-  const src = String(version.source || '').toUpperCase();
-  const by = version.created_by;
-  const capturedBy =
-    src === 'SCHEDULED_BACKUP' || src === 'SCHEDULED'
-      ? 'Scheduled'
-      : src === 'MANUAL_BACKUP' || src === 'MANUAL'
-        ? `Manual${by ? ` by ${by}` : ''}`
-        : src === 'INITIAL_BACKUP' || src === 'ENROLLMENT' || src === 'INITIAL'
-          ? 'Initial'
-          : prettyStatus(src) || '—';
-  const initial = capturedBy === 'Initial' || version.version_number === 1;
-  return {
-    origin: initial ? null : 'UNPLANNED',
-    capturedBy,
-    jobType: null,
-    jobId: null,
-  };
-};
-
-/** Nearest preceding top-level (non-indented, non-comment) line for a line index (§2.11). */
+/** Nearest preceding top-level (non-indented, non-comment) line for a line index. */
 export const sectionOf = (lines, idx) => {
   for (let i = Math.min(idx, lines.length - 1); i >= 0; i--) {
     const l = lines[i];
@@ -715,33 +379,6 @@ export const saveBlob = (blob, filename) => {
 export const saveText = (text, filename, type = 'text/plain') =>
   saveBlob(new Blob([text ?? ''], { type: `${type};charset=utf-8` }), filename);
 
-const csvCell = (v) => {
-  if (v == null) return '';
-  const s = Array.isArray(v) ? v.join('; ') : String(v);
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
-/**
- * toCsv(rows, columns) — columns: [{ key, title|label, csv?: (row) => value }] or ['key', …].
- */
-export const toCsv = (rows = [], columns) => {
-  const cols = (columns || Object.keys(rows[0] || {})).map((c) =>
-    typeof c === 'string' ? { key: c, title: c } : c
-  );
-  const head = cols.map((c) => csvCell(c.title ?? c.label ?? c.key)).join(',');
-  const body = rows.map((r) =>
-    cols.map((c) => csvCell(c.csv ? c.csv(r) : r[c.key])).join(',')
-  );
-  return [head, ...body].join('\r\n');
-};
-
-/** downloadCsv('ncm-devices.csv', rows, columns) */
-export const downloadCsv = (filename, rows, columns) =>
-  saveText('﻿' + toCsv(rows, columns), filename, 'text/csv');
-
-export const plural = (n, one, many = `${one}s`) =>
-  `${n} ${n === 1 ? one : many}`;
-
 /** Count badge text (max "99+"). */
 // Real counts (309, 1,250); only very large ones are shortened (12k)
 export const countText = (n) =>
@@ -751,55 +388,10 @@ export const countText = (n) =>
       ? `${Math.floor(n / 1000)}k`
       : Number(n).toLocaleString('en-IN');
 
-/* ── Link contract (§3.5) — pure href builders ─────────────────────────────── */
-
-const qs = (params = {}) => {
-  const p = new URLSearchParams();
-  Object.entries(params).forEach(([k, v]) => {
-    if (v == null || v === '' || (Array.isArray(v) && !v.length)) return;
-    p.set(k, Array.isArray(v) ? v.join(',') : String(v));
-  });
-  const s = p.toString();
-  return s ? `?${s}` : '';
-};
-export const buildQuery = qs;
+/* ── Link contract — pure href builders ─────────────────────────────── */
 
 export const NCM_HREF = {
-  device: (id, { tab, v, compare } = {}) =>
-    `/ncm/devices/${id}${qs({ tab, v, compare })}`,
-  version: (deviceId, versionId) =>
-    `/ncm/devices/${deviceId}${qs({ tab: 'versions', v: versionId })}`,
-  devices: (filters = {}) => `/ncm/devices${qs(filters)}`,
-  job: (type, id) =>
-    `/ncm/jobs${qs({ tab: type === 'restore' || type === 'restores' ? 'restores' : 'deployments', job: id })}`,
-  run: (runId, type = 'deployments') =>
-    `/ncm/jobs${qs({ tab: type, run: runId })}`,
-  jobs: (filters = {}) => `/ncm/jobs${qs(filters)}`,
-  restore: ({ device, version, deployment, devices } = {}) =>
-    `/ncm/jobs/restore/new${qs({ device, version, deployment, devices })}`,
-  deploy: ({ template, devices } = {}) =>
-    `/ncm/jobs/deploy/new${qs({ template, devices })}`,
-  changes: (filters = {}) => `/ncm/changes${qs(filters)}`,
-  compliance: (filters = {}) => `/ncm/compliance${qs(filters)}`,
-  complianceRule: (ruleId) =>
-    `/ncm/compliance${qs({ tab: 'results', view: 'rule', rule_id: ruleId })}`,
-  policies: (filters = {}) => `/ncm/compliance${qs({ tab: 'policies', ...filters })}`,
-  credentialDevices: (profileId) =>
-    `/ncm/devices${qs({ credential_profile_id: profileId })}`,
-  credential: (profileId) => `/ncm/credentials${qs({ profile: profileId })}`,
-  schedule: (id) => `/ncm/schedules${qs({ id })}`,
-  templates: (filters = {}) => `/ncm/templates${qs(filters)}`,
-  settings: () => '/ncm/changes?baseline_policy=1',
-};
-
-/** Compare deep-link value (§0.30): "12:381..12:395" (deviceId:versionId..deviceId:versionId). */
-export const compareParam = (a, b) =>
-  a && b ? `${a.deviceId}:${a.versionId}..${b.deviceId}:${b.versionId}` : '';
-export const parseCompareParam = (s) => {
-  const m = /^(\d+):(\d+)\.\.(\d+):(\d+)$/.exec(String(s || ''));
-  if (!m) return null;
-  return {
-    left: { deviceId: +m[1], versionId: +m[2] },
-    right: { deviceId: +m[3], versionId: +m[4] },
-  };
+  device: (id) => `/ncm/backups?device=${id}`,
+  deploy: () => '/ncm/jobs?tab=deployments&new=1',
+  restore: () => '/ncm/jobs?tab=restores&new=1',
 };

@@ -1,28 +1,12 @@
 'use client';
 
-/**
- * CodeView (spec §2.12): mono 13/20, 48px gutter, no wrap by default (Wrap toggle),
- * toolbar (file name, size, collected, captured by, search ‹ ›, Wrap, Copy, Download),
- * folding of top-level blocks + Jump to section, highlight (comments muted, top-level keyword
- * bold, IPs cyan), highlightLines [{ line, tone }] scrolls to the first and draws a tone bar.
- */
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { formatDateTimeFull, saveText, timeAgo } from './ncm-utils';
+import { saveText } from './ncm-utils';
 import styles from './ncm.module.css';
-import { NcmPill } from './primitives';
 
 const IP_RE = /\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?\b/g;
-const TONE_VAR = {
-  critical: 'var(--ncm-st-critical)',
-  high: 'var(--ncm-st-high)',
-  medium: 'var(--ncm-st-medium)',
-  ok: 'var(--ncm-st-ok)',
-  info: 'var(--ncm-st-info)',
-  active: 'var(--ncm-st-active)',
-};
-
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Split a line into highlighted pieces (search matches win over syntax). */
@@ -93,23 +77,8 @@ const withSearch = (line, query, isCurrentLine, curMatchInLine) => {
   return out;
 };
 
-/**
- * <CodeView text={raw} filename="core-sw-12_v41_running.cfg" collectedAt={ts} capturedBy="Scheduled"
- *           highlightLines={[{ line: 120, tone: 'critical' }]} fill />
- * Legacy: <CodeView text={…} /> still works. hideToolbar for tiny snippets.
- */
-export const CodeView = ({
-  text,
-  filename,
-  collectedAt,
-  capturedBy,
-  highlightLines,
-  fill,
-  hideToolbar,
-  maxHeight,
-  wrap: wrapDefault = false,
-  emptyText = 'Empty configuration.',
-}) => {
+/** A configuration with line numbers, folding, search, jump to section, copy and download. */
+export const CodeView = ({ text }) => {
   const lines = useMemo(
     () =>
       String(text ?? '')
@@ -117,7 +86,7 @@ export const CodeView = ({
         .split('\n'),
     [text]
   );
-  const [wrap, setWrap] = useState(wrapDefault);
+  const [wrap, setWrap] = useState(false);
   const [query, setQuery] = useState('');
   const [cur, setCur] = useState(0);
   const [folded, setFolded] = useState(() => new Set());
@@ -159,14 +128,6 @@ export const CodeView = ({
   }, [query, lines]);
   useEffect(() => setCur(0), [query]);
 
-  const hl = useMemo(() => {
-    const m = new Map();
-    (highlightLines || []).forEach((h) =>
-      m.set(Number(h.line) - 1, TONE_VAR[h.tone] || TONE_VAR.active)
-    );
-    return m;
-  }, [highlightLines]);
-
   const scrollToLine = (i) => {
     // unfold the block that hides it
     for (const [s, e] of blocks) {
@@ -184,12 +145,6 @@ export const CodeView = ({
     }, 0);
   };
 
-  useEffect(() => {
-    const first = highlightLines?.[0]?.line;
-    if (first) scrollToLine(Number(first) - 1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [highlightLines, text]);
-
   const goMatch = (d) => {
     if (!matches.length) return;
     const n = (cur + d + matches.length) % matches.length;
@@ -197,20 +152,13 @@ export const CodeView = ({
     scrollToLine(matches[n].i);
   };
 
-  const bytes = text ? new Blob([text]).size : 0;
-  const size = bytes > 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${bytes} B`;
   const rows = [];
   for (let i = 0; i < lines.length; i++) {
     const end = blocks.get(i);
     const isFolded = end && folded.has(i);
     const curM = matches[cur];
     rows.push(
-      <div
-        key={i}
-        data-line={i}
-        className={clsx(styles.cRow, hl.has(i) && styles.cHl)}
-        style={hl.has(i) ? { '--hl': hl.get(i) } : undefined}
-      >
+      <div key={i} data-line={i} className={styles.cRow}>
         <span className={styles.cNo}>{i + 1}</span>
         <span
           className={styles.cFold}
@@ -241,28 +189,9 @@ export const CodeView = ({
   }
 
   return (
-    <div
-      className={clsx(
-        styles.code,
-        fill && styles.codeFill,
-        wrap && styles.codeWrapOn
-      )}
-    >
-      {!hideToolbar && (
+    <div className={clsx(styles.code, wrap && styles.codeWrapOn)}>
         <div className={styles.codeToolbar}>
-          <span className={styles.codeFile} title={filename}>
-            {filename || `${lines.length} lines`}
-          </span>
-          {filename && <span className={styles.codeMeta}>{size}</span>}
-          {collectedAt && (
-            <span
-              className={styles.codeMeta}
-              title={formatDateTimeFull(collectedAt)}
-            >
-              {timeAgo(collectedAt)}
-            </span>
-          )}
-          {capturedBy && <NcmPill>{capturedBy}</NcmPill>}
+          <span className={styles.codeFile}>{lines.length} lines</span>
           {sections.length > 1 && (
             <select
               className={styles.nativeSelect}
@@ -342,19 +271,17 @@ export const CodeView = ({
           <button
             type="button"
             className={clsx(styles.toolBtn, styles.toolBtnSm)}
-            onClick={() => saveText(text || '', filename || 'config.cfg')}
+            onClick={() => saveText(text || '', 'config.cfg')}
             title="Download"
           >
             <Icon icon="lucide:download" width={13} />
           </button>
         </div>
-      )}
       <div
         ref={bodyRef}
-        className={clsx(styles.codeBody, !fill && styles.codeBodyCapped)}
-        style={maxHeight ? { maxHeight } : undefined}
+        className={clsx(styles.codeBody, styles.codeBodyCapped)}
       >
-        {text ? rows : <div className={styles.diffEmpty}>{emptyText}</div>}
+        {text ? rows : <div className={styles.diffEmpty}>Empty configuration.</div>}
       </div>
     </div>
   );

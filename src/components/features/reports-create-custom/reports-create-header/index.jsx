@@ -17,6 +17,7 @@ export const ReportsCreateHeader = () => {
           size="icon"
           className={sharedStyles.backBtn}
           onClick={() => router.push('/reports')}
+          title="Back to Reports"
         >
           <Icon icon="mdi:chevron-left" width={20} />
         </Button>
@@ -24,8 +25,6 @@ export const ReportsCreateHeader = () => {
           <h1 className={sharedStyles.title}>Create Custom Report</h1>
           <span className={sharedStyles.subtitle}>Select a report type and configure parameters</span>
         </div>
-      </div>
-      <div className={sharedStyles.headerRight}>
       </div>
     </div>
   );

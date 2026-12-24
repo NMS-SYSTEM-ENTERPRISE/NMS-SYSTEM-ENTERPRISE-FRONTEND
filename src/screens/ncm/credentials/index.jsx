@@ -22,6 +22,7 @@ import {
   FormRow,
   IconButton,
   NcmPage,
+  RefreshButton,
   SearchBox,
   StatusBadge,
   useConfirm,
@@ -467,7 +468,11 @@ const CredentialProfiles = () => {
         );
       case 'is_active':
         return p.is_active ? (
-          <StatusBadge status="ACTIVE" />
+          <StatusBadge
+            status="ACTIVE"
+            label="Active"
+            hint="NCM can log in with this profile."
+          />
         ) : (
           <span
             title={
@@ -544,7 +549,7 @@ const CredentialProfiles = () => {
       description="SSH / Telnet logins used for backups, deployments and rollbacks. Passwords are stored encrypted and never shown."
       actions={
         <Button variant="primary" onClick={openCreate}>
-          <Icon icon="lucide:plus" width={16} /> Profile
+          <Icon icon="lucide:plus" width={16} /> New profile
         </Button>
       }
       subheader={
@@ -606,19 +611,7 @@ const CredentialProfiles = () => {
           </>
         ),
         actions: (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => reload()}
-            disabled={loading}
-          >
-            <Icon
-              icon={loading ? 'lucide:loader-2' : 'lucide:refresh-cw'}
-              width={14}
-              className={loading ? 'spin' : undefined}
-            />{' '}
-            Refresh
-          </Button>
+          <RefreshButton loading={loading} onClick={() => reload()} />
         ),
       }}
     >

@@ -6,7 +6,6 @@ import { ReportDetailMetadata } from '@/components/features/reports/detail/repor
 import { ReportDetailNotes } from '@/components/features/reports/detail/report-detail-notes';
 import { ReportDetailTable } from '@/components/features/reports/detail/report-detail-table';
 import { ReportDetailToolbar } from '@/components/features/reports/detail/report-detail-toolbar';
-
 import { useReportsDetail } from '@/hooks/reports-detail';
 import { ReportDetailSkeleton } from '@/components/ui/skeleton-loaders/reports-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
@@ -14,18 +13,32 @@ import { NoDataFound } from '@/components/ui/no-data-found';
 export const ReportDetailContent = () => {
   const { report, loading, error } = useReportsDetail();
 
-  if (loading) {
-    return <div className={sharedStyles.reportDetail} style={{ padding: '24px' }}><ReportDetailSkeleton /></div>;
+  if (!report && loading) {
+    return (
+      <div className={sharedStyles.reportDetail}>
+        <div className={sharedStyles.skeleton}>
+          <ReportDetailSkeleton />
+        </div>
+      </div>
+    );
   }
 
-  if (error || !report) {
+  if (!report) {
+    const isMissing = error === 'missing';
     return (
-      <div className={sharedStyles.reportDetail} style={{ padding: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: '400px' }}>
-        <NoDataFound 
-          title="Report Not Found" 
-          description={error ? "Unable to load the requested report from the database." : "The requested report does not exist or has been deleted."}
-          icon="mdi:file-document-remove-outline"
-        />
+      <div className={sharedStyles.reportDetail}>
+        <ReportDetailHeader />
+        <div className={sharedStyles.emptyContainer}>
+          <NoDataFound
+            title={isMissing ? 'Report Not Found' : 'Report Not Loaded'}
+            description={
+              isMissing
+                ? 'This report does not exist or was deleted.'
+                : 'The server did not answer. Please click Refresh to try again.'
+            }
+            icon="mdi:file-document-remove-outline"
+          />
+        </div>
       </div>
     );
   }

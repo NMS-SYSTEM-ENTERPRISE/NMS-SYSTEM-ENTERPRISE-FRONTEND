@@ -29,7 +29,7 @@ export const ReportDetailMetadata = () => {
           Time Period
         </span>
         <span className={sharedStyles.metaCapsule}>
-          {report.timePeriod || 'Custom'}
+          {report.timePeriod}
         </span>
       </div>
       <div className={sharedStyles.metadataRow}>

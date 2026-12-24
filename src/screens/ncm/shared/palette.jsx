@@ -1,21 +1,17 @@
 'use client';
 
-/**
- * Ctrl/Cmd+K command palette (spec §2.17). Mounted by NcmPage.
- * Groups: Devices (GET /devices?search=) → device page; Pages (nav); Actions registered by the
- * current screen via `paletteActions` on NcmPage — each must open its normal confirm/wizard (S10),
- * never run directly. Recent items (5) in localStorage.
- */
+/** Ctrl/Cmd+K: search for a device, page or action. */
 import { listNcmDevicesApi } from '@/networking/ncm/ncm-apis';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNcmAdmin } from './admin';
 import { NCM_TABS } from './nav';
 import { NCM_HREF } from './ncm-utils';
 import styles from './ncm.module.css';
 
-const RECENT_KEY = 'ncm.palette.recent';
+const RECENT_KEY = 'ncm.recent';
 const readRecent = () => {
   try {
     return JSON.parse(window.localStorage.getItem(RECENT_KEY) || '[]');
@@ -24,7 +20,7 @@ const readRecent = () => {
   }
 };
 
-const GLOBAL_ACTIONS = [
+const ADMIN_ACTIONS = [
   {
     id: 'a-deploy',
     label: 'New Deployment',
@@ -33,18 +29,15 @@ const GLOBAL_ACTIONS = [
   },
   {
     id: 'a-restore',
-    label: 'New Restore',
+    label: 'New Rollback',
     icon: 'lucide:history',
     href: NCM_HREF.restore(),
   },
 ];
 
-/**
- * <NcmCommandPalette actions={[{ id, label, icon, onSelect | href, hint }]} />
- * Rendered by NcmPage; screens pass `paletteActions` there.
- */
-export const NcmCommandPalette = ({ actions = [] }) => {
+export const NcmCommandPalette = () => {
   const router = useRouter();
+  const isAdmin = useNcmAdmin();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [devices, setDevices] = useState([]);
@@ -94,7 +87,11 @@ export const NcmCommandPalette = ({ actions = [] }) => {
     const s = q.trim().toLowerCase();
     const match = (l) => !s || l.toLowerCase().includes(s);
     const groups = [];
-    if (!s && recent.length) groups.push({ label: 'Recent', items: recent });
+    const recentItems = recent.filter(
+      (r) => isAdmin || !ADMIN_ACTIONS.some((a) => a.id === r.id)
+    );
+    if (!s && recentItems.length)
+      groups.push({ label: 'Recent', items: recentItems });
     const devs = devices.slice(0, 5).map((d) => ({
       id: `d-${d.device_id}`,
       label: d.device_name || d.device_ip,
@@ -112,12 +109,12 @@ export const NcmCommandPalette = ({ actions = [] }) => {
         href: t.path,
       }));
     if (pages.length) groups.push({ label: 'Pages', items: pages });
-    const acts = [...actions, ...GLOBAL_ACTIONS]
+    const acts = (isAdmin ? ADMIN_ACTIONS : [])
       .filter((a) => match(a.label))
       .slice(0, 5);
     if (acts.length) groups.push({ label: 'Actions', items: acts });
     return groups;
-  }, [q, devices, actions, recent]);
+  }, [q, devices, recent, isAdmin]);
   const flat = items.flatMap((g) => g.items);
 
   const choose = (it) => {
@@ -134,14 +131,12 @@ export const NcmCommandPalette = ({ actions = [] }) => {
         },
         ...readRecent().filter((r) => r.id !== it.id),
       ]
-        .filter((r) => r.href)
         .slice(0, 5);
       window.localStorage.setItem(RECENT_KEY, JSON.stringify(rec));
     } catch {
       /* ignore */
     }
-    if (it.onSelect) it.onSelect();
-    else if (it.href) router.push(it.href);
+    router.push(it.href);
   };
 
   if (!open) return null;

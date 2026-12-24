@@ -3,7 +3,7 @@
 /**
  * Baseline policy (the only NCM-wide setting): which backup counts as a device's
  * known-good configuration. GET / PUT /backups/baseline-policy.
- * Shown on the Changes screen, where drift is compared against the baseline.
+ * Shown on the Changes screen, where configurations are compared against the baseline.
  */
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
@@ -71,7 +71,7 @@ export const BaselinePolicyDialog = ({ isOpen, onClose, info, onChanged }) => {
         <div className={bp.body}>
           <p className={styles.muted}>
             Which backup counts as a device&apos;s known-good configuration.
-            Drift on this page is compared against it. Applies to all devices.
+            Changes on this page are compared against it. Applies to all devices.
           </p>
           {info && !info.storage_available && (
             <div className={styles.notice}>{info.note}</div>

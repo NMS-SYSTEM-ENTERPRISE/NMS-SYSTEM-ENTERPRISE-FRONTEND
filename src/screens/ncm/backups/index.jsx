@@ -24,6 +24,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  AdminOnly,
   CodeView,
   ConfirmDialog,
   DataTable,
@@ -32,6 +33,7 @@ import {
   FooterStat,
   IconButton,
   NcmPage,
+  RefreshButton,
   SearchBox,
   useConfirm,
   useLoader,
@@ -78,7 +80,7 @@ const STATE_FILTERS = [
   {
     key: 'NO_BASELINE',
     label: 'No baseline',
-    hint: 'No baseline version yet: drift and compliance cannot compare',
+    hint: 'No baseline version yet: changes and compliance cannot be checked',
   },
   {
     key: 'NO_BACKUP',
@@ -90,6 +92,7 @@ const STATE_FILTERS = [
 const matchesState = (d, key) => {
   if (key === 'ALL') return true;
   if (key === 'NO_BASELINE') return d.drift?.status === 'NO_BASELINE';
+  if (key === 'CHANGED') return Boolean(d.last_change?.recent);
   return d.state === key;
 };
 
@@ -113,13 +116,16 @@ const LineDelta = ({ added, removed }) => (
   </>
 );
 
-/** "Backups & Versions" tab of the Configuration Backups page (tabs: the page's <PageTabs/>). */
-const ConfigBackups = ({ tabs }) => {
+/** Backups: configuration versions per device, comparison and baseline (/ncm/backups?device=ID) */
+const ConfigBackups = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlDevice = searchParams.get('device');
   const [search, setSearch] = useState('');
-  const [stateFilter, setStateFilter] = useState('ALL');
+  const urlState = searchParams.get('state');
+  const [stateFilter, setStateFilter] = useState(
+    STATE_FILTERS.some((f) => f.key === urlState) ? urlState : 'ALL'
+  );
   const [deviceId, setDeviceId] = useState(
     urlDevice ? Number(urlDevice) : null
   );
@@ -359,7 +365,7 @@ const ConfigBackups = ({ tabs }) => {
       message: `${device?.device_name || 'This device'}: version ${v.version_number} becomes the known-good configuration.`,
       changes: [
         `Baseline moves from v${device?.baseline?.version_number ?? '—'} to v${v.version_number}`,
-        'Drift (⚠ changed) and compliance compare against this version from now on',
+        'Changes (⚠) and compliance compare against this version from now on',
         'No configuration is sent to the device',
       ],
       confirmLabel: 'Set baseline',
@@ -515,13 +521,15 @@ const ConfigBackups = ({ tabs }) => {
               onClick={() => setBaseline(v)}
               disabled={v.is_baseline}
             />
-            <IconButton
-              icon="lucide:history"
-              title="Restore this version (opens Rollback)"
-              onClick={() =>
-                router.push(`/ncm/rollback?device=${deviceId}&version=${v.id}`)
-              }
-            />
+            <AdminOnly>
+              <IconButton
+                icon="lucide:history"
+                title="Restore this version (opens Rollback)"
+                onClick={() =>
+                  router.push(`/ncm/jobs?tab=restores&device=${deviceId}&version=${v.id}`)
+                }
+              />
+            </AdminOnly>
           </div>
         );
       default:
@@ -561,7 +569,6 @@ const ConfigBackups = ({ tabs }) => {
 
   const subheader = (
     <>
-      {tabs}
       <div className={styles.subheaderEnd}>
         <div
           className={styles.segmented}
@@ -713,19 +720,14 @@ const ConfigBackups = ({ tabs }) => {
             ? `Updated ${timeAgo(summaryState.data.generated_at)}`
             : ''}
         </span>
-        <IconButton
-          icon="lucide:refresh-cw"
-          title="Refresh"
-          spinning={summaryState.loading}
-          onClick={reloadAll}
-        />
+        <RefreshButton loading={summaryState.loading} onClick={reloadAll} />
       </>
     ),
   };
 
   return (
     <NcmPage
-      title="Configuration Backups"
+      title="Backups"
       icon="lucide:archive"
       description="A version is stored only when the configuration changes; ⚠ = latest backup differs from the baseline."
       actions={actions}
@@ -938,7 +940,7 @@ const ConfigBackups = ({ tabs }) => {
             <div className={styles.statusLine}>
               <span
                 className={styles.pill}
-                title={`Baseline since ${formatDateTime(device.baseline?.collected_at)}. Drift and compliance compare against it.`}
+                title={`Baseline since ${formatDateTime(device.baseline?.collected_at)}. Changes and compliance compare against it.`}
               >
                 Baseline v{device.baseline?.version_number ?? '—'}
               </span>
@@ -1054,16 +1056,18 @@ const ConfigBackups = ({ tabs }) => {
                 )}
                 {viewer.accept && (
                   <span className={local.jobSummaryEnd}>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      title="Restore an older version instead (opens Rollback)"
-                      onClick={() =>
-                        router.push(`/ncm/rollback?device=${deviceId}`)
-                      }
-                    >
-                      <Icon icon="lucide:history" width={13} /> Roll back…
-                    </Button>
+                    <AdminOnly>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        title="Restore an older version instead (opens Rollback)"
+                        onClick={() =>
+                          router.push(`/ncm/jobs?tab=restores&device=${deviceId}`)
+                        }
+                      >
+                        <Icon icon="lucide:history" width={13} /> Roll back…
+                      </Button>
+                    </AdminOnly>
                     <Button
                       size="sm"
                       variant="primary"
@@ -1208,7 +1212,7 @@ const ConfigBackups = ({ tabs }) => {
           baselineAll === 'first'
             ? 'Changes made since the first backup show ⚠ again'
             : 'All current ⚠ "changed from baseline" warnings clear',
-          'Drift detection and compliance compare against the new baselines',
+          'Changes and compliance compare against the new baselines',
           'The baseline policy does not change; nothing is sent to devices',
         ]}
         confirmLabel="Set baselines"

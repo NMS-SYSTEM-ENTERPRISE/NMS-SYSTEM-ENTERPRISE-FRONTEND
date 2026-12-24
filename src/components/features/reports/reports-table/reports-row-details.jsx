@@ -2,112 +2,62 @@
 
 import { Icon } from '@iconify/react';
 import sharedStyles from '@/components/features/reports/shared/styles.module.css';
-import { getReportRowMetadata } from '@/utils/dummy-data/reports';
+
+const SHOWN_NAMES = 3;
+
+const shorten = (names) =>
+  names.length > SHOWN_NAMES
+    ? `${names.slice(0, SHOWN_NAMES).join(', ')} and ${names.length - SHOWN_NAMES} more`
+    : names.join(', ');
+
+const InfoRow = ({ icon, color, label, value, title }) => (
+  <div className={sharedStyles.infoRow}>
+    <span className={sharedStyles.infoLabel}>
+      <Icon icon={icon} width={14} className={`${sharedStyles.labelIcon} ${sharedStyles[color]}`} />
+      {label}
+    </span>
+    <span className={sharedStyles.infoCapsule} title={title}>
+      {value}
+    </span>
+  </div>
+);
 
 export const ReportsRowDetails = ({ report }) => {
-  const meta = getReportRowMetadata(report.id, report.schedule);
+  const { devices, groups, metrics } = report;
+  const created = report.created_at
+    ? new Date(report.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+    : 'Part of the NMS';
 
   return (
     <div className={sharedStyles.rowDetails}>
       <div className={sharedStyles.detailsContainer}>
         <div className={sharedStyles.infoSection}>
-          <div className={sharedStyles.infoRow}>
-            <span className={sharedStyles.infoLabel}>
-              <Icon
-                icon="mdi:identifier"
-                width={14}
-                className={`${sharedStyles.labelIcon} ${sharedStyles.labelIconCyan}`}
-              />
-              Report ID
-            </span>
-            <span className={sharedStyles.infoCapsule}>{meta.reportId}</span>
-          </div>
-          <div className={sharedStyles.infoRow}>
-            <span className={sharedStyles.infoLabel}>
-              <Icon
-                icon="mdi:calendar-plus"
-                width={14}
-                className={`${sharedStyles.labelIcon} ${sharedStyles.labelIconViolet}`}
-              />
-              Created
-            </span>
-            <span className={sharedStyles.infoCapsule}>{meta.created}</span>
-          </div>
-          <div className={sharedStyles.infoRow}>
-            <span className={sharedStyles.infoLabel}>
-              <Icon
-                icon="mdi:calendar-edit"
-                width={14}
-                className={`${sharedStyles.labelIcon} ${sharedStyles.labelIconAmber}`}
-              />
-              Last Modified
-            </span>
-            <span className={sharedStyles.infoCapsule}>{meta.lastModified}</span>
-          </div>
-          <div className={sharedStyles.infoRow}>
-            <span className={sharedStyles.infoLabel}>
-              <Icon
-                icon="mdi:account"
-                width={14}
-                className={`${sharedStyles.labelIcon} ${sharedStyles.labelIconGreen}`}
-              />
-              Owner
-            </span>
-            <span className={sharedStyles.infoCapsule}>{meta.owner}</span>
-          </div>
+          <InfoRow icon="mdi:file-document" color="labelIconCyan" label="Shows" value={report.type} />
+          <InfoRow icon="mdi:clock-outline" color="labelIconAmber" label="Time Period" value={report.period} />
+          <InfoRow icon="mdi:calendar-plus" color="labelIconViolet" label="Created" value={created} />
         </div>
-
         <div className={sharedStyles.infoSection}>
-          <div className={sharedStyles.infoRow}>
-            <span className={sharedStyles.infoLabel}>
-              <Icon
-                icon="mdi:clock-outline"
-                width={14}
-                className={`${sharedStyles.labelIcon} ${sharedStyles.labelIconCyan}`}
-              />
-              Frequency
-            </span>
-            <span
-              className={`${sharedStyles.infoCapsule} ${
-                report.schedule ? sharedStyles.capsuleActive : sharedStyles.capsuleInactive
-              }`}
-            >
-              {meta.frequency}
-            </span>
-          </div>
-          <div className={sharedStyles.infoRow}>
-            <span className={sharedStyles.infoLabel}>
-              <Icon
-                icon="mdi:calendar-clock"
-                width={14}
-                className={`${sharedStyles.labelIcon} ${sharedStyles.labelIconViolet}`}
-              />
-              Next Run
-            </span>
-            <span className={sharedStyles.infoCapsule}>{meta.nextRun}</span>
-          </div>
-          <div className={sharedStyles.infoRow}>
-            <span className={sharedStyles.infoLabel}>
-              <Icon
-                icon="mdi:account-multiple"
-                width={14}
-                className={`${sharedStyles.labelIcon} ${sharedStyles.labelIconAmber}`}
-              />
-              Recipients
-            </span>
-            <span className={sharedStyles.infoCapsule}>{meta.recipients}</span>
-          </div>
-          <div className={sharedStyles.infoRow}>
-            <span className={sharedStyles.infoLabel}>
-              <Icon
-                icon="mdi:file-document"
-                width={14}
-                className={`${sharedStyles.labelIcon} ${sharedStyles.labelIconGreen}`}
-              />
-              Format
-            </span>
-            <span className={sharedStyles.infoCapsule}>{meta.format}</span>
-          </div>
+          {(devices.length > 0 || groups.length === 0) && (
+            <InfoRow
+              icon="mdi:server-network"
+              color="labelIconCyan"
+              label="Devices"
+              value={shorten(devices) || 'All Devices'}
+              title={devices.join(', ')}
+            />
+          )}
+          {groups.length > 0 && (
+            <InfoRow
+              icon="mdi:folder"
+              color="labelIconAmber"
+              label="Groups"
+              value={shorten(groups)}
+              title={groups.join(', ')}
+            />
+          )}
+          {metrics.length > 0 && (
+            <InfoRow icon="mdi:speedometer" color="labelIconGreen" label="Metrics" value={metrics.join(', ')} />
+          )}
         </div>
       </div>
     </div>

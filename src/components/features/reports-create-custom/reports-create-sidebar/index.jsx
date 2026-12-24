@@ -4,14 +4,15 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@iconify/react';
 import sharedStyles from '@/components/features/reports-create-custom/shared/styles.module.css';
 import { useReportsCreateCustom } from '@/hooks/reports-create-custom';
+import { reportIcon } from '@/utils/constants/reports';
 
 export const ReportsCreateSidebar = () => {
   const {
     isSidebarOpen,
     setIsSidebarOpen,
-    filteredCategories,
+    categories,
     totalTypeCount,
-    openSections,
+    closedSections,
     toggleSection,
     selectedReportType,
     setSelectedReportType,
@@ -47,13 +48,13 @@ export const ReportsCreateSidebar = () => {
 
       {!isSidebarOpen && (
         <div className={sharedStyles.collapsedView}>
-          {filteredCategories.map((category) => (
+          {categories.map((category) => (
             <div
               key={category.id}
               className={sharedStyles.collapsedCategoryIcon}
               title={category.label}
             >
-              <Icon icon={category.icon} width={20} />
+              <Icon icon={reportIcon(category.id)} width={20} />
             </div>
           ))}
         </div>
@@ -61,7 +62,7 @@ export const ReportsCreateSidebar = () => {
 
       {isSidebarOpen && (
         <div className={sharedStyles.categoriesContainer}>
-          {filteredCategories.map((category) => (
+          {categories.map((category) => (
             <div key={category.id} className={sharedStyles.metricGroup}>
               <button
                 type="button"
@@ -69,18 +70,18 @@ export const ReportsCreateSidebar = () => {
                 onClick={() => toggleSection(category.id)}
               >
                 <Icon
-                  icon={openSections[category.id] ? 'mdi:chevron-down' : 'mdi:chevron-right'}
+                  icon={closedSections.has(category.id) ? 'mdi:chevron-right' : 'mdi:chevron-down'}
                   width={16}
                   className={sharedStyles.groupChevron}
                 />
                 <div className={sharedStyles.groupHeaderContent}>
-                  <Icon icon={category.icon} width={18} />
+                  <Icon icon={reportIcon(category.id)} width={18} />
                   <span className={sharedStyles.groupTitle}>{category.label}</span>
                   <span className={sharedStyles.categoryBadge}>{category.types.length}</span>
                 </div>
               </button>
 
-              {openSections[category.id] && (
+              {!closedSections.has(category.id) && (
                 <div className={sharedStyles.groupContent}>
                   {category.types.map((type) => (
                     <button
@@ -93,7 +94,7 @@ export const ReportsCreateSidebar = () => {
                     >
                       <span className={sharedStyles.metricItemLine} />
                       <div className={sharedStyles.typeIcon}>
-                        <Icon icon={type.icon} width={16} />
+                        <Icon icon={reportIcon(type.id)} width={16} />
                       </div>
                       <div className={sharedStyles.typeContent}>
                         <span className={sharedStyles.typeName}>{type.name}</span>

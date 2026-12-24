@@ -26,6 +26,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  AdminOnly,
   CodeView,
   ConfirmDialog,
   DataTable,
@@ -39,6 +40,7 @@ import {
   SearchBox,
   useConfirm,
   useLoader,
+  useNcmAdmin,
 } from '../shared/components';
 import { errorMessage, formatDateTime } from '../shared/ncm-utils';
 import styles from '../shared/ncm.module.css';
@@ -441,12 +443,15 @@ const Templates = () => {
   return (
     <NcmPage
       title="Config Templates"
+      adminNote="Only administrators can change or deploy templates. You can view and test them."
       icon="lucide:file-code"
       description="Jinja2 configuration templates with typed variables: define variables → save a version → promote it → test → deploy."
       actions={
-        <Button variant="primary" onClick={newTemplate}>
-          <Icon icon="lucide:plus" width={15} /> Template
-        </Button>
+        <AdminOnly>
+          <Button variant="primary" onClick={newTemplate}>
+            <Icon icon="lucide:plus" width={15} /> New template
+          </Button>
+        </AdminOnly>
       }
       subheader={
         selected && (
@@ -553,21 +558,23 @@ const Templates = () => {
           </>
         ),
         actions: selected && (
-          <Button
-            size="sm"
-            variant="cyan"
-            disabled={Boolean(deployBlock)}
-            title={
-              deployBlock ||
-              `Deploy the ACTIVE version (v${activeVersion?.version_number ?? '?'}) to devices`
-            }
-            onClick={() =>
-              router.push(`/ncm/deployments?template=${selected.id}`)
-            }
-          >
-            <Icon icon="lucide:rocket" width={14} /> Deploy
-            {activeVersion ? ` v${activeVersion.version_number}` : ''}
-          </Button>
+          <AdminOnly>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={Boolean(deployBlock)}
+              title={
+                deployBlock ||
+                `Deploy the ACTIVE version (v${activeVersion?.version_number ?? '?'}) to devices`
+              }
+              onClick={() =>
+                router.push(`/ncm/jobs?tab=deployments&template=${selected.id}`)
+              }
+            >
+              <Icon icon="lucide:rocket" width={14} /> Deploy
+              {activeVersion ? ` v${activeVersion.version_number}` : ''}
+            </Button>
+          </AdminOnly>
         ),
       }}
     >
@@ -626,13 +633,15 @@ const Templates = () => {
                 ) : (
                   <>
                     No templates yet.{' '}
-                    <button
-                      type="button"
-                      className={styles.linkButton}
-                      onClick={newTemplate}
-                    >
-                      Create the first one
-                    </button>
+                    <AdminOnly>
+                      <button
+                        type="button"
+                        className={styles.linkButton}
+                        onClick={newTemplate}
+                      >
+                        Create the first one
+                      </button>
+                    </AdminOnly>
                   </>
                 )}
               </span>
@@ -683,18 +692,22 @@ const Templates = () => {
                   {!selected.active && (
                     <Badge variant="neutral">inactive</Badge>
                   )}
-                  <IconButton
-                    icon="lucide:pencil"
-                    title="Edit name, vendor, platform, type"
-                    onClick={() => setTemplateForm({ ...selected })}
-                  />
-                  {selected.active && (
+                  <AdminOnly>
                     <IconButton
-                      icon="lucide:trash-2"
-                      title="Deactivate template"
-                      danger
-                      onClick={() => setDeleting(selected)}
+                      icon="lucide:pencil"
+                      title="Edit name, vendor, platform, type"
+                      onClick={() => setTemplateForm({ ...selected })}
                     />
+                  </AdminOnly>
+                  {selected.active && (
+                    <AdminOnly>
+                      <IconButton
+                        icon="lucide:trash-2"
+                        title="Deactivate template"
+                        danger
+                        onClick={() => setDeleting(selected)}
+                      />
+                    </AdminOnly>
                   )}
                 </span>
               </div>
@@ -788,13 +801,15 @@ const Templates = () => {
               ) : (
                 <>
                   No templates yet.{' '}
-                  <button
-                    type="button"
-                    className={styles.linkButton}
-                    onClick={newTemplate}
-                  >
-                    + Template
-                  </button>{' '}
+                  <AdminOnly>
+                    <button
+                      type="button"
+                      className={styles.linkButton}
+                      onClick={newTemplate}
+                    >
+                      + Template
+                    </button>
+                  </AdminOnly>{' '}
                   to create one.
                 </>
               )}
@@ -1120,10 +1135,12 @@ const VersionsPanel = ({
   return (
     <>
       <div className={local.tabToolbar}>
-        <Button size="sm" variant="primary" onClick={() => openEditor()}>
-          <Icon icon="lucide:file-plus" width={14} />{' '}
-          {versions.length ? 'New version' : 'Write first version'}
-        </Button>
+        <AdminOnly>
+          <Button size="sm" variant="primary" onClick={() => openEditor()}>
+            <Icon icon="lucide:file-plus" width={14} />{' '}
+            {versions.length ? 'New version' : 'Write first version'}
+          </Button>
+        </AdminOnly>
         {latestCheck && !latestCheck.valid && (
           <span className={styles.bad} title={latestCheck.errors.join('\n')}>
             ✕ v{latest.version_number} invalid: {latestCheck.errors[0]}
@@ -1134,15 +1151,17 @@ const VersionsPanel = ({
         )}
         <span className={local.tabToolbarEnd}>
           {promotable && (
-            <Button
-              size="sm"
-              variant="cyan"
-              onClick={() => askPromote(promotable)}
-              title="Make this valid draft the ACTIVE (deployed) version"
-            >
-              <Icon icon="lucide:badge-check" width={14} /> Promote v
-              {promotable.version_number}
-            </Button>
+            <AdminOnly>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => askPromote(promotable)}
+                title="Make this valid draft the ACTIVE (deployed) version"
+              >
+                <Icon icon="lucide:badge-check" width={14} /> Promote v
+                {promotable.version_number}
+              </Button>
+            </AdminOnly>
           )}
         </span>
       </div>
@@ -1165,7 +1184,7 @@ const VersionsPanel = ({
         isLoading={loading && !versions.length}
         keyExtractor={(v) => v.id}
         emptyTitle="No versions yet"
-        emptyMessage="Click “Write first version” to add the template content."
+        emptyMessage="A version holds the template content."
         onRowClick={(v) => setViewer(v)}
         renderCell={(v, c) => {
           if (c.key === 'version_number')
@@ -1210,17 +1229,21 @@ const VersionsPanel = ({
                 title="Test this version (render / compare with a device)"
                 onClick={() => onTest(v.status === 'ACTIVE' ? '' : v.id)}
               />
-              <IconButton
-                icon="lucide:copy"
-                title="New version from this one"
-                onClick={() => openEditor(v)}
-              />
-              {v.status !== 'ACTIVE' && (
+              <AdminOnly>
                 <IconButton
-                  icon="lucide:badge-check"
-                  title="Promote to ACTIVE (validated first; only a valid version can become ACTIVE)"
-                  onClick={() => askPromote(v)}
+                  icon="lucide:copy"
+                  title="New version from this one"
+                  onClick={() => openEditor(v)}
                 />
+              </AdminOnly>
+              {v.status !== 'ACTIVE' && (
+                <AdminOnly>
+                  <IconButton
+                    icon="lucide:badge-check"
+                    title="Promote to ACTIVE (validated first; only a valid version can become ACTIVE)"
+                    onClick={() => askPromote(v)}
+                  />
+                </AdminOnly>
               )}
             </div>
           );
@@ -1376,16 +1399,18 @@ const VersionsPanel = ({
               >
                 <Icon icon="lucide:flask-conical" width={14} /> Test
               </Button>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  const v = viewer;
-                  setViewer(null);
-                  openEditor(v);
-                }}
-              >
-                <Icon icon="lucide:copy" width={14} /> New version from this
-              </Button>
+              <AdminOnly>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    const v = viewer;
+                    setViewer(null);
+                    openEditor(v);
+                  }}
+                >
+                  <Icon icon="lucide:copy" width={14} /> New version from this
+                </Button>
+              </AdminOnly>
             </div>
           </div>
         )}
@@ -1414,10 +1439,18 @@ const VariablesPanel = ({
   latestVersion,
   latestCheck,
 }) => {
+  const isAdmin = useNcmAdmin();
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(null);
   const undefinedNames = undefinedFromErrors(latestCheck?.errors);
+  const openForm = (v) =>
+    setForm({
+      ...EMPTY_VAR,
+      ...v,
+      default_value: v.default_value || '',
+      validation_pattern: v.validation_pattern || '',
+    });
 
   const save = async () => {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(form.name))
@@ -1467,13 +1500,15 @@ const VariablesPanel = ({
   return (
     <>
       <div className={local.tabToolbar}>
-        <Button
-          size="sm"
-          variant="primary"
-          onClick={() => setForm({ ...EMPTY_VAR })}
-        >
-          <Icon icon="lucide:plus" width={14} /> Variable
-        </Button>
+        <AdminOnly>
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => setForm({ ...EMPTY_VAR })}
+          >
+            <Icon icon="lucide:plus" width={14} /> Variable
+          </Button>
+        </AdminOnly>
         {undefinedNames.length > 0 && (
           <span className={styles.warn}>
             ⚠ v{latestVersion?.version_number} uses undefined:
@@ -1484,6 +1519,7 @@ const VariablesPanel = ({
                   type="button"
                   className={clsx(styles.chip, styles.chipWarn)}
                   title={`Define "${n}"`}
+                  disabled={!isAdmin}
                   onClick={() => setForm({ ...EMPTY_VAR, name: n })}
                 >
                   + {n}
@@ -1518,15 +1554,8 @@ const VariablesPanel = ({
         isLoading={loading && !variables.length}
         keyExtractor={(v) => v.id}
         emptyTitle="No variables"
-        emptyMessage="Click + Variable to declare a value the template uses (e.g. vlan_id)."
-        onRowClick={(v) =>
-          setForm({
-            ...EMPTY_VAR,
-            ...v,
-            default_value: v.default_value || '',
-            validation_pattern: v.validation_pattern || '',
-          })
-        }
+        emptyMessage="A variable is a value the template uses (e.g. vlan_id)."
+        onRowClick={isAdmin ? openForm : undefined}
         renderCell={(v, c) => {
           if (c.key === 'name')
             return (
@@ -1602,26 +1631,21 @@ const VariablesPanel = ({
             );
           }
           return (
-            <div className={styles.rowActions}>
-              <IconButton
-                icon="lucide:pencil"
-                title="Edit"
-                onClick={() =>
-                  setForm({
-                    ...EMPTY_VAR,
-                    ...v,
-                    default_value: v.default_value || '',
-                    validation_pattern: v.validation_pattern || '',
-                  })
-                }
-              />
-              <IconButton
-                icon="lucide:trash-2"
-                title="Delete"
-                danger
-                onClick={() => setDeleting(v)}
-              />
-            </div>
+            <AdminOnly>
+              <div className={styles.rowActions}>
+                <IconButton
+                  icon="lucide:pencil"
+                  title="Edit"
+                  onClick={() => openForm(v)}
+                />
+                <IconButton
+                  icon="lucide:trash-2"
+                  title="Delete"
+                  danger
+                  onClick={() => setDeleting(v)}
+                />
+              </div>
+            </AdminOnly>
           );
         }}
       />

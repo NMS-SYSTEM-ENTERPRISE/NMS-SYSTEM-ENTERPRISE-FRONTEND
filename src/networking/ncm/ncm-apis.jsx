@@ -63,8 +63,6 @@ export const getBackupSummaryApi = (params = {}) =>
 export const getNcmOverviewApi = () => data(ncmApi.get('overview'));
 export const getDeviceFilterOptionsApi = () =>
   data(ncmApi.get('devices/filter-options'));
-export const getNcmDeviceApi = (deviceId) =>
-  data(ncmApi.get(`devices/${deviceId}`));
 export const testConnectionApi = (body) =>
   data(ncmApi.post('devices/test-connection', body));
 export const enrollDevicesApi = (body) =>
@@ -120,14 +118,6 @@ export const listBulkBackupJobsApi = () =>
   data(ncmApi.get('backups/bulk-jobs'));
 export const getBulkBackupJobApi = (jobId) =>
   data(ncmApi.get(`backups/bulk-jobs/${jobId}`));
-/** Change log, newest first. params: { since, until (ISO or '24h' / '7d'), device_ids (array or csv),
- *  group, vendor, origin: 'PLANNED' | 'UNPLANNED', limit (≤1000, default 100), offset }
- *  → { items: [{ device_id, hostname, ip, vendor, device_group, from_version_id, from_version_number,
- *  to_version_id, to_version_number, lines_added, lines_removed, change_summary, source, created_by,
- *  created_at, job_type: 'DEPLOYMENT' | 'RESTORE' | null, job_id, requested_by, run_id, run_label,
- *  change_reason, origin }], total, limit, offset, since, until, generated_at } */
-export const listConfigChangesApi = (params = {}) =>
-  data(ncmApi.get('backups/changes', { params: csvParams(params) }));
 /** → { policy, label, options: [{ value, label }], storage_available, note?, updated_at, updated_by } */
 export const getBaselinePolicyApi = () =>
   data(ncmApi.get('backups/baseline-policy'));
@@ -144,8 +134,6 @@ export const setBaselineAllApi = (params) =>
 // ── Backup schedules ────────────────────────────────────────────────────────
 export const listBackupSchedulesApi = (params) =>
   data(ncmApi.get('backup-schedules/', { params: cleanParams(params) }));
-export const getBackupScheduleApi = (id) =>
-  data(ncmApi.get(`backup-schedules/${id}`));
 export const createBackupScheduleApi = (body) =>
   data(ncmApi.post('backup-schedules/', body));
 export const updateBackupScheduleApi = (body) =>
@@ -257,9 +245,6 @@ export const cancelDeploymentApi = (jobId) =>
   data(ncmApi.post(`deployments/${jobId}/cancel`));
 export const deleteDeploymentApi = (jobId) =>
   data(ncmApi.delete(`deployments/${jobId}`));
-export const rollbackDeploymentApi = (jobId) =>
-  data(ncmApi.post(`deployments/${jobId}/rollback`));
-
 // ── Rollback & recovery ─────────────────────────────────────────────────────
 export const previewRollbackApi = (body) =>
   data(ncmApi.post('rollbacks/preview', body));
@@ -278,7 +263,6 @@ export const cancelRollbackApi = (jobId) =>
 // ── Routing: jump hosts, route policies, device routing ─────────────────────
 export const listJumpHostsApi = (params) =>
   data(ncmApi.get('jump-hosts', { params: cleanParams(params) }));
-export const getJumpHostApi = (id) => data(ncmApi.get(`jump-hosts/${id}`));
 export const createJumpHostApi = (body) => data(ncmApi.post('jump-hosts', body));
 export const updateJumpHostApi = (id, body) =>
   data(ncmApi.put(`jump-hosts/${id}`, body));
@@ -289,8 +273,6 @@ export const testJumpHostApi = (id) =>
 
 export const listRoutePoliciesApi = (params) =>
   data(ncmApi.get('routing/policies', { params: cleanParams(params) }));
-export const getRoutePolicyApi = (id) =>
-  data(ncmApi.get(`routing/policies/${id}`));
 export const createRoutePolicyApi = (body) =>
   data(ncmApi.post('routing/policies', body));
 export const updateRoutePolicyApi = (id, body) =>
@@ -317,17 +299,10 @@ export const previewDeviceRouteApi = (deviceId) =>
 // ── sFlow (Aruba CX) ─────────────────────────────────────────────────────────
 export const listSflowDevicesApi = () =>
   data(ncmApi.get('sflow/supported-devices'));
-export const listSflowStatusApi = (params) =>
-  data(ncmApi.get('sflow/status', { params: cleanParams(params) }));
-export const getSflowStatusApi = (deviceId) =>
-  data(ncmApi.get(`sflow/status/${deviceId}`));
 export const discoverSflowApi = (deviceId) =>
   data(ncmApi.post(`sflow/discover/${deviceId}`));
 /** One device; dry_run=true previews (no change), false applies + verifies + saves. */
 export const configureSflowApi = (body) =>
   data(ncmApi.post('sflow/configure', body));
-export const configureSflowBulkApi = (body) =>
-  data(ncmApi.post('sflow/configure/bulk', body));
 export const listSflowJobsApi = (params) =>
   data(ncmApi.get('sflow/jobs', { params: cleanParams(params) }));
-export const getSflowJobApi = (id) => data(ncmApi.get(`sflow/job/${id}`));

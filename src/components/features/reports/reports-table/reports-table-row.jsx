@@ -14,27 +14,34 @@ export const ReportsTableRow = ({ report }) => {
     toggleRow,
     activePopup,
     setActivePopup,
+    toggleFavorite,
+    downloading,
     handleDownload,
-    activeTab,
+    setReportToDelete,
   } = useReports();
 
   const isExpanded = expandedRows.has(report.id);
   const isPopupOpen = activePopup === report.id;
+  const viewReport = () => router.push(`/reports/detail/${report.id}`);
 
-  const handleViewReport = () => {
-    router.push(`/reports/detail/${report.id}`);
+  // The buttons lie on the row: a click on them must not open or close it
+  const onButton = (action) => (e) => {
+    e.stopPropagation();
+    action();
   };
-
-  const isCompliance = activeTab === 'Log Compliance';
+  const onMenu = (action) =>
+    onButton(() => {
+      setActivePopup(null);
+      action?.();
+    });
 
   return (
     <div className={sharedStyles.accordionRow}>
       <div
         className={sharedStyles.rowMain}
-        style={isCompliance ? { gridTemplateColumns: '40px 2fr 2fr 1.2fr 1fr 0.8fr 60px' } : undefined}
         onClick={() => toggleRow(report.id)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
+          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault();
             toggleRow(report.id);
           }
@@ -50,78 +57,58 @@ export const ReportsTableRow = ({ report }) => {
         <div className={sharedStyles.nameCell}>
           <button
             type="button"
-            className={sharedStyles.reportName}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleViewReport();
-            }}
+            className={`${sharedStyles.starBtn} ${report.favorite ? sharedStyles.starBtnActive : ''}`}
+            onClick={onButton(() => toggleFavorite(report))}
+            title={report.favorite ? 'Remove from favorites' : 'Add to favorites'}
           >
+            <Icon icon={report.favorite ? 'mdi:star' : 'mdi:star-outline'} width={18} />
+          </button>
+          <button type="button" className={sharedStyles.reportName} onClick={onButton(viewReport)}>
             {report.name}
           </button>
         </div>
-        <div className={sharedStyles.descriptionCell}>
-          {report.description && (
-            <>
-              <span className={sharedStyles.descIcon}>📄</span>
-              {report.description}
-            </>
-          )}
-        </div>
-        {isCompliance ? (
-          <span style={{ fontFamily: 'var(--font-geist-mono), monospace', color: 'var(--color-accent-cyan)', fontSize: '12px' }}>
-            {report.complianceRef}
-          </span>
-        ) : (
-          <span>{report.type}</span>
-        )}
+        <span className={sharedStyles.descriptionCell}>{report.description}</span>
+        <span>{report.category}</span>
         <span>{report.reportType}</span>
         <Button
           variant="ghost"
           size="icon"
           className={sharedStyles.downloadBtn}
-          onClick={(e) => {
-            e.stopPropagation();
-            handleDownload(report.id);
-          }}
+          onClick={onButton(() => handleDownload(report))}
+          disabled={downloading === report.id}
+          title="Download as CSV"
         >
-          <Icon icon="mdi:download" width={16} height={16} />
+          <Icon icon={downloading === report.id ? 'mdi:loading' : 'mdi:download'} width={16} height={16} />
         </Button>
         <div className={sharedStyles.popupWrapper}>
           <Button
             variant="ghost"
             size="icon"
             className={sharedStyles.actionBtn}
-            onClick={(e) => {
-              e.stopPropagation();
-              setActivePopup(isPopupOpen ? null : report.id);
-            }}
+            onClick={onButton(() => setActivePopup(isPopupOpen ? null : report.id))}
+            title="Actions"
           >
             ⋮
           </Button>
 
           {isPopupOpen && (
             <>
-              <div
-                className={sharedStyles.popupBackdrop}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setActivePopup(null);
-                }}
-                role="presentation"
-              />
+              <div className={sharedStyles.popupBackdrop} onClick={onMenu()} role="presentation" />
               <div className={sharedStyles.popupMenu}>
-                <button
-                  type="button"
-                  className={sharedStyles.popupItem}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleViewReport();
-                    setActivePopup(null);
-                  }}
-                >
+                <button type="button" className={sharedStyles.popupItem} onClick={onMenu(viewReport)}>
                   <Icon icon="mdi:eye" width={16} />
                   <span>View Report</span>
                 </button>
+                {report.reportType === 'Custom' && (
+                  <button
+                    type="button"
+                    className={sharedStyles.popupItem}
+                    onClick={onMenu(() => setReportToDelete(report))}
+                  >
+                    <Icon icon="mdi:trash-can-outline" width={16} />
+                    <span>Delete Report</span>
+                  </button>
+                )}
               </div>
             </>
           )}

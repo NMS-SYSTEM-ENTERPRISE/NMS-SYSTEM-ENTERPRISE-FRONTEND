@@ -39,6 +39,7 @@ import {
 } from '../deployments';
 import js from '../deployments/jobs.module.css';
 import {
+  AdminOnly,
   ConfirmDialog,
   DataTable,
   DeviceLabel,
@@ -91,7 +92,9 @@ const RollbackRecovery = () => {
           version_id: urlNum('version'),
           deployment_job_id: urlNum('deployment'),
         }
-      : null
+      : searchParams.get('new')
+        ? {}
+        : null
   );
   const [filters, setFilters] = useState({
     search: '',
@@ -118,7 +121,7 @@ const RollbackRecovery = () => {
     history.setPage(1);
   };
   const clearUrl = () => {
-    if (searchParams.toString()) router.replace('/ncm/rollback');
+    if (searchParams.toString()) router.replace('/ncm/jobs?tab=restores');
   };
 
   useEffect(() => {
@@ -186,7 +189,7 @@ const RollbackRecovery = () => {
         <div className={styles.cellMain}>
           Undo deployment{' '}
           <Link
-            href={`/ncm/deployments?job=${j.deployment_job_id}`}
+            href={`/ncm/jobs?tab=deployments&job=${j.deployment_job_id}`}
             className={styles.linkButton}
             onClick={(e) => e.stopPropagation()}
           >
@@ -254,19 +257,23 @@ const RollbackRecovery = () => {
         return (
           <div className={styles.rowActions}>
             {CANCELLABLE.includes(j.status) && (
-              <IconButton
-                icon="lucide:square"
-                title="Cancel job (before it applies)"
-                danger
-                onClick={() => askCancel(j)}
-              />
+              <AdminOnly>
+                <IconButton
+                  icon="lucide:square"
+                  title="Cancel job (before it applies)"
+                  danger
+                  onClick={() => askCancel(j)}
+                />
+              </AdminOnly>
             )}
             {undo && (
-              <IconButton
-                icon="lucide:undo-2"
-                title="Undo this rollback: restore the backup taken just before it (review the diff first)"
-                onClick={() => setWizard(undo)}
-              />
+              <AdminOnly>
+                <IconButton
+                  icon="lucide:undo-2"
+                  title="Undo this rollback: restore the backup taken just before it (review the diff first)"
+                  onClick={() => setWizard(undo)}
+                />
+              </AdminOnly>
             )}
             <IconButton
               icon="lucide:chevron-right"
@@ -285,20 +292,23 @@ const RollbackRecovery = () => {
   return (
     <NcmPage
       title="Jobs"
+      adminNote="Only administrators can start or cancel rollbacks."
       icon="lucide:list-checks"
       tabs={<PageTabs tabs={JOB_TABS} value="restores" />}
       description="Restore a device to a stored backup or undo a deployment. The current configuration is always backed up first; the device is locked, the target is applied and saved, then verified."
       actions={
-        <Button variant="primary" onClick={() => setWizard({})}>
-          <Icon icon="lucide:history" width={15} /> New rollback
-        </Button>
+        <AdminOnly>
+          <Button variant="primary" onClick={() => setWizard({})}>
+            <Icon icon="lucide:history" width={15} /> New rollback
+          </Button>
+        </AdminOnly>
       }
       subheader={
         <>
           <StatusChips
             value={chip}
             onChange={setChip}
-            running={history.counts?.RUNNING || 0}
+            counts={history.counts}
           />
           <div className={styles.subheaderEnd}>
             <SearchBox
@@ -347,15 +357,9 @@ const RollbackRecovery = () => {
               ? errorMessage(history.error)
               : filtered
                 ? 'Clear the status chip or filters to see all jobs.'
-                : 'Click “New rollback” to restore a device to a stored backup.'
+                : 'A rollback restores a device to a stored backup.'
           }
         />
-        {history.truncated && (
-          <div className={js.truncNote}>
-            Showing the newest 500 jobs per status — narrow the filters to see
-            older ones.
-          </div>
-        )}
         <div className={js.tableFoot}>
           <Pagination
             currentPage={history.page}
@@ -371,25 +375,27 @@ const RollbackRecovery = () => {
       </div>
 
       {wizard && (
-        <RollbackWizard
-          key={`${wizard.device_id}-${wizard.version_id}-${wizard.deployment_job_id}`}
-          initial={wizard}
-          deviceNames={deviceNames}
-          onClose={() => {
-            setWizard(null);
-            clearUrl();
-          }}
-          onDone={async (res) => {
-            setWizard(null);
-            clearUrl();
-            history.refresh(true);
-            try {
-              setDetail(await getRollbackApi(res.job_id));
-            } catch {
-              /* the list shows it */
-            }
-          }}
-        />
+        <AdminOnly>
+          <RollbackWizard
+            key={`${wizard.device_id}-${wizard.version_id}-${wizard.deployment_job_id}`}
+            initial={wizard}
+            deviceNames={deviceNames}
+            onClose={() => {
+              setWizard(null);
+              clearUrl();
+            }}
+            onDone={async (res) => {
+              setWizard(null);
+              clearUrl();
+              history.refresh(true);
+              try {
+                setDetail(await getRollbackApi(res.job_id));
+              } catch {
+                /* the list shows it */
+              }
+            }}
+          />
+        </AdminOnly>
       )}
 
       <Modal
@@ -452,19 +458,23 @@ const RollbackDetail = ({
         </span>
         <div className={js.detailHeadEnd}>
           {CANCELLABLE.includes(job.status) && (
-            <Button variant="danger" size="sm" onClick={onCancel}>
-              <Icon icon="lucide:square" width={13} /> Cancel job
-            </Button>
+            <AdminOnly>
+              <Button variant="danger" size="sm" onClick={onCancel}>
+                <Icon icon="lucide:square" width={13} /> Cancel job
+              </Button>
+            </AdminOnly>
           )}
           {undo && (
-            <Button
-              variant="secondary"
-              size="sm"
-              title="Restore the backup taken just before this rollback (you review the diff first)"
-              onClick={() => onUndo(undo)}
-            >
-              <Icon icon="lucide:undo-2" width={13} /> Undo this rollback…
-            </Button>
+            <AdminOnly>
+              <Button
+                variant="secondary"
+                size="sm"
+                title="Restore the backup taken just before this rollback (you review the diff first)"
+                onClick={() => onUndo(undo)}
+              >
+                <Icon icon="lucide:undo-2" width={13} /> Undo this rollback…
+              </Button>
+            </AdminOnly>
           )}
         </div>
       </div>
@@ -483,7 +493,7 @@ const RollbackDetail = ({
             <>
               Pre-deployment backup of{' '}
               <Link
-                href={`/ncm/deployments?job=${job.deployment_job_id}`}
+                href={`/ncm/jobs?tab=deployments&job=${job.deployment_job_id}`}
                 className={styles.linkButton}
               >
                 deployment #{job.deployment_job_id}
@@ -749,7 +759,7 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
                     href={`/ncm/backups?device=${deviceId}`}
                     className={styles.linkButton}
                   >
-                    Config Backups
+                    Backups
                   </Link>
                   .
                 </span>

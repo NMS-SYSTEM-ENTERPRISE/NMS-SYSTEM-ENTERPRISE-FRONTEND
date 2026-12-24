@@ -247,13 +247,14 @@ export const getFlowFilters = async (params = {}) => {
 // REPORTS APIS
 // ==========================================
 
-export const getReports = async (tab) => {
-  const response = await authApi.get(`${BASE_URL}/reports/`, { params: { tab } });
+// params: { page, limit, search, category, reportType, favorite }
+export const getReports = async (params) => {
+  const response = await authApi.get(`${BASE_URL}/reports/`, { params });
   return response.data;
 };
 
-export const getReportCategories = async (tab) => {
-  const response = await authApi.get(`${BASE_URL}/reports/categories`, { params: { tab } });
+export const getReportCategories = async () => {
+  const response = await authApi.get(`${BASE_URL}/reports/categories`);
   return response.data;
 };
 
@@ -262,6 +263,7 @@ export const getReportCreateOptions = async () => {
   return response.data;
 };
 
+// payload: { type, config: { name, description, timeRange, devices, groups, metrics } }
 export const createCustomReport = async (payload) => {
   const response = await authApi.post(`${BASE_URL}/reports/create`, payload);
   return response.data;
@@ -270,4 +272,20 @@ export const createCustomReport = async (payload) => {
 export const getReportDetail = async (reportId) => {
   const response = await authApi.get(`${BASE_URL}/reports/${reportId}`);
   return response.data;
+};
+
+export const setReportFavorite = (reportId, favorite) =>
+  authApi.put(`${BASE_URL}/reports/${reportId}/favorite`, { favorite });
+
+export const deleteReport = (reportId) => authApi.delete(`${BASE_URL}/reports/${reportId}`);
+
+/** Saves the report as a CSV file on this computer. */
+export const downloadReport = async (reportId, name) => {
+  const response = await authApi.get(`${BASE_URL}/reports/${reportId}/export`, { responseType: 'blob' });
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${name.replace(/[\\/:*?"<>|]+/g, '-')}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
 };

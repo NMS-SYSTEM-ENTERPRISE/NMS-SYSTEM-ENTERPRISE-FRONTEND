@@ -24,6 +24,7 @@ import {
   IconButton,
   NcmPage,
   PageTabs,
+  RefreshButton,
   SearchBox,
   StatusBadge,
   useConfirm,
@@ -65,12 +66,6 @@ const CHIPS = [
   { key: 'unknown', label: 'Not checked', test: (d) => !d.configuration_status || d.configuration_status === 'UNKNOWN' },
   { key: 'failed', label: 'Failed', test: (d) => ['FAILED', 'UNSUPPORTED'].includes(d.configuration_status) },
 ];
-
-const RefreshBtn = ({ loading, onClick }) => (
-  <Button variant="secondary" size="sm" onClick={onClick} disabled={loading}>
-    <Icon icon={loading ? 'lucide:loader-2' : 'lucide:refresh-cw'} width={14} className={loading ? 'spin' : undefined} /> Refresh
-  </Button>
-);
 
 /** Result of one configure job, in words. */
 const jobOutcome = (job) => {
@@ -338,7 +333,7 @@ const DevicesTab = ({ state, ask, setFooter }) => {
           )}
         </>
       ),
-      actions: <RefreshBtn loading={loading} onClick={() => reload()} />,
+      actions: <RefreshButton loading={loading} onClick={() => reload()} />,
     });
   }, [data, loading, rows.length, chipCounts, search, chip]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -519,7 +514,7 @@ const HistoryTab = ({ names, setFooter }) => {
           <FooterStat label="failed" value={data ? jobs.filter((j) => ['FAILED', 'UNSUPPORTED'].includes(j.status)).length : null} tone="bad" />
         </>
       ),
-      actions: <RefreshBtn loading={loading} onClick={() => reload()} />,
+      actions: <RefreshButton loading={loading} onClick={() => reload()} />,
     });
   }, [data, loading]); // eslint-disable-line react-hooks/exhaustive-deps
 

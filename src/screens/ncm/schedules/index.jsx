@@ -27,6 +27,7 @@ import {
   FormRow,
   IconButton,
   NcmPage,
+  RefreshButton,
   SearchBox,
   StatusBadge,
   useConfirm,
@@ -309,8 +310,7 @@ const matchesStatus = (s, key) =>
   (key === 'paused' && !s.is_active) ||
   (key === 'failing' && s.devices_failed > 0);
 
-/** Schedules tab of the Configuration Backups page (tabs: the page's <PageTabs/>). */
-const BackupSchedules = ({ tabs }) => {
+const BackupSchedules = () => {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [type, setType] = useState('');
@@ -668,7 +668,6 @@ const BackupSchedules = ({ tabs }) => {
 
   const subheader = (
     <>
-      {tabs}
       <div className={styles.subheaderEnd}>
         <div className={styles.chipRow}>
           {STATUS_CHIPS.map((c) => (
@@ -750,12 +749,7 @@ const BackupSchedules = ({ tabs }) => {
             Clear filters
           </Button>
         )}
-        <IconButton
-          icon="lucide:refresh-cw"
-          title="Refresh"
-          spinning={loading}
-          onClick={() => reload()}
-        />
+        <RefreshButton loading={loading} onClick={() => reload()} />
       </>
     ),
   };
@@ -763,7 +757,7 @@ const BackupSchedules = ({ tabs }) => {
   return (
     <NcmPage
       title="Backup Schedules"
-      icon="lucide:archive"
+      icon="lucide:calendar-clock"
       description="Automatic backups of enrolled devices: all, one device, a group, or by type / vendor / group / IP. Times in IST."
       actions={
         <>

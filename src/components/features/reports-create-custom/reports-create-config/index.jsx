@@ -1,48 +1,46 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { NoDataFound } from '@/components/ui/no-data-found';
 import { SelectComponent } from '@/components/ui/select';
 import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import sharedStyles from '@/components/features/reports-create-custom/shared/styles.module.css';
 import { useReportsCreateCustom } from '@/hooks/reports-create-custom';
-import { createCustomReport } from '@/networking/network-monitoring/network-monitoring-apis';
+import { reportIcon } from '@/utils/constants/reports';
 
 export const ReportsCreateConfig = () => {
   const router = useRouter();
-  const { selectedReportType, reportConfig, updateReportConfig, formOptions, loading, error } = useReportsCreateCustom();
+  const {
+    options,
+    error,
+    loadOptions,
+    selectedReportType,
+    reportConfig,
+    updateReportConfig,
+    nameError,
+    isSaving,
+    saveReport,
+  } = useReportsCreateCustom();
 
-  const handleSaveReport = async () => {
-    try {
-      await createCustomReport({ type: selectedReportType, config: reportConfig });
-      router.push('/reports');
-    } catch (err) {
-      console.error('Failed to create report:', err);
-    }
-  };
-
-  if (loading) return <div className={sharedStyles.rightPanel} style={{ padding: '24px' }}>Loading configuration options...</div>;
-  if (error) return <div className={sharedStyles.rightPanel} style={{ padding: '24px', color: 'red' }}>Error loading options.</div>;
-
-  if (!selectedReportType) {
+  if (error) {
     return (
-      <div className={sharedStyles.rightPanel}>
-        <div className={sharedStyles.emptyState}>
-          <Icon icon="mdi:file-document-outline" width={64} />
-          <h3>Select a Report Type</h3>
-          <p>Choose a report type from the left panel to begin configuration</p>
-        </div>
+      <div className={`${sharedStyles.rightPanel} ${sharedStyles.message}`}>
+        <NoDataFound title="Options Not Loaded" description="The server did not answer." icon="mdi:alert-circle" />
+        <Button onClick={loadOptions}>Try Again</Button>
       </div>
     );
+  }
+  if (!options || !selectedReportType) {
+    return <div className={`${sharedStyles.rightPanel} ${sharedStyles.message}`}>Loading options...</div>;
   }
 
   return (
     <div className={sharedStyles.rightPanel}>
       <div className={sharedStyles.configHeader}>
         <div className={sharedStyles.configHeaderLeft}>
-          <Icon icon={selectedReportType.icon} width={24} />
+          <Icon icon={reportIcon(selectedReportType.id)} width={24} />
           <div>
             <h2>{selectedReportType.name} Report</h2>
             <p>{selectedReportType.description}</p>
@@ -64,6 +62,8 @@ export const ReportsCreateConfig = () => {
                 value={reportConfig.name}
                 onChange={(e) => updateReportConfig({ name: e.target.value })}
                 placeholder="Enter report name"
+                maxLength={255}
+                error={nameError}
               />
             </div>
             <div className={sharedStyles.formGroupFullWidth}>
@@ -74,6 +74,7 @@ export const ReportsCreateConfig = () => {
                 value={reportConfig.description}
                 onChange={(e) => updateReportConfig({ description: e.target.value })}
                 placeholder="Enter description"
+                maxLength={1000}
                 rows={3}
               />
             </div>
@@ -87,22 +88,39 @@ export const ReportsCreateConfig = () => {
           </div>
           <div className={sharedStyles.sectionContent}>
             <div className={sharedStyles.formGroup}>
-              <label>Time Range *</label>
-              <SelectComponent
-                value={reportConfig.timeRange}
-                onChange={(e) => updateReportConfig({ timeRange: e.target.value })}
-                options={formOptions?.timeRangeOptions || []}
-                placeholder="Select time range"
-              />
+              <label>Time Range</label>
+              {selectedReportType.fixed_period ? (
+                <Input value={selectedReportType.fixed_period} title="This report type has a fixed period" disabled />
+              ) : (
+                <SelectComponent
+                  value={reportConfig.timeRange}
+                  onChange={(e) => updateReportConfig({ timeRange: e.target.value })}
+                  options={options.time_range_options}
+                  isClearable={false}
+                  isSearchable={false}
+                />
+              )}
             </div>
+            {selectedReportType.uses_metrics && (
+              <div className={sharedStyles.formGroup}>
+                <label>Metrics</label>
+                <SelectComponent
+                  isMulti
+                  value={reportConfig.metrics}
+                  onChange={(e) => updateReportConfig({ metrics: e.target.value })}
+                  options={options.metric_options}
+                  placeholder="All metrics"
+                />
+              </div>
+            )}
             <div className={sharedStyles.formGroup}>
-              <label>Devices/Monitors</label>
+              <label>Devices</label>
               <SelectComponent
                 isMulti
                 value={reportConfig.devices}
-                onChange={(e) => updateReportConfig({ devices: e.target.value || [] })}
-                options={formOptions?.deviceOptions || []}
-                placeholder="Select devices"
+                onChange={(e) => updateReportConfig({ devices: e.target.value })}
+                options={options.device_options}
+                placeholder={reportConfig.groups.length ? 'Only the devices of the groups' : 'All devices'}
               />
             </div>
             <div className={sharedStyles.formGroup}>
@@ -110,45 +128,9 @@ export const ReportsCreateConfig = () => {
               <SelectComponent
                 isMulti
                 value={reportConfig.groups}
-                onChange={(e) => updateReportConfig({ groups: e.target.value || [] })}
-                options={formOptions?.groupOptions || []}
-                placeholder="Select groups"
-              />
-            </div>
-            <div className={sharedStyles.formGroup}>
-              <label>Metrics</label>
-              <SelectComponent
-                isMulti
-                value={reportConfig.metrics}
-                onChange={(e) => updateReportConfig({ metrics: e.target.value || [] })}
-                options={formOptions?.metricOptions || []}
-                placeholder="Select metrics"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className={sharedStyles.configSection}>
-          <div className={sharedStyles.sectionHeader}>
-            <Icon icon="mdi:file-export" width={16} />
-            <span>Output Configuration</span>
-          </div>
-          <div className={sharedStyles.sectionContent}>
-            <div className={sharedStyles.formGroup}>
-              <label>Output Format</label>
-              <SelectComponent
-                value={reportConfig.format}
-                onChange={(e) => updateReportConfig({ format: e.target.value })}
-                options={formOptions?.outputFormatOptions || []}
-                placeholder="Select format"
-              />
-            </div>
-            <div className={sharedStyles.checkboxGroup}>
-              <Checkbox
-                checked={reportConfig.schedule}
-                onChange={(e) => updateReportConfig({ schedule: e.target.checked })}
-                label="Schedule Report"
-                className={sharedStyles.checkboxLabel}
+                onChange={(e) => updateReportConfig({ groups: e.target.value })}
+                options={options.group_options}
+                placeholder={reportConfig.devices.length ? 'Only the selected devices' : 'All groups'}
               />
             </div>
           </div>
@@ -159,9 +141,9 @@ export const ReportsCreateConfig = () => {
         <Button onClick={() => router.push('/reports')} variant="secondary">
           Cancel
         </Button>
-        <Button onClick={handleSaveReport}>
+        <Button onClick={saveReport} disabled={isSaving}>
           <Icon icon="mdi:check" width={18} />
-          Create Report
+          {isSaving ? 'Creating...' : 'Create Report'}
         </Button>
       </div>
     </div>

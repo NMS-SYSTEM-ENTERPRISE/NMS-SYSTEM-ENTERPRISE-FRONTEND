@@ -62,46 +62,6 @@
   color: var(--color-text-muted);
 }
 
-.headerRight {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.searchBar {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 280px;
-}
-
-.searchIcon {
-  position: absolute;
-  left: 10px;
-  color: var(--color-text-muted);
-  pointer-events: none;
-}
-
-.searchInput {
-  width: 100%;
-  padding: 8px 10px 8px 32px;
-  background: var(--color-bg-tertiary);
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  color: var(--color-text-primary);
-  font-size: 13px;
-  transition: all 0.2s;
-}
-
-.searchInput:focus {
-  outline: none;
-  border-color: var(--color-accent-cyan);
-}
-
-.searchInput::placeholder {
-  color: var(--color-text-muted);
-}
-
 /* Content - Two Panel Layout */
 .content {
   display: flex;
@@ -169,10 +129,6 @@
 
 .collapseBtnStart {
   margin-left: 0;
-}
-
-.searchField {
-  width: 100%;
 }
 
 .badge {
@@ -297,6 +253,7 @@
 }
 
 .groupTitle {
+  text-align: left;
   flex: 1;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -543,13 +500,6 @@
   gap: 6px;
 }
 
-.checkboxGroup {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  height: 100%;
-}
-
 @media (max-width: 768px) {
   .sectionContent {
     grid-template-columns: 1fr;
@@ -565,7 +515,8 @@
   gap: 6px;
 }
 
-.formGroup label {
+.formGroup label,
+.formGroupFullWidth label {
   font-size: 11px;
   font-weight: 600;
   color: var(--color-text-secondary);
@@ -591,69 +542,19 @@
   border-color: var(--color-accent-cyan);
 }
 
-.checkboxLabel {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  padding: 8px 10px;
-  background: var(--color-bg-tertiary);
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  transition: all 0.2s;
-}
-
-.checkboxLabel:hover {
-  background: rgba(6, 182, 212, 0.05);
-  border-color: rgba(6, 182, 212, 0.2);
-}
-
-.checkboxLabel input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
-}
-
-.checkboxLabel span {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--color-text-primary);
-  text-transform: none;
-  letter-spacing: normal;
-}
-
 .configFooter {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  padding: 12px 20px;
+  padding: 12px 88px 12px 20px; /* room for the chat button */
   border-top: 1px solid var(--color-border);
   background-color: var(--color-bg-secondary);
 }
 
-/* Empty State */
-.emptyState {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+.message {
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 16px;
   color: var(--color-text-muted);
-  padding: 40px;
-  text-align: center;
-}
-
-.emptyState h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-}
-
-.emptyState p {
-  margin: 0;
-  font-size: 12px;
-  max-width: 320px;
 }

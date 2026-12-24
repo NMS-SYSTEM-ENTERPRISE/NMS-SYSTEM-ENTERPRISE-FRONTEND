@@ -1,107 +1,96 @@
 'use client';
 
-import { createContext, useCallback, useMemo, useState, useEffect } from 'react';
+import { createContext, useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { ALL_REPORTS, FAVORITES } from '@/utils/constants/reports';
 import {
-  DEFAULT_REPORT_FILTERS,
-  DEFAULT_REPORT_TAB,
-} from '@/utils/constants/reports';
-import { getReports, getReportCategories } from '@/networking/network-monitoring/network-monitoring-apis';
+  deleteReport,
+  downloadReport,
+  getReportCategories,
+  getReports,
+  setReportFavorite,
+} from '@/networking/network-monitoring/network-monitoring-apis';
 
 export const ReportsContext = createContext(null);
 
-export const ReportsProvider = ({ children }) => {
-  const [activeTab, setActiveTab] = useState(DEFAULT_REPORT_TAB);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('all');
-  const [showFilterSidebar, setShowFilterSidebar] = useState(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [expandedRows, setExpandedRows] = useState(new Set(['1']));
-  const [activePopup, setActivePopup] = useState(null);
-  const [filters, setFilters] = useState(DEFAULT_REPORT_FILTERS);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(50);
+const TYPING_PAUSE = 300; // ms without a key press before the server is asked
 
-  // Log Compliance Specific State
-  const [selectedComplianceStandard, setSelectedComplianceStandard] = useState(null);
-  const [complianceRefFilter, setComplianceRefFilter] = useState('');
+export const ReportsProvider = ({ children }) => {
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [expandedRows, setExpandedRows] = useState(() => new Set());
+  const [activePopup, setActivePopup] = useState(null);
+  const [reportToDelete, setReportToDelete] = useState(null);
+
+  const [categories, setCategories] = useState([]);
+  const [selectedCategory, setCategory] = useState(ALL_REPORTS);
+  const [searchQuery, setSearch] = useState('');
+  const [reportKind, setKind] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setSize] = useState(50);
 
   const [reports, setReports] = useState([]);
-  const [categories, setCategories] = useState([]);
+  const [totalReports, setTotalReports] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(false);
+  const [downloading, setDownloading] = useState(null);
+  const lastRequest = useRef(0);
+  const typingPause = useRef(0);
 
-  // Fetch reports when tab changes
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        const [reportsData, categoriesData] = await Promise.all([
-          getReports(activeTab),
-          getReportCategories(activeTab),
-        ]);
-        setReports(reportsData.items || []);
-        setCategories(categoriesData || []);
-
-        // Reset category selection
-        if (activeTab === 'Metric') {
-          setSelectedCategory('capacity-planning');
-        } else {
-          setSelectedCategory('all');
-        }
-      } catch (err) {
-        console.error('Failed to fetch reports or categories:', err);
-        setError('Failed to load reports');
-      } finally {
-        setLoading(false);
+  const fetchReports = useCallback(async () => {
+    const request = ++lastRequest.current; // an older, slower answer must not replace a newer one
+    try {
+      const params = { page: currentPage, limit: pageSize };
+      if (searchQuery.trim()) params.search = searchQuery.trim();
+      if (reportKind) params.reportType = reportKind;
+      if (selectedCategory === FAVORITES) params.favorite = true;
+      else if (selectedCategory !== ALL_REPORTS) params.category = selectedCategory;
+      const result = await getReports(params);
+      if (request !== lastRequest.current) return;
+      if (result.items.length === 0 && currentPage > 1) {
+        setCurrentPage(Math.max(1, result.total_pages)); // e.g. the last report of the page was deleted
+        return;
       }
-    };
-    fetchData();
-  }, [activeTab]);
+      setReports(result.items);
+      setTotalReports(result.total);
+      setError(false);
+    } catch (err) {
+      if (request !== lastRequest.current) return;
+      console.error('Failed to load reports:', err);
+      setError(true);
+    }
+    setLoading(false);
+  }, [currentPage, pageSize, searchQuery, reportKind, selectedCategory]);
 
-  // Reset compliance drilldown state when switching tabs
   useEffect(() => {
-    setSelectedComplianceStandard(null);
-    setComplianceRefFilter('');
-  }, [activeTab]);
+    const timer = setTimeout(fetchReports, typingPause.current);
+    typingPause.current = 0;
+    return () => clearTimeout(timer);
+  }, [fetchReports]);
 
-  const filteredReports = useMemo(
-    () =>
-      reports.filter((report) => {
-        const matchesSearch = report.name?.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesType = !filters.type || report.type === filters.type;
-        const matchesReportType = !filters.reportType || report.reportType === filters.reportType;
-        const matchesSchedule = !filters.schedule || String(report.schedule) === filters.schedule;
-        const matchesFavorite = !filters.favorite || report.favorite;
+  useEffect(() => {
+    getReportCategories()
+      .then(setCategories)
+      .catch((err) => console.error('Failed to load report categories:', err));
+  }, []);
 
-        // Tab-specific filters
-        let matchesCategory = true;
-        if (selectedCategory === 'favorites') {
-          matchesCategory = report.favorite === true;
-        } else if (selectedCategory && selectedCategory !== 'all') {
-          // Normalize both for flexible matching, e.g. "capacity-planning" vs "Capacity Planning"
-          const normalizedCategory = selectedCategory.replace(/-/g, ' ').toLowerCase();
-          const normalizedReportType = report.type?.toLowerCase() || '';
-          matchesCategory = normalizedReportType === normalizedCategory;
-        }
-
-        // Compliance standard filters
-        let matchesCompliance = true;
-        if (activeTab === 'Log Compliance') {
-          if (selectedComplianceStandard) {
-            matchesCompliance = report.complianceStandard === selectedComplianceStandard;
-            if (complianceRefFilter) {
-              matchesCompliance = matchesCompliance && report.complianceRef === complianceRefFilter;
-            }
-          } else {
-            // Tile view of compliance standards, do not show list items
-            matchesCompliance = false;
-          }
-        }
-
-        return matchesSearch && matchesType && matchesReportType && matchesSchedule && matchesFavorite && matchesCategory && matchesCompliance;
-      }),
-    [searchQuery, reports, filters, selectedCategory, activeTab, selectedComplianceStandard, complianceRefFilter]
-  );
+  // Another selection starts at page 1 again
+  const setSelectedCategory = useCallback((category) => {
+    setCategory(category);
+    setCurrentPage(1);
+  }, []);
+  const setSearchQuery = useCallback((text) => {
+    typingPause.current = TYPING_PAUSE;
+    setSearch(text);
+    setCurrentPage(1);
+  }, []);
+  const setReportKind = useCallback((kind) => {
+    setKind(kind);
+    setCurrentPage(1);
+  }, []);
+  const setPageSize = useCallback((size) => {
+    setSize(size);
+    setCurrentPage(1);
+  }, []);
 
   const toggleRow = useCallback((id) => {
     setExpandedRows((prev) => {
@@ -112,85 +101,74 @@ export const ReportsProvider = ({ children }) => {
     });
   }, []);
 
-  const handleToggleFavorite = useCallback((reportId) => {
-    console.log('Toggle favorite:', reportId);
+  const toggleFavorite = useCallback(
+    async (report) => {
+      const show = (favorite) =>
+        setReports((prev) => prev.map((item) => (item.id === report.id ? { ...item, favorite } : item)));
+      show(!report.favorite);
+      try {
+        await setReportFavorite(report.id, !report.favorite);
+        if (selectedCategory === FAVORITES) fetchReports();
+      } catch (err) {
+        console.error('Failed to save the favorite:', err);
+        show(report.favorite);
+        toast.error('The favorite could not be saved');
+      }
+    },
+    [fetchReports, selectedCategory]
+  );
+
+  const handleDownload = useCallback(async (report) => {
+    setDownloading(report.id);
+    try {
+      await downloadReport(report.id, report.name);
+    } catch (err) {
+      console.error('Failed to download the report:', err);
+      toast.error('The report could not be downloaded');
+    }
+    setDownloading(null);
   }, []);
 
-  const handleToggleSchedule = useCallback((reportId) => {
-    console.log('Toggle schedule:', reportId);
-  }, []);
-
-  const handleDownload = useCallback((reportId) => {
-    console.log('Download report:', reportId);
-    // Create a dummy CSV file download
-    const reportData = `Report ID,${reportId}\nStatus,Generated\nDate,${new Date().toISOString()}`;
-    const blob = new Blob([reportData], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `report-${reportId}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  }, []);
-
-  const handleFilterChange = useCallback((key, value) => {
-    setFilters((prev) => ({ ...prev, [key]: value }));
-  }, []);
-
-  const handleApplyFilters = useCallback((appliedFilters) => {
-    setSearchQuery(appliedFilters.search || '');
-    setFilters({
-      search: appliedFilters.search || '',
-      type: appliedFilters.type || '',
-      reportType: appliedFilters.reportType || '',
-      schedule: appliedFilters.schedule || '',
-      favorite: appliedFilters.favorite || false,
-    });
-  }, []);
-
-  const handleResetFilters = useCallback(() => {
-    setFilters(DEFAULT_REPORT_FILTERS);
-    setSearchQuery('');
-  }, []);
+  const confirmDelete = useCallback(async () => {
+    try {
+      await deleteReport(reportToDelete.id);
+      toast.success(`Report "${reportToDelete.name}" deleted`);
+    } catch (err) {
+      console.error('Failed to delete the report:', err);
+      toast.error('The report could not be deleted');
+    }
+    setReportToDelete(null);
+    fetchReports();
+  }, [fetchReports, reportToDelete]);
 
   const value = {
-    activeTab,
-    setActiveTab,
-    searchQuery,
-    setSearchQuery,
-    selectedCategory,
-    setSelectedCategory,
-    showFilterSidebar,
-    setShowFilterSidebar,
     isSidebarOpen,
     setIsSidebarOpen,
     expandedRows,
     toggleRow,
     activePopup,
     setActivePopup,
-    filters,
-    handleFilterChange,
-    handleApplyFilters,
-    handleResetFilters,
-    filteredReports,
-    handleToggleFavorite,
-    handleToggleSchedule,
-    handleDownload,
+    categories,
+    selectedCategory,
+    setSelectedCategory,
+    searchQuery,
+    setSearchQuery,
+    reportKind,
+    setReportKind,
     currentPage,
     setCurrentPage,
     pageSize,
     setPageSize,
+    reports,
+    totalReports,
     loading,
     error,
-    categories,
-    reports,
-    // Compliance drilldown states
-    selectedComplianceStandard,
-    setSelectedComplianceStandard,
-    complianceRefFilter,
-    setComplianceRefFilter,
+    toggleFavorite,
+    downloading,
+    handleDownload,
+    reportToDelete,
+    setReportToDelete,
+    confirmDelete,
   };
 
   return <ReportsContext.Provider value={value}>{children}</ReportsContext.Provider>;

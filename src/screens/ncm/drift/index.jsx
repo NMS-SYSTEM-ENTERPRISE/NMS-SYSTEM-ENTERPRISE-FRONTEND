@@ -12,12 +12,15 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
+  AdminOnly,
   ConfirmDialog,
   DataTable,
   DiffView,
+  FilterSelect,
   FooterStat,
   IconButton,
   NcmPage,
+  RefreshButton,
   SearchBox,
   StatusBadge,
   useLoader,
@@ -107,7 +110,7 @@ const DriftDetection = () => {
     all.forEach((r) => {
       const t = new Date(r.detected_at).getTime();
       if (!Number.isNaN(t) && (!lastCheck || t > lastCheck)) lastCheck = t;
-      const since = new Date(r.created_at).getTime();
+      const since = new Date(r.changed_at).getTime();
       if (r.status === 'DRIFT_DETECTED' && now - since < DAY_MS) newDrift += 1;
     });
     return { lastCheck, newDrift };
@@ -135,7 +138,7 @@ const DriftDetection = () => {
           // drift first (newest first), then by name
           (b.status === 'DRIFT_DETECTED') - (a.status === 'DRIFT_DETECTED') ||
           (a.status === 'DRIFT_DETECTED'
-            ? String(b.created_at).localeCompare(String(a.created_at))
+            ? String(b.changed_at).localeCompare(String(a.changed_at))
             : 0) ||
           (a.device_name || '').localeCompare(b.device_name || '')
       );
@@ -195,7 +198,7 @@ const DriftDetection = () => {
       await latest.reload(true);
       if (view === 'history') loadHistory(r.device_id);
     } catch (e) {
-      toast.error(errorMessage(e, 'Drift check failed'));
+      toast.error(errorMessage(e, 'Check failed'));
     } finally {
       setRunning(null);
     }
@@ -206,14 +209,14 @@ const DriftDetection = () => {
     setRunning('all');
     try {
       const res = await runDriftApi();
-      toast.success(res.message || 'Drift check started');
+      toast.success(res.message || 'Check started');
       setHistory(null);
       // Background job: refresh a few times while it runs
       [5000, 15000, 30000].forEach((ms) =>
         setTimeout(() => latest.reload(true), ms)
       );
     } catch (e) {
-      toast.error(errorMessage(e, 'Could not start the drift check'));
+      toast.error(errorMessage(e, 'Could not start the check'));
     } finally {
       setRunning(null);
     }
@@ -242,7 +245,7 @@ const DriftDetection = () => {
             ? 'Loading…'
             : all.length
               ? 'Select a device on the left.'
-              : 'No drift results yet. Enroll devices or run Check all.'}
+              : 'No results yet. Enroll devices or run Check all.'}
         </div>
       );
     if (view === 'history')
@@ -250,7 +253,7 @@ const DriftDetection = () => {
         <DataTable
           className={styles.fillTable}
           columns={[
-            { key: 'created_at', label: 'Since' },
+            { key: 'changed_at', label: 'Since' },
             { key: 'detected_at', label: 'Last checked' },
             { key: 'status', label: 'Status' },
             { key: 'change', label: 'Change' },
@@ -266,7 +269,7 @@ const DriftDetection = () => {
           emptyTitle={history?.error ? 'Could not load history' : 'No history'}
           emptyMessage={history?.error || ''}
           renderCell={(r, c) => {
-            if (c.key === 'created_at' || c.key === 'detected_at')
+            if (c.key === 'changed_at' || c.key === 'detected_at')
               return (
                 <span className={styles.cellSub}>
                   {formatDateTime(r[c.key])}
@@ -319,7 +322,7 @@ const DriftDetection = () => {
                   className={styles.linkButton}
                   onClick={() => router.push(backupsHref(shown))}
                 >
-                  Open Config Backups →
+                  Open Backups →
                 </button>
               </span>
             </>
@@ -333,7 +336,7 @@ const DriftDetection = () => {
     <NcmPage
       title="Changes"
       icon="lucide:git-compare"
-      description="Latest backup vs. baseline (known-good) config, checked after every backup that finds a change. Accept an intended change by setting the new version as baseline in the device's Versions tab."
+      description="What differs between the latest backup of each device and its baseline, the version you trust."
       actions={
         <>
         <Button
@@ -350,7 +353,7 @@ const DriftDetection = () => {
         </Button>
         <Button
           variant="primary"
-          title="Compare the latest stored backup of every enrolled device with its baseline now (background). It does not take new backups: use Back up all in Config Backups to fetch fresh configurations."
+          title="Compare the latest stored backup of every enrolled device with its baseline now (background). It does not take new backups: use Back up all in Backups to fetch fresh configurations."
           onClick={() => setConfirmAll(true)}
           disabled={Boolean(running)}
         >
@@ -385,20 +388,12 @@ const DriftDetection = () => {
             ))}
           </div>
           {groups.length > 0 && (
-            <select
-              className={clsx(styles.nativeSelect, dr.groupSelect)}
+            <FilterSelect
               value={group}
-              onChange={(e) => setGroup(e.target.value)}
-              aria-label="Device group"
-              title="Device group"
-            >
-              <option value="">All groups</option>
-              {groups.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setGroup(v || '')}
+              options={groups.map((g) => ({ value: g, label: g }))}
+              placeholder="Group"
+            />
           )}
           <SearchBox
             value={search}
@@ -411,7 +406,7 @@ const DriftDetection = () => {
         status: (
           <>
             <FooterStat
-              label="new drift in the last 24 h"
+              label="changed in the last 24 h"
               value={latest.data ? footerInfo.newDrift : null}
               tone={footerInfo.newDrift ? 'warn' : undefined}
               hint="Devices whose configuration started to differ from the baseline in the last 24 hours. Click to show changed devices."
@@ -435,25 +430,13 @@ const DriftDetection = () => {
           </>
         ),
         actions: (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => latest.reload()}
-            disabled={latest.loading}
-          >
-            <Icon
-              icon={latest.loading ? 'lucide:loader-2' : 'lucide:refresh-cw'}
-              width={14}
-              className={latest.loading ? 'spin' : undefined}
-            />{' '}
-            Reload
-          </Button>
+          <RefreshButton loading={latest.loading} onClick={() => latest.reload()} />
         ),
       }}
     >
       {latest.error && (
         <div className={styles.notice}>
-          Could not load drift results: {errorMessage(latest.error)}
+          Could not load the results: {errorMessage(latest.error)}
         </div>
       )}
 
@@ -471,7 +454,7 @@ const DriftDetection = () => {
               <span className={styles.muted}>
                 {all.length
                   ? 'No device matches. Change the search or filter.'
-                  : 'No drift results yet. Enroll devices or run Check all.'}
+                  : 'No results yet. Enroll devices or run Check all.'}
               </span>
             ) : (
               rows.map((r) => (
@@ -505,11 +488,11 @@ const DriftDetection = () => {
                     <span className={styles.cellSub}>{changeText(r)}</span>
                     <span
                       className={styles.cellSub}
-                      title={`Since ${formatDateTime(r.created_at)} · last checked ${formatDateTime(r.detected_at)}`}
+                      title={`Since ${formatDateTime(r.changed_at)} · last checked ${formatDateTime(r.detected_at)}`}
                     >
                       {timeAgo(
                         r.status === 'DRIFT_DETECTED'
-                          ? r.created_at
+                          ? r.changed_at
                           : r.detected_at
                       )}
                     </span>
@@ -557,24 +540,26 @@ const DriftDetection = () => {
                   <Button
                     variant="secondary"
                     size="sm"
-                    title="Open in Config Backups: accept the change by setting the new version as baseline, or compare versions"
+                    title="Open in Backups: accept the change by setting the new version as baseline, or compare versions"
                     onClick={() => router.push(backupsHref(selected))}
                   >
                     <Icon icon="lucide:archive" width={14} /> Backups
                   </Button>
                   {selected.status === 'DRIFT_DETECTED' && (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      title="Restore the baseline configuration on the device (Rollback & Recovery asks for confirmation first)"
-                      onClick={() =>
-                        router.push(
-                          `/ncm/rollback?device=${selected.device_id}${selected.baseline_config_version_id ? `&version=${selected.baseline_config_version_id}` : ''}`
-                        )
-                      }
-                    >
-                      <Icon icon="lucide:history" width={14} /> Roll back
-                    </Button>
+                    <AdminOnly>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        title="Restore the baseline configuration on the device (Rollbacks asks for confirmation first)"
+                        onClick={() =>
+                          router.push(
+                            `/ncm/jobs?tab=restores&device=${selected.device_id}${selected.baseline_config_version_id ? `&version=${selected.baseline_config_version_id}` : ''}`
+                          )
+                        }
+                      >
+                        <Icon icon="lucide:history" width={14} /> Roll back
+                      </Button>
+                    </AdminOnly>
                   )}
                 </div>
               </div>
@@ -606,7 +591,7 @@ const DriftDetection = () => {
                   <span className={styles.cellSub}>
                     {changeText(shown)} lines vs baseline v
                     {shown.baseline_version_number} · since{' '}
-                    {formatDateTime(shown.created_at)}
+                    {formatDateTime(shown.changed_at)}
                   </span>
                 )}
                 {historyPick && view === 'changes' && (
@@ -635,12 +620,12 @@ const DriftDetection = () => {
 
       <ConfirmDialog
         isOpen={confirmAll}
-        title="Check drift for all devices"
+        title="Check all devices for changes"
         message="The latest stored backup of every enrolled device is compared with its baseline, in the background."
         changes={[
           `${all.length || 'Every'} enrolled device${all.length === 1 ? '' : 's'}: latest stored backup compared with the baseline`,
-          'Drift results are updated; nothing is changed on any device',
-          'No device is contacted; to fetch fresh configurations use Back up all in Config Backups',
+          'The results are updated; nothing is changed on any device',
+          'No device is contacted; to fetch fresh configurations use Back up all in Backups',
         ]}
         confirmLabel="Check all"
         onConfirm={runAll}

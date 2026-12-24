@@ -4,7 +4,7 @@ import sharedStyles from '@/components/features/ticketing/shared/styles.module.c
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTicketing } from '@/hooks/ticketing';
-import { TICKETING_SIDEBAR_ITEMS } from '@/utils/constants/ticketing';
+import { TICKETING_SIDEBAR_ITEMS, ticketFilterParams } from '@/utils/constants/ticketing';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 
@@ -14,13 +14,17 @@ export const TicketingHeader = () => {
     searchQuery,
     setSearchQuery,
     handleOpenSidebar,
-    viewMode,
-    setViewMode,
+    setActiveCategory,
+    filters,
+    setShowFilterSidebar,
+    summary,
   } = useTicketing();
 
   const activeItem = TICKETING_SIDEBAR_ITEMS.find(
     (i) => i.id === activeCategory
   );
+
+  const hasFilters = Object.values(ticketFilterParams(filters, '')).some(Boolean);
 
   return (
     <header className={sharedStyles.header}>
@@ -52,9 +56,9 @@ export const TicketingHeader = () => {
               size="icon"
               className={clsx(
                 sharedStyles.actionBtn,
-                viewMode === 'dashboard' && sharedStyles.activeActionBtn
+                activeCategory === 'dashboard' && sharedStyles.activeActionBtn
               )}
-              onClick={() => setViewMode('dashboard')}
+              onClick={() => setActiveCategory('dashboard')}
               title="Dashboard View"
             >
               <Icon icon="mdi:view-dashboard-outline" width={18} />
@@ -65,9 +69,9 @@ export const TicketingHeader = () => {
               size="icon"
               className={clsx(
                 sharedStyles.actionBtn,
-                viewMode === 'list' && sharedStyles.activeActionBtn
+                activeCategory !== 'dashboard' && sharedStyles.activeActionBtn
               )}
-              onClick={() => setViewMode('list')}
+              onClick={() => activeCategory === 'dashboard' && setActiveCategory('all')}
               title="List View"
             >
               <Icon icon="mdi:format-list-bulleted" width={18} />
@@ -90,11 +94,22 @@ export const TicketingHeader = () => {
               variant="ghost"
               size="md"
               className={sharedStyles.actionBtn}
-              onClick={() => handleOpenSidebar('alerts')}
-              aria-label="Ticket alerts"
+              onClick={() => setShowFilterSidebar(true)}
+              title="Filters"
+            >
+              <Icon icon="mdi:filter-variant" width={20} />
+              {hasFilters && <span className={clsx(sharedStyles.notificationDot, sharedStyles.filterDot)} />}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="md"
+              className={sharedStyles.actionBtn}
+              onClick={() => handleOpenSidebar('open-tickets')}
+              title="Open tickets"
             >
               <Icon icon="mdi:bell-outline" width={20} />
-              <span className={sharedStyles.notificationDot} />
+              {summary?.open_tickets > 0 && <span className={sharedStyles.notificationDot} />}
             </Button>
           </div>
         </div>

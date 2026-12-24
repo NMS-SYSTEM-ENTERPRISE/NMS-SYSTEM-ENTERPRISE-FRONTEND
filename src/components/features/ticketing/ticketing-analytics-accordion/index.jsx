@@ -5,7 +5,6 @@ import clsx from 'clsx';
 import { TicketingCharts } from '@/components/features/ticketing/ticketing-charts';
 import sharedStyles from '@/components/features/ticketing/shared/styles.module.css';
 import { useTicketing } from '@/hooks/ticketing';
-import { TICKETING_BADGE_ANALYTICS } from '@/utils/constants/ticketing';
 import { NoDataFound } from '@/components/ui/no-data-found';
 
 export const TicketingAnalyticsAccordion = () => {
@@ -24,8 +23,8 @@ export const TicketingAnalyticsAccordion = () => {
         </div>
         <div className={sharedStyles.headerInfo}>
           <h3 className={sharedStyles.sectionTitle}>
-            Traffic Distribution{' '}
-            <span className={`${sharedStyles.badge} ${sharedStyles[TICKETING_BADGE_ANALYTICS]}`}>
+            Ticket Overview{' '}
+            <span className={`${sharedStyles.badge} ${sharedStyles.badgeAnalytics}`}>
               Analytics
             </span>
           </h3>

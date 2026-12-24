@@ -177,32 +177,14 @@ export const Sidebar = () => {
 
   useEffect(() => {
     let isMounted = true;
-    const fetchCounts = async () => {
-      try {
-        // Skip modules the license does not include (their APIs answer 403)
-        const [alertsRes, ticketsRes] = await Promise.all([
-          alertsOn ? getAlerts({ active: true, limit: 1 }) : null,
-          ticketingOn ? fetchTicketsApi({ limit: 100 }) : [],
-        ]);
+    // Skip modules the license does not include (their APIs answer 403)
+    const fetchCounts = () => {
+      const count = (request, setCount) => request
+        .then((total) => isMounted && setCount(total ?? 0))
+        .catch((error) => console.error('Error fetching sidebar badges:', error));
 
-        if (!isMounted) return;
-
-        const getArray = (res) => {
-          if (Array.isArray(res)) return res;
-          if (res?.items && Array.isArray(res.items)) return res.items;
-          if (res?.data && Array.isArray(res.data)) return res.data;
-          return [];
-        };
-
-        setAlertCount(alertsRes?.total_alerts ?? 0);
-
-        const activeTickets = getArray(ticketsRes).filter(
-          (t) => t.status === 'Open' || t.status === 'In Progress'
-        ).length;
-        setTicketCount(activeTickets);
-      } catch (error) {
-        console.error('Error fetching sidebar badges:', error);
-      }
+      if (alertsOn) count(getAlerts({ active: true, limit: 1 }).then((res) => res?.total_alerts), setAlertCount);
+      if (ticketingOn) count(fetchTicketsApi({ limit: 1 }).then((res) => res?.data?.summary?.open_tickets), setTicketCount);
     };
 
     fetchCounts();

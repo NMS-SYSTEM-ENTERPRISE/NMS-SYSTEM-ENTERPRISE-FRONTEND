@@ -8,14 +8,10 @@ import { useTicketing } from '@/hooks/ticketing';
 import { TICKETING_SIDEBAR_ITEMS } from '@/utils/constants/ticketing';
 
 export const TicketingSidebar = () => {
-  const { isSidebarOpen, setIsSidebarOpen, activeCategory, setActiveCategory, tickets, summary } = useTicketing();
+  const { isSidebarOpen, setIsSidebarOpen, activeCategory, setActiveCategory, summary } = useTicketing();
 
-  const getBadgeCount = (item) => {
-    if (item.id === 'open') {
-      return summary?.open_tickets || 0;
-    }
-    return item.badgeCount;
-  };
+  // Only the tickets that still need work
+  const getBadgeCount = (item) => (['open', 'acknowledged'].includes(item.id) ? summary?.[`${item.id}_tickets`] || 0 : 0);
 
   return (
     <aside

@@ -3,6 +3,7 @@
 import sharedStyles from '@/components/features/ticketing/shared/styles.module.css';
 import { TicketingActionSidebar } from '@/components/features/ticketing/ticketing-action-sidebar';
 import { TicketingAnalyticsAccordion } from '@/components/features/ticketing/ticketing-analytics-accordion';
+import { TicketingFilterSidebar } from '@/components/features/ticketing/ticketing-filter-sidebar';
 import { TicketingHeader } from '@/components/features/ticketing/ticketing-header';
 import { TicketingRequestsTable } from '@/components/features/ticketing/ticketing-requests-table';
 import { TicketingSidebar } from '@/components/features/ticketing/ticketing-sidebar';
@@ -11,8 +12,7 @@ import { TicketingSkeleton } from '@/components/ui/skeleton-loaders/ticketing-sk
 import { useTicketing } from '@/hooks/ticketing';
 
 export const TicketingContent = () => {
-  const { sidebarState, handleCloseSidebar, isLoading, viewMode } =
-    useTicketing();
+  const { isLoading, activeCategory } = useTicketing();
 
   return (
     <div className={sharedStyles.ticketingPage}>
@@ -27,12 +27,12 @@ export const TicketingContent = () => {
           ) : (
             <div
               className={
-                viewMode === 'dashboard'
+                activeCategory === 'dashboard'
                   ? sharedStyles.timelineContainer
                   : sharedStyles.listContainer
               }
             >
-              {viewMode === 'dashboard' ? (
+              {activeCategory === 'dashboard' ? (
                 <>
                   <TicketingStatsAccordion />
                   <TicketingAnalyticsAccordion />
@@ -45,12 +45,8 @@ export const TicketingContent = () => {
         </div>
       </div>
 
-      <TicketingActionSidebar
-        isOpen={sidebarState.isOpen}
-        onClose={handleCloseSidebar}
-        mode={sidebarState.mode}
-        ticketData={sidebarState.ticketData}
-      />
+      <TicketingFilterSidebar />
+      <TicketingActionSidebar />
     </div>
   );
 };

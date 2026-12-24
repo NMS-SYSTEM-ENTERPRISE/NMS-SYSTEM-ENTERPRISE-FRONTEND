@@ -355,6 +355,11 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
+  background: var(--color-danger);
+}
+
+.filterDot {
+  background: var(--color-accent-cyan);
 }
 
 .mainContentWrapper {
@@ -556,8 +561,12 @@
 
 /* CSS Grid Based Table Implementation */
 .tableHeaderRow {
+  /* The same width as the rows, with or without a scroll bar */
+  overflow: hidden;
+  scrollbar-gutter: stable;
   display: grid;
-  grid-template-columns: 0.7fr 1.5fr 1.2fr 3fr 0.8fr 1fr 1fr 1.2fr;
+  grid-template-columns: 80px minmax(0, 1.8fr) 125px minmax(0, 3fr) minmax(0, 1.1fr) 120px 90px 170px;
+  column-gap: 12px;
   padding: 12px 16px;
   background: var(--color-bg-tertiary);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -569,6 +578,7 @@
 }
 
 .tableBody {
+  scrollbar-gutter: stable;
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
@@ -579,7 +589,8 @@
 
 .tableRow {
   display: grid;
-  grid-template-columns: 0.7fr 1.5fr 1.2fr 3fr 0.8fr 1fr 1fr 1.2fr;
+  grid-template-columns: 80px minmax(0, 1.8fr) 125px minmax(0, 3fr) minmax(0, 1.1fr) 120px 90px 170px;
+  column-gap: 12px;
   padding: 14px 16px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.02);
   cursor: pointer;
@@ -686,6 +697,7 @@
 }
 
 .userAvatar {
+  flex-shrink: 0;
   width: 20px;
   height: 20px;
   border-radius: 50%;
@@ -711,12 +723,14 @@
 }
 
 .deviceCell {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
 .deviceAvatar {
+  flex-shrink: 0;
   width: 28px;
   height: 28px;
   border-radius: 6px;
@@ -730,6 +744,8 @@
 }
 
 .identityNameRow {
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: #f3f4f6;
   font-weight: 600;
   font-size: 13px;
@@ -795,10 +811,7 @@
   border: none;
 }
 
-.dueStatus {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.createdDate {
   font-size: 12px;
   color: var(--color-text-muted);
 }
@@ -807,7 +820,7 @@
 /* Dashboard Grid Styles - Connected "Audit" Style */
 .realtimeGrid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   /* 3 cards per row */
   gap: 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
@@ -816,6 +829,11 @@
 }
 
 .metricWidget {
+  border: none;
+  background: none;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1012,12 +1030,7 @@
 /* 2. Distribution Style */
 .distributionGrid {
   display: grid;
-  grid-template-columns: 35% 65%;
-  /* Adjusted for better balance */
-  gap: 0;
-  position: relative;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  /* Match connected style */
+  grid-template-columns: minmax(0, 35fr) minmax(0, 65fr);
   background: rgba(255, 255, 255, 0.015);
   flex: 1;
 }
@@ -1025,28 +1038,50 @@
 .distributionCard {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 32px;
-  position: relative;
-  justify-content: flex-start;
+  gap: 8px;
+  padding: 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  min-width: 0;
 }
 
-.distributionCard:first-child {
-  padding-right: 40px;
+.distributionCard:nth-child(odd) {
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.distributionCard:last-child {
-  padding-left: 40px;
+.distributionCard:nth-last-child(-n + 2) {
+  border-bottom: none;
 }
 
-.distributionCard:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  top: 15%;
-  bottom: 15%;
-  width: 1px;
-  background: rgba(255, 255, 255, 0.06);
+.cardEmpty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.latestRow {
+  /* the chat button must not cover the date */
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) 120px 190px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 6px;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.latestRow:last-child {
+  border-bottom: none;
+}
+
+.latestRow:hover {
+  background-color: rgba(255, 255, 255, 0.025);
 }
 
 .subHeader {
@@ -1070,9 +1105,11 @@
 }
 
 .chartFlex {
+  flex: 1;
   display: flex;
   align-items: center;
-  gap: 24px;
+  justify-content: center;
+  gap: 40px;
 }
 
 .horizontalBarWrap {
@@ -1123,38 +1160,14 @@
 }
 
 .chartBoxPie {
-  width: 140px;
-  height: 140px;
+  width: 170px;
+  height: 170px;
   flex-shrink: 0;
 }
 
 .chartBoxBar {
   width: 100%;
-  height: 160px;
-}
-
-.statValueDanger {
-  color: var(--color-danger);
-}
-
-.statValueOrange {
-  color: var(--color-chart-orange);
-}
-
-.statValueCyan {
-  color: var(--color-chart-cyan);
-}
-
-.statValueMuted {
-  color: var(--color-text-muted);
-}
-
-.statValueSky {
-  color: var(--ticketing-accent-sky);
-}
-
-.statValuePurple {
-  color: var(--color-chart-purple);
+  height: 180px;
 }
 
 .badgeAnalytics {
@@ -1165,14 +1178,15 @@
 .legendList {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 14px;
 }
 
 .legendRow {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 11px;
+  gap: 10px;
+  min-width: 130px;
+  font-size: 13px;
   color: var(--color-text-secondary);
 }
 
@@ -1181,18 +1195,6 @@
   height: 8px;
   border-radius: 2px;
   flex-shrink: 0;
-}
-
-.legendDotCyan {
-  background: var(--color-chart-cyan);
-}
-
-.legendDotAmber {
-  background: var(--color-warning);
-}
-
-.legendDotGreen {
-  background: var(--color-success);
 }
 
 .legendCount {

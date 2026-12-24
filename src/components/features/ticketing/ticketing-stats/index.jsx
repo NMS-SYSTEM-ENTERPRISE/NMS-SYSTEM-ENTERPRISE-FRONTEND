@@ -1,48 +1,46 @@
 'use client';
 
-import clsx from 'clsx';
 import { TicketingChart } from '@/components/features/ticketing/ticketing-chart';
 import sharedStyles from '@/components/features/ticketing/shared/styles.module.css';
-import { useTicketingChartOptions } from '@/hooks/ticketing/useTicketingChartOptions';
-import { TICKETING_STAT_VALUE_CLASS } from '@/utils/constants/ticketing';
+import { buildSparklineOption } from '@/hooks/ticketing/ticketing-chart-options';
+import { TICKET_STATUSES } from '@/utils/constants/ticketing';
 import { useTicketing } from '@/hooks/ticketing';
+import { useMemo } from 'react';
 
 export const TicketingStats = () => {
-  const { getSparklineOption } = useTicketingChartOptions();
-  const { summary } = useTicketing();
+  const { statusCounts, summary, setActiveCategory } = useTicketing();
 
-  const total = summary?.total_tickets || 0;
-  const openCount = summary?.open_tickets || 0;
-  const closedCount = summary?.closed_tickets || 0;
+  // Small line under each number, last 14 days: open and acknowledged at the end of each day, closed per day
+  const sparklines = useMemo(() => {
+    const perDay = (field) => (summary?.timeline || []).map((day) => day[field]);
+    return {
+      open: perDay('open'),
+      acknowledged: perDay('acknowledged'),
+      closed: perDay('finished'),
+    };
+  }, [summary]);
 
-  // Small line under each number, last 14 days: opened per day, open at the end of the day, closed per day
-  const perDay = (field) => (summary?.timeline || []).map((item) => item[field]);
-
-  const dynamicMetrics = [
-    { id: '1', label: 'Total Tickets', value: total, colorToken: 'cyan', spark: perDay('created') },
-    { id: '2', label: 'Open Tickets', value: openCount, colorToken: 'violet', spark: perDay('open') },
-    { id: '3', label: 'Closed Tickets', value: closedCount, colorToken: 'green', spark: perDay('closed') }
-  ];
+  const options = useMemo(
+    () => TICKET_STATUSES.map(({ id, color }) => buildSparklineOption(sparklines[id], color)),
+    [sparklines]
+  );
 
   return (
     <div className={sharedStyles.realtimeGrid}>
-      {dynamicMetrics.map((metric) => (
-        <div key={metric.id} className={sharedStyles.metricWidget}>
-          <div className={sharedStyles.statHeader}>
-            <div
-              className={clsx(
-                sharedStyles.statValue,
-                sharedStyles[TICKETING_STAT_VALUE_CLASS[metric.colorToken]]
-              )}
-            >
-              {metric.value}
-            </div>
-          </div>
-          <div className={sharedStyles.statLabel}>{metric.label}</div>
-          <div className={sharedStyles.sparklineWrap}>
-            <TicketingChart option={getSparklineOption(metric.spark, metric.colorToken)} size="sm" />
-          </div>
-        </div>
+      {TICKET_STATUSES.map(({ id, label, color }, index) => (
+        <button
+          key={id}
+          type="button"
+          className={sharedStyles.metricWidget}
+          onClick={() => setActiveCategory(id)}
+          title={`Show the ${label.toLowerCase()} tickets`}
+        >
+          <span className={sharedStyles.statValue} style={{ color }}>{statusCounts[id]}</span>
+          <span className={sharedStyles.statLabel}>{label} Tickets</span>
+          <span className={sharedStyles.sparklineWrap}>
+            <TicketingChart option={options[index]} size="sm" />
+          </span>
+        </button>
       ))}
     </div>
   );

@@ -23,11 +23,12 @@ export const TicketingChart = ({ option, size = 'sm', className }) => {
     chartInstance.current = chart;
     chart.setOption(option);
 
-    const handleResize = () => chart.resize();
-    window.addEventListener('resize', handleResize);
+    // The box also changes size when a side menu opens or closes
+    const observer = new ResizeObserver(() => chart.resize());
+    observer.observe(chartRef.current);
 
     return () => {
-      window.removeEventListener('resize', handleResize);
+      observer.disconnect();
       chart.dispose();
       chartInstance.current = null;
     };

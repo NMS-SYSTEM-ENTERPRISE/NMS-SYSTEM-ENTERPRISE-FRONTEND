@@ -2,24 +2,11 @@
 
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
+import { getPriorityClass, getStatusClass } from '@/components/features/ticketing/shared/badges';
 import sharedStyles from '@/components/features/ticketing/shared/styles.module.css';
 import { useTicketing } from '@/hooks/ticketing';
 import { Pagination } from '@/components/ui/pagination';
-
-const getStatusClass = (status) => {
-  if (status === 'Open') return sharedStyles.statusOpen;
-  if (status === 'Resolved') return sharedStyles.statusResolved;
-  return sharedStyles.statusProgress;
-};
-
-const getPriorityClass = (priority) => {
-  if (!priority) return sharedStyles.priorityLow;
-  const p = priority.toLowerCase();
-  if (p === 'critical') return sharedStyles.priorityCritical;
-  if (p === 'high') return sharedStyles.priorityHigh;
-  if (p === 'medium') return sharedStyles.priorityMedium;
-  return sharedStyles.priorityLow;
-};
+import { UNASSIGNED } from '@/utils/constants/ticketing';
 
 const getDeviceColor = (deviceName) => {
   if (!deviceName) return { bg: 'rgba(255, 255, 255, 0.05)', text: '#9ca3af' };
@@ -32,7 +19,7 @@ const getDeviceColor = (deviceName) => {
 export const TicketingRequestsTable = () => {
   const {
     totalTickets,
-    paginatedRequests,
+    tickets,
     handleOpenSidebar,
     currentPage,
     setCurrentPage,
@@ -51,12 +38,12 @@ export const TicketingRequestsTable = () => {
         <span>Assignee</span>
         <span>Status</span>
         <span>Priority</span>
-        <span>Due</span>
+        <span>Created</span>
       </div>
 
       {/* Scrollable Body */}
       <div className={sharedStyles.tableBody}>
-        {paginatedRequests.map((request) => (
+        {tickets.map((request) => (
           <div
             key={request.id}
             className={sharedStyles.tableRow}
@@ -71,7 +58,7 @@ export const TicketingRequestsTable = () => {
             tabIndex={0}
           >
             <div className={sharedStyles.cellItem}>
-              <span className={sharedStyles.ticketId}>{request.id}</span>
+              <span className={sharedStyles.ticketId}>{request.ref}</span>
             </div>
             <div className={sharedStyles.cellItem}>
               <div className={sharedStyles.deviceCell}>
@@ -82,20 +69,20 @@ export const TicketingRequestsTable = () => {
                     color: getDeviceColor(request.deviceName).text
                   }}
                 >
-                  {request.deviceName ? request.deviceName.substring(0, 2).toUpperCase() : 'UK'}
+                  {request.deviceName ? request.deviceName.substring(0, 2).toUpperCase() : '-'}
                 </div>
-                <span className={sharedStyles.identityNameRow}>{request.deviceName || 'Unknown'}</span>
+                <span className={sharedStyles.identityNameRow}>{request.deviceName || 'No device'}</span>
               </div>
             </div>
             <div className={sharedStyles.cellItem}>
-              <span className={sharedStyles.ipText}>{request.deviceIp || '0.0.0.0'}</span>
+              <span className={sharedStyles.ipText}>{request.deviceIp || '-'}</span>
             </div>
             <div className={sharedStyles.cellItem}>
               <span className={sharedStyles.subjectLink}>{request.subject}</span>
             </div>
             <div className={sharedStyles.cellItem}>
               <div className={sharedStyles.userCell}>
-                {request.assignee && request.assignee !== 'Unassigned' ? (
+                {request.assignee !== UNASSIGNED ? (
                   <>
                     <div className={sharedStyles.userAvatar}>
                       {request.assignee.charAt(0).toUpperCase()}
@@ -103,7 +90,7 @@ export const TicketingRequestsTable = () => {
                     {request.assignee}
                   </>
                 ) : (
-                  <div className={clsx(sharedStyles.userAvatar, sharedStyles.unassignedAvatar)}>
+                  <div className={clsx(sharedStyles.userAvatar, sharedStyles.unassignedAvatar)} title="Unassigned">
                     <Icon icon="mdi:account-off-outline" width={12} />
                   </div>
                 )}
@@ -120,13 +107,11 @@ export const TicketingRequestsTable = () => {
               </span>
             </div>
             <div className={sharedStyles.cellItem}>
-              <div className={sharedStyles.dueStatus}>
-                {request.dueStatus.includes('Due in') ? '2 days 1 hour' : 'Overdue by 1h'}
-              </div>
+              <span className={sharedStyles.createdDate}>{request.created}</span>
             </div>
           </div>
         ))}
-        {paginatedRequests.length === 0 && (
+        {tickets.length === 0 && (
           <div className={sharedStyles.emptyState}>
             No tickets found matching your criteria.
           </div>

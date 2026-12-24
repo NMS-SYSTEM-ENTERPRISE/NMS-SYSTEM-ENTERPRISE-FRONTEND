@@ -1,87 +1,79 @@
 'use client';
 
 import { useMemo } from 'react';
+import clsx from 'clsx';
 import { TicketingChart } from '@/components/features/ticketing/ticketing-chart';
+import { getStatusClass } from '@/components/features/ticketing/shared/badges';
 import sharedStyles from '@/components/features/ticketing/shared/styles.module.css';
 import {
+  buildPerDayOption,
   buildStatusPieOption,
   buildTechWorkloadOption,
-  useTicketingChartOptions,
-} from '@/hooks/ticketing/useTicketingChartOptions';
-import { TICKETING_LEGEND_DOT_CLASS } from '@/utils/constants/ticketing';
+} from '@/hooks/ticketing/ticketing-chart-options';
+import { TICKET_STATUSES } from '@/utils/constants/ticketing';
 import { useTicketing } from '@/hooks/ticketing';
-import { NoDataFound } from '@/components/ui/no-data-found';
+
+const Card = ({ title, empty, children }) => (
+  <div className={sharedStyles.distributionCard}>
+    <span className={sharedStyles.subHeader}>{title}</span>
+    {empty ? <div className={clsx(sharedStyles.emptyState, sharedStyles.cardEmpty)}>{empty}</div> : children}
+  </div>
+);
 
 export const TicketingCharts = () => {
-  const { resolveColor } = useTicketingChartOptions();
-  const { summary } = useTicketing();
+  const { summary, statusCounts, tickets, handleOpenSidebar } = useTicketing();
+  const total = summary?.total_tickets || 0;
+  const workload = summary?.workload;
+  const timeline = summary?.timeline;
 
-  const pieData = useMemo(() => {
-    return [
-      { name: 'Open', value: summary?.open_tickets || 0, colorToken: 'violet' },
-      { name: 'Acknowledged', value: summary?.acknowledged_tickets || 0, colorToken: 'orange' },
-      { name: 'Resolved', value: summary?.resolved_tickets || 0, colorToken: 'green' },
-      { name: 'Closed', value: summary?.closed_tickets || 0, colorToken: 'gray' },
-    ];
-  }, [summary]);
-
-  const workloadData = useMemo(() => {
-    const workload = summary?.workload || [];
-    return {
-      categories: workload.map((item) => item.name),
-      values: workload.map((item) => item.count),
-    };
-  }, [summary]);
-
-  const pieOption = useMemo(
-    () => buildStatusPieOption(pieData, resolveColor),
-    [pieData, resolveColor]
-  );
-
-  const barOption = useMemo(
-    () => buildTechWorkloadOption(workloadData, resolveColor),
-    [workloadData, resolveColor]
-  );
+  const pieOption = useMemo(() => buildStatusPieOption(statusCounts, total), [statusCounts, total]);
+  const perDayOption = useMemo(() => buildPerDayOption(timeline || []), [timeline]);
+  const workloadOption = useMemo(() => buildTechWorkloadOption(workload || []), [workload]);
 
   return (
     <div className={sharedStyles.distributionGrid}>
-      <div className={sharedStyles.distributionCard}>
-        <span className={sharedStyles.subHeader}>TICKET DISTRIBUTION</span>
+      <Card title="Ticket Distribution" empty={total === 0 && 'There are no tickets yet.'}>
         <div className={sharedStyles.chartFlex}>
-          {pieData.reduce((acc, curr) => acc + curr.value, 0) === 0 ? (
-            <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-              <NoDataFound title="No Data Found" description="No distribution data available." icon="mdi:chart-pie" />
-            </div>
-          ) : (
-            <>
-              <TicketingChart option={pieOption} size="pie" />
-              <div className={sharedStyles.legendList}>
-                {pieData.map((row) => (
-                  <div key={row.name} className={sharedStyles.legendRow}>
-                    <span
-                      className={`${sharedStyles.legendDot} ${sharedStyles[TICKETING_LEGEND_DOT_CLASS[row.colorToken]]}`}
-                    />
-                    {row.name}
-                    <span className={sharedStyles.legendCount}>{row.value}</span>
-                  </div>
-                ))}
+          <TicketingChart option={pieOption} size="pie" />
+          <div className={sharedStyles.legendList}>
+            {TICKET_STATUSES.map(({ id, label, color }) => (
+              <div key={id} className={sharedStyles.legendRow}>
+                <span className={sharedStyles.legendDot} style={{ background: color }} />
+                {label}
+                <span className={sharedStyles.legendCount}>{statusCounts[id]}</span>
               </div>
-            </>
-          )}
+            ))}
+          </div>
         </div>
-      </div>
-      <div className={sharedStyles.distributionCard}>
-        <span className={sharedStyles.subHeader}>TECHNICIAN WORKLOAD</span>
-        <div className={sharedStyles.horizontalBarWrap}>
-          {workloadData.categories.length === 0 ? (
-            <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-              <NoDataFound title="No Data Found" description="No workload data available." icon="mdi:account-off" />
-            </div>
-          ) : (
-            <TicketingChart option={barOption} size="bar" />
-          )}
+      </Card>
+
+      <Card title="Tickets Per Day (Last 14 Days)">
+        <TicketingChart option={perDayOption} size="bar" />
+      </Card>
+
+      <Card title="Technician Workload" empty={!workload?.length && 'No open or acknowledged tickets.'}>
+        <TicketingChart option={workloadOption} size="bar" />
+      </Card>
+
+      <Card title="Latest Tickets" empty={tickets.length === 0 && 'There are no tickets yet.'}>
+        <div>
+          {tickets.map((ticket) => (
+            <button
+              key={ticket.id}
+              type="button"
+              className={sharedStyles.latestRow}
+              onClick={() => handleOpenSidebar('details', ticket)}
+            >
+              <span className={sharedStyles.ticketId}>{ticket.ref}</span>
+              <span className={sharedStyles.subjectLink}>{ticket.subject}</span>
+              <span>
+                <span className={clsx(sharedStyles.statusBadge, getStatusClass(ticket.status))}>{ticket.status}</span>
+              </span>
+              <span className={sharedStyles.createdDate}>{ticket.created}</span>
+            </button>
+          ))}
         </div>
-      </div>
+      </Card>
     </div>
   );
 };

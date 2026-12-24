@@ -9,7 +9,7 @@ import styles from './styles.module.css';
 
 import { useAppData } from '@/contexts/AppDataContext';
 import { useAuthContext } from '@/hooks/useauth';
-import { getInfrastructureSummary } from '@/networking/dashboard/infrastructure-summary-apis';
+import { getMainDashboard } from '@/networking/dashboard/dashboard-apis';
 
 // Page mapping for current route to display name and icon
 const pageMap = {
@@ -118,9 +118,9 @@ export const Header = () => {
   useEffect(() => {
     if (showUserProfile) {
       setSummaryLoading(true);
-      getInfrastructureSummary()
+      getMainDashboard()
         .then((data) => {
-          setInfrastructureSummary(data);
+          setInfrastructureSummary(data.statistics);
         })
         .catch((error) => {
           console.error('Error fetching infrastructure summary:', error);
@@ -262,7 +262,7 @@ export const Header = () => {
             <div className={styles.summaryStats}>
               <div className={styles.summaryStatItem}>
                 <div className={styles.summaryStatValue}>
-                  {infrastructureSummary.devices?.total ?? 0}
+                  {infrastructureSummary.total}
                 </div>
                 <div className={styles.summaryStatLabel}>Total Devices</div>
               </div>
@@ -270,7 +270,7 @@ export const Header = () => {
                 <div
                   className={`${styles.summaryStatValue} ${styles.statusOnline}`}
                 >
-                  {infrastructureSummary.devices?.online ?? 0}
+                  {infrastructureSummary.online}
                 </div>
                 <div className={styles.summaryStatLabel}>Online</div>
               </div>
@@ -278,7 +278,7 @@ export const Header = () => {
                 <div
                   className={`${styles.summaryStatValue} ${styles.statusOffline}`}
                 >
-                  {infrastructureSummary.devices?.offline ?? 0}
+                  {infrastructureSummary.offline}
                 </div>
                 <div className={styles.summaryStatLabel}>Offline</div>
               </div>
@@ -287,47 +287,6 @@ export const Header = () => {
             <div className={styles.summaryEmptyState}>
               <Icon icon="mdi:alert-circle-outline" width={20} height={20} />
               <span>Unable to load summary</span>
-            </div>
-          )}
-
-          {infrastructureSummary?.activities?.majorThreshold?.length > 0 && (
-            <div className={styles.summaryActivities}>
-              <div className={styles.activitiesLabel}>
-                Major Threshold Activities
-              </div>
-              <div className={styles.activitiesList}>
-                {infrastructureSummary.activities.majorThreshold.map(
-                  (activity, idx) => (
-                    <div key={idx} className={styles.activityItem}>
-                      <div className={styles.activityIconWrapper}>
-                        <Icon
-                          icon={
-                            activity.status === 'offline'
-                              ? 'mdi:server-off'
-                              : 'mdi:server'
-                          }
-                          width={14}
-                          height={14}
-                        />
-                      </div>
-                      <div className={styles.activityContent}>
-                        <div className={styles.activityName}>
-                          {activity.name}
-                        </div>
-                        <div className={styles.activityMeta}>
-                          {activity.offlineTime &&
-                            `Offline: ${activity.offlineTime}`}
-                        </div>
-                      </div>
-                      <div
-                        className={`${styles.activitySeverity} ${styles[`severity-${activity.severity}`]}`}
-                      >
-                        {activity.severity?.charAt(0).toUpperCase()}
-                      </div>
-                    </div>
-                  )
-                )}
-              </div>
             </div>
           )}
         </div>

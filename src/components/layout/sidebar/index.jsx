@@ -97,7 +97,7 @@ const menuGroups = [
     id: 'management',
     label: 'Operations',
     items: [
-      { icon: 'lucide:bell', label: 'Alert Center', path: '/alerts', badge: 5 },
+      { icon: 'lucide:bell', label: 'Alert Center', path: '/alerts' },
       {
         icon: 'lucide:ticket',
         label: 'Support Desk',
@@ -181,7 +181,7 @@ export const Sidebar = () => {
       try {
         // Skip modules the license does not include (their APIs answer 403)
         const [alertsRes, ticketsRes] = await Promise.all([
-          alertsOn ? getAlerts({ activeOnly: true }) : [],
+          alertsOn ? getAlerts({ active: true, limit: 1 }) : null,
           ticketingOn ? fetchTicketsApi({ limit: 100 }) : [],
         ]);
 
@@ -194,10 +194,7 @@ export const Sidebar = () => {
           return [];
         };
 
-        const activeAlerts = getArray(alertsRes).filter(
-          (a) => a.is_active
-        ).length;
-        setAlertCount(activeAlerts);
+        setAlertCount(alertsRes?.total_alerts ?? 0);
 
         const activeTickets = getArray(ticketsRes).filter(
           (t) => t.status === 'Open' || t.status === 'In Progress'

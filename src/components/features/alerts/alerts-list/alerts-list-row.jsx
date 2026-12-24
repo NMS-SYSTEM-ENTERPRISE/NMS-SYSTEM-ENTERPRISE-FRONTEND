@@ -4,65 +4,35 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { useRouter } from 'next/navigation';
+import { DeviceBadge } from '@/components/features/alerts/shared/device-badge';
 import sharedStyles from '@/components/features/alerts/shared/styles.module.css';
 import { getAlertSeverityClassSuffix } from '@/utils/constants/alerts';
 
-const getDeviceIcon = (deviceType) => {
-  if (!deviceType) return 'mdi:sitemap-outline';
-  const t = deviceType.toLowerCase();
-  if (t.includes('server')) return 'mdi:server';
-  if (t.includes('ups') || t.includes('power')) return 'mdi:lightning-bolt';
-  if (t.includes('cloud')) return 'mdi:cloud-outline';
-  if (t.includes('firewall') || t.includes('security')) return 'mdi:shield-outline';
-  return 'mdi:sitemap-outline';
-};
+const Detail = ({ label, children }) => (
+  <div className={sharedStyles.metaItem}>
+    <span className={sharedStyles.metaLabel}>{label}</span>
+    <span className={sharedStyles.metaValue}>{children}</span>
+  </div>
+);
 
-const getDeviceColor = (deviceType) => {
-  if (!deviceType) return { bg: 'rgba(59, 130, 246, 0.1)', border: 'rgba(59, 130, 246, 0.2)', text: '#60a5fa' };
-  const t = deviceType.toLowerCase();
-  if (t.includes('server')) return { bg: 'rgba(168, 85, 247, 0.1)', border: 'rgba(168, 85, 247, 0.2)', text: '#c084fc' };
-  if (t.includes('ups') || t.includes('power')) return { bg: 'rgba(249, 115, 22, 0.1)', border: 'rgba(249, 115, 22, 0.2)', text: '#fb923c' };
-  if (t.includes('cloud')) return { bg: 'rgba(14, 165, 233, 0.1)', border: 'rgba(14, 165, 233, 0.2)', text: '#38bdf8' };
-  if (t.includes('firewall') || t.includes('security')) return { bg: 'rgba(239, 68, 68, 0.1)', border: 'rgba(239, 68, 68, 0.2)', text: '#f87171' };
-  return { bg: 'rgba(59, 130, 246, 0.1)', border: 'rgba(59, 130, 246, 0.2)', text: '#60a5fa' };
-};
-
-export const AlertsListRow = ({ alert, index, isExpanded, onToggle }) => {
+export const AlertsListRow = ({ alert, number, isExpanded, onToggle, onAcknowledge }) => {
   const router = useRouter();
-  const severitySuffix = getAlertSeverityClassSuffix(alert.severity);
+  const severity = getAlertSeverityClassSuffix(alert.severity);
 
   return (
     <div className={sharedStyles.accordionRow} data-expanded={isExpanded}>
       <div className={sharedStyles.rowMain} onClick={onToggle}>
-        <span className={sharedStyles.monitorText}>{index + 1}</span>
-        {/* 1. MONITOR / SOURCE */}
-        <div className={sharedStyles.rowIdentityPill}>
-          <div
-            className={sharedStyles.identityInitialsRow}
-            style={{
-              background: getDeviceColor(alert.deviceType).bg,
-              borderColor: getDeviceColor(alert.deviceType).border,
-              color: getDeviceColor(alert.deviceType).text
-            }}
-          >
-            {alert.deviceName ? alert.deviceName.substring(0, 2).toUpperCase() : 'IP'}
-          </div>
-          <span className={sharedStyles.identityNameRow}>{alert.deviceName || alert.monitor}</span>
-        </div>
-
-        {/* 2. ALERT NAME & SEVERITY */}
+        <span className={sharedStyles.monitorText}>{number}</span>
+        <DeviceBadge name={alert.deviceName} ip={alert.deviceIp} category={alert.category} />
         <div className={sharedStyles.alertIdentity}>
-          <div className={`${sharedStyles.severityCircle} ${sharedStyles[`severity${severitySuffix}`]}`} />
-          <span className={sharedStyles.alertName}>{alert.alert}</span>
+          <div className={`${sharedStyles.severityCircle} ${sharedStyles[`severity${severity}`]}`} />
+          <span className={sharedStyles.alertName}>
+            {alert.alert}
+            {alert.instance && ` · ${alert.instance}`}
+          </span>
         </div>
-
-        {/* 3. TYPE (Device Icon) */}
-        <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-          <div className={sharedStyles.identityActionRow}>
-            <Icon icon={getDeviceIcon(alert.deviceType)} width={14} />
-          </div>
-        </div>
-        <span className={`${sharedStyles.badgeVal} ${sharedStyles[`val${severitySuffix}`]}`}>
+        <span className={sharedStyles.durationText}>{severity}</span>
+        <span className={`${sharedStyles.badgeVal} ${sharedStyles[`val${severity}`]}`} title={alert.value}>
           {alert.value}
         </span>
         <span className={sharedStyles.durationText}>{alert.duration}</span>
@@ -74,7 +44,7 @@ export const AlertsListRow = ({ alert, index, isExpanded, onToggle }) => {
             e.stopPropagation();
             router.push(`/alerts/${alert.id}`);
           }}
-          title="View Detailed Analytics"
+          title="View details"
         >
           <Icon icon="mdi:open-in-new" width={18} />
         </Button>
@@ -85,67 +55,42 @@ export const AlertsListRow = ({ alert, index, isExpanded, onToggle }) => {
         />
       </div>
 
-      {
-        isExpanded && (
-          <div className={sharedStyles.rowDetails}>
-            <div className={sharedStyles.detailsGrid}>
-              <div className={sharedStyles.detailSection}>
-                <span className={sharedStyles.detailTitle}>Contextual Analysis</span>
-                <div className={sharedStyles.metaGrid}>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Metric Path</span>
-                    <span className={sharedStyles.metaValue}>{alert.metric}</span>
-                  </div>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Last Captured</span>
-                    <span className={sharedStyles.metaValue}>{alert.lastSeen}</span>
-                  </div>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Category</span>
-                    <span className={sharedStyles.metaValue}>{alert.category}</span>
-                  </div>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Threshold</span>
-                    <span className={sharedStyles.metaValue}>90% Static</span>
-                  </div>
-                </div>
-              </div>
-              <div className={sharedStyles.detailSection}>
-                <span className={sharedStyles.detailTitle}>Incident Mapping</span>
-                <div className={sharedStyles.metaGrid}>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Incident ID</span>
-                    <span className={sharedStyles.metaValue}>{alert.incidentDetails || 'N/A'}</span>
-                  </div>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Assignment Group</span>
-                    <span className={sharedStyles.metaValue}>Network_NOC_L1</span>
-                  </div>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Correlation</span>
-                    <span className={sharedStyles.metaValue}>
-                      {alert.correlatedAlerts || 'Single Event'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div className={sharedStyles.detailSection}>
-                <span className={sharedStyles.detailTitle}>Resolution Context</span>
-                <div className={sharedStyles.metaGrid}>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Acknowledged By</span>
-                    <span className={sharedStyles.metaValue}>{alert.acknowledged ? 'System Admin' : 'Pending'}</span>
-                  </div>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Action Taken</span>
-                    <span className={sharedStyles.metaValue}>None</span>
-                  </div>
-                </div>
+      {isExpanded && (
+        <div className={sharedStyles.rowDetails}>
+          <div className={sharedStyles.detailsGrid}>
+            <div className={sharedStyles.detailSection}>
+              <span className={sharedStyles.detailTitle}>What happened</span>
+              <div className={sharedStyles.metaGrid}>
+                <Detail label="Checked by">{alert.metric}</Detail>
+                <Detail label="Limit">{alert.threshold}</Detail>
+                <Detail label="Value">{alert.value}</Detail>
+                <Detail label="Device category">{alert.category}</Detail>
               </div>
             </div>
+            <div className={sharedStyles.detailSection}>
+              <span className={sharedStyles.detailTitle}>When</span>
+              <div className={sharedStyles.metaGrid}>
+                <Detail label="First seen">{alert.firstSeen}</Detail>
+                <Detail label={alert.isActive ? 'Last seen' : 'Cleared'}>{alert.lastSeen}</Detail>
+              </div>
+            </div>
+            <div className={sharedStyles.detailSection}>
+              <span className={sharedStyles.detailTitle}>Follow-up</span>
+              <div className={sharedStyles.metaGrid}>
+                <Detail label="Ticket">{alert.incidentDetails || 'No ticket'}</Detail>
+                <Detail label="Acknowledged">{alert.acknowledged ? 'Yes' : 'No'}</Detail>
+              </div>
+              {alert.isActive && (
+                <Button variant="ghost" className={sharedStyles.ackBtn}
+                  onClick={() => onAcknowledge(!alert.acknowledged)}>
+                  <Icon icon="mdi:check" width={16} />
+                  {alert.acknowledged ? 'Remove acknowledgement' : 'Acknowledge'}
+                </Button>
+              )}
+            </div>
           </div>
-        )
-      }
-    </div >
+        </div>
+      )}
+    </div>
   );
 };

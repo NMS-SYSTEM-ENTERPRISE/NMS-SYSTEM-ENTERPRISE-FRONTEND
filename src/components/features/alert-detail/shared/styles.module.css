@@ -8,11 +8,11 @@
   gap: var(--gap-sm);
 }
 
-.metricValue_danger {
+.metricValue.metricValue_danger {
   color: var(--color-danger);
 }
 
-.metricValue_success {
+.metricValue.metricValue_success {
   color: var(--color-success, #10b981);
 }
 

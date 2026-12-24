@@ -12,9 +12,3 @@ export const DEFAULT_ALERT_DETAIL_SECTIONS = {
   history: true,
 };
 
-export const ALERT_DETAIL_EVENT_TYPES = [
-  'THRESHOLD VIOLATION',
-  'STATE TRANSITION',
-  'MANUAL REVIEW',
-  'POLLING CYCLE',
-];

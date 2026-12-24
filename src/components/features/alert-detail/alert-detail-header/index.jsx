@@ -22,8 +22,8 @@ export const AlertDetailHeader = ({ alertData }) => {
           <Icon icon="mdi:arrow-left" width={20} />
         </Button>
         <div className={sharedStyles.titleSection}>
-          <Badge variant="danger">{alertData.severity}</Badge>
-          <h1 className={sharedStyles.title}>{alertData.title}</h1>
+          <Badge variant={alertData.isActive ? 'danger' : 'success'}>{alertData.isActive ? alertData.severity : 'cleared'}</Badge>
+          <h1 className={sharedStyles.title}>{alertData.alert}</h1>
         </div>
       </div>
     </header>

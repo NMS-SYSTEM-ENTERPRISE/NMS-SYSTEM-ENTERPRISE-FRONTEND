@@ -101,6 +101,7 @@ export const Header = () => {
       (/^\/ncm\/devices\/[^/]+$/.test(pathname || '') &&
         pageMap['/ncm/devices/[id]']) ||
       (pathname?.startsWith('/ncm/') && pageMap['/ncm']) ||
+      (pathname?.startsWith('/alerts/') && pageMap['/alerts']) ||
       (pathname?.startsWith('/slo/') && pageMap['/slo']) || {
         label: 'Dashboard',
         icon: 'lucide:layout-dashboard',

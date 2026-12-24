@@ -1,5 +1,6 @@
 'use client';
 
+import { AlertsFlapList } from '@/components/features/alerts/alerts-flap-list';
 import { AlertsHeader } from '@/components/features/alerts/alerts-header';
 import { AlertsList } from '@/components/features/alerts/alerts-list';
 import { AlertsOverview } from '@/components/features/alerts/alerts-overview';
@@ -10,7 +11,7 @@ import { useAlerts } from '@/hooks/alerts';
 import styles from './styles.module.css';
 
 const AlertsContent = () => {
-  const { view } = useAlerts();
+  const { view, isFlap } = useAlerts();
 
   return (
     <div className={styles.alerts}>
@@ -18,7 +19,7 @@ const AlertsContent = () => {
       <div className={styles.mainContentWrapper}>
         <AlertsHeader />
         <div className={styles.contentArea}>
-          {view === 'overview' ? <AlertsOverview /> : <AlertsList />}
+          {isFlap ? <AlertsFlapList /> : view === 'overview' ? <AlertsOverview /> : <AlertsList />}
         </div>
       </div>
       <AlertsActionSidebar />

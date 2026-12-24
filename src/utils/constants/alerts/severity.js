@@ -1,24 +1,25 @@
 export const ALERT_SEVERITY_SUFFIX = {
   down: 'Down',
-  unreachable: 'Unreachable',
   critical: 'Critical',
   major: 'Major',
   warning: 'Warning',
+  info: 'Cleared',
 };
 
 export const getAlertSeverityClassSuffix = (severity) =>
   ALERT_SEVERITY_SUFFIX[severity] || 'Warning';
 
+/** Severities of open alerts. id null: all of them. */
 export const ALERT_SEVERITY_TABS = [
-  { id: null, label: 'All', countKey: 'total' },
-  { id: 'down', label: 'Down', countKey: 'down' },
-  { id: 'critical', label: 'Critical', countKey: 'critical' },
-  { id: 'warning', label: 'Warning', countKey: 'warning' },
+  { id: null, label: 'All' },
+  { id: 'down', label: 'Down' },
+  { id: 'critical', label: 'Critical' },
+  { id: 'major', label: 'Major' },
+  { id: 'warning', label: 'Warning' },
 ];
 
-export const ALERT_SUMMARY_METRICS = [
-  { key: 'total', label: 'TOTAL ALERTS', colorToken: 'default' },
-  { key: 'down', label: 'DOWN NODES', colorToken: 'danger' },
-  { key: 'critical', label: 'CRITICAL ISSUES', colorToken: 'major' },
-  { key: 'ack', label: 'ACK RATE', colorToken: 'success', value: '94.2%' },
+export const ALERT_STATUS_OPTIONS = [
+  { value: 'active', label: 'Active' },
+  { value: 'cleared', label: 'Cleared' },
+  { value: 'all', label: 'Active and cleared' },
 ];

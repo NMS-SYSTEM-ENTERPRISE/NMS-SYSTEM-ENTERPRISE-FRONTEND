@@ -1,138 +1,119 @@
 'use client';
 
+import { useMemo } from 'react';
+import { AlertChart } from '@/components/features/alerts/alert-chart';
+import { classificationOption, perDayOption } from '@/components/features/alerts/alert-chart/options';
 import { AlertsAccordion } from '@/components/features/alerts/alerts-accordion';
 import sharedStyles from '@/components/features/alerts/shared/styles.module.css';
-import { useAlerts } from '@/hooks/alerts';
-import { useAlertsCharts } from '@/hooks/alerts/useAlertsCharts';
-import {
-  ALERT_OVERVIEW_SECTIONS,
-  ALERT_SUMMARY_METRICS,
-} from '@/utils/constants/alerts';
-import { AlertsOverviewSkeleton } from '@/components/ui/skeleton-loaders/alerts-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
+import { AlertsOverviewSkeleton } from '@/components/ui/skeleton-loaders/alerts-skeleton';
+import { useAlerts } from '@/hooks/alerts';
+import { ALERT_CATEGORIES, ALERT_OVERVIEW_SECTIONS } from '@/utils/constants/alerts';
+
+const TILES = [
+  { label: 'ACTIVE ALERTS', value: (o) => o.active },
+  { label: 'DOWN NODES', color: 'danger', value: (o) => o.severities.down },
+  { label: 'CRITICAL ISSUES', color: 'danger', value: (o) => o.severities.critical },
+  { label: 'MAJOR ISSUES', color: 'major', value: (o) => o.severities.major },
+  { label: 'ACK RATE', color: 'success', value: (o) => (o.acknowledgedPercent === null ? '–' : `${o.acknowledgedPercent}%`) },
+];
+
+const SEVERITY_ROWS = [
+  { id: 'down', label: 'Down', marker: 'danger' },
+  { id: 'critical', label: 'Critical', marker: 'critical' },
+  { id: 'major', label: 'Major', marker: 'major' },
+  { id: 'warning', label: 'Warning', marker: 'warning' },
+];
+
+const Section = ({ id, children }) => {
+  const { openSections, toggleSection } = useAlerts();
+  return (
+    <AlertsAccordion {...ALERT_OVERVIEW_SECTIONS[id]} isOpen={openSections[id]} onToggle={() => toggleSection(id)}>
+      {children}
+    </AlertsAccordion>
+  );
+};
+
+const Charts = ({ overview }) => {
+  const [classification, perDay] = useMemo(
+    () => [classificationOption(overview.classification), perDayOption(overview.perDay, overview.classification)],
+    [overview]
+  );
+  return (
+    <div className={sharedStyles.chartsGrid}>
+      <div className={sharedStyles.chartGroup}>
+        <span className={sharedStyles.chartSubHeader}>ALERT CLASSIFICATION · LAST {overview.days} DAYS</span>
+        <AlertChart option={classification} />
+      </div>
+      <div className={sharedStyles.chartGroup}>
+        <span className={sharedStyles.chartSubHeader}>ALERTS PER DAY · LAST {overview.days} DAYS</span>
+        <AlertChart option={perDay} />
+      </div>
+    </div>
+  );
+};
 
 export const AlertsOverview = () => {
-  const { openSections, toggleSection, alertCounts, categoryStats, isLoading } = useAlerts();
-  const { overviewPieRef, policyBarRef } = useAlertsCharts(openSections.analytics);
+  const { activeTab, overview, hasFailed } = useAlerts();
 
-  if (isLoading) {
-    return <AlertsOverviewSkeleton />;
+  if (!overview) {
+    if (!hasFailed) return <AlertsOverviewSkeleton />;
+    return (
+      <div className={sharedStyles.emptyState}>
+        <NoDataFound title="Alerts Not Loaded" description="The server did not answer. The screen tries again by itself."
+          icon="mdi:database-off-outline" />
+      </div>
+    );
   }
-
-  const getMetricValue = (key) => {
-    if (key === 'ack') return '94.2%';
-    return alertCounts[key];
-  };
 
   return (
     <div className={sharedStyles.accordionContainer}>
-      <AlertsAccordion
-        title={ALERT_OVERVIEW_SECTIONS.summary.title}
-        icon={ALERT_OVERVIEW_SECTIONS.summary.icon}
-        badge={ALERT_OVERVIEW_SECTIONS.summary.badge}
-        isOpen={openSections.summary}
-        onToggle={() => toggleSection('summary')}
-      >
+      <Section id="summary">
         <div className={sharedStyles.statsRow}>
-          {ALERT_SUMMARY_METRICS.map((metric) => (
-            <div key={metric.key} className={sharedStyles.metricTile}>
-              <span
-                className={`${sharedStyles.metricLabel} ${
-                  metric.colorToken !== 'default'
-                    ? sharedStyles[`metricLabel_${metric.colorToken}`]
-                    : ''
-                }`}
-              >
-                {metric.label}
-              </span>
-              <span
-                className={`${sharedStyles.metricValue} ${
-                  metric.colorToken !== 'default'
-                    ? sharedStyles[`metricValue_${metric.colorToken}`]
-                    : ''
-                }`}
-              >
-                {metric.value ?? getMetricValue(metric.key)}
+          {TILES.map(({ label, color, value }) => (
+            <div key={label} className={sharedStyles.metricTile}>
+              <span className={`${sharedStyles.metricLabel} ${sharedStyles[`metricLabel_${color}`] || ''}`}>{label}</span>
+              <span className={`${sharedStyles.metricValue} ${sharedStyles[`metricValue_${color}`] || ''}`}>
+                {value(overview)}
               </span>
             </div>
           ))}
         </div>
-      </AlertsAccordion>
-
-      <AlertsAccordion
-        title={ALERT_OVERVIEW_SECTIONS.analytics.title}
-        icon={ALERT_OVERVIEW_SECTIONS.analytics.icon}
-        badge={ALERT_OVERVIEW_SECTIONS.analytics.badge}
-        isOpen={openSections.analytics}
-        onToggle={() => toggleSection('analytics')}
-      >
-        {alertCounts.total === 0 ? (
-          <div style={{ padding: '40px', display: 'flex', justifyContent: 'center' }}>
-            <NoDataFound 
-              title="No Analytics Data" 
-              description="Not enough alert volume to generate analytical insights." 
-              icon="mdi:chart-arc" 
-            />
-          </div>
-        ) : (
-          <div className={sharedStyles.chartsGrid}>
-            <div className={sharedStyles.chartGroup}>
-              <span className={sharedStyles.chartSubHeader}>ALERT CLASSIFICATION</span>
-              <div ref={overviewPieRef} className={sharedStyles.chartBox} />
-            </div>
-            <div className={sharedStyles.chartGroup}>
-              <span className={sharedStyles.chartSubHeader}>POLICY PERFORMANCE</span>
-              <div ref={policyBarRef} className={sharedStyles.chartBox} />
-            </div>
-          </div>
+        {overview.active === 0 && (
+          <p className={sharedStyles.allClear}>{ALERT_CATEGORIES.find((tab) => tab.id === activeTab).empty}</p>
         )}
-      </AlertsAccordion>
+      </Section>
 
-      <AlertsAccordion
-        title={ALERT_OVERVIEW_SECTIONS.categories.title}
-        icon={ALERT_OVERVIEW_SECTIONS.categories.icon}
-        badge={ALERT_OVERVIEW_SECTIONS.categories.badge}
-        isOpen={openSections.categories}
-        onToggle={() => toggleSection('categories')}
-      >
-        {categoryStats.length === 0 || alertCounts.total === 0 ? (
-          <div style={{ padding: '40px', display: 'flex', justifyContent: 'center' }}>
-            <NoDataFound 
-              title="No Environment Data" 
-              description="No alerts generated for the environment categories." 
-              icon="mdi:server-network-off" 
-            />
-          </div>
+      <Section id="analytics">
+        {overview.classification.length > 0 ? (
+          <Charts overview={overview} />
         ) : (
-          <div className={sharedStyles.categoriesGrid}>
-            {categoryStats.map((stat) => (
-              <div key={stat.name} className={sharedStyles.categoryTile}>
-                <div className={sharedStyles.catHeader}>
-                  <span className={sharedStyles.catName}>{stat.name}</span>
-                  <span className={sharedStyles.catTotal}>{stat.total}</span>
-                </div>
-                <div className={sharedStyles.envTimeline}>
-                  <div className={sharedStyles.envNode}>
-                    <div className={`${sharedStyles.nodeMarker} ${sharedStyles.nodeMarker_danger}`} />
-                    <span className={sharedStyles.label}>Down</span>
-                    <span className={sharedStyles.val}>{stat.down}</span>
-                  </div>
-                  <div className={sharedStyles.envNode}>
-                    <div className={`${sharedStyles.nodeMarker} ${sharedStyles.nodeMarker_critical}`} />
-                    <span className={sharedStyles.label}>Critical</span>
-                    <span className={sharedStyles.val}>{stat.critical}</span>
-                  </div>
-                  <div className={sharedStyles.envNode}>
-                    <div className={`${sharedStyles.nodeMarker} ${sharedStyles.nodeMarker_warning}`} />
-                    <span className={sharedStyles.label}>Warning</span>
-                    <span className={sharedStyles.val}>{stat.warning}</span>
-                  </div>
-                </div>
+          <NoDataFound title="No Alerts" description={`No alert of this type in the last ${overview.days} days.`}
+            icon="mdi:chart-arc" />
+        )}
+      </Section>
+
+      <Section id="categories">
+        <div className={sharedStyles.categoriesGrid}>
+          {overview.categories.map((category) => (
+            <div key={category.name} className={sharedStyles.categoryTile}>
+              <div className={sharedStyles.catHeader}>
+                <span className={sharedStyles.catName}>{category.name}</span>
+                <span className={sharedStyles.catTotal}>{category.total}</span>
               </div>
-            ))}
-          </div>
-        )}
-      </AlertsAccordion>
+              <div className={sharedStyles.envTimeline}>
+                {SEVERITY_ROWS.map(({ id, label, marker }) => (
+                  <div key={id} className={sharedStyles.envNode}>
+                    <div className={`${sharedStyles.nodeMarker} ${sharedStyles[`nodeMarker_${marker}`]}`} />
+                    <span className={sharedStyles.label}>{label}</span>
+                    <span className={sharedStyles.val}>{category.severities[id]}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
     </div>
   );
 };

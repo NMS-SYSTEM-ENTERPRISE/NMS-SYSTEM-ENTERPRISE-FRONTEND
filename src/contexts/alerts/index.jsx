@@ -1,183 +1,132 @@
 'use client';
 
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import {
   acknowledgeAlert,
-  ALERTS_WEBSOCKET_URL,
+  getAlertFlaps,
   getAlerts,
+  getAlertsOverview,
 } from '@/networking/network-monitoring/network-monitoring-apis';
-import { openStream } from '@/services/live-stream';
-import { ALERT_ENVIRONMENT_CATEGORIES } from '@/utils/constants/alerts';
-import { DEFAULT_ALERT_OVERVIEW_SECTIONS } from '@/utils/constants/alerts/sections';
-import {
-  createContext,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
+import { DEFAULT_ALERT_OVERVIEW_SECTIONS, FLAP_TAB } from '@/utils/constants/alerts';
 
 export const AlertsContext = createContext(null);
 
+const REFRESH_EVERY = 30000; // the alert engine checks the devices this often
+
 export const AlertsProvider = ({ children }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState('metric');
+  const [activeTab, setTab] = useState('metric');
   const [view, setView] = useState('overview');
-  const [severityFilter, setSeverityFilter] = useState(null);
+  const [filters, setFilterState] = useState({ search: '', severity: null, status: 'active' });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setPageSize] = useState(50);
   const [expandedRows, setExpandedRows] = useState(new Set());
   const [showFilterSidebar, setShowFilterSidebar] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(50);
-  const [openSections, setOpenSections] = useState(
-    DEFAULT_ALERT_OVERVIEW_SECTIONS
-  );
+  const [openSections, setOpenSections] = useState(DEFAULT_ALERT_OVERVIEW_SECTIONS);
+  // What was loaded, and for which request: data of another tab or page is never shown
+  const [loaded, setLoaded] = useState({ key: null, overview: null, list: null, failed: false });
 
-  const [alerts, setAlerts] = useState([]);
-  const [summary, setSummary] = useState(null);
-  const [totalAlerts, setTotalAlerts] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
+  const isFlap = activeTab === FLAP_TAB;
+  const { search, severity, status } = filters;
+  const key = JSON.stringify([activeTab, search, severity, status, currentPage, itemsPerPage]);
+  const latestKey = useRef(key);
 
-  const fetchAlerts = useCallback(async () => {
+  const refresh = useCallback(async () => {
+    latestKey.current = key;
     try {
-      setIsLoading(true);
-      const params = {
-        page: currentPage,
-        limit: itemsPerPage,
-        search: searchQuery || undefined,
-        severity: severityFilter || undefined,
-        active_only: activeTab === 'active' || undefined, // assuming activeTab='active' maps to active_only
-      };
-
-      const res = await getAlerts(params);
-
-      const apiAlerts = Array.isArray(res.items) ? res.items : [];
-      setAlerts(apiAlerts);
-
-      setSummary(res.summary || null);
-      setTotalAlerts(res.total_alerts || 0);
-      setTotalPages(res.total_pages || 0);
-
-    } catch (err) {
-      console.error('Failed to fetch alerts:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [currentPage, itemsPerPage, searchQuery, severityFilter, activeTab]);
-
-  useEffect(() => {
-    fetchAlerts();
-  }, [fetchAlerts]);
-
-  // WebSocket Live Updates
-  useEffect(() => {
-    if (!ALERTS_WEBSOCKET_URL) return;
-    const ws = openStream(ALERTS_WEBSOCKET_URL);
-    ws.onmessage = (event) => {
-      try {
-        const payload = JSON.parse(event.data);
-        if (payload.event === 'alert_update') {
-          fetchAlerts(); // Refresh the list when alert status changes
-        }
-      } catch (err) {
-        console.error('WebSocket parse error:', err);
+      const page = { page: currentPage, limit: itemsPerPage, search };
+      const [overview, list] = await Promise.all(
+        isFlap
+          ? [null, getAlertFlaps(page)]
+          : [
+              getAlertsOverview(activeTab),
+              getAlerts({
+                ...page,
+                source: activeTab,
+                active: status === 'all' ? undefined : status === 'active',
+                severity: status === 'active' ? severity : undefined, // cleared alerts have none
+              }),
+            ]
+      );
+      if (latestKey.current === key) setLoaded({ key, overview, list, failed: false });
+    } catch (error) {
+      console.error('Failed to load the alerts:', error);
+      // A failed refresh keeps what is on the screen
+      if (latestKey.current === key) {
+        setLoaded((old) => (old.key === key && old.list ? old : { key, overview: null, list: null, failed: true }));
       }
-    };
-    return () => ws.close();
-  }, [fetchAlerts]);
+    }
+  }, [key, activeTab, isFlap, search, severity, status, currentPage, itemsPerPage]);
+
+  useEffect(() => {
+    refresh();
+    const timer = setInterval(refresh, REFRESH_EVERY);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  const setFilters = useCallback((changes) => {
+    setFilterState((old) => ({ ...old, ...changes }));
+    setCurrentPage(1);
+  }, []);
+
+  const setActiveTab = useCallback((tab) => {
+    setTab(tab);
+    setFilterState({ search: '', severity: null, status: 'active' });
+    setCurrentPage(1);
+    setExpandedRows(new Set());
+  }, []);
+
+  const setItemsPerPage = useCallback((size) => {
+    setPageSize(size);
+    setCurrentPage(1);
+  }, []);
 
   const handleAcknowledge = useCallback(
-    async (alertId, { acknowledged, incidentRef, notes }) => {
+    async (alertId, acknowledged) => {
       try {
-        await acknowledgeAlert(alertId, { acknowledged, incidentRef, notes });
-        fetchAlerts();
+        await acknowledgeAlert(alertId, acknowledged);
+        await refresh();
       } catch (error) {
-        console.error('Failed to acknowledge alert:', error);
+        console.error('Failed to acknowledge the alert:', error);
+        toast.error('The alert could not be acknowledged');
       }
     },
-    [fetchAlerts]
+    [refresh]
   );
-
-  const alertCounts = useMemo(
-    () => ({
-      total: summary?.total_alerts || 0,
-      down: summary?.down_alerts || 0,
-      unreachable: summary?.down_alerts || 0, // Fallback since schema doesn't have unreachable
-      critical: summary?.critical_alerts || 0,
-      major: summary?.major_alerts || 0,
-      warning: summary?.warning_alerts || 0,
-    }),
-    [summary]
-  );
-
-  const categoryStats = useMemo(
-    () =>
-      ALERT_ENVIRONMENT_CATEGORIES.map((cat) => ({
-        name: cat,
-        total: alerts.filter((a) => a.category === cat).length,
-        down: alerts.filter((a) => a.category === cat && a.severity === 'down')
-          .length,
-        critical: alerts.filter(
-          (a) => a.category === cat && a.severity === 'critical'
-        ).length,
-        warning: alerts.filter(
-          (a) => a.category === cat && a.severity === 'warning'
-        ).length,
-      })),
-    [alerts]
-  );
-
-  // Reset page when filter changes
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [severityFilter, searchQuery, activeTab, itemsPerPage]);
 
   const toggleSection = useCallback((section) => {
-    setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
+    setOpenSections((old) => ({ ...old, [section]: !old[section] }));
   }, []);
 
   const toggleRow = useCallback((id) => {
-    setExpandedRows((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+    setExpandedRows((old) => {
+      const next = new Set(old);
+      if (!next.delete(id)) next.add(id);
       return next;
     });
   }, []);
 
-  const value = {
-    isSidebarOpen,
-    setIsSidebarOpen,
-    activeTab,
-    setActiveTab,
-    view,
-    setView,
-    severityFilter,
-    setSeverityFilter,
-    expandedRows,
-    toggleRow,
-    showFilterSidebar,
-    setShowFilterSidebar,
-    searchQuery,
-    setSearchQuery,
-    openSections,
-    toggleSection,
-    alertCounts,
-    categoryStats,
-    paginatedAlerts: alerts,
-    summary,
-    totalAlerts,
-    totalPages,
-    currentPage,
-    setCurrentPage,
-    itemsPerPage,
-    setItemsPerPage,
-    isLoading,
-    handleAcknowledge,
-    fetchAlerts,
-  };
-
-  return (
-    <AlertsContext.Provider value={value}>{children}</AlertsContext.Provider>
+  const value = useMemo(
+    () => ({
+      isSidebarOpen, setIsSidebarOpen,
+      activeTab, setActiveTab, isFlap,
+      view, setView,
+      filters, setFilters,
+      showFilterSidebar, setShowFilterSidebar,
+      currentPage, setCurrentPage, itemsPerPage, setItemsPerPage,
+      expandedRows, toggleRow,
+      openSections, toggleSection,
+      // The numbers of the tab stay while another page or filter of it loads
+      overview: loaded.key && JSON.parse(loaded.key)[0] === activeTab ? loaded.overview : null,
+      list: loaded.key === key ? loaded.list : null,
+      hasFailed: loaded.key === key && loaded.failed,
+      refresh, handleAcknowledge,
+    }),
+    [isSidebarOpen, activeTab, setActiveTab, isFlap, view, filters, setFilters, showFilterSidebar, currentPage,
+      itemsPerPage, setItemsPerPage, expandedRows, toggleRow, openSections, toggleSection, loaded, key, refresh,
+      handleAcknowledge]
   );
+
+  return <AlertsContext.Provider value={value}>{children}</AlertsContext.Provider>;
 };

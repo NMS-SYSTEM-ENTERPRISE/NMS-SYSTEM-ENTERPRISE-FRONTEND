@@ -1,229 +1,200 @@
 'use client';
 
+import { Icon } from '@iconify/react';
+import { useParams, useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertDetailAccordion } from '@/components/features/alert-detail/alert-detail-accordion';
 import { AlertDetailHeader } from '@/components/features/alert-detail/alert-detail-header';
 import sharedStyles from '@/components/features/alert-detail/shared/styles.module.css';
-import { useAlertDetail } from '@/hooks/alert-detail';
-import { useAlertDetailCharts } from '@/hooks/alert-detail/useAlertDetailCharts';
-import { ALERT_DETAIL_EVENT_TYPES, ALERT_DETAIL_SECTIONS } from '@/utils/constants/alert-detail';
-import { ALERT_DETAIL_HISTORY, ALERT_DETAILS, DEFAULT_ALERT_DETAIL } from '@/utils/dummy-data/alert-detail';
-import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { AlertDetailSkeleton } from '@/components/ui/skeleton-loaders/alerts-skeleton';
+import { AlertChart } from '@/components/features/alerts/alert-chart';
+import { dailyOption } from '@/components/features/alerts/alert-chart/options';
 import { NoDataFound } from '@/components/ui/no-data-found';
-import { getAlertById } from '@/networking/network-monitoring/network-monitoring-apis';
-import { Icon } from '@iconify/react';
+import { AlertDetailSkeleton } from '@/components/ui/skeleton-loaders/alerts-skeleton';
+import { useAlertDetail } from '@/hooks/alert-detail';
+import { getAlertById, getAlertHistory } from '@/networking/network-monitoring/network-monitoring-apis';
+import { ALERT_DETAIL_SECTIONS } from '@/utils/constants/alert-detail';
+import { DEFAULT_DEVICE_STYLE, DEVICE_CATEGORY_STYLES } from '@/utils/constants/alerts';
+
+const REFRESH_EVERY = 30000;
+
+const Section = ({ id, children }) => {
+  const { openSections, toggleSection } = useAlertDetail();
+  return (
+    <AlertDetailAccordion {...ALERT_DETAIL_SECTIONS[id]} isOpen={openSections[id]} onToggle={() => toggleSection(id)}>
+      {children}
+    </AlertDetailAccordion>
+  );
+};
+
+const Tile = ({ label, color, children }) => (
+  <div className={sharedStyles.metricTile}>
+    <span className={sharedStyles.metricLabel}>{label}</span>
+    <span className={`${sharedStyles.metricValue} ${sharedStyles[`metricValue_${color}`] || ''}`}>{children}</span>
+  </div>
+);
+
+const Meta = ({ label, children }) => (
+  <div className={sharedStyles.metaItem}>
+    <span className={sharedStyles.metaLabel}>{label}</span>
+    <span className={sharedStyles.metaValue}>{children}</span>
+  </div>
+);
+
+const Charts = ({ history }) => {
+  const [count, minutes] = useMemo(() => {
+    const days = history.perDay.map((item) => item.day);
+    return [
+      dailyOption(days, history.perDay.map((item) => item.count), { name: 'Times opened', color: '#06b6d4' }),
+      dailyOption(days, history.perDay.map((item) => item.minutes), { name: 'Minutes open', color: '#f97316', unit: 'min' }),
+    ];
+  }, [history]);
+  return (
+    <div className={sharedStyles.analyticsRow}>
+      <div className={sharedStyles.chartContainer}>
+        <span className={sharedStyles.chartName}>TIMES OPENED PER DAY</span>
+        <AlertChart option={count} />
+      </div>
+      <div className={sharedStyles.chartContainer}>
+        <span className={sharedStyles.chartName}>MINUTES OPEN PER DAY</span>
+        <AlertChart option={minutes} />
+      </div>
+    </div>
+  );
+};
 
 export const AlertDetailContent = () => {
   const { alertId } = useParams();
-  const { openSections, toggleSection } = useAlertDetail();
-  const [isLoading, setIsLoading] = useState(true);
-  const [alertData, setAlertData] = useState(null);
+  const router = useRouter();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    const fetchAlert = async () => {
+    let isOpen = true;
+    const load = async () => {
       try {
-        const data = await getAlertById(alertId);
-        // Map the backend fields to what the UI expects if necessary
-        // e.g., mapping id -> alertId for UI compatibility
-        if (data) {
-          setAlertData({
-            ...data,
-            alertId: data.id,
-            title: data.alert,
-            count: 1, // backend doesn't provide count yet
-            triggerCondition: 'Threshold exceeded',
-            instance: data.instance || 'System',
-          });
-        }
+        const [alert, history] = await Promise.all([getAlertById(alertId), getAlertHistory(alertId)]);
+        if (isOpen) setData({ alert, history });
       } catch (err) {
-        console.error('Failed to fetch alert detail:', err);
-      } finally {
-        setIsLoading(false);
+        console.error('Failed to load the alert:', err);
+        if (isOpen) setError(err);
       }
     };
-    fetchAlert();
+    load();
+    const timer = setInterval(load, REFRESH_EVERY);
+    return () => {
+      isOpen = false;
+      clearInterval(timer);
+    };
   }, [alertId]);
 
-  const { trendChartRef, countChartRef } = useAlertDetailCharts(openSections.analytics);
+  if (!data && !error) return <AlertDetailSkeleton />;
 
-  if (isLoading) {
-    return <AlertDetailSkeleton />;
-  }
-
-  if (!alertData) {
+  if (!data) {
+    const isMissing = error.detail === 'Alert not found';
     return (
       <div style={{ height: '100%', width: '100%', flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <NoDataFound 
-          title="Alert Not Found" 
-          description="The requested alert ID does not exist or has been archived."
+        <NoDataFound
+          title={isMissing ? 'Alert Not Found' : 'Alert Not Loaded'}
+          description={isMissing ? 'There is no alert with this number.' : 'The server did not answer. The screen tries again by itself.'}
           icon="mdi:database-off-outline"
         />
       </div>
     );
   }
 
+  const { alert, history } = data;
+  const device = DEVICE_CATEGORY_STYLES[alert.category] || DEFAULT_DEVICE_STYLE;
+
   return (
     <div className={sharedStyles.alertDetail}>
-      <AlertDetailHeader alertData={alertData} />
+      <AlertDetailHeader alertData={alert} />
 
       <div className={sharedStyles.contentArea}>
         <div className={sharedStyles.accordionContainer}>
-          <AlertDetailAccordion
-            title={ALERT_DETAIL_SECTIONS.summary.title}
-            icon={ALERT_DETAIL_SECTIONS.summary.icon}
-            badge={ALERT_DETAIL_SECTIONS.summary.badge}
-            isOpen={openSections.summary}
-            onToggle={() => toggleSection('summary')}
-          >
+          <Section id="summary">
             <div className={sharedStyles.statsRow}>
-              <div className={sharedStyles.metricTile}>
-                <span className={sharedStyles.metricLabel}>ID</span>
-                <span className={sharedStyles.metricValue}>{alertData.alertId}</span>
-              </div>
-              <div className={sharedStyles.metricTile}>
-                <span className={sharedStyles.metricLabel}>STATUS</span>
-                <span className={`${sharedStyles.metricValue} ${alertData.isActive ? sharedStyles.metricValue_danger : sharedStyles.metricValue_success}`}>
-                  {alertData.isActive ? 'ACTIVE' : 'CLEARED'}
-                </span>
-              </div>
-              <div className={sharedStyles.metricTile}>
-                <span className={sharedStyles.metricLabel}>OCCURRENCES</span>
-                <span className={sharedStyles.metricValue}>{alertData.count}</span>
-              </div>
-              <div className={sharedStyles.metricTile}>
-                <span className={sharedStyles.metricLabel}>DURATION</span>
-                <span className={sharedStyles.metricValue}>{alertData.duration}</span>
-              </div>
+              <Tile label="ID">{alert.id}</Tile>
+              <Tile label="STATUS" color={alert.isActive ? 'danger' : 'success'}>{alert.isActive ? 'ACTIVE' : 'CLEARED'}</Tile>
+              <Tile label={`OCCURRENCES · LAST ${history.days} DAYS`}>{history.occurrences}</Tile>
+              <Tile label="DURATION">{alert.duration}</Tile>
             </div>
-          </AlertDetailAccordion>
+          </Section>
 
-          <AlertDetailAccordion
-            title={ALERT_DETAIL_SECTIONS.intelligence.title}
-            icon={ALERT_DETAIL_SECTIONS.intelligence.icon}
-            badge={ALERT_DETAIL_SECTIONS.intelligence.badge}
-            isOpen={openSections.intelligence}
-            onToggle={() => toggleSection('intelligence')}
-          >
+          <Section id="intelligence">
             <div className={sharedStyles.intelGrid}>
               <div className={sharedStyles.intelSection}>
-                <span className={sharedStyles.intelTitle}>TECHNICAL CONTEXT</span>
+                <span className={sharedStyles.intelTitle}>DEVICE AND CHECK</span>
                 <div className={sharedStyles.metaGrid}>
                   <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Source Metric</span>
-                    <span className={sharedStyles.metaValue}>{alertData.metric}</span>
-                  </div>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Trigger Condition</span>
-                    <span className={sharedStyles.metaValue}>{alertData.triggerCondition}</span>
-                  </div>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Monitor Entity</span>
+                    <span className={sharedStyles.metaLabel}>Device</span>
                     <div className={sharedStyles.identityPill}>
-                      <div className={sharedStyles.identityIconWrapper}>
-                        <span className={sharedStyles.identityInitials}>
-                          {alertData.deviceName ? alertData.deviceName.substring(0, 2).toUpperCase() : 'IP'}
-                        </span>
+                      <div className={sharedStyles.identityIconWrapper} style={{ color: device.color }}>
+                        <Icon icon={device.icon} width={16} />
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <span className={sharedStyles.identityName}>{alertData.deviceName || 'Unknown Device'}</span>
-                        <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', fontFamily: 'var(--font-geist-mono), monospace' }}>{alertData.monitor}</span>
-                      </div>
-                      <div className={sharedStyles.identityAction}>
-                        <Icon icon="mdi:sitemap-outline" width={14} />
+                        <span className={sharedStyles.identityName}>{alert.deviceName || alert.deviceIp}</span>
+                        {alert.deviceName && alert.deviceName !== alert.deviceIp && (
+                          <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{alert.deviceIp}</span>
+                        )}
                       </div>
                     </div>
                   </div>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Location</span>
-                    <span className={sharedStyles.metaValue}>{alertData.location || 'Unknown Location'}</span>
-                  </div>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Component</span>
-                    <span className={sharedStyles.metaValue}>{alertData.instance}</span>
-                  </div>
+                  <Meta label="Device category">{alert.category}</Meta>
+                  <Meta label="Checked by">{alert.metric}</Meta>
+                  <Meta label="Limit">{alert.threshold}</Meta>
+                  {alert.instance && <Meta label="Port or part">{alert.instance}</Meta>}
                 </div>
               </div>
               <div className={sharedStyles.intelSection}>
-                <span className={sharedStyles.intelTitle}>METADATA & TAGS</span>
+                <span className={sharedStyles.intelTitle}>THIS ALERT</span>
                 <div className={sharedStyles.metaGrid}>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>First Seen</span>
-                    <span className={sharedStyles.metaValue}>{alertData.firstSeen}</span>
-                  </div>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Last Seen</span>
-                    <span className={sharedStyles.metaValue}>{alertData.lastSeen}</span>
-                  </div>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Category</span>
-                    <span className={sharedStyles.metaValue}>{alertData.category || 'Network'}</span>
-                  </div>
-                  <div className={sharedStyles.metaItem}>
-                    <span className={sharedStyles.metaLabel}>Value</span>
-                    <span className={sharedStyles.metaValue}>{alertData.value}</span>
-                  </div>
+                  <Meta label="First seen">{alert.firstSeen}</Meta>
+                  <Meta label={alert.isActive ? 'Last seen' : 'Cleared'}>{alert.lastSeen}</Meta>
+                  <Meta label="Value">{alert.value}</Meta>
+                  <Meta label="Ticket">{alert.incidentDetails || 'No ticket'}</Meta>
+                  <Meta label="Acknowledged">{alert.acknowledged ? 'Yes' : 'No'}</Meta>
                 </div>
               </div>
             </div>
-          </AlertDetailAccordion>
+          </Section>
 
-          <AlertDetailAccordion
-            title={ALERT_DETAIL_SECTIONS.analytics.title}
-            icon={ALERT_DETAIL_SECTIONS.analytics.icon}
-            badge={ALERT_DETAIL_SECTIONS.analytics.badge}
-            isOpen={openSections.analytics}
-            onToggle={() => toggleSection('analytics')}
-          >
-            <div className={sharedStyles.analyticsRow}>
-              <div className={sharedStyles.chartContainer}>
-                <span className={sharedStyles.chartName}>ALERT CLASSIFICATION</span>
-                <div ref={trendChartRef} className={sharedStyles.chartBox} />
-              </div>
-              <div className={sharedStyles.chartContainer}>
-                <span className={sharedStyles.chartName}>POLICY PERFORMANCE</span>
-                <div ref={countChartRef} className={sharedStyles.chartBox} />
-              </div>
-            </div>
-          </AlertDetailAccordion>
+          <Section id="analytics">
+            <Charts history={history} />
+          </Section>
 
-          <AlertDetailAccordion
-            title={ALERT_DETAIL_SECTIONS.history.title}
-            icon={ALERT_DETAIL_SECTIONS.history.icon}
-            badge={ALERT_DETAIL_SECTIONS.history.badge}
-            isOpen={openSections.history}
-            onToggle={() => toggleSection('history')}
-          >
-            <div className={sharedStyles.historyTimeline}>
-              {ALERT_DETAIL_HISTORY.map((item, idx) => (
-                <div key={item.timestamp} className={sharedStyles.historyNode}>
-                  <div className={sharedStyles.timeTrack}>
-                    <div className={sharedStyles.timelineMarker}>
-                      <div className={sharedStyles.nodeDot} />
-                      <div className={sharedStyles.timelinePulse} />
+          <Section id="history">
+            {history.latest.length === 0 ? (
+              <NoDataFound title="No Recent History" description={`This alert did not open in the last ${history.days} days.`}
+                icon="mdi:history" />
+            ) : (
+              <div className={sharedStyles.historyTimeline}>
+                {history.latest.map((item) => (
+                  <div key={item.id} className={sharedStyles.historyNode} onClick={() => router.push(`/alerts/${item.id}`)}
+                    style={{ cursor: 'pointer' }}>
+                    <div className={sharedStyles.timeTrack}>
+                      <div className={sharedStyles.timelineMarker}>
+                        <div className={sharedStyles.nodeDot} />
+                        <div className={sharedStyles.timelinePulse} />
+                      </div>
+                      <span className={sharedStyles.nodeTime}>{item.firstSeen}</span>
                     </div>
-                    <span className={sharedStyles.nodeTime}>{item.timestamp}</span>
-                  </div>
-                  <div className={sharedStyles.eventCard}>
-                    <div className={sharedStyles.eventHeader}>
-                      <div className={sharedStyles.severityIndicator} />
-                      <span className={sharedStyles.eventType}>
-                        {ALERT_DETAIL_EVENT_TYPES[idx] || ALERT_DETAIL_EVENT_TYPES[3]}
-                      </span>
-                    </div>
-                    <div className={sharedStyles.nodeMsg}>{item.message}</div>
-                    <div className={sharedStyles.eventMeta}>
-                      <span className={sharedStyles.metaBadge}>POLICY: LOW-FLOW-01</span>
-                      <span className={sharedStyles.metaBadge}>SOURCE: SNMP-POLL</span>
-                      {idx < 2 && (
-                        <span className={sharedStyles.metaBadge}>ACTION: ESCALATE</span>
-                      )}
+                    <div className={sharedStyles.eventCard}>
+                      <div className={sharedStyles.eventHeader}>
+                        <span className={sharedStyles.eventType}>{item.isActive ? 'OPEN' : 'CLEARED'}</span>
+                      </div>
+                      <div className={sharedStyles.nodeMsg}>
+                        {item.isActive ? `Open for ${item.duration}` : `Open for ${item.duration}, cleared ${item.lastSeen}`}
+                      </div>
+                      <div className={sharedStyles.eventMeta}>
+                        <span className={sharedStyles.metaBadge}>{item.value}</span>
+                        {item.incidentDetails && <span className={sharedStyles.metaBadge}>{item.incidentDetails}</span>}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          </AlertDetailAccordion>
+                ))}
+              </div>
+            )}
+          </Section>
         </div>
       </div>
     </div>

@@ -6,54 +6,31 @@ import { Icon } from '@iconify/react';
 import { useState, useEffect } from 'react';
 import { useAlerts } from '@/hooks/alerts';
 import styles from './styles.module.css';
-import { ALERT_SEVERITY_TABS } from '@/utils/constants/alerts';
+import { ALERT_SEVERITY_TABS, ALERT_STATUS_OPTIONS } from '@/utils/constants/alerts';
 
-const SEVERITY_FILTER_OPTIONS = ALERT_SEVERITY_TABS.map(tab => ({
-  value: tab.id || '',
-  label: tab.label
-}));
+const SEVERITY_FILTER_OPTIONS = ALERT_SEVERITY_TABS.filter((tab) => tab.id).map((tab) => ({ value: tab.id, label: tab.label }));
+const NO_FILTERS = { search: '', severity: null, status: 'active' };
 
 export const AlertsActionSidebar = () => {
-  const {
-    showFilterSidebar,
-    setShowFilterSidebar,
-    searchQuery,
-    setSearchQuery,
-    severityFilter,
-    setSeverityFilter,
-  } = useAlerts();
-
-  const [localSearch, setLocalSearch] = useState(searchQuery || '');
-  const [localSeverity, setLocalSeverity] = useState(severityFilter || '');
+  const { isFlap, setView, showFilterSidebar, setShowFilterSidebar, filters, setFilters } = useAlerts();
+  const [draft, setDraft] = useState(filters);
+  const change = (changes) => setDraft((old) => ({ ...old, ...changes }));
 
   useEffect(() => {
-    setLocalSearch(searchQuery || '');
-  }, [searchQuery]);
-
-  useEffect(() => {
-    setLocalSeverity(severityFilter || '');
-  }, [severityFilter]);
-
-  const handleSearch = () => {
-    setSearchQuery(localSearch);
-    setSeverityFilter(localSeverity || null);
-  };
-  
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter') handleSearch();
-  };
-
-  const handleResetFilters = () => {
-    setLocalSearch('');
-    setLocalSeverity('');
-    setSearchQuery('');
-    setSeverityFilter(null);
-  };
+    setDraft(filters);
+  }, [filters, showFilterSidebar]);
 
   const handleApplyFilters = () => {
-    handleSearch();
+    setFilters(draft);
+    setView('list'); // the overview always shows the whole tab
     setShowFilterSidebar(false);
   };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') handleApplyFilters();
+  };
+
+  const handleResetFilters = () => setFilters(NO_FILTERS);
 
   if (!showFilterSidebar) return null;
 
@@ -84,15 +61,15 @@ export const AlertsActionSidebar = () => {
               <input
                 type="text"
                 className={styles.searchInput}
-                placeholder="Search alerts by name, source..."
-                value={localSearch}
-                onChange={(e) => setLocalSearch(e.target.value)}
+                placeholder="Search by device, alert or port..."
+                value={draft.search}
+                onChange={(e) => change({ search: e.target.value })}
                 onKeyDown={handleKeyDown}
               />
-              {localSearch && (
+              {draft.search && (
                 <button
                   className={styles.searchClear}
-                  onClick={() => { setLocalSearch(''); }}
+                  onClick={() => change({ search: '' })}
                   aria-label="Clear search"
                 >
                   <Icon icon="mdi:close-circle" width={14} />
@@ -102,24 +79,37 @@ export const AlertsActionSidebar = () => {
           </div>
 
           {/* Filters */}
-          <div className={styles.filtersSection}>
-            <div className={styles.filtersSectionHeader}>
-              <Icon icon="mdi:tune-variant" width={16} className={styles.filtersTitleIcon} />
-              <span className={styles.sectionTitle}>Filter Options</span>
-            </div>
+          {!isFlap && (
+            <div className={styles.filtersSection}>
+              <div className={styles.filtersSectionHeader}>
+                <Icon icon="mdi:tune-variant" width={16} className={styles.filtersTitleIcon} />
+                <span className={styles.sectionTitle}>Filter Options</span>
+              </div>
 
-            <div className={styles.filterGrid}>
-              <div className={styles.filterGroup}>
-                <label className={styles.filterLabel}>Severity</label>
-                <SelectComponent
-                  value={localSeverity}
-                  onChange={(e) => setLocalSeverity(e.target.value)}
-                  options={SEVERITY_FILTER_OPTIONS}
-                  placeholder="Any severity"
-                />
+              <div className={styles.filterGrid}>
+                <div className={styles.filterGroup}>
+                  <label className={styles.filterLabel}>Status</label>
+                  <SelectComponent
+                    value={draft.status}
+                    onChange={(e) => change({ status: e.target.value || 'active' })}
+                    options={ALERT_STATUS_OPTIONS}
+                    isClearable={false}
+                  />
+                </div>
+                {draft.status === 'active' && (
+                  <div className={styles.filterGroup}>
+                    <label className={styles.filterLabel}>Severity</label>
+                    <SelectComponent
+                      value={draft.severity}
+                      onChange={(e) => change({ severity: e.target.value || null })}
+                      options={SEVERITY_FILTER_OPTIONS}
+                      placeholder="Any severity"
+                    />
+                  </div>
+                )}
               </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* ── Footer ── */}

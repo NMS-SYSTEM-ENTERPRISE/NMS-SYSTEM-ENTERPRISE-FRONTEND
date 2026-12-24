@@ -159,8 +159,20 @@ export const getOverallFlowAnalysis = async (params = {}) => {
 // ALERTS (FAULT MANAGEMENT) APIS
 // ==========================================
 
-export const getAlerts = async (params = {}) => {
+/** source: metric | log | flow | trap | netroute (the tabs of the Alert Center) */
+export const getAlerts = async ({ page = 1, limit = 50, source, active, severity, search } = {}) => {
+  const params = { page, limit, source, active, severity: severity || undefined, search: search || undefined };
   const response = await authApi.get(`${BASE_URL}/alerts`, { params });
+  return response.data;
+};
+
+export const getAlertsOverview = async (source) => {
+  const response = await authApi.get(`${BASE_URL}/alerts/overview`, { params: { source } });
+  return response.data;
+};
+
+export const getAlertFlaps = async ({ page = 1, limit = 50, search } = {}) => {
+  const response = await authApi.get(`${BASE_URL}/alerts/flaps`, { params: { page, limit, search: search || undefined } });
   return response.data;
 };
 
@@ -169,17 +181,15 @@ export const getAlertById = async (alertId) => {
   return response.data;
 };
 
-export const acknowledgeAlert = async (alertId, { acknowledged, incidentRef = null, notes = null } = {}) => {
-  const response = await authApi.put(`${BASE_URL}/alerts/${alertId}/acknowledge`, {
-    acknowledged,
-    incident_ref: incidentRef,
-    notes,
-  });
+export const getAlertHistory = async (alertId) => {
+  const response = await authApi.get(`${BASE_URL}/alerts/${alertId}/history`);
   return response.data;
 };
 
-export const ALERTS_WEBSOCKET_URL =
-  typeof window !== 'undefined' ? `${BASE_URLS.WS_ROOT}/api/v1/network-monitoring/alerts/stream` : '';
+export const acknowledgeAlert = async (alertId, acknowledged) => {
+  const response = await authApi.put(`${BASE_URL}/alerts/${alertId}/acknowledge`, { acknowledged });
+  return response.data;
+};
 
 // ==========================================
 // TRAPS (SNMP) APIS

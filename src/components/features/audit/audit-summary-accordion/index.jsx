@@ -1,19 +1,27 @@
 'use client';
 
+import { useMemo } from 'react';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { AuditChart } from '@/components/features/audit/audit-chart';
 import sharedStyles from '@/components/features/audit/shared/styles.module.css';
 import { useAudit } from '@/hooks/audit';
-import { useAuditChartOptions } from '@/hooks/audit/useAuditChartOptions';
-import { AUDIT_METRIC_VALUE_CLASS } from '@/utils/constants/audit';
+import { buildSparklineOption } from '@/hooks/audit/audit-chart-options';
+import { EVENTS_COLOR, FAILURE_COLOR, SUCCESS_COLOR } from '@/utils/constants/audit';
 import { NoDataFound } from '@/components/ui/no-data-found';
 
 export const AuditSummaryAccordion = () => {
-  const { activeView, expandedSections, toggleSection, totalEvents, analyticsData } = useAudit();
-  const { getSparklineOption, summaryMetrics } = useAuditChartOptions(analyticsData);
+  const { expandedSections, toggleSection, totalEvents, analyticsData, showEvents } = useAudit();
 
-  if (activeView !== 'overview') return null;
+  // The small line is the same number per day
+  const metrics = useMemo(() => {
+    const trend = analyticsData?.trend || [];
+    return [
+      { status: 'All', label: 'TOTAL EVENTS', value: analyticsData?.total_events, color: EVENTS_COLOR, perDay: trend.map((d) => d.count) },
+      { status: 'Success', label: 'SUCCESSFUL EVENTS', value: analyticsData?.success_events, color: SUCCESS_COLOR, perDay: trend.map((d) => d.count - d.failures) },
+      { status: 'Failed', label: 'FAILURES', value: analyticsData?.failure_events, color: FAILURE_COLOR, perDay: trend.map((d) => d.failures) },
+    ].map((metric) => ({ ...metric, option: buildSparklineOption(metric.perDay, metric.color) }));
+  }, [analyticsData]);
 
   const isOpen = expandedSections.has('summary');
 
@@ -49,26 +57,22 @@ export const AuditSummaryAccordion = () => {
             </div>
           ) : (
             <div className={sharedStyles.realtimeGrid}>
-              {(summaryMetrics || []).map((metric) => (
-                <div key={metric.id} className={sharedStyles.metricWidget}>
-                  <div className={sharedStyles.metricMeta}>
-                    <span className={sharedStyles.metricLabel}>{metric.label}</span>
-                    <span
-                      className={clsx(
-                        sharedStyles.metricValue,
-                        sharedStyles[AUDIT_METRIC_VALUE_CLASS[metric.colorToken]]
-                      )}
-                    >
-                      {metric.value}
-                    </span>
-                  </div>
-                  <div className={sharedStyles.sparklineWrap}>
-                    <AuditChart
-                      option={getSparklineOption(metric.spark, metric.colorToken)}
-                      size="sm"
-                    />
-                  </div>
-                </div>
+              {metrics.map(({ status, label, value, color, option }) => (
+                <button
+                  key={status}
+                  type="button"
+                  className={sharedStyles.metricWidget}
+                  onClick={() => showEvents(status)}
+                  title="Show these events"
+                >
+                  <span className={sharedStyles.metricMeta}>
+                    <span className={sharedStyles.metricLabel}>{label}</span>
+                    <span className={sharedStyles.metricValue} style={{ color }}>{(value || 0).toLocaleString('en-IN')}</span>
+                  </span>
+                  <span className={sharedStyles.sparklineWrap}>
+                    <AuditChart option={option} size="sm" />
+                  </span>
+                </button>
               ))}
             </div>
           )}

@@ -3,10 +3,7 @@
 import sharedStyles from '@/components/features/audit/shared/styles.module.css';
 import { Button } from '@/components/ui/button';
 import { useAudit } from '@/hooks/audit';
-import {
-  AUDIT_NAV_ICON_CLASS,
-  AUDIT_SIDEBAR_ITEMS,
-} from '@/utils/constants/audit';
+import { AUDIT_SIDEBAR_ITEMS } from '@/utils/constants/audit';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 
@@ -22,7 +19,7 @@ export const AuditSidebar = () => {
         <span
           className={`${sharedStyles.sidebarTitle} ${!isSidebarOpen ? sharedStyles.hidden : ''}`}
         >
-          Audit Logs
+          Activity Logs
         </span>
         <Button
           variant="ghost"
@@ -64,11 +61,8 @@ export const AuditSidebar = () => {
               >
                 <div className={sharedStyles.treeBranch} />
                 <div
-                  className={clsx(
-                    sharedStyles.itemIconWrapper,
-                    !isActive &&
-                      sharedStyles[AUDIT_NAV_ICON_CLASS[item.colorToken]]
-                  )}
+                  className={sharedStyles.itemIconWrapper}
+                  style={isActive ? undefined : { color: item.color }}
                 >
                   <Icon icon={item.icon} width={18} />
                 </div>

@@ -30,7 +30,7 @@ export const AuditHeader = () => {
           <Icon icon="mdi:file-document" width={24} height={24} />
         </div>
         <div className={sharedStyles.headerText}>
-          <h1 className={sharedStyles.headerTitle}>Audit Logs</h1>
+          <h1 className={sharedStyles.headerTitle}>Activity Logs</h1>
         </div>
 
       </div>
@@ -77,7 +77,7 @@ export const AuditHeader = () => {
             size="icon"
             className={sharedStyles.actionBtn}
             title="Refresh"
-            onClick={fetchAuditLogs}
+            onClick={() => fetchAuditLogs()}
             disabled={loading}
           >
             <Icon
@@ -95,18 +95,17 @@ export const AuditHeader = () => {
             onClick={() => setShowFilterSidebar(true)}
           >
             <Icon icon="mdi:filter-variant" width={20} height={20} />
+            {hasFilters && <span className={sharedStyles.filterDot} />}
           </Button>
-          {hasFilters && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className={sharedStyles.actionBtn}
-              title="Export"
-              onClick={() => handleOpenActionSidebar('export')}
-            >
-              <Icon icon="mdi:download" width={20} height={20} />
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            className={sharedStyles.actionBtn}
+            title="Export"
+            onClick={() => handleOpenActionSidebar('export')}
+          >
+            <Icon icon="mdi:download" width={20} height={20} />
+          </Button>
         </div>
       </div>
     </header>

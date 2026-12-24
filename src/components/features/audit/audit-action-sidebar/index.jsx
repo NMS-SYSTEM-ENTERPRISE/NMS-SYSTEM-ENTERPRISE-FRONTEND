@@ -38,7 +38,7 @@ const download = (content, type, extension) => {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `audit-logs-export.${extension}`;
+  link.download = `activity-logs-export.${extension}`;
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -48,13 +48,13 @@ const download = (content, type, extension) => {
 /** The browser prints the table to PDF. Cells are set as text: a typed login name can contain HTML. */
 const print = (printWindow, events) => {
   const doc = printWindow.document;
-  doc.title = 'Audit Logs Export';
+  doc.title = 'Activity Logs Export';
   const style = doc.createElement('style');
   style.textContent = `body { font-family: sans-serif; } table { width: 100%; border-collapse: collapse; font-size: 11px; }
     th, td { border: 1px solid #ddd; padding: 6px; text-align: left; } th { background: #f2f2f2; }`;
   doc.head.appendChild(style);
   const heading = doc.createElement('h2');
-  heading.textContent = `Audit Logs Report (${events.length} entries)`;
+  heading.textContent = `Activity Logs Report (${events.length} entries)`;
   const table = doc.createElement('table');
   const head = table.createTHead().insertRow();
   COLUMNS.forEach((c) => {
@@ -76,7 +76,7 @@ export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details' }) =
   const [currentTab, setCurrentTab] = useState(activeTab);
   const [exportFormat, setExportFormat] = useState('csv');
   const [isExporting, setIsExporting] = useState(false);
-  const [autoRefresh, setAutoRefresh] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(true);
   const [refreshInterval, setRefreshInterval] = useState('30');
 
   useEffect(() => {
@@ -179,7 +179,7 @@ export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details' }) =
         <div className={styles.content}>
           {currentTab === 'details' && (
             <div className={styles.section}>
-              <h3>Audit Details</h3>
+              <h3>Event Details</h3>
               {!selectedEvent ? (
                 <>
                   <p className={styles.description}>
@@ -214,7 +214,7 @@ export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details' }) =
                   </div>
                   <div className={styles.detailItem}>
                     <span className={styles.detailLabel}>STATUS</span>
-                    <span className={styles.detailValue}>{selectedEvent.status}</span>
+                    <span className={styles.detailValue}>{selectedEvent.statusText}</span>
                   </div>
                   <div className={styles.detailItemFull}>
                     <span className={styles.detailLabel}>MESSAGE</span>

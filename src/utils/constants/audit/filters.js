@@ -4,6 +4,8 @@ export const DEFAULT_AUDIT_FILTERS = {
   user: '',
   remoteIp: '',
   status: 'All',
+  startDate: '',
+  endDate: '',
 };
 
 export const AUDIT_FILTER_SIDEBAR_CONFIG = [
@@ -53,6 +55,8 @@ export const AUDIT_FILTER_SIDEBAR_CONFIG = [
     ],
     placeholder: 'Select status',
   },
+  { key: 'startDate', type: 'input', inputType: 'date', label: 'From' },
+  { key: 'endDate', type: 'input', inputType: 'date', label: 'To' },
 ];
 
 const chosen = (value) => (value && value !== 'All' ? value : undefined);
@@ -65,4 +69,6 @@ export const auditFilterParams = (filters, search) => ({
   user: filters.user.trim() || undefined,
   ip_address: filters.remoteIp.trim() || undefined,
   status: chosen(filters.status)?.toLowerCase(),
+  start_date: filters.startDate || undefined,
+  end_date: filters.endDate || undefined,
 });

@@ -6,6 +6,8 @@ import {
   DEFAULT_AUDIT_FILTERS,
   DEFAULT_AUDIT_VIEW,
   auditFilterParams,
+  describeEvent,
+  moduleLabel,
 } from '@/utils/constants/audit';
 import { getAuditLogs, getAuditAnalytics } from '@/networking/settings/system/audit-logs/audit-apis';
 
@@ -28,14 +30,13 @@ const toEvent = (item) => {
 
   return {
     id: String(item.id),
-    action: item.action,
     operationType: item.action,
-    message: `${item.action} performed in ${item.module}`, // fallback or mapped
-    module: item.module,
+    message: describeEvent(item),
+    module: moduleLabel(item.module),
     user: item.username || item.user_id || 'System',
     timestamp: formattedTime,
     status: item.status_code >= 400 ? 'Failed' : 'Success',
-    ip: item.ip_address || 'N/A',
+    statusText: `${item.status_code >= 400 ? 'Failed' : 'Success'} (${item.status_code ?? 'no answer code'})`,
     remoteIp: item.ip_address || 'N/A',
     details: item.details || {}
   };
@@ -85,7 +86,8 @@ export const AuditProvider = ({ children }) => {
       try {
         const analytics = await getAuditAnalytics(filterParams);
         if (request !== lastRequest.current) return;
-        setAnalyticsData(analytics);
+        // Unchanged numbers keep the same object, so the charts are not drawn again at every refresh
+        setAnalyticsData((prev) => (JSON.stringify(prev) === JSON.stringify(analytics) ? prev : analytics));
       } catch (analyticsErr) {
         console.error('Failed to load audit analytics', analyticsErr);
       }
@@ -93,7 +95,7 @@ export const AuditProvider = ({ children }) => {
     } catch (err) {
       if (request !== lastRequest.current) return;
       console.error('Failed to load audit logs', err);
-      setError('Failed to load audit logs');
+      if (!quiet) setError('The activity logs could not be loaded');
       return false;
     } finally {
       if (request === lastRequest.current) setLoading(false);
@@ -144,6 +146,12 @@ export const AuditProvider = ({ children }) => {
     else setFilters((prev) => ({ ...prev, [key]: value }));
   }, []);
 
+  /** From a number on the overview to the events behind it. */
+  const showEvents = useCallback((status) => {
+    setFilters((prev) => ({ ...prev, status }));
+    setActiveView('events');
+  }, []);
+
   const handleOpenActionSidebar = useCallback((tab, event = null) => {
     setActiveActionTab(tab);
     if (event) {
@@ -171,6 +179,7 @@ export const AuditProvider = ({ children }) => {
     filters,
     handleResetFilters,
     handleFilterChange,
+    showEvents,
     handleOpenActionSidebar,
     auditEvents,
     analyticsData,

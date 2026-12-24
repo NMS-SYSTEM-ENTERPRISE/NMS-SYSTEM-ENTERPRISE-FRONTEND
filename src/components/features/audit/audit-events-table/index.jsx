@@ -6,12 +6,12 @@ import sharedStyles from '@/components/features/audit/shared/styles.module.css';
 import { useAudit } from '@/hooks/audit';
 import { NoDataFound } from '@/components/ui/no-data-found';
 import { Pagination } from '@/components/ui/pagination';
-import React from 'react';
 
 export const AuditEventsTable = () => {
   const {
     auditEvents: paginatedEvents,
     totalEvents,
+    error,
     currentPage,
     setCurrentPage,
     itemsPerPage,
@@ -84,7 +84,7 @@ export const AuditEventsTable = () => {
               <span
                 className={sharedStyles.statusBadge}
                 data-status={event.status.toLowerCase()}
-                title={event.status}
+                title={event.statusText}
               >
                 {event.status.toLowerCase() === 'success' ? (
                   <Icon icon="mdi:check-circle" width={18} height={18} />
@@ -101,8 +101,8 @@ export const AuditEventsTable = () => {
         {paginatedEvents.length === 0 && (
           <div className={sharedStyles.emptyState}>
             <NoDataFound
-              title="No Events Found"
-              description="No audit events match your current filters or search criteria."
+              title={error || 'No Events Found'}
+              description={error ? 'Please try again with the refresh button.' : 'No events match your current filters or search.'}
               icon="mdi:text-box-search-outline"
             />
           </div>

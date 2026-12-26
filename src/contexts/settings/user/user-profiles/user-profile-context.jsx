@@ -3,7 +3,7 @@
 import { createContext, useCallback, useMemo, useState } from 'react';
 import { useToast } from '@/hooks/useToast';
 import {
-  allUserProfilesApi,
+  getUserProfilesApi,
   createUserProfileApi,
   deleteUserProfileApi,
   editUserProfileApi,
@@ -19,7 +19,7 @@ export const UserProfileProvider = ({ children }) => {
     async (params = {}) => {
       setIsLoading(true);
       try {
-        const response = await allUserProfilesApi(params);
+        const response = await getUserProfilesApi(params);
         const { status, data } = response;
         if (status === 200 || status === 201) {
           return data;

@@ -98,9 +98,9 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
           />
         );
       case 'status':
-        const st = row.status || 'Unknown';
-        const variant = st === 'Commissioned' ? 'success' : st === 'Alive' ? 'info' : st === 'Dead' ? 'danger' : 'neutral';
-        return <Badge variant={variant} dot>{st}</Badge>;
+        const status = row.status || 'Unknown';
+        const statusVariant = status === 'Commissioned' ? 'success' : status === 'Alive' ? 'info' : status === 'Dead' ? 'danger' : 'neutral';
+        return <Badge variant={statusVariant} dot>{status}</Badge>;
       case 'discovered_at':
         return <span className={styles.tableMuted}>{row.discovered_at ? formatDayTime(row.discovered_at) : '-'}</span>;
       case 'device_type':

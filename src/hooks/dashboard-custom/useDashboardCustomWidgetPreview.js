@@ -2,10 +2,11 @@
 
 import { TABLE_PREVIEW_TABS } from '@/utils/constants/dashboard-custom';
 import * as echarts from '@/lib/echarts';
+import { formatHour, formatTimeOfDay } from '@/utils/time';
 import { useEffect, useRef } from 'react';
 
-const getDummyData = () => {
-  const times = Array.from({ length: 24 }, (_, i) => `${i}:00`);
+const getSampleData = () => {
+  const times = Array.from({ length: 24 }, (_, hour) => formatTimeOfDay(`${hour}:00`));
   const values = Array.from({ length: 24 }, () => Math.floor(Math.random() * 100));
   const series2 = Array.from({ length: 24 }, () => Math.floor(Math.random() * 100));
   return { times, values, series2 };
@@ -31,7 +32,7 @@ export const useDashboardCustomWidgetPreview = (activeTab, widgetForm) => {
       chartInstance.current = echarts.init(chartRef.current);
     }
 
-    const { times, values, series2 } = getDummyData();
+    const { times, values, series2 } = getSampleData();
     let option = {};
 
     const commonGrid = { left: 40, right: 40, top: 40, bottom: 40, containLabel: true };
@@ -166,10 +167,7 @@ export const useDashboardCustomWidgetPreview = (activeTab, widgetForm) => {
         break;
 
       case 'Heat Map': {
-        const hours = [
-          '12a', '1a', '2a', '3a', '4a', '5a', '6a', '7a', '8a', '9a', '10a', '11a',
-          '12p', '1p', '2p', '3p', '4p', '5p', '6p', '7p', '8p', '9p', '10p', '11p',
-        ];
+        const hours = Array.from({ length: 24 }, (_, hour) => formatHour(hour));
         const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
         const heatData = [];
         for (let i = 0; i < 7; i++) {

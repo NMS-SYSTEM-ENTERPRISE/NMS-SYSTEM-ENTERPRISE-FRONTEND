@@ -8,6 +8,7 @@ export const MetricChartContainer = ({
   onRemoveMetric,
   onUpdateMetric,
   onExpandChart,
+  hasDateRange,
 }) => {
   if (metrics.length === 0) {
     return (
@@ -34,7 +35,8 @@ export const MetricChartContainer = ({
           metric={metric}
           onRemove={() => onRemoveMetric(metric.id)}
           onUpdate={(updates) => onUpdateMetric(metric.id, updates)}
-          onExpand={() => onExpandChart(metric)}
+          onExpand={() => onExpandChart(metric.id)}
+          hasDateRange={hasDateRange}
         />
       ))}
     </div>

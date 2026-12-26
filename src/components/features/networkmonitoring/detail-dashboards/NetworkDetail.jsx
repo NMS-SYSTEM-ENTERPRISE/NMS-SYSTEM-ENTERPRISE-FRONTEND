@@ -1,19 +1,19 @@
 import styles from '@/screens/network-monitoring/detail/styles.module.css';
 import * as echarts from '@/lib/echarts';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import 'react-grid-layout/css/styles.css';
 import { Responsive, WidthProvider } from 'react-grid-layout/legacy';
 import { MdDragIndicator } from 'react-icons/md';
 import 'react-resizable/css/styles.css';
 
-import { getDeviceHistory } from '@/networking/network-monitoring/network-monitoring-apis';
+import { useDeviceHistory } from '@/hooks/network-monitoring/useDeviceHistory';
 import {
   buildResponsiveLayouts,
   GRID_BREAKPOINTS,
   GRID_COLS,
 } from '@/utils/network-monitoring/build-responsive-layouts';
-import { portLoad, portSpeed, portTypeName } from '@/utils/network-monitoring/port-format';
-import { HISTORY_HOURS, timeAxis, timePoints, timeTooltip } from '@/utils/network-monitoring/history-chart';
+import { formatPortLoad, formatPortSpeed, getPortTypeName } from '@/utils/network-monitoring/port-format';
+import { buildTimeAxis, buildTimePoints, buildTimeTooltip } from '@/utils/network-monitoring/history-chart';
 import { formatShortDayTime } from '@/utils/time';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
@@ -35,6 +35,52 @@ const LG_LAYOUT = [
 
 const initialLayouts = buildResponsiveLayouts(LG_LAYOUT);
 
+const formatDuration = (seconds) => {
+  const totalSec = Math.round(seconds);
+  if (totalSec < 60) return `${totalSec} s`;
+  const mins = Math.floor(totalSec / 60);
+  const remSec = totalSec % 60;
+  if (mins >= 60) {
+    const hrs = Math.floor(mins / 60);
+    const remMin = mins % 60;
+    return remMin > 0 ? `${hrs} h ${remMin} m` : `${hrs} h`;
+  }
+  return remSec > 0 ? `${mins} m ${remSec} s` : `${mins} m`;
+};
+
+// Time the device did not answer pings: each DOWN record lasts until the next record (the last
+// one until the end of the range), and DOWN records in a row are one outage
+const getOutages = (history, end) => {
+  const outages = [];
+  let activeOutage = null;
+  history.forEach((record, idx) => {
+    if (record.status === 'DOWN') {
+      const recordEnd = new Date(history[idx + 1]?.time ?? end);
+      if (activeOutage) activeOutage.end = recordEnd;
+      else activeOutage = { start: new Date(record.time), end: recordEnd };
+    } else if (activeOutage) {
+      outages.push(activeOutage);
+      activeOutage = null;
+    }
+  });
+  if (activeOutage) outages.push(activeOutage);
+  return outages;
+};
+
+const buildDowntimeRows = ({ history, range, error }, device) => {
+  if (!history.length) return range ? [{ device, window: error || 'No data in the selected period', time: '–' }] : [];
+  const outages = getOutages(history, range ? range.end : Date.now());
+  if (!outages.length) {
+    return [{ device, window: `No downtime in ${range ? 'the selected period' : 'last 24h'}`, time: '0 m' }];
+  }
+  const formatOutageTime = (time) => formatShortDayTime(time, { seconds: true });
+  return outages.map(({ start, end }) => ({
+    device,
+    window: `${formatOutageTime(start)} → ${formatOutageTime(end)}`,
+    time: formatDuration(Math.max(0, (end - start) / 1000)),
+  }));
+};
+
 const NetworkDetail = ({ data }) => {
   // Chart Refs
   const availabilityRef = useRef(null);
@@ -49,18 +95,14 @@ const NetworkDetail = ({ data }) => {
   const chartsRef = useRef({});
 
   const [layouts, setLayouts] = useState(initialLayouts);
-  const [historyData, setHistoryData] = useState([]);
-
-  // History of the last HISTORY_HOURS, fetched again whenever the device has a new poll
-  useEffect(() => {
-    if (data?.device_ip) {
-      getDeviceHistory(data.device_ip, HISTORY_HOURS)
-        .then((history) => {
-          setHistoryData(history || []);
-        })
-        .catch(console.error);
-    }
-  }, [data?.device_ip, data?.last_polled_at]);
+  const { history, range, error } = useDeviceHistory(data);
+  // The widgets with the current state say so while the others show an old period
+  const nowText = range ? ' (now)' : '';
+  const deviceLabel = data?.frontend_data?.identity?.name || data?.device_ip;
+  const downtimeRows = useMemo(
+    () => buildDowntimeRows({ history, range, error }, deviceLabel),
+    [history, range, error, deviceLabel]
+  );
 
   const initChart = (ref, option) => {
     if (ref.current) {
@@ -122,10 +164,10 @@ const NetworkDetail = ({ data }) => {
 
     // [time, value] at the time each value was measured; a value the device did not report
     // is null and a stretch without measurements is a gap, never 0
-    const latencyData = timePoints(historyData, 'latency_ms');
-    const packetLossData = timePoints(historyData, 'packet_loss');
-    const cpuData = timePoints(historyData, 'cpu_load_percent');
-    const memoryData = timePoints(historyData, 'memory_consumption_percent');
+    const latencyData = buildTimePoints(history, 'latency_ms', range);
+    const packetLossData = buildTimePoints(history, 'packet_loss', range);
+    const cpuData = buildTimePoints(history, 'cpu_load_percent', range);
+    const memoryData = buildTimePoints(history, 'memory_consumption_percent', range);
 
     // Busiest ports now (rate between the device's two latest SNMP walks), Mbps
     const busiestPorts = interfaces
@@ -140,52 +182,6 @@ const NetworkDetail = ({ data }) => {
         { name: 'Out (Mbps)', data: busiestPorts.map((p) => toMbps(p.out_bps)), color: '#22c55e' },
       ],
     };
-
-    // Time the device did not answer pings in the history window: each DOWN record
-    // lasts until the next record. Group contiguous DOWN records into outage intervals.
-    const fmtTime = (d) => formatShortDayTime(d, { seconds: true });
-    const fmtDur = (sec) => {
-      const totalSec = Math.round(sec);
-      if (totalSec < 60) return `${totalSec} s`;
-      const mins = Math.floor(totalSec / 60);
-      const remSec = totalSec % 60;
-      if (mins >= 60) {
-        const hrs = Math.floor(mins / 60);
-        const remMin = mins % 60;
-        return remMin > 0 ? `${hrs} h ${remMin} m` : `${hrs} h`;
-      }
-      return remSec > 0 ? `${mins} m ${remSec} s` : `${mins} m`;
-    };
-
-    const outages = [];
-    let activeOutage = null;
-    historyData.forEach((h, idx) => {
-      if (h.status === 'DOWN') {
-        const tStart = new Date(h.time);
-        const tEnd = historyData[idx + 1] ? new Date(historyData[idx + 1].time) : new Date();
-        if (!activeOutage) {
-          activeOutage = { start: tStart, end: tEnd, count: 1 };
-        } else {
-          activeOutage.end = tEnd;
-          activeOutage.count += 1;
-        }
-      } else if (activeOutage) {
-        outages.push(activeOutage);
-        activeOutage = null;
-      }
-    });
-    if (activeOutage) outages.push(activeOutage);
-
-    const deviceLabel = data?.frontend_data?.identity?.name || data?.device_ip;
-    const downtimeData = outages.length
-      ? outages.map((o) => ({
-          device: deviceLabel,
-          window: `${fmtTime(o.start)} → ${fmtTime(o.end)}`,
-          time: fmtDur(Math.max(0, (o.end - o.start) / 1000)),
-        }))
-      : historyData.length
-      ? [{ device: deviceLabel, window: 'No downtime in last 24h', time: '0 m' }]
-      : [];
 
     // 1. Network Device Availability (Donut)
     chartsRef.current.availability = initChart(availabilityRef, {
@@ -330,25 +326,25 @@ const NetworkDetail = ({ data }) => {
               ${iface.port_type
               ? `<div style="margin: 6px 0;">
                 <span style="color: #9ca3af; min-width: 50px; display: inline-block;">Type:</span>
-                <span style="color: #fff;">${portTypeName(iface.port_type)}</span>
+                <span style="color: #fff;">${getPortTypeName(iface.port_type)}</span>
               </div>`
               : ''
             }
-              ${portSpeed(iface)
+              ${formatPortSpeed(iface)
               ? `<div style="margin: 6px 0;">
                 <span style="color: #9ca3af; min-width: 50px; display: inline-block;">Speed:</span>
-                <span style="color: #fff;">${portSpeed(iface)}</span>
+                <span style="color: #fff;">${formatPortSpeed(iface)}</span>
               </div>`
               : ''
             }
               <div style="margin: 6px 0; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 6px;">
                 <div style="margin: 4px 0;">
                   <span style="color: #9ca3af; min-width: 50px; display: inline-block;">IN:</span>
-                  <span style="color: #3b82f6; font-weight: 500;">${portLoad(iface.in_rate, iface.in_percent)}</span>
+                  <span style="color: #3b82f6; font-weight: 500;">${formatPortLoad(iface.in_rate, iface.in_percent)}</span>
                 </div>
                 <div style="margin: 4px 0;">
                   <span style="color: #9ca3af; min-width: 50px; display: inline-block;">OUT:</span>
-                  <span style="color: #22c55e; font-weight: 500;">${portLoad(iface.out_rate, iface.out_percent)}</span>
+                  <span style="color: #22c55e; font-weight: 500;">${formatPortLoad(iface.out_rate, iface.out_percent)}</span>
                 </div>
               </div>
             </div>
@@ -388,12 +384,12 @@ const NetworkDetail = ({ data }) => {
       ],
     });
 
-    // 3. Network Device Latency: one point per ~30 s ping is ~2,800 a day, too many for bars;
+    // 3. Network Device Latency: too many points for bars;
     // a line coloured by threshold (green up to 30 ms, yellow, orange, red above 80 ms)
     chartsRef.current.latency = initChart(latencyRef, {
-      tooltip: timeTooltip('ms', commonTooltip),
+      tooltip: buildTimeTooltip('ms', commonTooltip),
       grid: commonGrid,
-      xAxis: timeAxis(HISTORY_HOURS),
+      xAxis: buildTimeAxis(range),
       yAxis: {
         type: 'value',
         min: 0,
@@ -426,9 +422,9 @@ const NetworkDetail = ({ data }) => {
 
     // 4. CPU Usage Over Time (Line instead of Pie to show history correctly)
     chartsRef.current.cpu = initChart(cpuRef, {
-      tooltip: timeTooltip('%', commonTooltip),
+      tooltip: buildTimeTooltip('%', commonTooltip),
       grid: commonGrid,
-      xAxis: timeAxis(HISTORY_HOURS),
+      xAxis: buildTimeAxis(range),
       yAxis: {
         type: 'value',
         max: 100,
@@ -456,9 +452,9 @@ const NetworkDetail = ({ data }) => {
 
     // 5. Memory Usage Over Time (Line instead of Bar to show history)
     chartsRef.current.memory = initChart(memoryRef, {
-      tooltip: timeTooltip('%', commonTooltip),
+      tooltip: buildTimeTooltip('%', commonTooltip),
       grid: commonGrid,
-      xAxis: timeAxis(HISTORY_HOURS),
+      xAxis: buildTimeAxis(range),
       yAxis: {
         type: 'value',
         max: 100,
@@ -510,9 +506,9 @@ const NetworkDetail = ({ data }) => {
 
     // 7. Packet loss of the pings over time
     chartsRef.current.packets = initChart(packetsRef, {
-      tooltip: timeTooltip('%', commonTooltip),
+      tooltip: buildTimeTooltip('%', commonTooltip),
       grid: commonGrid,
-      xAxis: timeAxis(HISTORY_HOURS),
+      xAxis: buildTimeAxis(range),
       yAxis: {
         type: 'value',
         min: 0,
@@ -534,7 +530,6 @@ const NetworkDetail = ({ data }) => {
 
     // Attach dynamic stats to refs so they can be read by render function if needed
     chartsRef.current.interfaceAvailabilityData = interfaceAvailabilityData;
-    chartsRef.current.downtimeData = downtimeData;
     chartsRef.current.heatmapStats = { up: upIfaces, down: downIfaces };
 
     const handleResize = () => {
@@ -550,7 +545,7 @@ const NetworkDetail = ({ data }) => {
         if (chart && typeof chart.dispose === 'function') chart.dispose();
       });
     };
-  }, [data, historyData]);
+  }, [data, history, range]);
 
   // Helper for small gauges/donuts
   const renderSmallGauge = (item, size = 80) => {
@@ -642,12 +637,12 @@ const NetworkDetail = ({ data }) => {
     { label: 'Firmware', value: sysInfo.version ? `v${sysInfo.version}` : '—' },
     { label: 'MAC Address', value: sysInfo.mac_address || '—', mono: true },
     { label: 'Uptime', value: formatUptime(sysInfo.uptime_days) },
-    { label: 'Latency', value: perf.latency_ms != null ? `${perf.latency_ms} ms` : '—' },
-    { label: 'CPU Load', value: perf.cpu_load_percent != null ? `${perf.cpu_load_percent}%` : '—' },
-    { label: 'Memory Usage', value: perf.memory_consumption_percent != null ? `${perf.memory_consumption_percent}%` : '—' },
-    { label: 'Bandwidth In', value: perf.total_bandwidth_in || '—' },
-    { label: 'Bandwidth Out', value: perf.total_bandwidth_out || '—' },
-    { label: 'Interfaces', value: `${upIfacesCard} Up / ${downIfacesCard} Down (${totalIfacesCard})` },
+    { label: `Latency${nowText}`, value: perf.latency_ms != null ? `${perf.latency_ms} ms` : '—' },
+    { label: `CPU Load${nowText}`, value: perf.cpu_load_percent != null ? `${perf.cpu_load_percent}%` : '—' },
+    { label: `Memory Usage${nowText}`, value: perf.memory_consumption_percent != null ? `${perf.memory_consumption_percent}%` : '—' },
+    { label: `Bandwidth In${nowText}`, value: perf.total_bandwidth_in || '—' },
+    { label: `Bandwidth Out${nowText}`, value: perf.total_bandwidth_out || '—' },
+    { label: `Interfaces${nowText}`, value: `${upIfacesCard} Up / ${downIfacesCard} Down (${totalIfacesCard})` },
     { label: 'Location', value: sysInfo.location || '—' },
   ];
 
@@ -658,6 +653,7 @@ const NetworkDetail = ({ data }) => {
         style={{
           height: 'auto',
           minHeight: 'unset',
+          flexShrink: 0,
           marginBottom: '16px',
           padding: '16px 20px',
         }}
@@ -719,7 +715,7 @@ const NetworkDetail = ({ data }) => {
             <div className={`${styles.dragController} drag-handle`}>
               <MdDragIndicator />
             </div>
-            <h3 className={styles.widgetTitle}>Network Device Availability</h3>
+            <h3 className={styles.widgetTitle}>Network Device Availability{nowText}</h3>
           </div>
         </div>
         <div ref={availabilityRef} className={styles.chartContainer}></div>
@@ -731,7 +727,7 @@ const NetworkDetail = ({ data }) => {
             <div className={`${styles.dragController} drag-handle`}>
               <MdDragIndicator />
             </div>
-            <h3 className={styles.widgetTitle}>Network Heatmap</h3>
+            <h3 className={styles.widgetTitle}>Network Heatmap{nowText}</h3>
           </div>
           <div style={{ display: 'flex', gap: '8px', fontSize: '10px' }}>
             <span style={{ color: '#ef4444' }}>
@@ -751,7 +747,7 @@ const NetworkDetail = ({ data }) => {
             <div className={`${styles.dragController} drag-handle`}>
               <MdDragIndicator />
             </div>
-            <h3 className={styles.widgetTitle}>Interface Availability</h3>
+            <h3 className={styles.widgetTitle}>Interface Availability{nowText}</h3>
           </div>
         </div>
         <div
@@ -825,7 +821,7 @@ const NetworkDetail = ({ data }) => {
               </tr>
             </thead>
             <tbody>
-              {(chartsRef.current?.downtimeData || []).map((row, idx) => (
+              {downtimeRows.map((row, idx) => (
                 <tr key={idx}>
                   <td style={{ color: '#0ea5e9' }}>{row.device}</td>
                   <td style={{ color: row.time === '0 m' ? '#22c55e' : 'inherit' }}>{row.window}</td>

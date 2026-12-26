@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useDateRange } from '@/contexts/date-range';
 import {
   acknowledgeAlert,
   getAlertFlaps,
@@ -13,70 +14,90 @@ import { DEFAULT_ALERT_OVERVIEW_SECTIONS, FLAP_TAB } from '@/utils/constants/ale
 
 export const AlertsContext = createContext(null);
 
-const REFRESH_EVERY = 30000; // the alert engine checks the devices this often
+const REFRESH_INTERVAL = 30000; // the alert engine checks the devices this often
+const NO_FILTERS = { search: '', severity: null, status: null }; // status null: the default one
 
 export const AlertsProvider = ({ children }) => {
   const isListOpen = usePathname() === '/alerts'; // not while one alert is open
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [activeTab, setTab] = useState('metric');
   const [view, setView] = useState('overview');
-  const [filters, setFilterState] = useState({ search: '', severity: null, status: 'active' });
+  const { hasDateRange, timeParams } = useDateRange();
+  // Now: the open alerts. In a date range: all alerts opened in it, whatever their status is now
+  const defaultStatus = hasDateRange ? 'all' : 'active';
+  const [filterState, setFilterState] = useState(NO_FILTERS);
+  const filters = useMemo(
+    () => ({ ...filterState, status: filterState.status || defaultStatus }),
+    [filterState, defaultStatus]
+  );
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setPageSize] = useState(50);
   const [expandedRows, setExpandedRows] = useState(new Set());
   const [showFilterSidebar, setShowFilterSidebar] = useState(false);
   const [openSections, setOpenSections] = useState(DEFAULT_ALERT_OVERVIEW_SECTIONS);
   // What was loaded, and for which request: data of another tab or page is never shown
-  const [loaded, setLoaded] = useState({ key: null, overview: null, list: null, failed: false });
+  const [loaded, setLoaded] = useState({ key: null, overviewKey: null, overview: null, list: null, failed: false });
+
+  // Another date range starts at page 1
+  const [pageTimeParams, setPageTimeParams] = useState(timeParams);
+  if (pageTimeParams !== timeParams) {
+    setPageTimeParams(timeParams);
+    setCurrentPage(1);
+  }
 
   const isFlap = activeTab === FLAP_TAB;
   const { search, severity, status } = filters;
-  const key = JSON.stringify([activeTab, search, severity, status, currentPage, itemsPerPage]);
+  const overviewKey = JSON.stringify([activeTab, timeParams]);
+  const key = JSON.stringify([overviewKey, search, severity, status, currentPage, itemsPerPage]);
   const latestKey = useRef(key);
   const listScroll = useRef({ key: null, top: 0 }); // to come back to the same row
 
   const refresh = useCallback(async () => {
     latestKey.current = key;
     try {
-      const page = { page: currentPage, limit: itemsPerPage, search };
+      const params = { page: currentPage, limit: itemsPerPage, search, timeParams };
       const [overview, list] = await Promise.all(
         isFlap
-          ? [null, getAlertFlaps(page)]
+          ? [null, getAlertFlaps(params)]
           : [
-              getAlertsOverview(activeTab),
+              getAlertsOverview(activeTab, timeParams),
               getAlerts({
-                ...page,
+                ...params,
                 source: activeTab,
                 active: status === 'all' ? undefined : status === 'active',
                 severity: status === 'active' ? severity : undefined, // cleared alerts have none
               }),
             ]
       );
-      if (latestKey.current === key) setLoaded({ key, overview, list, failed: false });
+      if (latestKey.current === key) setLoaded({ key, overviewKey, overview, list, failed: false });
     } catch (error) {
       console.error('Failed to load the alerts:', error);
       // A failed refresh keeps what is on the screen
       if (latestKey.current === key) {
-        setLoaded((old) => (old.key === key && old.list ? old : { key, overview: null, list: null, failed: true }));
+        setLoaded((prev) => (prev.key === key && prev.list
+          ? prev
+          : { key, overviewKey, overview: null, list: null, failed: true }));
       }
     }
-  }, [key, activeTab, isFlap, search, severity, status, currentPage, itemsPerPage]);
+  }, [key, overviewKey, activeTab, timeParams, isFlap, search, severity, status, currentPage, itemsPerPage]);
 
   useEffect(() => {
     if (!isListOpen) return undefined;
     refresh();
-    const timer = setInterval(refresh, REFRESH_EVERY);
+    const timer = setInterval(refresh, REFRESH_INTERVAL);
     return () => clearInterval(timer);
   }, [isListOpen, refresh]);
 
   const setFilters = useCallback((changes) => {
-    setFilterState((old) => ({ ...old, ...changes }));
+    setFilterState((prev) => ({
+      ...prev, ...changes, ...(changes.status === defaultStatus && { status: null }),
+    }));
     setCurrentPage(1);
-  }, []);
+  }, [defaultStatus]);
 
   const setActiveTab = useCallback((tab) => {
     setTab(tab);
-    setFilterState({ search: '', severity: null, status: 'active' });
+    setFilterState(NO_FILTERS);
     setCurrentPage(1);
     setExpandedRows(new Set());
   }, []);
@@ -100,12 +121,12 @@ export const AlertsProvider = ({ children }) => {
   );
 
   const toggleSection = useCallback((section) => {
-    setOpenSections((old) => ({ ...old, [section]: !old[section] }));
+    setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }));
   }, []);
 
   const toggleRow = useCallback((id) => {
-    setExpandedRows((old) => {
-      const next = new Set(old);
+    setExpandedRows((prev) => {
+      const next = new Set(prev);
       if (!next.delete(id)) next.add(id);
       return next;
     });
@@ -115,6 +136,7 @@ export const AlertsProvider = ({ children }) => {
     () => ({
       isSidebarOpen, setIsSidebarOpen,
       activeTab, setActiveTab, isFlap,
+      hasDateRange, defaultStatus,
       view, setView,
       filters, setFilters,
       showFilterSidebar, setShowFilterSidebar,
@@ -122,15 +144,15 @@ export const AlertsProvider = ({ children }) => {
       expandedRows, toggleRow,
       openSections, toggleSection,
       // The numbers of the tab stay while another page or filter of it loads
-      overview: loaded.key && JSON.parse(loaded.key)[0] === activeTab ? loaded.overview : null,
+      overview: loaded.overviewKey === overviewKey ? loaded.overview : null,
       list: loaded.key === key ? loaded.list : null,
       hasFailed: loaded.key === key && loaded.failed,
       listKey: key, listScroll,
       refresh, handleAcknowledge,
     }),
-    [isSidebarOpen, activeTab, setActiveTab, isFlap, view, filters, setFilters, showFilterSidebar, currentPage,
-      itemsPerPage, setItemsPerPage, expandedRows, toggleRow, openSections, toggleSection, loaded, key, refresh,
-      handleAcknowledge]
+    [isSidebarOpen, activeTab, setActiveTab, isFlap, hasDateRange, defaultStatus, view, filters, setFilters,
+      showFilterSidebar, currentPage, itemsPerPage, setItemsPerPage, expandedRows, toggleRow, openSections,
+      toggleSection, loaded, overviewKey, key, refresh, handleAcknowledge]
   );
 
   return <AlertsContext.Provider value={value}>{children}</AlertsContext.Provider>;

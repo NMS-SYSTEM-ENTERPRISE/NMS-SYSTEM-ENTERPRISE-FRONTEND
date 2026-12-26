@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import cytoscape from 'cytoscape';
-import { layoutPositions } from '@/utils/network-topology/layouts';
+import { getLayoutPositions } from '@/utils/network-topology/layouts';
 import { MAP_STYLE } from '@/utils/network-topology/map-style';
-import { generateElements } from '@/utils/network-topology/utils';
+import { buildElements } from '@/utils/network-topology/utils';
 
-const MARKS = 'focused near path found muted hidden';
+const MARK_CLASSES = 'focused near path found muted hidden';
 const PANEL_WIDTH = 500; // of the device panel, which covers the right side of the map
 const BUTTONS_WIDTH = 60; // of the zoom buttons at the right side
 const HINT_HEIGHT = 30; // of the line of help at the bottom
-const alive = (cy) => Boolean(cy) && !cy.destroyed();
-const level = (node) => node.data('level');
+const isAlive = (cy) => Boolean(cy) && !cy.destroyed();
+const getLevel = (node) => node.data('level');
 
 /** All ways from the device up to the core: always to a device nearer to it. */
-const wayToCore = (cy, device) => {
+const getPathToCore = (cy, device) => {
   let way = cy.collection();
   let current = device;
   while (current.nonempty()) {
@@ -20,7 +20,7 @@ const wayToCore = (cy, device) => {
     current.forEach((node) => {
       node.connectedEdges().forEach((edge) => {
         const other = edge.connectedNodes().not(node);
-        if (other.nonempty() && level(other) < level(node)) {
+        if (other.nonempty() && getLevel(other) < getLevel(node)) {
           way = way.union(edge).union(other);
           above = above.union(other);
         }
@@ -34,10 +34,10 @@ const wayToCore = (cy, device) => {
 /** Mark the device, its neighbours and the way to the core; the rest fades, or is hidden with Focus View. */
 const markDevice = (cy, device, focusView) => {
   const near = device.neighborhood();
-  const path = wayToCore(cy, device).not(near).not(device);
+  const path = getPathToCore(cy, device).not(near).not(device);
   const shown = device.union(near).union(path);
   cy.batch(() => {
-    cy.elements().removeClass(MARKS).not(shown).addClass(focusView ? 'hidden' : 'muted');
+    cy.elements().removeClass(MARK_CLASSES).not(shown).addClass(focusView ? 'hidden' : 'muted');
     device.addClass('focused');
     near.addClass('near');
     path.addClass('path');
@@ -47,10 +47,10 @@ const markDevice = (cy, device, focusView) => {
 
 /** No device selected: everything clear, or with Focus View only the core devices. */
 const markOverview = (cy, focusView) => {
-  cy.batch(() => cy.elements().removeClass(MARKS));
+  cy.batch(() => cy.elements().removeClass(MARK_CLASSES));
   if (!focusView || cy.edges().empty()) return cy.elements();
-  const top = Math.min(...cy.nodes().map(level));
-  const core = cy.nodes().filter((node) => level(node) === top);
+  const top = Math.min(...cy.nodes().map(getLevel));
+  const core = cy.nodes().filter((node) => getLevel(node) === top);
   cy.batch(() => {
     cy.elements().not(core).addClass('hidden');
     core.addClass('focused');
@@ -95,7 +95,7 @@ export const useCytoscape = ({
   setHovered,
 }) => {
   const graph = useMemo(() => {
-    const { nodes, edges } = generateElements(topologyData, viewMode);
+    const { nodes, edges } = buildElements(topologyData, viewMode);
     return { nodes, edges, key: [...nodes, ...edges].map((e) => e.data.id).sort().join('|') };
   }, [topologyData, viewMode]);
 
@@ -125,7 +125,7 @@ export const useCytoscape = ({
       : cy.collection();
     if (query) {
       cy.batch(() => {
-        cy.elements().removeClass(MARKS).not(found).addClass('muted');
+        cy.elements().removeClass(MARK_CLASSES).not(found).addClass('muted');
         found.addClass('found');
       });
       if (found.nonempty()) zoomTo(cy, found);
@@ -136,7 +136,7 @@ export const useCytoscape = ({
 
   const selectDevice = useCallback((id, openPanel = latest.current.showDeviceModal) => {
     const cy = cyRef.current;
-    const device = alive(cy) ? cy.getElementById(id) : null;
+    const device = isAlive(cy) ? cy.getElementById(id) : null;
     if (!device?.nonempty()) return;
     cy.elements().unselect();
     setSelectedConnection(null);
@@ -152,7 +152,7 @@ export const useCytoscape = ({
     closePanels();
     setFocusedNode(null);
     latest.current = { ...latest.current, focusedNode: null, showDeviceModal: false };
-    if (!alive(cy)) return;
+    if (!isAlive(cy)) return;
     cy.elements().unselect();
     showSelection(cy);
   }, [cyRef, closePanels, setFocusedNode, showSelection]);
@@ -172,7 +172,7 @@ export const useCytoscape = ({
       boxSelectionEnabled: false,
     });
     cyRef.current = cy;
-    const positions = layoutPositions(cy, layoutType);
+    const positions = getLayoutPositions(cy, layoutType);
     cy.layout({ name: 'preset', positions: (node) => positions[node.id()], fit: true, padding: 50 }).run();
     if (id && cy.getElementById(id).empty()) {
       closePanels();
@@ -212,7 +212,7 @@ export const useCytoscape = ({
     cy.on('viewport', () => setHovered(null));
 
     const observer = new ResizeObserver(() => {
-      if (!alive(cy)) return;
+      if (!isAlive(cy)) return;
       cy.resize();
       showSelection(cy);
     });
@@ -230,7 +230,7 @@ export const useCytoscape = ({
   // New values every minute: the map, the selection and the zoom stay as they are
   useEffect(() => {
     const cy = cyRef.current;
-    if (!alive(cy)) return;
+    if (!isAlive(cy)) return;
     cy.batch(() => [...graph.nodes, ...graph.edges].forEach(({ data }) => cy.getElementById(data.id).data(data)));
     const { showDeviceModal: panel, focusedNode: device, selectedConnection: cable } = latest.current;
     if (panel && device) setSelectedDevice({ ...cy.getElementById(device).data() });
@@ -238,12 +238,12 @@ export const useCytoscape = ({
   }, [graph, cyRef, setSelectedConnection, setSelectedDevice]);
 
   useEffect(() => {
-    if (alive(cyRef.current)) showSelection(cyRef.current);
+    if (isAlive(cyRef.current)) showSelection(cyRef.current);
   }, [focusSpotlight, searchQuery, cyRef, showSelection]);
 
   // The cable of the closed panel is not selected any more
   useEffect(() => {
-    if (!selectedConnection && alive(cyRef.current)) cyRef.current.edges().unselect();
+    if (!selectedConnection && isAlive(cyRef.current)) cyRef.current.edges().unselect();
   }, [selectedConnection, cyRef]);
 
   return { resetFocus, selectDevice };

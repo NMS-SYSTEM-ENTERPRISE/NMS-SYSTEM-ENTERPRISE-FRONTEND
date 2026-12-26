@@ -41,7 +41,7 @@ const MyAccount = () => {
             <PasswordForm
               key={`password ${version}`}
               expiresAt={account.password_expires_at}
-              onChanged={() => setPasswordChanges((n) => n + 1)}
+              onChanged={() => setPasswordChanges((count) => count + 1)}
             />
           ) : (
             <div className={styles.settingsSection}>

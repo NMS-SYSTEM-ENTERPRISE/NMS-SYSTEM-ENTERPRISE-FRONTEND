@@ -1,17 +1,17 @@
 // Data, look and views of the Network map. The path of the page is the blue line; green = up, red = down.
-import { deviceSize, NAME_STYLE } from '@/utils/network-topology/device-look';
-import { deviceIcon } from '../helpers';
+import { getDeviceSize, NAME_STYLE } from '@/utils/network-topology/device-look';
+import { getDeviceIcon } from '../helpers';
 
-const LINE = '#475569';
-const PATH = '#22d3ee';
-const STATUS_COLOR = { UP: '#4ade80', DOWN: '#f87171' };
-const NETWORK = /switch|router|firewall|gateway|access point|controller/i;
-const CORE = /core|router|firewall|gateway/i;
+const LINE_COLOR = '#475569';
+const PATH_COLOR = '#22d3ee';
+const STATUS_COLORS = { UP: '#4ade80', DOWN: '#f87171' };
+const NETWORK_TYPE_PATTERN = /switch|router|firewall|gateway|access point|controller/i;
+const CORE_PATTERN = /core|router|firewall|gateway/i;
 
 /** { device: cables to the nearest core device }; parts without a cable to it start below. */
-const levelsOf = (nodes, neighbours) => {
+const calculateLevels = (nodes, neighbours) => {
   const levels = new Map();
-  const walk = (start, first) => {
+  const assignLevels = (start, first) => {
     let current = start;
     current.forEach((id) => levels.set(id, first));
     for (let level = first + 1; current.length; level += 1) {
@@ -20,22 +20,22 @@ const levelsOf = (nodes, neighbours) => {
       current = [...next];
     }
   };
-  walk(nodes.filter((n) => CORE.test(`${n.device_type} ${n.device_group}`)).map((n) => n.id), 0);
+  assignLevels(nodes.filter((n) => CORE_PATTERN.test(`${n.device_type} ${n.device_group}`)).map((n) => n.id), 0);
   const below = levels.size ? Math.max(...levels.values()) + 1 : 0;
   [...nodes]
     .sort((a, b) => neighbours.get(b.id).length - neighbours.get(a.id).length)
-    .forEach((n) => !levels.has(n.id) && walk([n.id], below));
+    .forEach((n) => !levels.has(n.id) && assignLevels([n.id], below));
   return levels;
 };
 
 /** cytoscape elements; `path`: IP addresses from the source to the destination. */
-export const mapElements = ({ nodes, links }, path) => {
+export const buildMapElements = ({ nodes, links }, path) => {
   const neighbours = new Map(nodes.map((n) => [n.id, []]));
   links.forEach((l) => {
     neighbours.get(l.source).push(l.target);
     neighbours.get(l.target).push(l.source);
   });
-  const levels = levelsOf(nodes, neighbours);
+  const levels = calculateLevels(nodes, neighbours);
   const idOf = new Map(nodes.map((n) => [n.ip_address, n.id]));
   const pathIds = path.map((ip) => idOf.get(ip));
   const steps = new Set(pathIds.slice(1).flatMap((id, i) => [`${pathIds[i]}>${id}`, `${id}>${pathIds[i]}`]));
@@ -49,7 +49,7 @@ export const mapElements = ({ nodes, links }, path) => {
         type: n.device_type || 'Other',
         group: n.device_group,
         connections: neighbours.get(n.id).length,
-        endpoint: neighbours.get(n.id).length <= 1 && !NETWORK.test(n.device_type || ''),
+        endpoint: neighbours.get(n.id).length <= 1 && !NETWORK_TYPE_PATTERN.test(n.device_type || ''),
         level: levels.get(n.id),
       },
       classes: pathIds.includes(n.id) ? 'onPath' : '',
@@ -61,20 +61,20 @@ export const mapElements = ({ nodes, links }, path) => {
   ];
 };
 
-const statusColor = (node) => STATUS_COLOR[node.data('status')] || '#94a3b8';
+const getStatusColor = (node) => STATUS_COLORS[node.data('status')] || '#94a3b8';
 
 export const MAP_STYLE = [
   {
     selector: 'node',
     style: {
-      width: deviceSize, // more cables, bigger device
-      height: deviceSize,
+      width: getDeviceSize, // more cables, bigger device
+      height: getDeviceSize,
       'background-color': '#1e293b',
-      'background-image': (n) => deviceIcon(n.data('type'), n.data('status')),
+      'background-image': (n) => getDeviceIcon(n.data('type'), n.data('status')),
       'background-width': '56%',
       'background-height': '56%',
       'border-width': 2.5,
-      'border-color': statusColor,
+      'border-color': getStatusColor,
       ...NAME_STYLE,
       color: '#e2e8f0',
       'text-outline-width': 2,
@@ -87,7 +87,7 @@ export const MAP_STYLE = [
     selector: 'edge',
     style: {
       width: 2,
-      'line-color': (e) => (e.data('status') === 'down' ? STATUS_COLOR.DOWN : LINE),
+      'line-color': (e) => (e.data('status') === 'down' ? STATUS_COLORS.DOWN : LINE_COLOR),
       'line-style': (e) => (e.data('status') === 'down' ? 'dashed' : 'solid'),
       'curve-style': 'bezier',
       'control-point-step-size': 18,
@@ -104,19 +104,19 @@ export const MAP_STYLE = [
     selector: 'edge.onPath',
     style: {
       width: 7,
-      'line-color': (e) => (e.data('status') === 'down' ? STATUS_COLOR.DOWN : PATH),
+      'line-color': (e) => (e.data('status') === 'down' ? STATUS_COLORS.DOWN : PATH_COLOR),
       opacity: 1,
       'z-index': 15,
     },
   },
   { selector: 'node.shown', style: { 'min-zoomed-font-size': 0, 'z-index': 30 } },
-  { selector: 'edge.shown', style: { opacity: 1, width: 4, 'line-color': (e) => (e.data('status') === 'down' ? STATUS_COLOR.DOWN : PATH) } },
+  { selector: 'edge.shown', style: { opacity: 1, width: 4, 'line-color': (e) => (e.data('status') === 'down' ? STATUS_COLORS.DOWN : PATH_COLOR) } },
   { selector: 'node.selected', style: { 'border-color': '#f8fafc', 'border-width': 6, 'z-index': 40 } },
   { selector: 'node.faded', style: { opacity: 0.12, 'text-opacity': 0 } },
   { selector: 'edge.faded', style: { opacity: 0.06 } },
 ];
 
-const MARKS = 'shown selected faded';
+const MARK_CLASSES = 'shown selected faded';
 
 /** Mark what the view shows and return it: a clicked device or cable, the path (Focus View), or all. */
 export const markView = (cy, selectedId, focusPath) => {
@@ -126,7 +126,7 @@ export const markView = (cy, selectedId, focusPath) => {
   if (selected.nonempty()) shown = selected.isNode() ? selected.closedNeighborhood() : selected.union(selected.connectedNodes());
   else if (focusPath) shown = path;
   cy.batch(() => {
-    cy.elements().removeClass(MARKS);
+    cy.elements().removeClass(MARK_CLASSES);
     if (shown.empty()) return;
     cy.elements().not(shown).addClass('faded');
     shown.addClass('shown');
@@ -136,15 +136,15 @@ export const markView = (cy, selectedId, focusPath) => {
 };
 
 // The title, the "Show all devices" bar and the legend lie over the map
-const TOP = 90;
-const TOP_WITH_BAR = 145;
-const BOTTOM = 90;
+const TOP_INSET = 90;
+const TOP_INSET_WITH_BAR = 145;
+const BOTTOM_INSET = 90;
 
 export const zoomTo = (cy, elements) => {
   if (elements.empty()) return;
   const box = elements.boundingBox();
-  const top = elements.length < cy.elements().length ? TOP_WITH_BAR : TOP;
-  const height = Math.max(cy.height() - top - BOTTOM, 100);
+  const top = elements.length < cy.elements().length ? TOP_INSET_WITH_BAR : TOP_INSET;
+  const height = Math.max(cy.height() - top - BOTTOM_INSET, 100);
   const zoom = Math.min(
     (cy.width() - 100) / Math.max(box.w, 1),
     height / Math.max(box.h, 1),

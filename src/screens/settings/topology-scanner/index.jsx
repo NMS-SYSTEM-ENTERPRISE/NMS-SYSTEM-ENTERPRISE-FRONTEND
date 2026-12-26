@@ -3,10 +3,12 @@ import { SelectComponent } from '@/components/ui/select';
 import { Icon } from '@iconify/react';
 import { useState } from 'react';
 import styles from './styles.module.css';
+import { useSampleRows } from '@/hooks/settings/useSampleRows';
+import { formatDay, formatTimeOfDay } from '@/utils/time';
 
 const MOCK_TOPOLOGY_SCANS = [
-  { id: 1, entryPoint: 'fg_firewall.mindarrauy.com', schedulerType: 'Daily', startDate: '01-10-2021', triggers: '12:00', totalRuntime: '-', status: 'scheduled' },
-  { id: 2, entryPoint: 'cisco_core.snr-edatas.local', schedulerType: 'Daily', startDate: '23-08-2024', triggers: '00:00', totalRuntime: '38 seconds', status: 'completed' },
+  { id: 1, entryPoint: 'fg_firewall.mindarrauy.com', schedulerType: 'Daily', startDate: '2021-10-01', triggers: '12:00', totalRuntime: '-', status: 'scheduled' },
+  { id: 2, entryPoint: 'cisco_core.snr-edatas.local', schedulerType: 'Daily', startDate: '2024-08-23', triggers: '00:00', totalRuntime: '38 seconds', status: 'completed' },
 ];
 
 const TopologyScanner = () => {
@@ -16,7 +18,7 @@ const TopologyScanner = () => {
   const [sortColumn, setSortColumn] = useState('');
   const [sortDirection, setSortDirection] = useState('asc');
 
-  const filteredScans = MOCK_TOPOLOGY_SCANS.filter(
+  const filteredScans = useSampleRows(MOCK_TOPOLOGY_SCANS).filter(
     (scan) =>
       scan.entryPoint.toLowerCase().includes(tableSearchTerm.toLowerCase()) ||
       scan.schedulerType.toLowerCase().includes(tableSearchTerm.toLowerCase())
@@ -109,8 +111,8 @@ const TopologyScanner = () => {
                       {scan.schedulerType}
                     </span>
                   </td>
-                  <td>{scan.startDate}</td>
-                  <td>{scan.triggers}</td>
+                  <td>{formatDay(scan.startDate)}</td>
+                  <td>{formatTimeOfDay(scan.triggers)}</td>
                   <td>{scan.totalRuntime}</td>
                   <td>
                     <div className={styles.actionButtons}>

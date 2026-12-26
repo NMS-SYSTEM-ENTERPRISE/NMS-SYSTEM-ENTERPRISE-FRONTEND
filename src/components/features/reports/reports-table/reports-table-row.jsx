@@ -22,15 +22,15 @@ export const ReportsTableRow = ({ report }) => {
 
   const isExpanded = expandedRows.has(report.id);
   const isPopupOpen = activePopup === report.id;
-  const viewReport = () => router.push(`/reports/detail/${report.id}`);
+  const openReport = () => router.push(`/reports/detail/${report.id}`);
 
   // The buttons lie on the row: a click on them must not open or close it
-  const onButton = (action) => (e) => {
+  const handleButtonClick = (action) => (e) => {
     e.stopPropagation();
     action();
   };
-  const onMenu = (action) =>
-    onButton(() => {
+  const handleMenuClick = (action) =>
+    handleButtonClick(() => {
       setActivePopup(null);
       action?.();
     });
@@ -58,12 +58,12 @@ export const ReportsTableRow = ({ report }) => {
           <button
             type="button"
             className={`${sharedStyles.starBtn} ${report.favorite ? sharedStyles.starBtnActive : ''}`}
-            onClick={onButton(() => toggleFavorite(report))}
+            onClick={handleButtonClick(() => toggleFavorite(report))}
             title={report.favorite ? 'Remove from favorites' : 'Add to favorites'}
           >
             <Icon icon={report.favorite ? 'mdi:star' : 'mdi:star-outline'} width={18} />
           </button>
-          <button type="button" className={sharedStyles.reportName} onClick={onButton(viewReport)}>
+          <button type="button" className={sharedStyles.reportName} onClick={handleButtonClick(openReport)}>
             {report.name}
           </button>
         </div>
@@ -74,7 +74,7 @@ export const ReportsTableRow = ({ report }) => {
           variant="ghost"
           size="icon"
           className={sharedStyles.downloadBtn}
-          onClick={onButton(() => handleDownload(report))}
+          onClick={handleButtonClick(() => handleDownload(report))}
           disabled={downloading === report.id}
           title="Download as CSV"
         >
@@ -85,7 +85,7 @@ export const ReportsTableRow = ({ report }) => {
             variant="ghost"
             size="icon"
             className={sharedStyles.actionBtn}
-            onClick={onButton(() => setActivePopup(isPopupOpen ? null : report.id))}
+            onClick={handleButtonClick(() => setActivePopup(isPopupOpen ? null : report.id))}
             title="Actions"
           >
             ⋮
@@ -93,9 +93,9 @@ export const ReportsTableRow = ({ report }) => {
 
           {isPopupOpen && (
             <>
-              <div className={sharedStyles.popupBackdrop} onClick={onMenu()} role="presentation" />
+              <div className={sharedStyles.popupBackdrop} onClick={handleMenuClick()} role="presentation" />
               <div className={sharedStyles.popupMenu}>
-                <button type="button" className={sharedStyles.popupItem} onClick={onMenu(viewReport)}>
+                <button type="button" className={sharedStyles.popupItem} onClick={handleMenuClick(openReport)}>
                   <Icon icon="mdi:eye" width={16} />
                   <span>View Report</span>
                 </button>
@@ -103,7 +103,7 @@ export const ReportsTableRow = ({ report }) => {
                   <button
                     type="button"
                     className={sharedStyles.popupItem}
-                    onClick={onMenu(() => setReportToDelete(report))}
+                    onClick={handleMenuClick(() => setReportToDelete(report))}
                   >
                     <Icon icon="mdi:trash-can-outline" width={16} />
                     <span>Delete Report</span>

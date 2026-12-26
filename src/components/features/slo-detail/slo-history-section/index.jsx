@@ -6,7 +6,7 @@ import { STATUS_LABEL, STATUS_VARIANT, formatPercent } from '@/utils/constants/s
 import clsx from 'clsx';
 import { formatDay, formatShortDay } from '@/utils/time';
 
-const dayColor = (value, target) => {
+const getDayColor = (value, target) => {
   if (value === null) return sharedStyles.sparklineNone;
   return value >= target ? sharedStyles.sparklineSuccess : sharedStyles.sparklineDanger;
 };
@@ -27,7 +27,7 @@ export const SloHistorySection = ({ history }) => (
             <div
               key={day.day}
               title={`${formatDay(day.day)}: ${day.value === null ? 'not measured' : formatPercent(day.value)}`}
-              className={clsx(sharedStyles.historyBlock, dayColor(day.value, week.target))}
+              className={clsx(sharedStyles.historyBlock, getDayColor(day.value, week.target))}
             />
           ))}
         </div>

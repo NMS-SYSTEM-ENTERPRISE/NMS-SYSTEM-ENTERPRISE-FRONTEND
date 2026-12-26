@@ -19,13 +19,13 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import styles from '../../shared-settings-styles.module.css';
 
-const PORTS = { None: '25', TLS: '587', SSL: '465' }; // the usual port of each security type
+const DEFAULT_PORTS = { None: '25', TLS: '587', SSL: '465' }; // the usual port of each security type
 const isEmail = (value) => /^[^@\s]+@[^@\s]+$/.test((value || '').trim());
 
 /** The API never sends passwords back, only whether they are saved */
-const toForm = (server) => ({
+const mapServerToForm = (server) => ({
   smtp_server: server.smtp_server || '',
-  smtp_server_port: String(server.smtp_server_port || PORTS[server.security_type]),
+  smtp_server_port: String(server.smtp_server_port || DEFAULT_PORTS[server.security_type]),
   security_type: server.security_type,
   authentication_requires: server.authentication_requires,
   authentication_type: server.authentication_type,
@@ -38,66 +38,66 @@ const toForm = (server) => ({
 });
 
 const MailServerSettings = () => {
-  const [saved, setSaved] = useState(null);
+  const [savedServer, setSavedServer] = useState(null);
   const [form, setForm] = useState(null);
   const [testAddress, setTestAddress] = useState('');
-  const [showRemove, setShowRemove] = useState(false);
+  const [showRemoveModal, setShowRemoveModal] = useState(false);
   const isAdmin = useIsAdmin();
   const { busy, run } = useRequest(); // busy: 'save', 'test' or 'remove'
   const { showSuccess, showError } = useToast();
 
-  const show = useCallback((server) => {
-    setSaved(server);
-    setForm(toForm(server));
+  const applyServer = useCallback((server) => {
+    setSavedServer(server);
+    setForm(mapServerToForm(server));
   }, []);
 
   useEffect(() => {
     getMailServerApi()
-      .then(({ data }) => show(data))
+      .then(({ data }) => applyServer(data))
       .catch((error) => showError(error?.detail || 'The mail server settings could not be loaded.'));
-  }, [show, showError]);
+  }, [applyServer, showError]);
 
-  const oauth = form?.authentication_requires && form.authentication_type === 'OAuth2.0';
-  const basic = form?.authentication_requires && !oauth;
+  const usesOAuth = form?.authentication_requires && form.authentication_type === 'OAuth2.0';
+  const usesPassword = form?.authentication_requires && !usesOAuth;
   // A saved password belongs to the server and user it was typed for
-  const sameLogin =
-    !!saved &&
+  const isSameLogin =
+    !!savedServer &&
     ['smtp_server', 'user_name', 'oauth2_tenant_id', 'oauth2_client_id'].every(
-      (key) => (saved[key] || '') === form[key].trim()
+      (key) => (savedServer[key] || '') === form[key].trim()
     );
-  const keepsPassword = sameLogin && saved.has_password;
-  const keepsSecret = sameLogin && saved.has_oauth2_client_secret;
+  const hasSavedPassword = isSameLogin && savedServer.has_password;
+  const hasSavedSecret = isSameLogin && savedServer.has_oauth2_client_secret;
 
   const rules = useMemo(
     () => ({
       smtp_server: required('The SMTP server is required'),
       smtp_server_port: (value) => (Number(value) >= 1 && Number(value) <= 65535 ? null : 'A number from 1 to 65535'),
       from_email: (value) => (isEmail(value) ? null : 'Enter an e-mail address'),
-      password: (value) => (basic && !keepsPassword && !value ? 'The password is required' : null),
-      oauth2_tenant_id: (value) => (oauth && !value?.trim() ? 'The tenant ID is required' : null),
-      oauth2_client_id: (value) => (oauth && !value?.trim() ? 'The client ID is required' : null),
-      oauth2_client_secret: (value) => (oauth && !keepsSecret && !value ? 'The client secret is required' : null),
+      password: (value) => (usesPassword && !hasSavedPassword && !value ? 'The password is required' : null),
+      oauth2_tenant_id: (value) => (usesOAuth && !value?.trim() ? 'The tenant ID is required' : null),
+      oauth2_client_id: (value) => (usesOAuth && !value?.trim() ? 'The client ID is required' : null),
+      oauth2_client_secret: (value) => (usesOAuth && !hasSavedSecret && !value ? 'The client secret is required' : null),
     }),
-    [basic, oauth, keepsPassword, keepsSecret]
+    [usesPassword, usesOAuth, hasSavedPassword, hasSavedSecret]
   );
   const { getFieldError, handleBlur, validateAll } = useFormValidation(form || {}, rules, { isActive: !!form });
 
   if (!form) return null;
 
-  const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+  const updateField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
-  const field = (key, props = {}) => (
+  const renderInput = (key, props = {}) => (
     <Input
       type="text"
       value={form[key]}
-      onChange={(e) => set(key, e.target.value)}
+      onChange={(e) => updateField(key, e.target.value)}
       onBlur={() => handleBlur(key)}
       error={getFieldError(key)}
       {...props}
     />
   );
 
-  const values = () => ({
+  const buildPayload = () => ({
     ...form,
     smtp_server: form.smtp_server.trim(),
     smtp_server_port: Number(form.smtp_server_port),
@@ -106,9 +106,9 @@ const MailServerSettings = () => {
 
   const handleSave = async () => {
     if (!validateAll()) return;
-    const server = await run('save', () => saveMailServerApi(values()));
+    const server = await run('save', () => saveMailServerApi(buildPayload()));
     if (!server) return;
-    show(server);
+    applyServer(server);
     showSuccess('Mail server saved.');
   };
 
@@ -118,24 +118,24 @@ const MailServerSettings = () => {
       showError('Enter the e-mail address that gets the test message.');
       return;
     }
-    const answer = await run('test', () => testMailServerApi({ ...values(), send_to: testAddress.trim() }));
-    if (answer) showSuccess(answer.message);
+    const response = await run('test', () => testMailServerApi({ ...buildPayload(), send_to: testAddress.trim() }));
+    if (response) showSuccess(response.message);
   };
 
   const handleRemove = async () => {
-    setShowRemove(false);
+    setShowRemoveModal(false);
     const server = await run('remove', removeMailServerApi);
     if (!server) return;
-    show(server);
+    applyServer(server);
     showSuccess('Mail server removed.');
   };
 
-  const changeSecurity = (security) =>
+  const handleSecurityChange = (security) =>
     setForm((prev) => ({
       ...prev,
       security_type: security,
       // The usual port of the choice, unless another one was typed
-      smtp_server_port: Object.values(PORTS).includes(prev.smtp_server_port) ? PORTS[security] : prev.smtp_server_port,
+      smtp_server_port: Object.values(DEFAULT_PORTS).includes(prev.smtp_server_port) ? DEFAULT_PORTS[security] : prev.smtp_server_port,
     }));
 
   return (
@@ -146,8 +146,8 @@ const MailServerSettings = () => {
             <h2 className={styles.pageTitle}>Mail Server Settings</h2>
             <p className={styles.pageDescription}>
               The NMS sends sign-in codes, password reset codes and license requests with this server.
-              {!saved.smtp_server &&
-                (saved.uses_env_account
+              {!savedServer.smtp_server &&
+                (savedServer.uses_env_account
                   ? ' Nothing is set up here yet: until then the account in the .env file of this server is used.'
                   : ' No mail server is set up yet, so nothing can be sent.')}
             </p>
@@ -158,21 +158,21 @@ const MailServerSettings = () => {
           <div className={styles.settingsSection}>
             <div className={styles.formGrid}>
               <FormField label="SMTP Server" required>
-                {field('smtp_server', { placeholder: 'e.g. smtp.gmail.com' })}
+                {renderInput('smtp_server', { placeholder: 'e.g. smtp.gmail.com' })}
               </FormField>
               <FormField label="From Email" required>
-                {field('from_email', { type: 'email', placeholder: 'e.g. nms@company.com' })}
+                {renderInput('from_email', { type: 'email', placeholder: 'e.g. nms@company.com' })}
               </FormField>
               <FormField label="Security Type" required>
-                <Choice options={['None', 'SSL', 'TLS']} value={form.security_type} onChange={changeSecurity} />
+                <Choice options={['None', 'SSL', 'TLS']} value={form.security_type} onChange={handleSecurityChange} />
               </FormField>
               <FormField label="SMTP Server Port" required>
-                {field('smtp_server_port')}
+                {renderInput('smtp_server_port')}
               </FormField>
               <FormField label="The server needs a login">
                 <ToggleSwitch
                   checked={form.authentication_requires}
-                  onChange={(value) => set('authentication_requires', value)}
+                  onChange={(value) => updateField('authentication_requires', value)}
                   showInlineLabel
                 />
               </FormField>
@@ -182,35 +182,35 @@ const MailServerSettings = () => {
                     <Choice
                       options={['Basic', 'OAuth2.0']}
                       value={form.authentication_type}
-                      onChange={(value) => set('authentication_type', value)}
+                      onChange={(value) => updateField('authentication_type', value)}
                     />
                   </FormField>
                   <FormField label="User Name">
-                    {field('user_name', { placeholder: 'Empty = the from email', autoComplete: 'off' })}
+                    {renderInput('user_name', { placeholder: 'Empty = the from email', autoComplete: 'off' })}
                   </FormField>
                 </>
               )}
-              {basic && (
-                <FormField label="Password" required={!keepsPassword}>
-                  {field('password', {
+              {usesPassword && (
+                <FormField label="Password" required={!hasSavedPassword}>
+                  {renderInput('password', {
                     type: 'password',
-                    placeholder: keepsPassword ? 'Saved. Empty = no change' : '',
+                    placeholder: hasSavedPassword ? 'Saved. Empty = no change' : '',
                     autoComplete: 'new-password',
                   })}
                 </FormField>
               )}
-              {oauth && (
+              {usesOAuth && (
                 <>
                   <FormField label="Tenant ID" required>
-                    {field('oauth2_tenant_id')}
+                    {renderInput('oauth2_tenant_id')}
                   </FormField>
                   <FormField label="Client ID" required>
-                    {field('oauth2_client_id')}
+                    {renderInput('oauth2_client_id')}
                   </FormField>
-                  <FormField label="Client Secret" required={!keepsSecret}>
-                    {field('oauth2_client_secret', {
+                  <FormField label="Client Secret" required={!hasSavedSecret}>
+                    {renderInput('oauth2_client_secret', {
                       type: 'password',
-                      placeholder: keepsSecret ? 'Saved. Empty = no change' : '',
+                      placeholder: hasSavedSecret ? 'Saved. Empty = no change' : '',
                       autoComplete: 'new-password',
                     })}
                   </FormField>
@@ -245,12 +245,12 @@ const MailServerSettings = () => {
 
         {isAdmin && (
           <div className={styles.actionButtons}>
-            {saved.smtp_server && (
-              <Button variant="danger" onClick={() => setShowRemove(true)} disabled={!!busy}>
+            {savedServer.smtp_server && (
+              <Button variant="danger" onClick={() => setShowRemoveModal(true)} disabled={!!busy}>
                 Remove mail server
               </Button>
             )}
-            <Button variant="secondary" onClick={() => setForm(toForm(saved))} disabled={!!busy}>
+            <Button variant="secondary" onClick={() => setForm(mapServerToForm(savedServer))} disabled={!!busy}>
               Reset
             </Button>
             <Button variant="cyan" onClick={handleSave} disabled={!!busy}>
@@ -261,10 +261,10 @@ const MailServerSettings = () => {
       </div>
 
       <DeleteConfirmationModal
-        isOpen={showRemove}
-        onClose={() => setShowRemove(false)}
+        isOpen={showRemoveModal}
+        onClose={() => setShowRemoveModal(false)}
         onConfirm={handleRemove}
-        itemName={saved.smtp_server || ''}
+        itemName={savedServer.smtp_server || ''}
         itemType="Mail Server"
         warningText="Without a mail server no sign-in or password reset codes can be sent."
       />

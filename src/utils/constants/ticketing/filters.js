@@ -1,8 +1,8 @@
 import { TICKET_STATUSES } from './statuses';
 
-const options = (names) => names.map((name) => ({ value: name, label: name }));
+const buildOptions = (names) => names.map((name) => ({ value: name, label: name }));
 
-export const TICKET_PRIORITY_OPTIONS = options(['Low', 'Medium', 'High', 'Critical']);
+export const TICKET_PRIORITY_OPTIONS = buildOptions(['Low', 'Medium', 'High', 'Critical']);
 
 export const UNASSIGNED = 'Unassigned';
 
@@ -13,8 +13,6 @@ export const DEFAULT_TICKETING_FILTERS = {
   assignee: '',
   deviceName: '',
   deviceIp: '',
-  createdFrom: '',
-  createdTo: '',
 };
 
 export const TICKETING_FILTER_SIDEBAR_CONFIG = [
@@ -49,8 +47,8 @@ export const TICKETING_FILTER_SIDEBAR_CONFIG = [
   { key: 'createdTo', type: 'input', inputType: 'date', label: 'Created To' },
 ];
 
-/** The filters as the API expects them; a filter that is not used is left out. */
-export const ticketFilterParams = (filters, search) => ({
+/** The filters as the API expects them; a filter that is not used is left out. The days are those of the top bar. */
+export const buildTicketParams = (filters, search, { startTime, endTime }) => ({
   search: search.trim() || undefined,
   status: filters.status === 'closed' ? 'finished' : filters.status || undefined,
   priority: filters.priority || undefined,
@@ -58,6 +56,6 @@ export const ticketFilterParams = (filters, search) => ({
   assignee: filters.assignee || undefined,
   device_name: filters.deviceName.trim() || undefined,
   device_ip: filters.deviceIp.trim() || undefined,
-  created_from: filters.createdFrom ? `${filters.createdFrom}T00:00:00` : undefined,
-  created_to: filters.createdTo ? `${filters.createdTo}T23:59:59.999` : undefined,
+  created_from: startTime,
+  created_to: endTime,
 });

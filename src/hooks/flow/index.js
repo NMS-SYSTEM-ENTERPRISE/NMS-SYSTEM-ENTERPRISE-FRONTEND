@@ -3,6 +3,7 @@ import { useContext, useEffect, useState } from 'react';
 import { FlowContext } from '@/contexts/flow';
 
 const REFRESH_MS = 60000;
+const LOADING = { data: null, error: null, isLoading: true };
 
 export const useFlow = () => {
   const context = useContext(FlowContext);
@@ -13,33 +14,40 @@ export const useFlow = () => {
 };
 
 /**
- * Data of a flow view for the selected device and interface, loaded again every minute.
- * The last data stays on the screen while new data loads. `load` and `filters` must be stable.
+ * Data of a flow view for the selected device, interface and period; the last hour is loaded again every minute.
+ * The last data stays on the screen while new data of the same period loads. `load` and `filters` must be stable.
  */
 export const useFlowData = (load, filters) => {
-  const { selectedEventSource, selectedInterface, refreshCount } = useFlow();
-  const [state, setState] = useState({ data: null, error: null, isLoading: true });
+  const { selectedEventSource, selectedInterface, refreshCount, hasDateRange, timeParams } = useFlow();
+  const [state, setState] = useState({ ...LOADING, timeParams });
 
   useEffect(() => {
-    let current = true;
+    let isCurrent = true;
     const fetchData = async () => {
       try {
-        const data = await load({ eventSource: selectedEventSource, interface: selectedInterface, ...filters });
-        if (current) setState({ data, error: null, isLoading: false });
+        const data = await load({ eventSource: selectedEventSource, interface: selectedInterface, ...filters, ...timeParams });
+        if (isCurrent) setState({ data, error: null, isLoading: false, timeParams });
       } catch (error) {
         console.error('Failed to load the flow data', error);
         const detail = error?.detail || error?.message; // the reason given by the server
         const message = typeof detail === 'string' ? detail : 'The flow data could not be loaded.';
-        if (current) setState((prev) => ({ ...prev, error: message, isLoading: false }));
+        if (isCurrent) {
+          setState((prev) => ({
+            data: prev.timeParams === timeParams ? prev.data : null,
+            error: message,
+            isLoading: false,
+            timeParams,
+          }));
+        }
       }
     };
     fetchData();
-    const timer = setInterval(fetchData, REFRESH_MS);
+    const timer = hasDateRange ? null : setInterval(fetchData, REFRESH_MS);
     return () => {
-      current = false;
+      isCurrent = false;
       clearInterval(timer);
     };
-  }, [load, filters, selectedEventSource, selectedInterface, refreshCount]);
+  }, [load, filters, selectedEventSource, selectedInterface, refreshCount, hasDateRange, timeParams]);
 
-  return state;
+  return state.timeParams === timeParams ? state : LOADING;
 };

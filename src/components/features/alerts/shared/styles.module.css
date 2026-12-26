@@ -1170,6 +1170,10 @@
   cursor: pointer;
 }
 
+.nodeMarker_success {
+  border-color: var(--color-success);
+}
+
 .nodeMarker_major {
   border-color: var(--color-chart-orange);
 }

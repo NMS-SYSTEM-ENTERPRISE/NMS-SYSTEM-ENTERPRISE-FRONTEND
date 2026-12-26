@@ -2,14 +2,15 @@ import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { MultiDateTimePicker } from '@/components/ui/multi-date-time-picker';
 import { Icon } from '@iconify/react';
-import { format } from 'date-fns';
+import clsx from 'clsx';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import styles from './styles.module.css';
 
 import { useAppData } from '@/contexts/AppDataContext';
+import { useDateRangeContext } from '@/contexts/date-range';
 import { useAuthContext } from '@/hooks/useauth';
-import { formatDay, formatShortDay } from '@/utils/time';
+import { formatDay, formatShortDay, formatTimeOfDay } from '@/utils/time';
 
 // Page mapping for current route to display name and icon
 const pageMap = {
@@ -76,15 +77,28 @@ const pageMap = {
   },
 };
 
+/** Its key is the date format of the user, so another format writes it again */
+const DateRangeText = ({ range }) => {
+  if (!range) return 'Select Date Range';
+  const { from, to, startTime, endTime } = range;
+  const isWholeDays = startTime === '00:00' && endTime === '23:59';
+  if (from === to) {
+    return isWholeDays ? formatDay(from) : `${formatDay(from)}, ${formatTimeOfDay(startTime)} - ${formatTimeOfDay(endTime)}`;
+  }
+  if (isWholeDays) return `${formatShortDay(from)} - ${formatShortDay(to)}`;
+  // One period without a break, so each time stands next to its own day
+  return `${formatShortDay(from)}, ${formatTimeOfDay(startTime)} - ${formatShortDay(to)}, ${formatTimeOfDay(endTime)}`;
+};
+
 export const Header = () => {
   const router = useRouter();
   const pathname = usePathname();
   const { signOut, userData: currentUser } = useAuthContext();
   const { showUserProfile, closeUserProfile, setShowUserProfile } =
     useAppData();
+  const { dateRange, setDateRange, isDateRangeUsed } = useDateRangeContext();
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-  const [selectedDateRange, setSelectedDateRange] = useState(null);
   const [currentPage, setCurrentPage] = useState({ label: '', icon: '' });
 
   useEffect(() => {
@@ -143,35 +157,6 @@ export const Header = () => {
     setShowLogoutConfirm(false);
   };
 
-  const handleDateTimeApply = (result) => {
-    setSelectedDateRange(result);
-  };
-
-  const formatDateRangeDisplay = () => {
-    if (!selectedDateRange) {
-      return 'Select Date Range';
-    }
-
-    const { mode, dates } = selectedDateRange;
-    const dayKey = (day) => format(day, 'yyyy-MM-dd');
-
-    if (mode === 'range' && dates?.from) {
-      const fromStr = formatShortDay(dayKey(dates.from));
-      const toStr = dates.to ? formatShortDay(dayKey(dates.to)) : '...';
-      return `${fromStr} - ${toStr}`;
-    }
-
-    if (mode === 'single' && dates?.length > 0) {
-      return formatDay(dayKey(dates[0]));
-    }
-
-    if (mode === 'multiple' && dates?.length > 0) {
-      return `${dates.length} dates`;
-    }
-
-    return 'Select Date Range';
-  };
-
   return (
     <>
       <header className={styles.header}>
@@ -184,18 +169,33 @@ export const Header = () => {
         </div>
 
         <div className={styles.headerRight}>
-          {/* Date Time Picker Button */}
-          <Button
-            variant="icon"
-            className={styles.dateTimeButton}
-            onClick={() => setShowDatePicker(!showDatePicker)}
-          >
-            <Icon icon="mdi:calendar-clock" width={18} height={18} />
-            <span className={styles.dateTimeText}>
-              {formatDateRangeDisplay()}
-            </span>
-            <Icon icon="mdi:chevron-down" width={14} height={14} />
-          </Button>
+          {/* Only on the screens that can show old data */}
+          {isDateRangeUsed && (
+            <div className={styles.dateRange}>
+              <Button
+                variant="icon"
+                className={clsx(styles.dateTimeButton, dateRange && styles.dateTimeButtonActive)}
+                onClick={() => setShowDatePicker(true)}
+              >
+                <Icon icon="mdi:calendar-clock" width={18} height={18} />
+                <span className={styles.dateTimeText}>
+                  <DateRangeText key={currentUser?.date_format} range={dateRange} />
+                </span>
+                <Icon icon="mdi:chevron-down" width={14} height={14} />
+              </Button>
+              {dateRange && (
+                <Button
+                  variant="icon"
+                  className={styles.dateRangeClear}
+                  onClick={() => setDateRange(null)}
+                  title="Back to the live data"
+                  aria-label="Back to the live data"
+                >
+                  <Icon icon="mdi:close" width={16} height={16} />
+                </Button>
+              )}
+            </div>
+          )}
 
           <Button
             variant="icon"
@@ -256,7 +256,8 @@ export const Header = () => {
             >
               <MultiDateTimePicker
                 onClose={() => setShowDatePicker(false)}
-                onApply={handleDateTimeApply}
+                value={dateRange}
+                onApply={setDateRange}
               />
             </div>
           </div>

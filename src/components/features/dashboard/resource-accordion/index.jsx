@@ -258,7 +258,8 @@ export const ResourceAccordion = ({
   const toggle = (sec) => setOpenSections(prev => ({...prev, [sec]: !prev[sec]}));
   
   const storageAlerts = badges.storage_alerts ?? badges.storageAlerts ?? 0;
-  const storageBadge = storageAlerts > 0 ? `${storageAlerts} Alerts` : 'Healthy';
+  const hasStorageData = diskUsageData.length > 0;
+  const storageBadge = storageAlerts > 0 ? `${storageAlerts} Alerts` : hasStorageData ? 'Healthy' : 'No data';
   const networkLoad = badges.network_load || badges.networkLoad || '—';
   const healthStatus = badges.health_status || badges.healthStatus || '—';
   const healthBadgeColor =
@@ -280,7 +281,7 @@ export const ResourceAccordion = ({
         isOpen={openSections.storage}
         onToggle={() => toggle('storage')}
         badge={storageBadge}
-        badgeColor={storageAlerts > 0 ? '#ef4444' : '#10b981'}
+        badgeColor={storageAlerts > 0 ? '#ef4444' : hasStorageData ? '#10b981' : '#64748b'}
         layout="full"
       >
          <ResourceMonitorList 

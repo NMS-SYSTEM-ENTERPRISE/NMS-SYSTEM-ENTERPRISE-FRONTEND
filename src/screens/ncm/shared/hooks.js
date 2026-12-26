@@ -19,13 +19,13 @@ import {
 
 /** Polls fn every `interval` ms while `enabled` is true. */
 export const usePolling = (fn, interval, enabled) => {
-  const saved = useRef(fn);
+  const callbackRef = useRef(fn);
   useEffect(() => {
-    saved.current = fn;
+    callbackRef.current = fn;
   }, [fn]);
   useEffect(() => {
     if (!enabled) return undefined;
-    const id = setInterval(() => saved.current(), interval);
+    const id = setInterval(() => callbackRef.current(), interval);
     return () => clearInterval(id);
   }, [interval, enabled]);
 };
@@ -45,17 +45,17 @@ export const useLoader = (loader, deps = []) => {
   });
   // Only the newest request may write state: when deps change quickly (e.g. switching
   // device), an older, slower response must not overwrite the newer one.
-  const seq = useRef(0);
+  const requestNumber = useRef(0);
   const reload = useCallback(
     (silent = false) => {
-      const id = ++seq.current;
+      const id = ++requestNumber.current;
       setState((s) =>
         silent ? { ...s, refreshing: true } : { ...s, loading: true }
       );
       return loader()
         .then(
           (data) =>
-            id === seq.current &&
+            id === requestNumber.current &&
             setState({
               data,
               loading: false,
@@ -66,7 +66,7 @@ export const useLoader = (loader, deps = []) => {
         )
         .catch(
           (error) =>
-            id === seq.current &&
+            id === requestNumber.current &&
             setState((s) => ({
               ...s,
               loading: false,
@@ -108,7 +108,7 @@ export const useDeviceNames = () => {
 
 /* ── Local storage ─────────────────────────────────────────────────────────── */
 
-const readLS = (key, fallback) => {
+const readLocalStorage = (key, fallback) => {
   if (typeof window === 'undefined') return fallback;
   try {
     const v = window.localStorage.getItem(key);
@@ -122,7 +122,7 @@ const readLS = (key, fallback) => {
 export const useLocalStorage = (key, fallback) => {
   const [value, setValue] = useState(fallback);
   useEffect(() => {
-    setValue(readLS(key, fallback));
+    setValue(readLocalStorage(key, fallback));
     const on = (e) => {
       if (e.detail?.key === key) setValue(e.detail.value);
     };
@@ -161,14 +161,14 @@ export const useLocalStorage = (key, fallback) => {
  * setParams({ q: 'core' }, { push: true })     // push a history entry (Back returns)
  */
 export const useUrlParams = () => {
-  const sp = useSearchParams();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const params = useMemo(() => {
     const o = {};
-    if (sp) for (const [k, v] of sp.entries()) o[k] = v;
+    if (searchParams) for (const [k, v] of searchParams.entries()) o[k] = v;
     return o;
-  }, [sp]);
+  }, [searchParams]);
   const latest = useRef(params);
   latest.current = params;
   const setParams = useCallback(
@@ -205,11 +205,6 @@ export const BP_RANK = { xs: 0, s: 1, m: 2, l: 3, xl: 4 };
 /** bpAtLeast('m', bp) → true when bp is M or wider. */
 export const bpAtLeast = (min, bp) => BP_RANK[bp] >= BP_RANK[min];
 
-/* ── Device lock (S6) ──────────────────────────────────────────────────────── */
-
-
-/* ── One source of truth per device ────────────────── */
-
 /* ── Keyboard ──────────────────────────────────────────────────────────────── */
 
 const isTyping = (e) => {
@@ -229,12 +224,12 @@ const isTyping = (e) => {
  * useHotkeys({ '/': focusSearch, j: next, k: prev, Escape: close }, [deps])
  */
 export const useHotkeys = (map, deps = []) => {
-  const saved = useRef(map);
-  saved.current = map;
+  const callbackRef = useRef(map);
+  callbackRef.current = map;
   useEffect(() => {
     const on = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const fn = saved.current[e.key];
+      const fn = callbackRef.current[e.key];
       if (!fn) return;
       if (e.key !== 'Escape' && isTyping(e)) return;
       fn(e);

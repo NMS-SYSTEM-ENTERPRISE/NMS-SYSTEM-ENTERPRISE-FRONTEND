@@ -23,13 +23,13 @@ export const updateTicketApi = async (ticketId, data) => {
   return authApi.put(`${TICKETING_ENDPOINTS.TICKETS}/${ticketId}`, data);
 };
 
-// The name of the comment field of each step
-const STEP_COMMENT = {
+// The name of the comment field of each action
+const COMMENT_FIELDS = {
   acknowledge: 'notes',
   close: 'reason',
   reopen: 'reason',
 };
 
-export const ticketStepApi = async (ticketId, step, comment = '') => {
-  return authApi.put(`${TICKETING_ENDPOINTS.TICKETS}/${ticketId}/${step}`, { [STEP_COMMENT[step]]: comment });
+export const runTicketActionApi = async (ticketId, action, comment = '') => {
+  return authApi.put(`${TICKETING_ENDPOINTS.TICKETS}/${ticketId}/${action}`, { [COMMENT_FIELDS[action]]: comment });
 };

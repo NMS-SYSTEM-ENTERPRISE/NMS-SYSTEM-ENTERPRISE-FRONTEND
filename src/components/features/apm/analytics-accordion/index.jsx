@@ -64,8 +64,8 @@ const AccordionItem = ({
   );
 };
 
-// Performance Trend Widget
-const PerformanceTrendWidget = ({ title, data, color, icon: Icon, trend }) => {
+// Performance Trend Widget. average: of the period of the chart; without it the newest value and its change are shown
+const PerformanceTrendWidget = ({ title, data, average, color, icon: Icon }) => {
   const chartData = data.map((val, i) => ({ time: i, value: val }));
   const currentValue = data[data.length - 1];
   const previousValue = data[data.length - 2];
@@ -87,23 +87,27 @@ const PerformanceTrendWidget = ({ title, data, color, icon: Icon, trend }) => {
           </div>
           <div className={styles.analyticsWidgetInfo}>
             <span className={styles.analyticsWidgetTitle}>{title}</span>
-            <div
-              className={styles.analyticsWidgetTrend}
-              style={{ color: isPositive ? 'var(--color-success)' : 'var(--color-danger)' }}
-            >
-              {isPositive ? (
-                <TrendingUp size={14} />
-              ) : (
-                <TrendingDown size={14} />
-              )}
-              <span>{Math.abs(change)}%</span>
-            </div>
+            {average === undefined ? (
+              <div
+                className={styles.analyticsWidgetTrend}
+                style={{ color: isPositive ? 'var(--color-success)' : 'var(--color-danger)' }}
+              >
+                {isPositive ? (
+                  <TrendingUp size={14} />
+                ) : (
+                  <TrendingDown size={14} />
+                )}
+                <span>{Math.abs(change)}%</span>
+              </div>
+            ) : (
+              <span className={styles.analyticsWidgetSubtitle}>Average</span>
+            )}
           </div>
         </div>
 
         {/* Large value display */}
         <div className={styles.analyticsWidgetValue}>
-          <span style={{ color }}>{currentValue.toLocaleString()}</span>
+          <span style={{ color }}>{(average ?? currentValue).toLocaleString()}</span>
         </div>
 
         {/* Chart area */}
@@ -274,6 +278,8 @@ const TopServicesTable = ({ services }) => {
 
 export const AnalyticsAccordion = ({
   performanceData,
+  averages,
+  hasDateRange,
   distributionData,
   topServices,
 }) => {
@@ -302,7 +308,7 @@ export const AnalyticsAccordion = ({
         color={themes.performance}
         isOpen={openSections.performance}
         onToggle={() => toggle('performance')}
-        badge="Last 24h"
+        badge={hasDateRange ? 'Selected period' : 'Last 24h'}
         badgeColor="#10b981"
       >
         <div className={styles.fullLayout}>
@@ -310,18 +316,21 @@ export const AnalyticsAccordion = ({
             <PerformanceTrendWidget
               title="Request Rate"
               data={performanceData.requestRate}
+              average={averages?.requests_per_minute}
               color="var(--color-chart-blue, #3b82f6)"
               icon={Activity}
             />
             <PerformanceTrendWidget
               title="Response Time"
               data={performanceData.responseTime}
+              average={averages?.avg_latency_ms}
               color="var(--color-chart-purple, #8b5cf6)"
               icon={Clock}
             />
             <PerformanceTrendWidget
               title="Error Rate"
               data={performanceData.errorRate}
+              average={averages?.error_rate}
               color="var(--color-danger)"
               icon={Zap}
             />
@@ -340,23 +349,27 @@ export const AnalyticsAccordion = ({
         badgeColor="#8b5cf6"
       >
         <div className={styles.fullLayout}>
-          <div className={styles.metricsWidgetGrid}>
-            <DistributionWidget
-              title="Response Time Distribution"
-              data={distributionData.responseTime}
-              color="var(--color-chart-purple, #8b5cf6)"
-            />
-            <DistributionWidget
-              title="Request Distribution"
-              data={distributionData.requests}
-              color="var(--color-chart-blue, #3b82f6)"
-            />
-            <DistributionWidget
-              title="Error Distribution"
-              data={distributionData.errors}
-              color="var(--color-danger)"
-            />
-          </div>
+          {distributionData ? (
+            <div className={styles.metricsWidgetGrid}>
+              <DistributionWidget
+                title="Response Time Distribution"
+                data={distributionData.responseTime}
+                color="var(--color-chart-purple, #8b5cf6)"
+              />
+              <DistributionWidget
+                title="Request Distribution"
+                data={distributionData.requests}
+                color="var(--color-chart-blue, #3b82f6)"
+              />
+              <DistributionWidget
+                title="Error Distribution"
+                data={distributionData.errors}
+                color="var(--color-danger)"
+              />
+            </div>
+          ) : (
+            <p className={styles.analyticsWidgetSubtitle} style={{ padding: 16 }}>No distribution data is recorded for a selected period.</p>
+          )}
         </div>
       </AccordionItem>
 

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useDateRange } from '@/contexts/date-range';
 import { useTrapQuery } from '@/hooks/trap-explorer/useTrapQuery';
 import { DEFAULT_TRAP_FILTERS } from '@/utils/constants/trap-explorer';
 import { acknowledgeTrap, TRAPS_WEBSOCKET_URL } from '@/networking/network-monitoring/network-monitoring-apis';
@@ -9,11 +10,12 @@ import { openStream } from '@/services/live-stream';
 
 export const TrapExplorerContext = createContext(null);
 
-const LIVE_TRAPS_KEPT = 100;
+const MAX_LIVE_TRAPS = 100;
 const REFRESH_DELAY = 1000; // a burst of traps reloads the lists once
 const RECONNECT_DELAY = 5000;
 
 export const TrapExplorerProvider = ({ children }) => {
+  const { hasDateRange, timeParams } = useDateRange();
   const [viewMode, setViewMode] = useState('list');
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState(DEFAULT_TRAP_FILTERS);
@@ -29,14 +31,18 @@ export const TrapExplorerProvider = ({ children }) => {
   const [isLive, setIsLive] = useState(false);
 
   const query = useMemo(
-    () => ({ ...filters, search: searchQuery, page: currentPage, limit: itemsPerPage }),
-    [filters, searchQuery, currentPage, itemsPerPage]
+    () => ({ ...filters, ...timeParams, search: searchQuery, page: currentPage, limit: itemsPerPage }),
+    [filters, timeParams, searchQuery, currentPage, itemsPerPage]
   );
-  const list = useTrapQuery(query, refreshKey);
+  const trapList = useTrapQuery(query, refreshKey);
   const refresh = useCallback(() => setRefreshKey((key) => key + 1), []);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [timeParams]);
+
   // The one live stream of the screen; it reconnects by itself
-  const waiting = useRef(null);
+  const refreshTimer = useRef(null);
   useEffect(() => {
     if (!TRAPS_WEBSOCKET_URL) return undefined;
     let stream;
@@ -48,9 +54,9 @@ export const TrapExplorerProvider = ({ children }) => {
       stream.onmessage = (event) => {
         const trap = JSON.parse(event.data);
         if (trap.event !== 'trap_received') return;
-        setLiveTraps((traps) => [...traps.slice(1 - LIVE_TRAPS_KEPT), { ...trap, key: `${trap.id}-${trap.count}` }]);
-        waiting.current ??= setTimeout(() => {
-          waiting.current = null;
+        setLiveTraps((traps) => [...traps.slice(1 - MAX_LIVE_TRAPS), { ...trap, key: `${trap.id}-${trap.count}` }]);
+        refreshTimer.current ??= setTimeout(() => {
+          refreshTimer.current = null;
           refresh();
         }, REFRESH_DELAY);
       };
@@ -64,8 +70,8 @@ export const TrapExplorerProvider = ({ children }) => {
     return () => {
       closed = true;
       clearTimeout(retry);
-      clearTimeout(waiting.current);
-      waiting.current = null;
+      clearTimeout(refreshTimer.current);
+      refreshTimer.current = null;
       stream.close();
     };
   }, [refresh]);
@@ -106,6 +112,7 @@ export const TrapExplorerProvider = ({ children }) => {
   }, [refresh]);
 
   const value = {
+    hasDateRange, timeParams,
     viewMode, setViewMode,
     searchQuery, changeSearch,
     filters, changeFilters, resetFilters,
@@ -115,7 +122,7 @@ export const TrapExplorerProvider = ({ children }) => {
     isSidebarOpen, setIsSidebarOpen,
     selectedTrapForHistory, setSelectedTrapForHistory,
     expandedTrapIds, toggleTrapExpanded,
-    list, refresh, refreshKey,
+    trapList, refresh, refreshKey,
     liveTraps, isLive,
     handleAcknowledge,
   };

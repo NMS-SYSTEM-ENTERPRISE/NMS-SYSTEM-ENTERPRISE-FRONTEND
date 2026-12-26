@@ -6,13 +6,13 @@ import { LogManagementSection } from '@/components/features/log-management/log-m
 import sharedStyles from '@/components/features/log-management/shared/styles.module.css';
 import { useLogManagement } from '@/hooks/log-management';
 import { buildSeverityOption, buildSourcesOption } from '@/hooks/log-management/log-management-chart-options';
-import { sourceOptions } from '@/utils/constants/log-management';
+import { getSourceOptions } from '@/utils/constants/log-management';
 
 export const LogManagementDistribution = () => {
   const { summary, sources } = useLogManagement();
   const severityOption = useMemo(() => buildSeverityOption(summary), [summary]);
   const sourcesOption = useMemo(() => {
-    const labels = Object.fromEntries(sourceOptions(sources).map(({ value, label }) => [value, label]));
+    const labels = Object.fromEntries(getSourceOptions(sources).map(({ value, label }) => [value, label]));
     return buildSourcesOption(summary.top_sources, (ip) => labels[ip] || ip);
   }, [summary, sources]);
 

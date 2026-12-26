@@ -7,43 +7,45 @@ import {
   DEFAULT_DASHBOARD_SECTIONS,
   TRAP_DASHBOARD_SECTIONS,
   TRAP_SEVERITY,
-  severityOf,
+  TRAP_VOLUME_TITLES,
+  getTrapSeverity,
 } from '@/utils/constants/trap-explorer';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTrapExplorer } from '@/hooks/trap-explorer';
 import { useTrapQuery } from '@/hooks/trap-explorer/useTrapQuery';
-import { trapSender } from '@/utils/network-monitoring/trap-format';
+import { getTrapSourceName } from '@/utils/network-monitoring/trap-format';
 import { getTrapDashboard } from '@/networking/network-monitoring/network-monitoring-apis';
 import styles from './styles.module.css';
 import { TrapDashboardSkeleton } from '@/components/ui/skeleton-loaders/trap-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
-import { formatTime } from '@/utils/time';
+import { formatDayTime, formatTime } from '@/utils/time';
 
-const LATEST = { limit: 5 };
+const LATEST_TRAPS = 5;
 
 export const TrapDashboard = () => {
-  const { refreshKey } = useTrapExplorer();
+  const { refreshKey, hasDateRange, timeParams } = useTrapExplorer();
   const [expandedSections, setExpandedSections] = useState(DEFAULT_DASHBOARD_SECTIONS);
-  const [stats, setStats] = useState(null); // the last answer stays on screen while a new one loads
-  const [hasFailed, setHasFailed] = useState(false);
-  const latest = useTrapQuery(LATEST, refreshKey);
+  // { timeParams, stats }: the last answer stays on screen during a refresh; stats is null when it failed
+  const [answer, setAnswer] = useState(null);
+  const isLoading = answer?.timeParams !== timeParams;
+  const stats = isLoading ? null : answer.stats;
+  const latestQuery = useMemo(() => ({ limit: LATEST_TRAPS, ...timeParams }), [timeParams]);
+  const latest = useTrapQuery(latestQuery, refreshKey);
   const { volumeChartRef, severityChartRef } = useTrapDashboardCharts(expandedSections.trends, stats);
 
   useEffect(() => {
     let isCurrent = true;
-    getTrapDashboard()
-      .then((data) => {
-        if (!isCurrent) return;
-        setStats(data);
-        setHasFailed(false);
-      })
-      .catch(() => isCurrent && setHasFailed(true));
+    getTrapDashboard(timeParams)
+      .then((data) => isCurrent && setAnswer({ timeParams, stats: data }))
+      .catch(() => isCurrent && setAnswer((current) => (
+        current?.timeParams === timeParams ? current : { timeParams, stats: null }
+      )));
     return () => {
       isCurrent = false;
     };
-  }, [refreshKey]);
+  }, [refreshKey, timeParams]);
 
-  if (!stats && !hasFailed) {
+  if (isLoading) {
     return <TrapDashboardSkeleton />;
   }
 
@@ -63,6 +65,10 @@ export const TrapDashboard = () => {
     setExpandedSections((prev) => ({ ...prev, [section]: !prev[section] }));
   };
 
+  const periodBadge = hasDateRange ? 'SELECTED PERIOD' : 'LAST 24 HOURS';
+  const periodText = hasDateRange ? 'in the selected period' : 'in the last 24 hours';
+  const formatTrapTime = hasDateRange ? formatDayTime : formatTime;
+
   const metrics = [
     { label: 'CRITICAL TRAPS', value: stats.severities.critical, color: TRAP_SEVERITY.critical.color },
     { label: 'MAJOR TRAPS', value: stats.severities.major, color: TRAP_SEVERITY.major.color },
@@ -81,7 +87,7 @@ export const TrapDashboard = () => {
         <TrapDashboardAccordion
           title={TRAP_DASHBOARD_SECTIONS.summary.title}
           icon={TRAP_DASHBOARD_SECTIONS.summary.icon}
-          badge={TRAP_DASHBOARD_SECTIONS.summary.badge}
+          badge={periodBadge}
           isOpen={expandedSections.summary}
           onToggle={() => toggleSection('summary')}
         >
@@ -100,7 +106,7 @@ export const TrapDashboard = () => {
         <TrapDashboardAccordion
           title={TRAP_DASHBOARD_SECTIONS.trends.title}
           icon={TRAP_DASHBOARD_SECTIONS.trends.icon}
-          badge={TRAP_DASHBOARD_SECTIONS.trends.badge}
+          badge={periodBadge}
           isOpen={expandedSections.trends}
           onToggle={() => toggleSection('trends')}
         >
@@ -108,14 +114,14 @@ export const TrapDashboard = () => {
             <div style={{ display: 'flex', justifyContent: 'center' }}>
               <NoDataFound
                 title="No Trend Data"
-                description="No traps were received in the last 24 hours."
+                description={`No traps were received ${periodText}.`}
                 icon="mdi:chart-timeline-variant-shimmer"
               />
             </div>
           ) : (
             <div className={styles.distributionGrid}>
               <div className={styles.distributionCard}>
-                <span className={styles.subHeader}>TRAPS PER HOUR</span>
+                <span className={styles.subHeader}>{TRAP_VOLUME_TITLES[stats.stepMinutes] || TRAP_VOLUME_TITLES[60]}</span>
                 <div ref={volumeChartRef} className={styles.mainChart} />
               </div>
               <div className={styles.distributionCard}>
@@ -140,7 +146,7 @@ export const TrapDashboard = () => {
         <TrapDashboardAccordion
           title={TRAP_DASHBOARD_SECTIONS.sources.title}
           icon={TRAP_DASHBOARD_SECTIONS.sources.icon}
-          badge={TRAP_DASHBOARD_SECTIONS.sources.badge}
+          badge={periodBadge}
           isOpen={expandedSections.sources}
           onToggle={() => toggleSection('sources')}
         >
@@ -148,7 +154,7 @@ export const TrapDashboard = () => {
             <div style={{ display: 'flex', justifyContent: 'center' }}>
               <NoDataFound
                 title="No Top Sources"
-                description="No device sent a trap in the last 24 hours."
+                description={`No device sent a trap ${periodText}.`}
                 icon="mdi:server-network-off"
               />
             </div>
@@ -178,7 +184,7 @@ export const TrapDashboard = () => {
             <div style={{ display: 'flex', justifyContent: 'center' }}>
               <NoDataFound
                 title="No Incident Stream"
-                description="No traps are stored."
+                description={hasDateRange ? `No traps were received ${periodText}.` : 'No traps are stored.'}
                 icon="mdi:bell-off-outline"
               />
             </div>
@@ -186,15 +192,15 @@ export const TrapDashboard = () => {
             <div className={styles.timeline}>
               {latest.items.map((trap) => (
                 <div key={trap.id} className={styles.timelineItem}>
-                  <div className={styles.timelineNode} style={{ borderColor: severityOf(trap).color }} />
+                  <div className={styles.timelineNode} style={{ borderColor: getTrapSeverity(trap).color }} />
                   <div className={styles.timelineContent}>
                     <div className={styles.timelineHeader}>
                       <span className={styles.timelineTitle}>{trap.name}</span>
-                      <span className={styles.timelineTime}>{formatTime(trap.timestamp, { seconds: true })}</span>
+                      <span className={styles.timelineTime}>{formatTrapTime(trap.timestamp, { seconds: true })}</span>
                     </div>
                     <div className={styles.timelineDesc}>{trap.message}</div>
                     <div className={styles.timelineMeta}>
-                      <span className={styles.tag}>Node: {trapSender(trap)}</span>
+                      <span className={styles.tag}>Node: {getTrapSourceName(trap)}</span>
                     </div>
                   </div>
                 </div>

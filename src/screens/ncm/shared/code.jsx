@@ -88,7 +88,7 @@ export const CodeView = ({ text }) => {
   );
   const [wrap, setWrap] = useState(false);
   const [query, setQuery] = useState('');
-  const [cur, setCur] = useState(0);
+  const [currentMatch, setCurrentMatch] = useState(0);
   const [folded, setFolded] = useState(() => new Set());
   const bodyRef = useRef(null);
 
@@ -126,7 +126,7 @@ export const CodeView = ({ text }) => {
     });
     return out;
   }, [query, lines]);
-  useEffect(() => setCur(0), [query]);
+  useEffect(() => setCurrentMatch(0), [query]);
 
   const scrollToLine = (i) => {
     // unfold the block that hides it
@@ -147,8 +147,8 @@ export const CodeView = ({ text }) => {
 
   const goMatch = (d) => {
     if (!matches.length) return;
-    const n = (cur + d + matches.length) % matches.length;
-    setCur(n);
+    const n = (currentMatch + d + matches.length) % matches.length;
+    setCurrentMatch(n);
     scrollToLine(matches[n].i);
   };
 
@@ -156,7 +156,7 @@ export const CodeView = ({ text }) => {
   for (let i = 0; i < lines.length; i++) {
     const end = blocks.get(i);
     const isFolded = end && folded.has(i);
-    const curM = matches[cur];
+    const curM = matches[currentMatch];
     rows.push(
       <div key={i} data-line={i} className={styles.cRow}>
         <span className={styles.cNo}>{i + 1}</span>
@@ -226,7 +226,7 @@ export const CodeView = ({ text }) => {
             />
             {query && (
               <span className={styles.codeMeta}>
-                {matches.length ? `${cur + 1}/${matches.length}` : '0'}
+                {matches.length ? `${currentMatch + 1}/${matches.length}` : '0'}
               </span>
             )}
             <button

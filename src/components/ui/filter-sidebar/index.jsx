@@ -1,3 +1,4 @@
+import { DatePickerInput } from '@/components/ui/date-picker-input';
 import { SelectComponent } from '@/components/ui/select';
 import { Icon } from '@iconify/react';
 import styles from './styles.module.css';
@@ -125,7 +126,13 @@ export const FilterSidebar = ({
                   />
                 )}
 
-                {filter.type === 'input' && (
+                {filter.type === 'input' && filter.inputType === 'date' && (
+                  <DatePickerInput
+                    value={filterValues[filter.key] || ''}
+                    onChange={(day) => handleFilterChange(filter.key, day)}
+                  />
+                )}
+                {filter.type === 'input' && filter.inputType !== 'date' && (
                   <input
                     type={filter.inputType || 'text'}
                     className={styles.input}

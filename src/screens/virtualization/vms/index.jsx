@@ -1,5 +1,6 @@
 'use client';
 
+import { useDateRange } from '@/contexts/date-range';
 import { getDatastores, getNetworks } from '@/networking/network-monitoring/virtualization-apis';
 import { AdminOnly, NotAdmin } from '@/screens/ncm/shared/admin';
 import ncm from '@/screens/ncm/shared/ncm.module.css';
@@ -22,10 +23,11 @@ const SNAPSHOT_OPTIONS = [{ value: '1', label: 'With snapshots' }];
 /** The filters are in the address, so other screens can link to a filtered list. */
 const VirtualMachines = () => {
   const { params: vcenter, vcenterId } = useVCenters();
+  const { clearDateRange } = useDateRange({ enabled: false });
   const [url, setUrl] = useUrlParams();
   const [loader, setLoader] = useState(null);
   const [isCreating, setIsCreating] = useState(false);
-  const [created, setCreated] = useState(0); // counts, to load the list of new machines again
+  const [createdCount, setCreatedCount] = useState(0); // counts, to load the list of new machines again
   const reloadList = useCallback(() => loader?.reload(true), [loader]);
   const { data: options } = useLoader(
     () =>
@@ -78,7 +80,7 @@ const VirtualMachines = () => {
         <p className={ncm.adminNote}>Only administrators can create, start or stop a virtual machine.</p>
       </NotAdmin>
       <AdminOnly>
-        <VmJobs created={created} onFinished={reloadList} />
+        <VmJobs createdCount={createdCount} onFinished={reloadList} />
       </AdminOnly>
       <VmList filters={filters} onLoader={setLoader} />
       {isCreating && (
@@ -86,7 +88,8 @@ const VirtualMachines = () => {
           onClose={() => setIsCreating(false)}
           onCreated={() => {
             setIsCreating(false);
-            setCreated((n) => n + 1);
+            clearDateRange(); // the new machine is not in an old period
+            setCreatedCount((n) => n + 1);
           }}
         />
       )}

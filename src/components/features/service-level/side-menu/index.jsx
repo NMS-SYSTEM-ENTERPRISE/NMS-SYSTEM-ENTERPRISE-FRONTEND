@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { groupIcon, groupLabel } from '@/utils/constants/service-level';
+import { getGroupIcon, groupLabel } from '@/utils/constants/service-level';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { useState } from 'react';
@@ -56,7 +56,7 @@ export const ServiceLevelMenu = ({ types, type, group, onSelect }) => {
                 title={name}
               >
                 <span className={styles.itemIconWrapper}>
-                  <Icon icon={groupIcon(name)} className={styles.rootIcon} width={18} />
+                  <Icon icon={getGroupIcon(name)} className={styles.rootIcon} width={18} />
                 </span>
                 <span className={styles.rootLabel}>{name}</span>
                 <span className={styles.count}>{devices}</span>

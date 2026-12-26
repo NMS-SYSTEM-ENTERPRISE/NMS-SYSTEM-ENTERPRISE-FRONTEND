@@ -9,9 +9,9 @@ import localStyles from './styles.module.css';
 import classNames from 'classnames';
 import Link from 'next/link';
 import { useMemo, useState, useEffect } from 'react';
-import { allGroupsApi } from '@/networking/settings/user/groups/group-apis';
-import { allRolesApi } from '@/networking/settings/user/roles/role-apis';
-import { allUsersApi } from '@/networking/settings/user/users/user-apis';
+import { getGroupsApi } from '@/networking/settings/user/groups/group-apis';
+import { getRolesApi } from '@/networking/settings/user/roles/role-apis';
+import { getUsersApi } from '@/networking/settings/user/users/user-apis';
 
 /** Create User Profile slide-in sidebar */
 export const CreateProfileSidebar = ({
@@ -34,9 +34,9 @@ export const CreateProfileSidebar = ({
       const fetchOptions = async () => {
         try {
           const [groupsRes, rolesRes, usersRes] = await Promise.all([
-            allGroupsApi({ limit: 100 }),
-            allRolesApi({ limit: 100 }),
-            allUsersApi({ limit: 100 }),
+            getGroupsApi({ limit: 100 }),
+            getRolesApi({ limit: 100 }),
+            getUsersApi({ limit: 100 }),
           ]);
           if (groupsRes?.data?.items) {
             setGroupOptions(

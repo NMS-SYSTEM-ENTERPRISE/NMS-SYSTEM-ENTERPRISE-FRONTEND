@@ -29,10 +29,9 @@ export const getDeviceById = async (deviceIp) => {
   return response.data;
 };
 
-export const getDeviceHistory = async (deviceIp, hours = 24) => {
-  const response = await authApi.get(`${BASE_URL}/devices/${deviceIp}/history`, {
-    params: { hours }
-  });
+// params: { hours } or { start_time, end_time }
+export const getDeviceHistory = async (deviceIp, params) => {
+  const response = await authApi.get(`${BASE_URL}/devices/${deviceIp}/history`, { params });
   return response.data;
 };
 
@@ -101,12 +100,13 @@ export const deletePolicy = async (id) => {
   await authApi.delete(`${BASE_URL}/sla/categories/${id}`);
 };
 
-export const getMetricExplorerSeries = async ({ deviceIp, metric, timeRange = '6h' }) => {
+export const getMetricExplorerSeries = async ({ deviceIp, metric, timeRange = '6h', timeParams = {} }) => {
   const response = await authApi.get(`${BASE_URL}/metric-explorer/series`, {
     params: {
       device_ip: deviceIp,
       metric,
       time_range: timeRange,
+      ...timeParams,
     },
   });
   return response.data;
@@ -154,20 +154,26 @@ export const getOverallFlowAnalysis = async (params = {}) => {
 // ALERTS (FAULT MANAGEMENT) APIS
 // ==========================================
 
-/** source: metric | log | flow | trap | netroute | virtualization (the tabs of the Alert Center) */
-export const getAlerts = async ({ page = 1, limit = 50, source, active, severity, search } = {}) => {
-  const params = { page, limit, source, active, severity: severity || undefined, search: search || undefined };
+/**
+ * source: metric | log | flow | trap | netroute | virtualization (the tabs of the Alert Center)
+ * timeParams: of useDateRange, for the alerts opened in a period
+ */
+export const getAlerts = async ({ page = 1, limit = 50, source, active, severity, search, timeParams } = {}) => {
+  const params = {
+    page, limit, source, active, severity: severity || undefined, search: search || undefined, ...timeParams,
+  };
   const response = await authApi.get(`${BASE_URL}/alerts`, { params });
   return response.data;
 };
 
-export const getAlertsOverview = async (source) => {
-  const response = await authApi.get(`${BASE_URL}/alerts/overview`, { params: { source } });
+export const getAlertsOverview = async (source, timeParams) => {
+  const response = await authApi.get(`${BASE_URL}/alerts/overview`, { params: { source, ...timeParams } });
   return response.data;
 };
 
-export const getAlertFlaps = async ({ page = 1, limit = 50, search } = {}) => {
-  const response = await authApi.get(`${BASE_URL}/alerts/flaps`, { params: { page, limit, search: search || undefined } });
+export const getAlertFlaps = async ({ page = 1, limit = 50, search, timeParams } = {}) => {
+  const params = { page, limit, search: search || undefined, ...timeParams };
+  const response = await authApi.get(`${BASE_URL}/alerts/flaps`, { params });
   return response.data;
 };
 
@@ -176,8 +182,8 @@ export const getAlertById = async (alertId) => {
   return response.data;
 };
 
-export const getAlertHistory = async (alertId) => {
-  const response = await authApi.get(`${BASE_URL}/alerts/${alertId}/history`);
+export const getAlertHistory = async (alertId, timeParams) => {
+  const response = await authApi.get(`${BASE_URL}/alerts/${alertId}/history`, { params: timeParams });
   return response.data;
 };
 
@@ -191,9 +197,9 @@ export const acknowledgeAlert = async (alertId, acknowledged) => {
 // ==========================================
 
 /** Filters that are not set are not sent. */
-export const getTraps = async ({ page = 1, limit = 50, severity, acknowledged, source, sourceIp, trapName, search } = {}) => {
+export const getTraps = async ({ page = 1, limit = 50, severity, acknowledged, source, sourceIp, trapName, search, ...timeParams } = {}) => {
   const filters = { severity, acknowledged, source, source_ip: sourceIp, trap_name: trapName, search };
-  const params = { page, limit };
+  const params = { page, limit, ...timeParams };
   Object.entries(filters).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== '') params[key] = value;
   });
@@ -201,8 +207,9 @@ export const getTraps = async ({ page = 1, limit = 50, severity, acknowledged, s
   return response.data;
 };
 
-export const getTrapDashboard = async () => {
-  const response = await authApi.get(`${BASE_URL}/traps/dashboard`);
+/** timeParams: { start_time, end_time }, or {} for the last 24 hours */
+export const getTrapDashboard = async (timeParams = {}) => {
+  const response = await authApi.get(`${BASE_URL}/traps/dashboard`, { params: timeParams });
   return response.data;
 };
 
@@ -264,8 +271,9 @@ export const createCustomReport = async (payload) => {
   return response.data;
 };
 
-export const getReportDetail = async (reportId) => {
-  const response = await authApi.get(`${BASE_URL}/reports/${reportId}`);
+// params: { start_time, end_time } for another period than that of the report
+export const getReportDetail = async (reportId, params) => {
+  const response = await authApi.get(`${BASE_URL}/reports/${reportId}`, { params });
   return response.data;
 };
 
@@ -275,8 +283,8 @@ export const setReportFavorite = (reportId, favorite) =>
 export const deleteReport = (reportId) => authApi.delete(`${BASE_URL}/reports/${reportId}`);
 
 /** Saves the report as a CSV file on this computer. */
-export const downloadReport = async (reportId, name) => {
-  const response = await authApi.get(`${BASE_URL}/reports/${reportId}/export`, { responseType: 'blob' });
+export const downloadReport = async (reportId, name, params) => {
+  const response = await authApi.get(`${BASE_URL}/reports/${reportId}/export`, { params, responseType: 'blob' });
   const url = URL.createObjectURL(response.data);
   const link = document.createElement('a');
   link.href = url;

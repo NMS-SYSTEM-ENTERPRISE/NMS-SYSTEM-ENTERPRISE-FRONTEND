@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 
 // The own logos of the customer: read once, then shared by every screen that shows a logo
 let logos = null;
-let asked = false;
+let isRequested = false;
 const listeners = new Set();
 
 /** After an upload: the new logo shows everywhere at once */
@@ -14,8 +14,8 @@ export const setLogos = (value) => {
 
 const subscribe = (listener) => {
   listeners.add(listener);
-  if (!asked) {
-    asked = true;
+  if (!isRequested) {
+    isRequested = true;
     getLogosApi()
       .then(({ data }) => setLogos(data))
       .catch(() => setLogos({})); // the logo of the product

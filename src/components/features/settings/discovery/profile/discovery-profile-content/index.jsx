@@ -4,7 +4,7 @@ import { AssignCredentialModal } from '@/components/features/discovery/assignmen
 import { CreateDiscoveryModal } from '@/components/features/discovery/create-discovery-modal';
 import { DiscoveredDevicesModal } from '@/components/features/discovery/discovered-devices-modal';
 import { LogViewerModal } from '@/components/features/discovery/log-viewer-modal';
-import { ScheduleModal } from '@/components/features/discovery/schdule-modal';
+import { ScheduleModal } from '@/components/features/discovery/schedule-modal';
 import { renderProfileCell } from '@/components/features/settings/discovery/profile/renderProfileCell';
 import { Button } from '@/components/ui/button';
 import { DeleteConfirmationModal } from '@/components/ui/delete-modal';

@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { FilterSidebar } from '@/components/ui/filter-sidebar';
 import { useAudit } from '@/hooks/audit';
-import { AUDIT_FILTER_SIDEBAR_CONFIG, moduleLabel } from '@/utils/constants/audit';
+import { AUDIT_FILTER_SIDEBAR_CONFIG, formatModuleName } from '@/utils/constants/audit';
 
 export const AuditFilterSidebar = () => {
   const {
@@ -19,7 +19,7 @@ export const AuditFilterSidebar = () => {
   const modules = analyticsData?.modules;
   const config = useMemo(
     () => AUDIT_FILTER_SIDEBAR_CONFIG.map((filter) => (filter.key === 'module'
-      ? { ...filter, options: [{ value: '', label: 'All' }, ...(modules || []).map((name) => ({ value: name, label: moduleLabel(name) }))] }
+      ? { ...filter, options: [{ value: '', label: 'All' }, ...(modules || []).map((name) => ({ value: name, label: formatModuleName(name) }))] }
       : filter)),
     [modules]
   );

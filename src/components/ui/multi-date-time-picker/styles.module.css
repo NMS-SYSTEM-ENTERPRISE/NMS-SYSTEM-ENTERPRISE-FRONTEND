@@ -181,7 +181,7 @@
 /* Override react-day-picker styles */
 .calendar {
   --rdp-accent-color: var(--color-accent-cyan);
-  --rdp-background-color: rgba(0, 188, 212, 0.1);
+  --rdp-accent-background-color: rgba(0, 188, 212, 0.2);
   --rdp-accent-color-dark: var(--color-accent-blue);
   color: var(--color-text-primary);
 }
@@ -440,6 +440,11 @@
   border-color: var(--color-accent-blue);
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(0, 188, 212, 0.3);
+}
+
+.applyButton:disabled {
+  opacity: 0.5;
+  pointer-events: none;
 }
 
 /* Responsive */

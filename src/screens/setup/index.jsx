@@ -9,7 +9,8 @@ import { toast } from 'sonner';
 import { snrLogo } from '@/resources/images/logo';
 import { licenseInfoApiService } from '@/services/license-info-api';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
-import { apiError, copyToClipboard, formatDate, formatDateTime } from '@/components/features/settings/license-info/utils';
+import { apiError, copyToClipboard, formatDate, formatDateTime, formatLicenseDay } from '@/components/features/settings/license-info/utils';
+import { formatTimesInText } from '@/utils/time';
 import styles from './styles.module.css';
 
 /**
@@ -533,12 +534,12 @@ const SetupScreen = () => {
           {status?.warning && status?.message && (
             <div className={styles.alertWarn}>
               <Icon icon="mdi:alert-outline" width={18} />
-              <span>{status.message}</span>
+              <span>{formatTimesInText(status.message)}</span>
             </div>
           )}
           <p className={styles.lead}>
             Licensed to <b>{status.organization_name || status.organization_code}</b>
-            {status.valid_until ? <> until <b>{formatDate(status.valid_until)}</b></> : null}.
+            {status.valid_until ? <> until <b>{formatLicenseDay(status.valid_until)}</b></> : null}.
           </p>
           <div className={styles.actions}>
             <button type="button" className={styles.secondary} onClick={() => { setRenewing(true); setStep(2); }}>
@@ -633,7 +634,7 @@ const SetupScreen = () => {
           {ended && (
             <div className={styles.alertError}>
               <Icon icon="mdi:lock-outline" width={18} />
-              <span>{status?.reason || status?.message || 'The free trial has ended.'} Request a license below.</span>
+              <span>{formatTimesInText(status?.reason || status?.message) || 'The free trial has ended.'} Request a license below.</span>
             </div>
           )}
           <ul className={styles.checklist}>
@@ -907,7 +908,7 @@ const SetupScreen = () => {
           {(stage === 'invalid' || ['GRACE', 'READ_ONLY', 'REMOVED'].includes(status?.status)) && status?.message && (
             <div className={styles.alertWarn}>
               <Icon icon="mdi:alert-outline" width={18} />
-              <span>{status.message}</span>
+              <span>{formatTimesInText(status.message)}</span>
             </div>
           )}
           {request && (
@@ -1071,7 +1072,7 @@ const SetupScreen = () => {
         <h2 className={styles.title}>Server activated</h2>
         <p className={styles.lead}>
           Licensed to <b>{result?.organization?.name || result?.organization?.code}</b>
-          {result?.valid_until ? <> until <b>{formatDate(result.valid_until)}</b></> : null}
+          {result?.valid_until ? <> until <b>{formatLicenseDay(result.valid_until)}</b></> : null}
           {result?.days_remaining != null ? ` (${result.days_remaining} days)` : ''}.
           {autoDone ? ' The license came from SNR automatically. Opening the login screen…' : ''}
         </p>

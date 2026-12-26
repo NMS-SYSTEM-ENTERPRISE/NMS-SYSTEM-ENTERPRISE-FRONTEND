@@ -1,9 +1,9 @@
-export { TRAP_SEVERITY, severityOf } from './severity';
+export { TRAP_SEVERITY, getTrapSeverity } from './severity';
 export {
   DEFAULT_TRAP_FILTERS,
   TRAP_FILTER_LABELS,
   SEVERITY_FILTER_OPTIONS,
   ACKNOWLEDGED_FILTER_OPTIONS,
-  filterText,
+  getFilterLabel,
 } from './filters';
-export { TRAP_DASHBOARD_SECTIONS, DEFAULT_DASHBOARD_SECTIONS } from './dashboard';
+export { TRAP_DASHBOARD_SECTIONS, DEFAULT_DASHBOARD_SECTIONS, TRAP_VOLUME_TITLES } from './dashboard';

@@ -5,8 +5,8 @@ import styles from './styles.module.css';
 import cytoscape from 'cytoscape';
 import { useFlow, useFlowData } from '@/hooks/flow';
 import {
-  DESTINATION_COLOR, SERVICE_COLOR, SOURCE_COLOR, deviceName, formatBytes, formatNumber, formatPercent, nodePicture, servicePicture,
-} from '@/utils/flow/look';
+  DESTINATION_COLOR, SERVICE_COLOR, SOURCE_COLOR, getDeviceName, formatBytes, formatNumber, formatPercent, getNodePicture, SERVICE_PICTURE,
+} from '@/utils/flow/formatters';
 import { NoDataFound } from '@/components/ui/no-data-found';
 
 export const OverallFlowAnalysis = () => {
@@ -17,9 +17,9 @@ export const OverallFlowAnalysis = () => {
   const cyRef = useRef(null);
   const animationRef = useRef(null);
   const viewRef = useRef(null); // zoom and position set by the user: kept when new data arrives
-  const { selectedEventSource, selectedInterface } = useFlow();
+  const { selectedEventSource, selectedInterface, periodText, timeParams } = useFlow();
 
-  useEffect(() => { viewRef.current = null; }, [selectedEventSource, selectedInterface]);
+  useEffect(() => { viewRef.current = null; }, [selectedEventSource, selectedInterface, timeParams]);
 
   useEffect(() => {
     if (!data?.services.length) return undefined;
@@ -38,9 +38,9 @@ export const OverallFlowAnalysis = () => {
   }, [data]);
 
   useEffect(() => {
-    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener('fullscreenchange', onChange);
-    return () => document.removeEventListener('fullscreenchange', onChange);
+    const handleFullscreenChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
 
   const renderCytoscape = (data) => {
@@ -87,9 +87,9 @@ export const OverallFlowAnalysis = () => {
         data: {
           id: `s_${i}`,
           side: 'left',
-          label: `${deviceName(s.ip, s.name) || s.ip}\n${formatBytes(s.bytes)}`,
+          label: `${getDeviceName(s.ip, s.name) || s.ip}\n${formatBytes(s.bytes)}`,
           color: SOURCE_COLOR,
-          iconUrl: nodePicture(s.type, SOURCE_COLOR),
+          iconUrl: getNodePicture(s.type, SOURCE_COLOR),
           shape: 'round-rectangle',
           width: 36,
           height: 36
@@ -107,7 +107,7 @@ export const OverallFlowAnalysis = () => {
           id: `svc_${i}`,
           label: `${svc.name}\n${formatBytes(svc.bytes)}\n${formatNumber(svc.conversations)} conversations`,
           color: SERVICE_COLOR,
-          iconUrl: servicePicture,
+          iconUrl: SERVICE_PICTURE,
           shape: 'hexagon',
           width: 36,
           height: 36
@@ -124,9 +124,9 @@ export const OverallFlowAnalysis = () => {
         data: {
           id: `d_${i}`,
           side: 'right',
-          label: `${deviceName(d.ip, d.name) || d.ip}\n${formatBytes(d.bytes)}`,
+          label: `${getDeviceName(d.ip, d.name) || d.ip}\n${formatBytes(d.bytes)}`,
           color: DESTINATION_COLOR,
-          iconUrl: nodePicture(d.type, DESTINATION_COLOR),
+          iconUrl: getNodePicture(d.type, DESTINATION_COLOR),
           shape: 'ellipse',
           width: 36,
           height: 36
@@ -273,7 +273,7 @@ export const OverallFlowAnalysis = () => {
           <div>
             <h2 className={styles.title}>Overall Flow Analysis</h2>
             <p className={styles.subtitle}>
-              Largest senders and receivers of each main service, last hour
+              Largest senders and receivers of each main service in {periodText}
               {data?.senders > 0 && (
                 <> · {data.sources.length} of {formatNumber(data.senders)} senders ({formatPercent(data.sentPercent)} of traffic)
                   {' '}· {data.destinations.length} of {formatNumber(data.receivers)} receivers ({formatPercent(data.receivedPercent)})</>
@@ -300,7 +300,7 @@ export const OverallFlowAnalysis = () => {
         {isEmpty && (
           <NoDataFound
             title={error ? 'Flow Data Unavailable' : 'No Flow Data'}
-            description={error || 'No traffic was reported in the last hour for this selection.'}
+            description={error || `No traffic was reported in ${periodText} for this selection.`}
             icon="mdi:sitemap"
             style={{ position: 'relative', zIndex: 2 }}
           />

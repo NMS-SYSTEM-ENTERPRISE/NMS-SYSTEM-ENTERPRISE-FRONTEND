@@ -12,18 +12,18 @@ import { getTwoFactorApi, saveTwoFactorApi } from '@/networking/settings/system/
 import { useEffect, useState } from 'react';
 import styles from '../../shared-settings-styles.module.css';
 
-const HOW_IT_WORKS = {
+const MODE_DESCRIPTIONS = {
   'Authenticator App':
     'The code comes from an app on the phone, such as Google Authenticator. At the first sign in each user scans a QR code to connect the app.',
   Email: 'The code is sent to the e-mail address of the user. This needs a working mail server.',
 };
 
-const toForm = ({ is_enabled, mode }) => ({ is_enabled, mode });
+const mapSettingToForm = ({ is_enabled, mode }) => ({ is_enabled, mode });
 
 const TwoFactorAuth = () => {
-  const [saved, setSaved] = useState(null);
+  const [savedSetting, setSavedSetting] = useState(null);
   const [form, setForm] = useState(null);
-  const [askFirst, setAskFirst] = useState(false);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const isAdmin = useIsAdmin();
   const { busy, run } = useRequest();
   const { showSuccess, showError } = useToast();
@@ -31,22 +31,22 @@ const TwoFactorAuth = () => {
   useEffect(() => {
     getTwoFactorApi()
       .then(({ data }) => {
-        setSaved(toForm(data));
-        setForm(toForm(data));
+        setSavedSetting(mapSettingToForm(data));
+        setForm(mapSettingToForm(data));
       })
       .catch((error) => showError(error?.detail || 'The two factor settings could not be loaded.'));
   }, [showError]);
 
   if (!form) return null;
 
-  const changed = form.is_enabled !== saved.is_enabled || form.mode !== saved.mode;
+  const hasChanges = form.is_enabled !== savedSetting.is_enabled || form.mode !== savedSetting.mode;
 
-  const save = async () => {
-    setAskFirst(false);
+  const saveSetting = async () => {
+    setIsConfirmOpen(false);
     const setting = await run('save', () => saveTwoFactorApi(form));
     if (!setting) return;
-    setSaved(toForm(setting));
-    setForm(toForm(setting));
+    setSavedSetting(mapSettingToForm(setting));
+    setForm(mapSettingToForm(setting));
     showSuccess(setting.is_enabled ? 'Two factor authentication is on.' : 'Two factor authentication is off.');
   };
 
@@ -73,9 +73,9 @@ const TwoFactorAuth = () => {
                   showInlineLabel
                 />
               </FormField>
-              <FormField label="Mode of Authentication" helpText={HOW_IT_WORKS[form.mode]}>
+              <FormField label="Mode of Authentication" helpText={MODE_DESCRIPTIONS[form.mode]}>
                 <Choice
-                  options={Object.keys(HOW_IT_WORKS)}
+                  options={Object.keys(MODE_DESCRIPTIONS)}
                   value={form.mode}
                   onChange={(mode) => isAdmin && setForm({ ...form, mode })}
                 />
@@ -86,13 +86,13 @@ const TwoFactorAuth = () => {
 
         {isAdmin && (
           <div className={styles.actionButtons}>
-            <Button variant="secondary" onClick={() => setForm(saved)} disabled={!!busy || !changed}>
+            <Button variant="secondary" onClick={() => setForm(savedSetting)} disabled={!!busy || !hasChanges}>
               Reset
             </Button>
             <Button
               variant="cyan"
-              onClick={() => (form.is_enabled ? setAskFirst(true) : save())}
-              disabled={!!busy || !changed}
+              onClick={() => (form.is_enabled ? setIsConfirmOpen(true) : saveSetting())}
+              disabled={!!busy || !hasChanges}
             >
               {busy ? 'Saving…' : 'Save'}
             </Button>
@@ -101,11 +101,11 @@ const TwoFactorAuth = () => {
       </div>
 
       <ConfirmModal
-        isOpen={askFirst}
+        isOpen={isConfirmOpen}
         title="Ask every user for a code?"
         confirmText="Turn on"
-        onConfirm={save}
-        onClose={() => setAskFirst(false)}
+        onConfirm={saveSetting}
+        onClose={() => setIsConfirmOpen(false)}
       >
         <p>From the next sign in, every user needs a code, administrators too.</p>
         <p>

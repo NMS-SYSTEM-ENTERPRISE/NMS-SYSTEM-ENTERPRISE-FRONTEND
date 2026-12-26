@@ -21,6 +21,6 @@ export const ACKNOWLEDGED_FILTER_OPTIONS = [
 ];
 
 /** The text of a chosen filter value, for the tags under the header. */
-export const filterText = (key, value) =>
+export const getFilterLabel = (key, value) =>
   ({ severity: SEVERITY_FILTER_OPTIONS, acknowledged: ACKNOWLEDGED_FILTER_OPTIONS })[key]
     ?.find((option) => option.value === value)?.label || value;

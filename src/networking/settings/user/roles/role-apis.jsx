@@ -1,7 +1,7 @@
 import { authApi } from '@/services/axios';
 import { ROLE_ENDPOINTS } from './role-endpoints';
 
-export const allRolesApi = async (params = {}) =>
+export const getRolesApi = async (params = {}) =>
   authApi.get(ROLE_ENDPOINTS.GET_ALL_ROLES, { params });
 
 export const createRoleApi = async (data) =>

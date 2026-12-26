@@ -4,5 +4,6 @@ export {
   getAlertSeverityClassSuffix,
   ALERT_SEVERITY_TABS,
   ALERT_STATUS_OPTIONS,
+  CLEARED_ALERTS_TAB,
 } from './severity';
 export { ALERT_OVERVIEW_SECTIONS, DEFAULT_ALERT_OVERVIEW_SECTIONS } from './sections';

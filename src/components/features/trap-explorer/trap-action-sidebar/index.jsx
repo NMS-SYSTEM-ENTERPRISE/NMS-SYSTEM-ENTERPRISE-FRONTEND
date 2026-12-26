@@ -15,15 +15,17 @@ import styles from './styles.module.css';
 
 /** The choices are kept here until "Apply Filters" (or Enter in the search box). */
 const ActionPanel = ({ onClose }) => {
-  const { searchQuery, changeSearch, filters, changeFilters, resetFilters, list } = useTrapExplorer();
+  const { searchQuery, changeSearch, filters, changeFilters, resetFilters, trapList } = useTrapExplorer();
   const [activeView, setActiveView] = useState('filters');
   const [localSearch, setLocalSearch] = useState(searchQuery);
   const [draft, setDraft] = useState(filters);
   const change = (key) => (e) => setDraft((current) => ({ ...current, [key]: e.target.value || '' }));
 
-  const trapNames = [
+  // The chosen trap stays in the list, also when the period has none
+  const names = new Set([...(trapList.summary?.names || []), ...(draft.trapName ? [draft.trapName] : [])]);
+  const trapNameOptions = [
     { value: '', label: 'All' },
-    ...(list.summary?.names || []).map((name) => ({ value: name, label: name })),
+    ...[...names].map((name) => ({ value: name, label: name })),
   ];
 
   const handleApply = () => {
@@ -121,7 +123,7 @@ const ActionPanel = ({ onClose }) => {
                     <SelectComponent
                       value={draft.trapName}
                       onChange={change('trapName')}
-                      options={trapNames}
+                      options={trapNameOptions}
                       placeholder="Any trap"
                     />
                   </div>

@@ -1,7 +1,7 @@
 import { authApi } from '@/services/axios';
 import { USER_ENDPOINTS } from './user-endpoints';
 
-export const allUsersApi = async (params = {}) =>
+export const getUsersApi = async (params = {}) =>
   authApi.get(USER_ENDPOINTS.GET_ALL_USERS, { params });
 
 export const createUserApi = async (data) =>

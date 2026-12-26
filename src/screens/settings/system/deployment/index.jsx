@@ -4,13 +4,13 @@ import { Badge } from '@/components/ui/badge';
 import { Table } from '@/components/ui/table';
 import { useToast } from '@/hooks/useToast';
 import { getDeploymentApi } from '@/networking/settings/system/system-apis';
-import { formatBytes } from '@/utils/flow/look';
+import { formatBytes } from '@/utils/flow/formatters';
 import { formatAge, formatDayTime } from '@/utils/time';
 import { useEffect, useState } from 'react';
 import styles from '../../shared-settings-styles.module.css';
-import own from './styles.module.css';
+import localStyles from './styles.module.css';
 
-const REFRESH_MS = 30000;
+const REFRESH_INTERVAL_MS = 30000;
 const COLUMNS = [
   { key: 'name', label: 'Service' },
   { key: 'running', label: 'State' },
@@ -20,9 +20,9 @@ const COLUMNS = [
   { key: 'detail', label: 'Details' },
 ];
 
-const used = (part, total) => `${formatBytes(part)} of ${formatBytes(total)} (${Math.round((100 * part) / total)}%)`;
+const formatUsage = (part, total) => `${formatBytes(part)} of ${formatBytes(total)} (${Math.round((100 * part) / total)}%)`;
 
-const serverFacts = (server) => [
+const getServerDetails = (server) => [
   ['Host name', server.hostname],
   ['IP address', server.ip_address],
   ['NMS version', server.nms_version || 'Unknown'],
@@ -30,8 +30,8 @@ const serverFacts = (server) => [
   ['Type', server.environment],
   ['Running for', formatAge(server.started_at)],
   ['CPU cores', server.cpu_cores],
-  ['Memory used', used(server.memory_used_bytes, server.memory_total_bytes)],
-  ['Disk used', used(server.disk_used_bytes, server.disk_total_bytes)],
+  ['Memory used', formatUsage(server.memory_used_bytes, server.memory_total_bytes)],
+  ['Disk used', formatUsage(server.disk_used_bytes, server.disk_total_bytes)],
 ];
 
 const renderCell = (service, { key }) => {
@@ -47,16 +47,16 @@ const DeploymentSettings = () => {
   const { showError } = useToast();
 
   useEffect(() => {
-    let shown = false; // a failed refresh keeps the last values
-    const load = () =>
+    let isLoaded = false; // a failed refresh keeps the last values
+    const loadDeployment = () =>
       getDeploymentApi()
-        .then((answer) => {
-          shown = true;
-          setData(answer.data);
+        .then((response) => {
+          isLoaded = true;
+          setData(response.data);
         })
-        .catch((error) => !shown && showError(error?.detail || 'The server details could not be loaded.'));
-    load();
-    const timer = setInterval(load, REFRESH_MS);
+        .catch((error) => !isLoaded && showError(error?.detail || 'The server details could not be loaded.'));
+    loadDeployment();
+    const timer = setInterval(loadDeployment, REFRESH_INTERVAL_MS);
     return () => clearInterval(timer);
   }, [showError]);
 
@@ -74,8 +74,8 @@ const DeploymentSettings = () => {
           {data && (
             <div className={styles.settingsSection}>
               <h3 className={styles.sectionTitle}>Server</h3>
-              <dl className={own.facts}>
-                {serverFacts(data.server).map(([label, value]) => (
+              <dl className={localStyles.facts}>
+                {getServerDetails(data.server).map(([label, value]) => (
                   <div key={label}>
                     <dt>{label}</dt>
                     <dd>{value}</dd>

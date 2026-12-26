@@ -15,21 +15,21 @@ const ACTIONS = {
   stop: { label: 'Stop', icon: 'lucide:power-off', done: 'is switched off' },
   restart: { label: 'Restart', icon: 'lucide:rotate-cw', done: 'was restarted' },
 };
-const LOOK_EVERY = 5000;
-const LONGEST_SHUTDOWN = 5 * 60000;
+const POLL_INTERVAL_MS = 5000;
+const MAX_SHUTDOWN_MS = 5 * 60000;
 
 /** The question before an action. A normal stop or restart needs VMware Tools in the machine. */
 const PowerDialog = ({ vm, action, onClose, onDone }) => {
   const hasTools = vm.tools_status === 'running';
-  const [force, setForce] = useState(action !== 'start' && !hasTools);
-  const [busy, setBusy] = useState(false);
+  const [isForced, setIsForced] = useState(action !== 'start' && !hasTools);
+  const [isBusy, setIsBusy] = useState(false);
   const { label, done } = ACTIONS[action];
 
-  const run = async () => {
-    setBusy(true);
+  const handleConfirm = async () => {
+    setIsBusy(true);
     try {
-      await changeVmPower(vm.id, { action, force, name: vm.name });
-      const isShuttingDown = action !== 'start' && !force;
+      await changeVmPower(vm.id, { action, force: isForced, name: vm.name });
+      const isShuttingDown = action !== 'start' && !isForced;
       toast.success(isShuttingDown
         ? `${vm.name} was told to ${action === 'stop' ? 'shut down' : 'restart'}. This can take a few minutes.`
         : `${vm.name} ${done}`);
@@ -44,24 +44,24 @@ const PowerDialog = ({ vm, action, onClose, onDone }) => {
     <ConfirmDialog
       isOpen
       title={`${label} ${vm.name}?`}
-      danger={force}
-      warning={force ? 'Like pulling the power plug: data that is not saved in the machine is lost.' : undefined}
+      danger={isForced}
+      warning={isForced ? 'Like pulling the power plug: data that is not saved in the machine is lost.' : undefined}
       changes={[
         action === 'start' && 'The machine is switched on in the vCenter',
-        action !== 'start' && !force && `The guest system shuts down properly${action === 'restart' ? ' and starts again' : ''}`,
-        action === 'stop' && force && 'The machine is switched off at once',
-        action === 'restart' && force && 'The machine is reset at once',
+        action !== 'start' && !isForced && `The guest system shuts down properly${action === 'restart' ? ' and starts again' : ''}`,
+        action === 'stop' && isForced && 'The machine is switched off at once',
+        action === 'restart' && isForced && 'The machine is reset at once',
         action !== 'start' && 'Its services are not available in the meantime',
         action === 'stop' && 'It stays off until somebody starts it',
       ]}
       confirmLabel={label}
-      busy={busy}
-      onConfirm={run}
+      busy={isBusy}
+      onConfirm={handleConfirm}
       onClose={onClose}
     >
       {action !== 'start' && (hasTools ? (
         <label className={ncm.checkboxRow}>
-          <input type="checkbox" checked={force} disabled={busy} onChange={(e) => setForce(e.target.checked)} />
+          <input type="checkbox" checked={isForced} disabled={isBusy} onChange={(e) => setIsForced(e.target.checked)} />
           Force it (only when the machine does not react any more)
         </label>
       ) : (
@@ -81,14 +81,14 @@ export const PowerActions = ({ vm, reload }) => {
   const isOn = vm.power_state === 'poweredOn';
 
   usePolling(() => {
-    if (Date.now() - stoppingSince > LONGEST_SHUTDOWN) setStoppingSince(null);
+    if (Date.now() - stoppingSince > MAX_SHUTDOWN_MS) setStoppingSince(null);
     reload(true);
-  }, LOOK_EVERY, stoppingSince != null);
+  }, POLL_INTERVAL_MS, stoppingSince != null);
   useEffect(() => {
     if (!isOn) setStoppingSince(null);
   }, [isOn]);
 
-  const shown = isOn ? ['restart', 'stop'] : ['start'];
+  const actionKeys = isOn ? ['restart', 'stop'] : ['start'];
   return (
     <AdminOnly>
       {stoppingSince && (
@@ -96,7 +96,7 @@ export const PowerActions = ({ vm, reload }) => {
           <Icon icon="lucide:loader-2" width={14} className="spin" /> Shutting down…
         </span>
       )}
-      {shown.map((key) => {
+      {actionKeys.map((key) => {
         const reason = key === 'start' ? vm.locked : vm.stop_locked;
         return (
           <button key={key} type="button" className={ncm.toolBtn} disabled={Boolean(reason)}

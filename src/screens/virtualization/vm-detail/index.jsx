@@ -8,11 +8,11 @@ import { NotAdmin } from '@/screens/ncm/shared/admin';
 import ncm from '@/screens/ncm/shared/ncm.module.css';
 import { useParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { hostHref } from '../shared/columns';
-import { formatBytes, formatMhz, formatSpeed, formatUptime, HEALTH, POWER, REFRESH_MS, toolsText, yesNo } from '../shared/format';
+import { getHostPath } from '../shared/columns';
+import { formatBytes, formatMhz, formatSpeed, formatToolsStatus, formatUptime, formatYesNo, HEALTH, POWER, REFRESH_MS } from '../shared/format';
 import { Page } from '../shared/frame';
 import { EventList } from '../shared/paged-lists';
-import { Badge, Facts, List, Meter, Panel, TextLink } from '../shared/parts';
+import { Badge, DateRangeNote, Facts, List, Meter, Panel, TextLink } from '../shared/parts';
 import { UsageCharts } from '../shared/usage-chart';
 import styles from '../shared/virtualization.module.css';
 import { PowerActions } from './power-actions';
@@ -36,7 +36,7 @@ const VOLUME_COLUMNS = [
 const NIC_COLUMNS = [
   { key: 'name', label: 'Adapter' },
   { key: 'network', label: 'Network' },
-  { key: 'connected', label: 'Connected', render: (n) => yesNo(n.connected) },
+  { key: 'connected', label: 'Connected', render: (n) => formatYesNo(n.connected) },
   { key: 'ip_addresses', label: 'IP addresses', render: (n) => <span className={styles.name}>{n.ip_addresses || '—'}</span> },
   { key: 'mac_address', label: 'MAC address' },
   { key: 'adapter_type', label: 'Type' },
@@ -57,6 +57,7 @@ const SNAPSHOT_COLUMNS = [
 
 const Summary = ({ vm }) => (
   <>
+    <DateRangeNote>The usage charts show the selected period.</DateRangeNote>
     <div className={styles.columns}>
       <Panel title="Resources" icon="lucide:cpu">
         <Facts
@@ -81,13 +82,13 @@ const Summary = ({ vm }) => (
             ['Guest system', vm.guest_os],
             ['Host name', vm.hostname],
             ['IP address', vm.ip_address],
-            ['VMware Tools', toolsText(vm)],
-            ['Runs on host', vm.host_id && <TextLink href={hostHref({ id: vm.host_id })}>{vm.host}</TextLink>],
+            ['VMware Tools', formatToolsStatus(vm)],
+            ['Runs on host', vm.host_id && <TextLink href={getHostPath({ id: vm.host_id })}>{vm.host}</TextLink>],
             ['Cluster', [vm.cluster, vm.datacenter].filter(Boolean).join(', ')],
             ['Folder', vm.folder],
             ['Started', vm.boot_time && `${formatDateTime(vm.boot_time)} (${formatUptime(vm.boot_time)})`],
             ['Created', formatDateTime(vm.created_at)],
-            ['In Device Monitoring', yesNo(vm.monitored)],
+            ['In Device Monitoring', formatYesNo(vm.monitored)],
             ['Notes', vm.notes],
           ]}
         />
@@ -117,8 +118,8 @@ const VmDetail = () => {
       loader={loader}
       badges={vm && (
         <>
-          <Badge of={POWER} value={vm.power_state} />
-          <Badge of={HEALTH} value={vm.status} />
+          <Badge states={POWER} value={vm.power_state} />
+          <Badge states={HEALTH} value={vm.status} />
         </>
       )}
       actions={vm && <PowerActions vm={vm} reload={loader.reload} />}

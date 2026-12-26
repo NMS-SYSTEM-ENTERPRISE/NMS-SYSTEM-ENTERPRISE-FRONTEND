@@ -21,7 +21,7 @@ export const CreateTicket = () => {
   const [ticket, setTicket] = useState(EMPTY_TICKET);
   const [isSaving, setIsSaving] = useState(false);
 
-  const field = (name) => ({
+  const getFieldProps = (name) => ({
     id: `ticket-${name}`,
     value: ticket[name],
     onChange: (e) => setTicket((prev) => ({ ...prev, [name]: e.target.value })),
@@ -38,17 +38,17 @@ export const CreateTicket = () => {
     <form className={styles.section} onSubmit={handleSubmit}>
       <div className={styles.formGroup}>
         <label htmlFor="ticket-subject">Subject *</label>
-        <input {...field('subject')} type="text" className={styles.input} maxLength={255} placeholder="Enter ticket subject" />
+        <input {...getFieldProps('subject')} type="text" className={styles.input} maxLength={255} placeholder="Enter ticket subject" />
       </div>
       <div className={styles.row}>
         <div className={styles.formGroup}>
           <label>Priority</label>
-          <SelectComponent {...field('priority')} options={TICKET_PRIORITY_OPTIONS} isClearable={false} />
+          <SelectComponent {...getFieldProps('priority')} options={TICKET_PRIORITY_OPTIONS} isClearable={false} />
         </div>
         <div className={styles.formGroup}>
           <label>Assignee</label>
           <SelectComponent
-            {...field('assignee')}
+            {...getFieldProps('assignee')}
             options={assignees.map((name) => ({ value: name, label: name }))}
             placeholder="Unassigned"
           />
@@ -57,16 +57,16 @@ export const CreateTicket = () => {
       <div className={styles.row}>
         <div className={styles.formGroup}>
           <label htmlFor="ticket-device_name">Device Name</label>
-          <input {...field('device_name')} type="text" className={styles.input} maxLength={255} placeholder="Optional" />
+          <input {...getFieldProps('device_name')} type="text" className={styles.input} maxLength={255} placeholder="Optional" />
         </div>
         <div className={styles.formGroup}>
           <label htmlFor="ticket-device_ip">IP Address</label>
-          <input {...field('device_ip')} type="text" className={styles.input} maxLength={64} placeholder="Optional" />
+          <input {...getFieldProps('device_ip')} type="text" className={styles.input} maxLength={64} placeholder="Optional" />
         </div>
       </div>
       <div className={styles.formGroup}>
         <label htmlFor="ticket-description">Description</label>
-        <textarea {...field('description')} className={styles.textarea} rows={5} placeholder="Describe the issue..." />
+        <textarea {...getFieldProps('description')} className={styles.textarea} rows={5} placeholder="Describe the issue..." />
       </div>
       <div className={styles.actions}>
         <button type="submit" className={styles.primaryBtn} disabled={isSaving || !ticket.subject.trim()}>

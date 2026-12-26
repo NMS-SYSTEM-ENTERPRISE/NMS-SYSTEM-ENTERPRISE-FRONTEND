@@ -4,13 +4,13 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@iconify/react';
 import sharedStyles from '@/components/features/log-management/shared/styles.module.css';
 import { useLogManagement } from '@/hooks/log-management';
-import { formatLogTime, severityIcon, severityStyle, sourceOptions } from '@/utils/constants/log-management';
+import { formatLogTime, getSeverityIcon, getSeverityStyle, getSourceOptions } from '@/utils/constants/log-management';
 import { toast } from 'sonner';
 
-const copy = async (text, done) => {
+const copyText = async (text, successMessage) => {
   try {
     await navigator.clipboard.writeText(text);
-    toast.success(done);
+    toast.success(successMessage);
   } catch {
     toast.error('The browser did not allow copying'); // only possible on https or localhost
   }
@@ -24,7 +24,7 @@ export const LogManagementEventDetail = () => {
   const close = () => setSelectedEvent(null);
   const fields = [
     ['Time', formatLogTime(timestamp)],
-    ['Source', sourceOptions(sources).find(({ value }) => value === source)?.label || source],
+    ['Source', getSourceOptions(sources).find(({ value }) => value === source)?.label || source],
     ['Category', category],
     ...(eventId ? [['Event ID', eventId]] : []),
     ['Log ID', id],
@@ -50,8 +50,8 @@ export const LogManagementEventDetail = () => {
 
         <div className={sharedStyles.detailSidebarBody}>
           <div className={sharedStyles.detailActionBar}>
-            <div className={sharedStyles.detailSeverityCard} style={severityStyle(severity)}>
-              <Icon icon={severityIcon(severity)} width={20} />
+            <div className={sharedStyles.detailSeverityCard} style={getSeverityStyle(severity)}>
+              <Icon icon={getSeverityIcon(severity)} width={20} />
               <span className={sharedStyles.severityValue}>{severity}</span>
             </div>
             <div className={sharedStyles.detailQuickActions}>
@@ -59,7 +59,7 @@ export const LogManagementEventDetail = () => {
                 variant="ghost"
                 size="icon"
                 className={sharedStyles.miniActionBtn}
-                onClick={() => copy(text, 'Message copied')}
+                onClick={() => copyText(text, 'Message copied')}
                 title="Copy Message"
               >
                 <Icon icon="mdi:content-copy" width={16} />
@@ -68,7 +68,7 @@ export const LogManagementEventDetail = () => {
                 variant="ghost"
                 size="icon"
                 className={sharedStyles.miniActionBtn}
-                onClick={() => copy(allDetails, 'All details copied')}
+                onClick={() => copyText(allDetails, 'All details copied')}
                 title="Copy All Details"
               >
                 <Icon icon="mdi:clipboard-text-outline" width={16} />

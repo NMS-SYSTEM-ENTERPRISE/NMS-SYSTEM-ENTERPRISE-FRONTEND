@@ -103,15 +103,15 @@ export const ReportsProvider = ({ children }) => {
 
   const toggleFavorite = useCallback(
     async (report) => {
-      const show = (favorite) =>
+      const updateFavorite = (favorite) =>
         setReports((prev) => prev.map((item) => (item.id === report.id ? { ...item, favorite } : item)));
-      show(!report.favorite);
+      updateFavorite(!report.favorite);
       try {
         await setReportFavorite(report.id, !report.favorite);
         if (selectedCategory === FAVORITES) fetchReports();
       } catch (err) {
         console.error('Failed to save the favorite:', err);
-        show(report.favorite);
+        updateFavorite(report.favorite);
         toast.error('The favorite could not be saved');
       }
     },

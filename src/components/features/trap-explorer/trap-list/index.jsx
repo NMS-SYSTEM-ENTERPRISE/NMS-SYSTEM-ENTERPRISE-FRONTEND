@@ -9,7 +9,8 @@ import { NoDataFound } from '@/components/ui/no-data-found';
 
 export const TrapList = () => {
   const {
-    list,
+    trapList,
+    hasDateRange,
     filters,
     searchQuery,
     currentPage,
@@ -22,17 +23,23 @@ export const TrapList = () => {
     handleAcknowledge,
   } = useTrapExplorer();
 
-  if (list.isLoading) {
+  if (trapList.isLoading) {
     return <TrapListSkeleton />;
   }
 
-  if (list.items.length === 0) {
+  if (trapList.items.length === 0) {
     const isFiltered = searchQuery || Object.values(filters).some(Boolean);
-    const message = list.hasFailed
-      ? { title: 'Traps Not Available', description: 'The traps could not be loaded. Use the refresh button to try again.' }
-      : isFiltered
-        ? { title: 'No Traps Found', description: 'No SNMP traps match your current filters or search query.' }
-        : { title: 'No Traps Received', description: 'Traps appear here as soon as a device sends one to this server.' };
+    let message = { title: 'No Traps Received', description: 'Traps appear here as soon as a device sends one to this server.' };
+    if (hasDateRange) message = { title: 'No Traps Received', description: 'No traps were received in the selected period.' };
+    if (isFiltered) {
+      message = {
+        title: 'No Traps Found',
+        description: `No SNMP traps ${hasDateRange ? 'in the selected period ' : ''}match your current filters or search query.`,
+      };
+    }
+    if (trapList.hasFailed) {
+      message = { title: 'Traps Not Available', description: 'The traps could not be loaded. Use the refresh button to try again.' };
+    }
     return (
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <NoDataFound {...message} icon="mdi:inbox-remove-outline" />
@@ -54,7 +61,7 @@ export const TrapList = () => {
           <span />
         </div>
 
-        {list.items.map((trap) => (
+        {trapList.items.map((trap) => (
           <TrapListRow
             key={trap.id}
             trap={trap}
@@ -70,7 +77,7 @@ export const TrapList = () => {
       <Pagination
         className={styles.pagination}
         currentPage={currentPage}
-        totalItems={list.total}
+        totalItems={trapList.total}
         pageSize={itemsPerPage}
         onPageChange={setCurrentPage}
         onPageSizeChange={changePageSize}

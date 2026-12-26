@@ -13,6 +13,7 @@ import {
   listSflowDevicesApi,
   listSflowJobsApi,
 } from '@/networking/ncm/ncm-apis';
+import { useDateRange } from '@/contexts/date-range';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { useEffect, useMemo, useState } from 'react';
@@ -52,7 +53,7 @@ const STATE = {
   UNSUPPORTED: { label: 'Unsupported', tone: 'medium', hint: 'NCM cannot automate sFlow on this device.' },
   UNKNOWN: { label: 'Not checked', tone: 'neutral', hint: 'Click Check to read the current sFlow settings.' },
 };
-const stateOf = (d) => STATE[d.configuration_status] || STATE.UNKNOWN;
+const getSflowState = (d) => STATE[d.configuration_status] || STATE.UNKNOWN;
 const isEnabled = (d) => ['CONFIGURED', 'VERIFIED'].includes(d.configuration_status);
 
 const TABS = [
@@ -69,13 +70,13 @@ const CHIPS = [
 ];
 
 /** Result of one configure job, in words. */
-const jobOutcome = (job) => {
+const getJobOutcome = (job) => {
   if (!job) return { label: '—', tone: 'unknown' };
-  const cr = job.configuration_result || {};
-  if (job.status === 'DRY_RUN') return { label: 'Will change', tone: 'medium', commands: cr.commands_to_apply || [] };
-  if (job.status === 'COMPLETED' && cr.skipped) return { label: 'Already correct', tone: 'ok', commands: [] };
+  const configResult = job.configuration_result || {};
+  if (job.status === 'DRY_RUN') return { label: 'Will change', tone: 'medium', commands: configResult.commands_to_apply || [] };
+  if (job.status === 'COMPLETED' && configResult.skipped) return { label: 'Already correct', tone: 'ok', commands: [] };
   if (job.status === 'COMPLETED' && job.dry_run) return { label: 'Previewed', tone: 'neutral', commands: [] };
-  if (job.status === 'COMPLETED') return { label: 'Applied & verified', tone: 'ok', commands: cr.commands_applied || [] };
+  if (job.status === 'COMPLETED') return { label: 'Applied & verified', tone: 'ok', commands: configResult.commands_applied || [] };
   if (job.status === 'UNSUPPORTED') return { label: 'Unsupported', tone: 'medium', error: job.error_message };
   if (job.status === 'FAILED') return { label: 'Failed', tone: 'critical', error: job.error_message || job.error_code };
   return { label: job.status, tone: 'active' };
@@ -108,7 +109,7 @@ const ConfigureModal = ({ devices, onClose, onDone, ask }) => {
     return null;
   };
 
-  const bodyFor = (d, dryRun) => ({
+  const buildRequestBody = (d, dryRun) => ({
     device_id: d.device_id,
     collector_ip: form.collector_ip.trim(),
     collector_port: Number(form.collector_port),
@@ -122,7 +123,7 @@ const ConfigureModal = ({ devices, onClose, onDone, ask }) => {
     for (const d of list) {
       setCurrent(d.device_id);
       try {
-        const job = await configureSflowApi(bodyFor(d, dryRun));
+        const job = await configureSflowApi(buildRequestBody(d, dryRun));
         setResults((r) => ({ ...r, [d.device_id]: { job } }));
       } catch (e) {
         setResults((r) => ({ ...r, [d.device_id]: { error: errorMessage(e) } }));
@@ -140,29 +141,29 @@ const ConfigureModal = ({ devices, onClose, onDone, ask }) => {
     setPhase('previewed');
   };
 
-  const toChange = devices.filter((d) => results[d.device_id]?.job?.status === 'DRY_RUN');
+  const devicesToChange = devices.filter((d) => results[d.device_id]?.job?.status === 'DRY_RUN');
 
   const apply = () => {
-    const cmds = results[toChange[0]?.device_id]?.job?.configuration_result?.commands_to_apply || [];
+    const commands = results[devicesToChange[0]?.device_id]?.job?.configuration_result?.commands_to_apply || [];
     ask({
-      title: `Configure sFlow on ${toChange.length} switch${toChange.length > 1 ? 'es' : ''}`,
+      title: `Configure sFlow on ${devicesToChange.length} switch${devicesToChange.length > 1 ? 'es' : ''}`,
       danger: true,
       warning:
         'Changes the running configuration, verifies it with "show sflow" and saves it (write memory). Each switch is locked while it is configured.',
       changes: [
-        ...toChange.slice(0, 6).map((d) => `${d.display_name || d.ip_address} (${d.ip_address})`),
-        toChange.length > 6 && `…and ${toChange.length - 6} more`,
-        `Commands: ${cmds.join(' ; ')}${single ? '' : ' (agent-ip = each switch’s own IP)'}`,
+        ...devicesToChange.slice(0, 6).map((d) => `${d.display_name || d.ip_address} (${d.ip_address})`),
+        devicesToChange.length > 6 && `…and ${devicesToChange.length - 6} more`,
+        `Commands: ${commands.join(' ; ')}${single ? '' : ' (agent-ip = each switch’s own IP)'}`,
       ].filter(Boolean),
       confirmLabel: 'Configure sFlow',
       onConfirm: async () => {
         setPhase('applying');
         setResults((r) => {
           const n = { ...r };
-          toChange.forEach((d) => delete n[d.device_id]);
+          devicesToChange.forEach((d) => delete n[d.device_id]);
           return n;
         });
-        await runAll(toChange, false);
+        await runAll(devicesToChange, false);
         setPhase('done');
         onDone(false);
       },
@@ -172,7 +173,7 @@ const ConfigureModal = ({ devices, onClose, onDone, ask }) => {
   const counts = useMemo(() => {
     const c = { change: 0, ok: 0, bad: 0 };
     Object.values(results).forEach((r) => {
-      const o = r.error ? { tone: 'critical' } : jobOutcome(r.job);
+      const o = r.error ? { tone: 'critical' } : getJobOutcome(r.job);
       if (o.tone === 'ok') c.ok += 1;
       else if (o.tone === 'medium' && r.job?.status === 'DRY_RUN') c.change += 1;
       else c.bad += 1;
@@ -220,7 +221,7 @@ const ConfigureModal = ({ devices, onClose, onDone, ask }) => {
             {devices.map((d) => {
               const r = results[d.device_id];
               const running = current === d.device_id;
-              const o = r ? (r.error ? { label: 'Failed', tone: 'critical', error: r.error } : jobOutcome(r.job)) : null;
+              const o = r ? (r.error ? { label: 'Failed', tone: 'critical', error: r.error } : getJobOutcome(r.job)) : null;
               return (
                 <div key={d.device_id} className={local.resultRow}>
                   <div className={local.resultDevice}>
@@ -269,9 +270,9 @@ const ConfigureModal = ({ devices, onClose, onDone, ask }) => {
             </Button>
           )}
           {(phase === 'previewed' || phase === 'applying') && (
-            <Button variant="primary" onClick={apply} disabled={busy || !toChange.length} title={toChange.length ? undefined : 'Nothing to change'}>
+            <Button variant="primary" onClick={apply} disabled={busy || !devicesToChange.length} title={devicesToChange.length ? undefined : 'Nothing to change'}>
               <Icon icon={phase === 'applying' ? 'lucide:loader-2' : 'lucide:check'} width={15} className={phase === 'applying' ? 'spin' : undefined} />{' '}
-              {phase === 'applying' ? 'Applying…' : toChange.length ? `Apply to ${toChange.length}` : 'Nothing to change'}
+              {phase === 'applying' ? 'Applying…' : devicesToChange.length ? `Apply to ${devicesToChange.length}` : 'Nothing to change'}
             </Button>
           )}
         </div>
@@ -338,14 +339,14 @@ const DevicesTab = ({ state, ask, setFooter }) => {
     });
   }, [data, loading, rows.length, chipCounts, search, chip]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const allOn = rows.length > 0 && rows.every((r) => selected.includes(r.device_id));
-  const toggleAll = () => setSelected(allOn ? [] : rows.map((r) => r.device_id));
-  const toggleOne = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const isAllSelected = rows.length > 0 && rows.every((r) => selected.includes(r.device_id));
+  const toggleAll = () => setSelected(isAllSelected ? [] : rows.map((r) => r.device_id));
+  const toggleDevice = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const selectedRows = devices.filter((d) => selected.includes(d.device_id));
-  const anyChecking = Object.values(checking).some((v) => v === true);
+  const isChecking = Object.values(checking).some((v) => v === true);
 
   const columns = [
-    { key: 'select', width: 44, label: <input type="checkbox" checked={allOn} onChange={toggleAll} aria-label="Select all" /> },
+    { key: 'select', width: 44, label: <input type="checkbox" checked={isAllSelected} onChange={toggleAll} aria-label="Select all" /> },
     { key: 'device', label: 'Switch' },
     { key: 'model', label: 'Model / OS' },
     { key: 'state', label: 'sFlow' },
@@ -356,10 +357,10 @@ const DevicesTab = ({ state, ask, setFooter }) => {
   ];
 
   const renderCell = (d, col) => {
-    const st = stateOf(d);
+    const st = getSflowState(d);
     switch (col.key) {
       case 'select':
-        return <input type="checkbox" checked={selected.includes(d.device_id)} onChange={() => toggleOne(d.device_id)} onClick={(e) => e.stopPropagation()} aria-label={`Select ${d.display_name}`} />;
+        return <input type="checkbox" checked={selected.includes(d.device_id)} onChange={() => toggleDevice(d.device_id)} onClick={(e) => e.stopPropagation()} aria-label={`Select ${d.display_name}`} />;
       case 'device':
         return (
           <div>
@@ -455,7 +456,7 @@ const DevicesTab = ({ state, ask, setFooter }) => {
           <button type="button" className={styles.linkButton} onClick={() => setSelected([])}>
             Clear
           </button>
-          <Button variant="secondary" size="sm" disabled={anyChecking} onClick={() => check(selectedRows)}>
+          <Button variant="secondary" size="sm" disabled={isChecking} onClick={() => check(selectedRows)}>
             <Icon icon="lucide:scan-search" width={14} /> Check {selected.length}
           </Button>
           <AdminOnly>
@@ -475,7 +476,7 @@ const DevicesTab = ({ state, ask, setFooter }) => {
         data={rows}
         keyExtractor={(d) => d.device_id}
         renderCell={renderCell}
-        onRowClick={(d) => toggleOne(d.device_id)}
+        onRowClick={(d) => toggleDevice(d.device_id)}
         isLoading={loading && !data}
         emptyTitle={devices.length ? 'No switch matches' : 'No Aruba CX switches in NCM'}
         emptyMessage={devices.length ? 'Clear the search or choose All.' : 'sFlow automation supports Aruba CX switches that are enrolled and Managed in NCM.'}
@@ -501,7 +502,8 @@ const DevicesTab = ({ state, ask, setFooter }) => {
 /* ═════════════════════════════ History tab ═════════════════════════════ */
 
 const HistoryTab = ({ names, setFooter }) => {
-  const { data, loading, error, reload } = useLoader(() => listSflowJobsApi({ limit: 300 }), []);
+  const { hasDateRange, timeParams } = useDateRange();
+  const { data, loading, error, reload } = useLoader(() => listSflowJobsApi({ limit: 300, ...timeParams }), [timeParams]);
   const [kind, setKind] = useState('');
   const [open, setOpen] = useState(null);
   const jobs = useMemo(() => data || [], [data]);
@@ -523,7 +525,7 @@ const HistoryTab = ({ names, setFooter }) => {
     });
   }, [data, loading]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const dur = (j) => (j.started_at && j.completed_at ? `${Math.max(0, Math.round((new Date(j.completed_at) - new Date(j.started_at)) / 1000))} s` : '—');
+  const formatJobDuration = (j) => (j.started_at && j.completed_at ? `${Math.max(0, Math.round((new Date(j.completed_at) - new Date(j.started_at)) / 1000))} s` : '—');
   const columns = [
     { key: 'id', label: 'Run', width: 70 },
     { key: 'device', label: 'Switch', width: 200 },
@@ -534,7 +536,7 @@ const HistoryTab = ({ names, setFooter }) => {
     { key: 'dur', label: 'Took', width: 70 },
   ];
   const renderCell = (j, col) => {
-    const o = jobOutcome(j);
+    const o = getJobOutcome(j);
     switch (col.key) {
       case 'id':
         return <span className={styles.mono}>#{j.id}</span>;
@@ -569,14 +571,14 @@ const HistoryTab = ({ names, setFooter }) => {
           </span>
         );
       case 'dur':
-        return <span className={styles.cellSub}>{dur(j)}</span>;
+        return <span className={styles.cellSub}>{formatJobDuration(j)}</span>;
       default:
         return j[col.key];
     }
   };
 
-  const o = open ? jobOutcome(open) : null;
-  const cr = open?.configuration_result || {};
+  const o = open ? getJobOutcome(open) : null;
+  const configResult = open?.configuration_result || {};
   return (
     <>
       <div className={clsx(styles.subheaderEnd, local.filterRow)}>
@@ -602,7 +604,7 @@ const HistoryTab = ({ names, setFooter }) => {
         renderCell={renderCell}
         onRowClick={setOpen}
         isLoading={loading && !data}
-        emptyTitle="No runs"
+        emptyTitle={hasDateRange ? 'No runs in the selected period' : 'No runs'}
         emptyMessage="Previews and configure runs appear here."
       />
       <Modal isOpen={Boolean(open)} onClose={() => setOpen(null)} title={open ? `sFlow run #${open.id}` : ''} className={styles.mediumModal}>
@@ -636,7 +638,7 @@ const HistoryTab = ({ names, setFooter }) => {
                   : open.discovery_result?.unsupported_reason || '—'}
               </dd>
               <dt>Started</dt>
-              <dd>{formatDateTime(open.started_at || open.created_at)} · took {dur(open)}</dd>
+              <dd>{formatDateTime(open.started_at || open.created_at)} · took {formatJobDuration(open)}</dd>
             </dl>
             {o.commands?.length > 0 && (
               <>
@@ -644,10 +646,10 @@ const HistoryTab = ({ names, setFooter }) => {
                 <pre className={local.cmds}>{o.commands.join('\n')}</pre>
               </>
             )}
-            {cr.output && (
+            {configResult.output && (
               <>
                 <div className={styles.cellMain}>Device output</div>
-                <pre className={local.cmds}>{cr.output}</pre>
+                <pre className={local.cmds}>{configResult.output}</pre>
               </>
             )}
             {open.verification_result && (

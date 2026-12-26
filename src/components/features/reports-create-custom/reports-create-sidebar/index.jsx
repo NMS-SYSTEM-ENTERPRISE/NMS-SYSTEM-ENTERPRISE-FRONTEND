@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@iconify/react';
 import sharedStyles from '@/components/features/reports-create-custom/shared/styles.module.css';
 import { useReportsCreateCustom } from '@/hooks/reports-create-custom';
-import { reportIcon } from '@/utils/constants/reports';
+import { getReportIcon } from '@/utils/constants/reports';
 
 export const ReportsCreateSidebar = () => {
   const {
@@ -54,7 +54,7 @@ export const ReportsCreateSidebar = () => {
               className={sharedStyles.collapsedCategoryIcon}
               title={category.label}
             >
-              <Icon icon={reportIcon(category.id)} width={20} />
+              <Icon icon={getReportIcon(category.id)} width={20} />
             </div>
           ))}
         </div>
@@ -75,7 +75,7 @@ export const ReportsCreateSidebar = () => {
                   className={sharedStyles.groupChevron}
                 />
                 <div className={sharedStyles.groupHeaderContent}>
-                  <Icon icon={reportIcon(category.id)} width={18} />
+                  <Icon icon={getReportIcon(category.id)} width={18} />
                   <span className={sharedStyles.groupTitle}>{category.label}</span>
                   <span className={sharedStyles.categoryBadge}>{category.types.length}</span>
                 </div>
@@ -94,7 +94,7 @@ export const ReportsCreateSidebar = () => {
                     >
                       <span className={sharedStyles.metricItemLine} />
                       <div className={sharedStyles.typeIcon}>
-                        <Icon icon={reportIcon(type.id)} width={16} />
+                        <Icon icon={getReportIcon(type.id)} width={16} />
                       </div>
                       <div className={sharedStyles.typeContent}>
                         <span className={sharedStyles.typeName}>{type.name}</span>

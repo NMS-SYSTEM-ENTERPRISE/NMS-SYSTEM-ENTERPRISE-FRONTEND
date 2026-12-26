@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { deviceKindName } from '@/utils/network-topology/utils';
+import { getDeviceKindName } from '@/utils/network-topology/utils';
 import { Icon } from '@iconify/react';
 import styles from './styles.module.css';
 
@@ -213,7 +213,7 @@ export const LinkDetailSidebar = ({
         </div>
 
         <EndpointCard
-          role={srcDev && deviceKindName(srcDev)}
+          role={srcDev && getDeviceKindName(srcDev)}
           deviceId={connection.source}
           name={srcName}
           ip={srcIp}
@@ -222,7 +222,7 @@ export const LinkDetailSidebar = ({
         />
 
         <EndpointCard
-          role={tgtDev && deviceKindName(tgtDev)}
+          role={tgtDev && getDeviceKindName(tgtDev)}
           deviceId={connection.target}
           name={tgtName}
           ip={tgtIp}

@@ -4,7 +4,7 @@ import sharedStyles from '@/components/features/ticketing/shared/styles.module.c
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTicketing } from '@/hooks/ticketing';
-import { TICKETING_SIDEBAR_ITEMS, ticketFilterParams } from '@/utils/constants/ticketing';
+import { TICKETING_SIDEBAR_ITEMS } from '@/utils/constants/ticketing';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 
@@ -24,7 +24,7 @@ export const TicketingHeader = () => {
     (i) => i.id === activeCategory
   );
 
-  const hasFilters = Object.values(ticketFilterParams(filters, '')).some(Boolean);
+  const hasFilters = Object.values(filters).some(Boolean);
 
   return (
     <header className={sharedStyles.header}>

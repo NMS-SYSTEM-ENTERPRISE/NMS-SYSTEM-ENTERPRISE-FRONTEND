@@ -39,7 +39,7 @@ export const NcmCommandPalette = () => {
   const router = useRouter();
   const isAdmin = useNcmAdmin();
   const [open, setOpen] = useState(false);
-  const [q, setQ] = useState('');
+  const [query, setQuery] = useState('');
   const [devices, setDevices] = useState([]);
   const [active, setActive] = useState(0);
   const [recent, setRecent] = useState([]);
@@ -57,20 +57,20 @@ export const NcmCommandPalette = () => {
   }, []);
   useEffect(() => {
     if (!open) return;
-    setQ('');
+    setQuery('');
     setActive(0);
     setRecent(readRecent());
     setTimeout(() => inputRef.current?.focus(), 0);
   }, [open]);
   useEffect(() => {
-    if (!open || q.trim().length < 2) {
+    if (!open || query.trim().length < 2) {
       setDevices([]);
       return undefined;
     }
     let alive = true;
     const t = setTimeout(() => {
       listNcmDevicesApi({
-        search: q.trim(),
+        search: query.trim(),
         page_size: 10,
         fields: 'device_id,device_name,device_ip,ncm_status',
       })
@@ -81,10 +81,10 @@ export const NcmCommandPalette = () => {
       alive = false;
       clearTimeout(t);
     };
-  }, [q, open]);
+  }, [query, open]);
 
   const items = useMemo(() => {
-    const s = q.trim().toLowerCase();
+    const s = query.trim().toLowerCase();
     const match = (l) => !s || l.toLowerCase().includes(s);
     const groups = [];
     const recentItems = recent.filter(
@@ -92,14 +92,14 @@ export const NcmCommandPalette = () => {
     );
     if (!s && recentItems.length)
       groups.push({ label: 'Recent', items: recentItems });
-    const devs = devices.slice(0, 5).map((d) => ({
+    const deviceItems = devices.slice(0, 5).map((d) => ({
       id: `d-${d.device_id}`,
       label: d.device_name || d.device_ip,
       hint: d.device_ip,
       icon: 'lucide:server',
       href: NCM_HREF.device(d.device_id),
     }));
-    if (devs.length) groups.push({ label: 'Devices', items: devs });
+    if (deviceItems.length) groups.push({ label: 'Devices', items: deviceItems });
     const pages = NCM_TABS.filter((t) => match(t.label))
       .slice(0, 5)
       .map((t) => ({
@@ -109,19 +109,19 @@ export const NcmCommandPalette = () => {
         href: t.path,
       }));
     if (pages.length) groups.push({ label: 'Pages', items: pages });
-    const acts = (isAdmin ? ADMIN_ACTIONS : [])
+    const actionItems = (isAdmin ? ADMIN_ACTIONS : [])
       .filter((a) => match(a.label))
       .slice(0, 5);
-    if (acts.length) groups.push({ label: 'Actions', items: acts });
+    if (actionItems.length) groups.push({ label: 'Actions', items: actionItems });
     return groups;
-  }, [q, devices, recent, isAdmin]);
-  const flat = items.flatMap((g) => g.items);
+  }, [query, devices, recent, isAdmin]);
+  const flatItems = items.flatMap((g) => g.items);
 
   const choose = (it) => {
     if (!it) return;
     setOpen(false);
     try {
-      const rec = [
+      const recentEntries = [
         {
           id: it.id,
           label: it.label,
@@ -132,7 +132,7 @@ export const NcmCommandPalette = () => {
         ...readRecent().filter((r) => r.id !== it.id),
       ]
         .slice(0, 5);
-      window.localStorage.setItem(RECENT_KEY, JSON.stringify(rec));
+      window.localStorage.setItem(RECENT_KEY, JSON.stringify(recentEntries));
     } catch {
       /* ignore */
     }
@@ -154,29 +154,29 @@ export const NcmCommandPalette = () => {
           ref={inputRef}
           className={styles.paletteInput}
           placeholder="Search devices, pages and actions…"
-          value={q}
+          value={query}
           onChange={(e) => {
-            setQ(e.target.value);
+            setQuery(e.target.value);
             setActive(0);
           }}
           onKeyDown={(e) => {
             if (e.key === 'Escape') setOpen(false);
             else if (e.key === 'ArrowDown') {
               e.preventDefault();
-              setActive((a) => Math.min(flat.length - 1, a + 1));
+              setActive((a) => Math.min(flatItems.length - 1, a + 1));
             } else if (e.key === 'ArrowUp') {
               e.preventDefault();
               setActive((a) => Math.max(0, a - 1));
             } else if (e.key === 'Enter') {
               e.preventDefault();
-              choose(flat[active]);
+              choose(flatItems[active]);
             }
           }}
         />
         <div className={styles.paletteList} role="listbox">
-          {!flat.length && (
+          {!flatItems.length && (
             <div className={styles.paletteEmpty}>
-              No devices or pages match &lsquo;{q}&rsquo;
+              No devices or pages match &lsquo;{query}&rsquo;
             </div>
           )}
           {items.map((g) => (

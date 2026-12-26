@@ -69,29 +69,29 @@ const MORE_FILTER_KEYS = [
 ];
 
 /** "192.168.100.51 (AGG-PR-OFFICE)" */
-const devLabel = (d) =>
+const getDeviceLabel = (d) =>
   d?.device_ip
     ? `${d.device_ip}${d.device_name && d.device_name !== d.device_ip ? ` (${d.device_name})` : ''}`
     : `Device #${d?.device_id}`;
 
 /** Tooltip for a device whose last NCM operation failed. */
-const failureWarning = (d) => {
+const getFailureWarning = (d) => {
   if (d.ncm_status === 'ERROR')
-    return `Last enrollment/connection attempt failed: NCM could not log in to ${devLabel(d)} (capability ${d.capability_status}). It is not backed up until it is enrolled successfully.${d.updated_at ? ` Changed ${formatDateTime(d.updated_at)}.` : ''}`;
+    return `Last enrollment/connection attempt failed: NCM could not log in to ${getDeviceLabel(d)} (capability ${d.capability_status}). It is not backed up until it is enrolled successfully.${d.updated_at ? ` Changed ${formatDateTime(d.updated_at)}.` : ''}`;
   if (d.ncm_status === 'BACKUP_FAILED')
-    return `Login to ${devLabel(d)} worked, but collecting its running configuration failed, so it is not backed up.${d.updated_at ? ` Changed ${formatDateTime(d.updated_at)}.` : ''}`;
+    return `Login to ${getDeviceLabel(d)} worked, but collecting its running configuration failed, so it is not backed up.${d.updated_at ? ` Changed ${formatDateTime(d.updated_at)}.` : ''}`;
   return null;
 };
 
 /** Status values a link may pre-select: one status or the combined failed view. */
 const FAILED_STATUSES = 'BACKUP_FAILED,ERROR';
-const statusOptions = (statuses) => [
+const buildStatusOptions = (statuses) => [
   ...toOptions(statuses),
   { value: FAILED_STATUSES, label: 'Failed (backup failed or error)' },
 ];
 
 /** Status tab for the current ncm_status filter (single failed statuses fall under "Failed"). */
-const statusTab = (status) => {
+const getStatusTab = (status) => {
   if (!status) return 'all';
   if (status === 'ACTIVE' || status === 'NOT_CONFIGURED') return status;
   if ([FAILED_STATUSES, 'ERROR', 'BACKUP_FAILED'].includes(status))
@@ -252,7 +252,7 @@ const DeviceEnrollment = () => {
         ? sel.filter((id) => !devices.some((d) => d.device_id === id))
         : [...new Set([...sel, ...devices.map((d) => d.device_id)])]
     );
-  const toggleOne = (id) =>
+  const toggleDevice = (id) =>
     setSelected((sel) =>
       sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]
     );
@@ -285,10 +285,10 @@ const DeviceEnrollment = () => {
     ask({
       title: 'Remove device from NCM',
       danger: true,
-      warning: `Unenroll ${devLabel(d)} from configuration management.`,
+      warning: `Unenroll ${getDeviceLabel(d)} from configuration management.`,
       confirmLabel: 'Unenroll',
       changes: [
-        `Unenroll ${devLabel(d)}: NCM status ACTIVE → NOT_CONFIGURED`,
+        `Unenroll ${getDeviceLabel(d)}: NCM status ACTIVE → NOT_CONFIGURED`,
         'Stops scheduled backups, drift checks and compliance runs for this device',
         d.latest_version_number
           ? `Keeps its stored configuration versions (latest v${d.latest_version_number}); enrolling again continues the numbering`
@@ -317,7 +317,7 @@ const DeviceEnrollment = () => {
       mode,
       label:
         selected.length === 1
-          ? devLabel(known.current[selected[0]] || { device_id: selected[0] })
+          ? getDeviceLabel(known.current[selected[0]] || { device_id: selected[0] })
           : `${selected.length} devices`,
     });
 
@@ -356,7 +356,7 @@ const DeviceEnrollment = () => {
           <input
             type="checkbox"
             checked={selected.includes(d.device_id)}
-            onChange={() => toggleOne(d.device_id)}
+            onChange={() => toggleDevice(d.device_id)}
             onClick={(e) => e.stopPropagation()}
             aria-label={`Select ${d.device_name}`}
           />
@@ -396,11 +396,11 @@ const DeviceEnrollment = () => {
       case 'device_group':
         return d.device_group || <span className={styles.muted}>—</span>;
       case 'ncm_status': {
-        const warn = failureWarning(d);
+        const warningText = getFailureWarning(d);
         return (
           <span className={local.statusCell}>
             <StatusBadge status={d.ncm_status} />
-            {warn && <ChangeWarn title={warn} />}
+            {warningText && <ChangeWarn title={warningText} />}
           </span>
         );
       }
@@ -439,7 +439,7 @@ const DeviceEnrollment = () => {
                 setEnrollModal({
                   deviceIds: [d.device_id],
                   mode: 'test',
-                  label: devLabel(d),
+                  label: getDeviceLabel(d),
                 })
               }
             />
@@ -471,7 +471,7 @@ const DeviceEnrollment = () => {
                     setEnrollModal({
                       deviceIds: [d.device_id],
                       mode: 'enroll',
-                      label: devLabel(d),
+                      label: getDeviceLabel(d),
                     })
                   }
                 />
@@ -489,13 +489,13 @@ const DeviceEnrollment = () => {
   const failedCount = (counts.ERROR || 0) + (counts.BACKUP_FAILED || 0);
   const moreCount = MORE_FILTER_KEYS.filter((k) => filters[k]).length;
   const activeFilterCount = Object.values(filters).filter(Boolean).length;
-  const currentTab = statusTab(filters.ncm_status);
-  const pctOf = (n) =>
+  const currentTab = getStatusTab(filters.ncm_status);
+  const getPercent = (n) =>
     inventory > 0 ? Math.round((n / inventory) * 100) : null;
-  const enrolledPct = pctOf(counts.ACTIVE || 0);
-  const failedPct = pctOf(failedCount);
+  const enrolledPct = getPercent(counts.ACTIVE || 0);
+  const failedPct = getPercent(failedCount);
   // Search or "More filters" narrow the list beyond the status tab (whose count is already shown)
-  const narrowed = Boolean(filters.search) || moreCount > 0;
+  const isNarrowed = Boolean(filters.search) || moreCount > 0;
 
   const tabs = [
     {
@@ -611,7 +611,7 @@ const DeviceEnrollment = () => {
                 onClick={() => setFilter('ncm_status', FAILED_STATUSES)}
               />
             )}
-            {narrowed && data && (
+            {isNarrowed && data && (
               <FooterStat
                 label="match search / filters"
                 value={total}
@@ -682,7 +682,7 @@ const DeviceEnrollment = () => {
           <FilterSelect
             value={filters.ncm_status}
             onChange={(v) => setFilter('ncm_status', v)}
-            options={statusOptions(options?.ncm_statuses)}
+            options={buildStatusOptions(options?.ncm_statuses)}
             placeholder="NCM status"
           />
           <FilterSelect
@@ -1164,7 +1164,7 @@ const AutoEnrollModal = ({
   });
   const [starting, setStarting] = useState(false);
 
-  const move = (idx, delta) =>
+  const moveProfile = (idx, delta) =>
     setProfileIds((ids) => {
       const next = [...ids];
       const j = idx + delta;
@@ -1172,7 +1172,7 @@ const AutoEnrollModal = ({
       [next[idx], next[j]] = [next[j], next[idx]];
       return next;
     });
-  const byId = useMemo(
+  const profilesById = useMemo(
     () => Object.fromEntries(profiles.map((p) => [p.profile_id, p])),
     [profiles]
   );
@@ -1197,7 +1197,7 @@ const AutoEnrollModal = ({
         `Profiles tried in this order: ${profileIds
           .map(
             (id, i) =>
-              `${i + 1}. ${byId[id]?.name} (${byId[id]?.type}:${byId[id]?.port})`
+              `${i + 1}. ${profilesById[id]?.name} (${profilesById[id]?.type}:${profilesById[id]?.port})`
           )
           .join(', ')}`,
         'Each device that logs in: NCM status → ACTIVE, linked to the first profile that works, and its running configuration is stored as a backup version',
@@ -1269,22 +1269,22 @@ const AutoEnrollModal = ({
                     className={`${styles.listItem} ${styles.listItemActive}`}
                   >
                     <span>
-                      {idx + 1}. {byId[id]?.name}{' '}
+                      {idx + 1}. {profilesById[id]?.name}{' '}
                       <span className={styles.cellSub}>
-                        ({byId[id]?.type}:{byId[id]?.port})
+                        ({profilesById[id]?.type}:{profilesById[id]?.port})
                       </span>
                     </span>
                     <span className={styles.rowActions}>
                       <IconButton
                         icon="lucide:arrow-up"
                         title="Move up"
-                        onClick={() => move(idx, -1)}
+                        onClick={() => moveProfile(idx, -1)}
                         disabled={idx === 0}
                       />
                       <IconButton
                         icon="lucide:arrow-down"
                         title="Move down"
-                        onClick={() => move(idx, 1)}
+                        onClick={() => moveProfile(idx, 1)}
                         disabled={idx === profileIds.length - 1}
                       />
                       <IconButton
@@ -1385,7 +1385,7 @@ const AutoEnrollModal = ({
 /** Compact auto-enroll job strip: one line + progress bar; per-device results on demand. */
 const AutoEnrollProgress = ({ job, onClose }) => {
   const [open, setOpen] = useState(false);
-  const pct = job.total_devices
+  const percent = job.total_devices
     ? Math.round((job.processed / job.total_devices) * 100)
     : 0;
   const running = job.status === 'running';
@@ -1423,9 +1423,9 @@ const AutoEnrollProgress = ({ job, onClose }) => {
         </span>
         <div
           className={clsx(styles.progressTrack, local.jobTrack)}
-          title={`${pct}% processed`}
+          title={`${percent}% processed`}
         >
-          <div className={styles.progressBar} style={{ width: `${pct}%` }} />
+          <div className={styles.progressBar} style={{ width: `${percent}%` }} />
         </div>
         <span className={local.jobStats}>
           <span className={styles.ok} title="Enrolled by this job">

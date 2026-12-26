@@ -5,7 +5,7 @@ import { ManageTargetsButton } from '@/components/features/service-level/manage-
 import { Button } from '@/components/ui/button';
 import { useSla } from '@/hooks/sla';
 import { Icon } from '@iconify/react';
-import { reportParams } from '@/contexts/sla';
+import { buildReportParams } from '@/contexts/sla';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { format } from 'date-fns';
@@ -52,7 +52,7 @@ export const SlaHeader = () => {
     setIsExporting(true);
     try {
       // 1. All devices that match the filters, not only the page on screen
-      const params = { ...reportParams(query), limit: 500 };
+      const params = { ...buildReportParams(query), limit: 500 };
       const first = await getSlaReport({ ...params, page: 1 });
       const items = [...first.items];
       for (let page = 2; page <= first.total_pages; page++) {

@@ -66,7 +66,7 @@ const SCOPE_OPTIONS = [
   { value: 'DEVICE_GROUP', label: 'Device group' },
   { value: 'DEVICE_FILTER', label: 'By filters (type, group, vendor, IP)' },
 ];
-const EMPTY = {
+const EMPTY_FORM = {
   name: '',
   description: '',
   schedule_type: 'DAILY',
@@ -86,7 +86,7 @@ const EMPTY = {
 // Light client-side check; the server validates strictly (python ipaddress)
 const IPV4_OR_CIDR =
   /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}(\/([0-9]|[12]\d|3[0-2]))?$/;
-const looksLikeIp = (v) =>
+const isIpOrCidr = (v) =>
   IPV4_OR_CIDR.test(v) ||
   (v.includes(':') && /^[0-9a-fA-F:.]+(\/\d{1,3})?$/.test(v));
 const splitIps = (text) =>
@@ -96,7 +96,7 @@ const splitIps = (text) =>
     .filter(Boolean);
 
 /** Schedule target fields of the form, as sent to the API. */
-const targetBody = (form) => ({
+const buildTargetBody = (form) => ({
   schedule_scope: form.schedule_scope,
   device_id: form.schedule_scope === 'DEVICE' ? form.device_id : null,
   device_group:
@@ -113,16 +113,16 @@ const targetBody = (form) => ({
 });
 
 /** Problem with the target settings that should block preview/save, or null. */
-const targetProblem = (form) => {
+const getTargetProblem = (form) => {
   if (form.schedule_scope === 'DEVICE' && !form.device_id)
     return 'Choose a device';
   if (form.schedule_scope === 'DEVICE_GROUP' && !form.device_group)
     return 'Choose a device group';
   if (form.schedule_scope === 'DEVICE_FILTER') {
     const ips = splitIps(form.filter_ips);
-    const bad = ips.filter((v) => !looksLikeIp(v));
-    if (bad.length)
-      return `Not an IP address or CIDR: ${bad.slice(0, 3).join(', ')}${bad.length > 3 ? '…' : ''}`;
+    const invalidIps = ips.filter((v) => !isIpOrCidr(v));
+    if (invalidIps.length)
+      return `Not an IP address or CIDR: ${invalidIps.slice(0, 3).join(', ')}${invalidIps.length > 3 ? '…' : ''}`;
     if (
       !ips.length &&
       !form.filter_types?.length &&
@@ -156,27 +156,27 @@ const SKIPPED_KEY = 'SKIPPED_NOT_NCM_ACTIVE';
 const TargetPreview = ({ form }) => {
   const [state, setState] = useState({ loading: false });
   const [open, setOpen] = useState(false);
-  const seq = useRef(0);
-  const problem = targetProblem(form);
-  const key = JSON.stringify(targetBody(form));
+  const requestNumber = useRef(0);
+  const problem = getTargetProblem(form);
+  const key = JSON.stringify(buildTargetBody(form));
 
   useEffect(() => {
     if (problem) {
       setState({ loading: false });
       return undefined;
     }
-    const id = ++seq.current;
+    const id = ++requestNumber.current;
     setState((s) => ({ ...s, loading: true }));
     const t = setTimeout(() => {
       previewScheduleTargetsApi(JSON.parse(key), { limit: 500 })
         .then(
           (data) =>
-            id === seq.current &&
+            id === requestNumber.current &&
             setState({ loading: false, data, error: null })
         )
         .catch(
           (error) =>
-            id === seq.current &&
+            id === requestNumber.current &&
             setState({ loading: false, data: null, error })
         );
     }, 450);
@@ -383,7 +383,7 @@ const BackupSchedules = () => {
         .sort((a, b) => new Date(b.last_run_at) - new Date(a.last_run_at))[0],
     [all]
   );
-  const filtered = Boolean(search || status || type || scope);
+  const hasFilters = Boolean(search || status || type || scope);
   const clearFilters = () => {
     setSearch('');
     setStatus('');
@@ -393,7 +393,7 @@ const BackupSchedules = () => {
 
   const save = async () => {
     if (!form.name.trim()) return toast.error('Schedule name is required');
-    const problem = targetProblem(form);
+    const problem = getTargetProblem(form);
     if (problem) return toast.error(problem);
     if (
       form.schedule_type !== 'HOURLY' &&
@@ -412,7 +412,7 @@ const BackupSchedules = () => {
       name: form.name.trim(),
       description: form.description || null,
       schedule_type: form.schedule_type,
-      ...targetBody(form),
+      ...buildTargetBody(form),
       schedule_interval:
         form.schedule_type === 'HOURLY' ? Number(form.schedule_interval) : null,
       schedule_time:
@@ -460,12 +460,12 @@ const BackupSchedules = () => {
       );
       const r = res.results || {};
       const failed = (r.results || []).filter((x) => !x.success).length;
-      const one = target !== 'all' ? (r.schedules || [])[0] : null;
+      const scheduleResult = target !== 'all' ? (r.schedules || [])[0] : null;
       toast[failed ? 'warning' : 'success'](
-        one
-          ? `${res.message}: ${one.devices_backed_up} backed up (${one.versions_created} new version${one.versions_created === 1 ? '' : 's'}, ${one.unchanged} unchanged), ${one.devices_failed} failed` +
-              (one.devices_skipped_not_active
-                ? `, ${one.devices_skipped_not_active} not enrolled skipped`
+        scheduleResult
+          ? `${res.message}: ${scheduleResult.devices_backed_up} backed up (${scheduleResult.versions_created} new version${scheduleResult.versions_created === 1 ? '' : 's'}, ${scheduleResult.unchanged} unchanged), ${scheduleResult.devices_failed} failed` +
+              (scheduleResult.devices_skipped_not_active
+                ? `, ${scheduleResult.devices_skipped_not_active} not enrolled skipped`
                 : '')
           : `${res.message}: ${r.executed ?? 0} device backups, ${failed} failed`
       );
@@ -477,7 +477,7 @@ const BackupSchedules = () => {
     }
   };
 
-  const askDelete = (s) =>
+  const confirmDelete = (s) =>
     ask({
       title: 'Delete backup schedule',
       message: `Schedule "${s.name}" (${describeTiming(s).toLowerCase()}) is deleted.`,
@@ -501,13 +501,13 @@ const BackupSchedules = () => {
 
   const openEdit = (s) =>
     setForm({
-      ...EMPTY,
+      ...EMPTY_FORM,
       ...s,
       device_group: s.device_group || '',
       // keep the defaults for fields this schedule type does not use (switching type stays valid)
-      schedule_interval: s.schedule_interval ?? EMPTY.schedule_interval,
-      schedule_time: s.schedule_time || EMPTY.schedule_time,
-      schedule_day: s.schedule_day ?? EMPTY.schedule_day,
+      schedule_interval: s.schedule_interval ?? EMPTY_FORM.schedule_interval,
+      schedule_time: s.schedule_time || EMPTY_FORM.schedule_time,
+      schedule_day: s.schedule_day ?? EMPTY_FORM.schedule_day,
       ...filtersToForm(s.target_filters),
     });
 
@@ -588,20 +588,20 @@ const BackupSchedules = () => {
               ? `Group: ${s.device_group}`
               : 'Filters')
           );
-        const none = s.matched_ncm_active === 0;
+        const hasNoTargets = s.matched_ncm_active === 0;
         return (
           <div className={local.targetCell}>
             <div>{label}</div>
             {s.schedule_scope !== 'DEVICE' && s.matched_ncm_active != null && (
               <div
-                className={clsx(styles.cellSub, none && styles.warn)}
+                className={clsx(styles.cellSub, hasNoTargets && styles.warn)}
                 title={
                   s.matched_devices != null
                     ? `${s.matched_devices} device(s) match, ${s.matched_ncm_active} enrolled in NCM (only enrolled devices are backed up)`
                     : undefined
                 }
               >
-                {none ? '⚠ ' : ''}
+                {hasNoTargets ? '⚠ ' : ''}
                 {s.matched_ncm_active} enrolled
                 {s.matched_devices != null &&
                 s.matched_devices !== s.matched_ncm_active
@@ -667,7 +667,7 @@ const BackupSchedules = () => {
                 icon="lucide:trash-2"
                 title="Delete…"
                 danger
-                onClick={() => askDelete(s)}
+                onClick={() => confirmDelete(s)}
               />
             </AdminOnly>
           </div>
@@ -730,7 +730,7 @@ const BackupSchedules = () => {
           label={all.length === 1 ? 'schedule' : 'schedules'}
           value={all.length}
           hint="Times are IST. The scheduler checks every 5 minutes and catches up on runs missed while the server was down."
-          onClick={filtered ? clearFilters : undefined}
+          onClick={hasFilters ? clearFilters : undefined}
         />
         <FooterStat
           label={nextRun ? `next: ${nextRun.name}` : 'next run'}
@@ -755,7 +755,7 @@ const BackupSchedules = () => {
     ),
     actions: (
       <>
-        {filtered && (
+        {hasFilters && (
           <Button size="sm" variant="ghost" onClick={clearFilters}>
             Clear filters
           </Button>
@@ -789,7 +789,7 @@ const BackupSchedules = () => {
             Run all active
           </Button>
           <AdminOnly>
-            <Button variant="primary" onClick={() => setForm({ ...EMPTY })}>
+            <Button variant="primary" onClick={() => setForm({ ...EMPTY_FORM })}>
               <Icon icon="lucide:plus" width={16} /> New schedule
             </Button>
           </AdminOnly>
@@ -820,9 +820,9 @@ const BackupSchedules = () => {
           renderCell={renderCell}
           onRowClick={isAdmin ? openEdit : undefined}
           isLoading={loading && !data}
-          emptyTitle={filtered ? 'No schedule matches' : 'No backup schedules'}
+          emptyTitle={hasFilters ? 'No schedule matches' : 'No backup schedules'}
           emptyMessage={
-            filtered
+            hasFilters
               ? 'Clear the filters to see all schedules.'
               : 'Click "New schedule" to back up enrolled devices automatically.'
           }
@@ -1053,4 +1053,4 @@ const BackupSchedules = () => {
 export default BackupSchedules;
 
 // Shared with the Compliance policy form (same targeting: type, group, vendor, IP)
-export { TargetPreview, targetProblem, splitIps, mergeOptions, filtersToForm };
+export { TargetPreview, getTargetProblem, splitIps, mergeOptions, filtersToForm };

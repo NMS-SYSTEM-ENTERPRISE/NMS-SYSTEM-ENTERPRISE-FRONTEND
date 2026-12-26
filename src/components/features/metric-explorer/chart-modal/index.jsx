@@ -1,17 +1,18 @@
 import { Icon } from '@iconify/react';
 import * as echarts from '@/lib/echarts';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { getTimeLabels, getUnitText } from '../metric-chart';
+import { TIME_RANGES } from '../time-range-selector';
 import { Button } from '@/components/ui/button';
 import styles from './styles.module.css';
-import { formatDayTime, formatTime } from '@/utils/time';
+import { formatDayTime } from '@/utils/time';
 
-export const ChartModal = ({ metric, onClose, onSaveAsWidget }) => {
-  const [timeRange, setTimeRange] = useState(metric.timeRange || '24h');
+export const ChartModal = ({ metric, hasDateRange, onClose, onSaveAsWidget }) => {
   const chartRef = useRef(null);
   const chartInstance = useRef(null);
-  const modalRef = useRef(null);
 
-  const { data = [], name, monitor, unit = '%' } = metric;
+  const { data = [], name, monitor, unit = '%', timeRange } = metric;
+  const selectedRange = TIME_RANGES.find((range) => range.value === timeRange);
 
   // Calculate statistics
   const values = data.map((d) => d.value);
@@ -20,7 +21,7 @@ export const ChartModal = ({ metric, onClose, onSaveAsWidget }) => {
   const min = hasData ? Math.min(...values) : 0;
   const max = hasData ? Math.max(...values) : 0;
   const avg = hasData ? values.reduce((a, b) => a + b, 0) / values.length : 0;
-  const formatValue = (value) => `${Number(value || 0).toFixed(2)}${unit === 'bytes' ? ' B' : unit}`;
+  const formatValue = (value) => `${Number(value || 0).toFixed(2)}${getUnitText(unit)}`;
 
   useEffect(() => {
     if (!chartRef.current || !hasData) return;
@@ -30,25 +31,20 @@ export const ChartModal = ({ metric, onClose, onSaveAsWidget }) => {
     const chart = echarts.init(chartRef.current);
     chartInstance.current = chart;
 
-    const timeLabels = data.map((d, i) => {
-      if (i % Math.ceil(data.length / 12) === 0 || i === data.length - 1) {
-        return formatTime(d.timestamp);
-      }
-      return '';
-    });
+    const timeLabels = getTimeLabels(data, 12);
 
     const option = {
       grid: { left: 80, right: 40, top: 50, bottom: 80 },
       xAxis: {
         type: 'category',
         data: timeLabels,
-        axisLabel: { color: '#9ca3af', fontSize: 14 },
+        axisLabel: { color: '#9ca3af', fontSize: 14, interval: (_, label) => label !== '', hideOverlap: true },
         axisLine: { show: false },
         axisTick: { show: false },
       },
       yAxis: {
         type: 'value',
-        axisLabel: { color: '#9ca3af', fontSize: 14, formatter: `{value}${unit === 'bytes' ? ' B' : unit}` },
+        axisLabel: { color: '#9ca3af', fontSize: 14, formatter: `{value}${getUnitText(unit)}` },
         axisLine: { show: false },
         splitLine: { lineStyle: { color: '#1f2937' } },
       },
@@ -124,7 +120,6 @@ export const ChartModal = ({ metric, onClose, onSaveAsWidget }) => {
       <div
         className={styles.modalContent}
         onClick={(e) => e.stopPropagation()}
-        ref={modalRef}
       >
         <div className={styles.modalHeader}>
           <div className={styles.modalTitle}>
@@ -134,8 +129,12 @@ export const ChartModal = ({ metric, onClose, onSaveAsWidget }) => {
           </div>
           <div className={styles.modalActions}>
             <div className={styles.timeControls}>
-              <Button variant="ghost" className={styles.timeBtn}>24h</Button>
-              <Button variant="ghost" className={styles.timeBtn}>Last 24 Hours</Button>
+              {!hasDateRange && (
+                <Button variant="ghost" className={styles.timeBtn}>{selectedRange?.shortLabel}</Button>
+              )}
+              <Button variant="ghost" className={styles.timeBtn}>
+                {hasDateRange ? 'Selected period' : selectedRange?.label}
+              </Button>
               <div className={styles.dateRange}>
                 {formatDateRange()
                   .split('\n')

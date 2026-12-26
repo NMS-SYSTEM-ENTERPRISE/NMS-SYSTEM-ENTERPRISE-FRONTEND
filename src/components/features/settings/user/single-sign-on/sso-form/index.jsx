@@ -12,8 +12,8 @@ const CopyableField = ({ label, value, readOnly = true, onChange, onCopySuccess 
   const handleCopy = async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    const ok = await copyToClipboard(value || '');
-    if (ok) {
+    const isCopied = await copyToClipboard(value || '');
+    if (isCopied) {
       onCopySuccess?.(`${label} copied to clipboard`);
     }
   };

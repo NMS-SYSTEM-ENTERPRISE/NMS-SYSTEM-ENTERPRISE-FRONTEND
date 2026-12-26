@@ -8,10 +8,11 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { licenseInfoApiService } from '@/services/license-info-api';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
+import { formatTimesInText } from '@/utils/time';
 import sharedStyles from '@/screens/settings/shared-settings-styles.module.css';
 import styles from '@/components/features/settings/license-info/styles.module.css';
 import { StatusBadge, UsageMeter } from '@/components/features/settings/license-info/common';
-import { apiError, formatDate, formatDateTime } from '@/components/features/settings/license-info/utils';
+import { apiError, formatDate, formatDateTime, formatLicenseDay } from '@/components/features/settings/license-info/utils';
 
 const USAGE = [
   { key: 'devices', label: 'Devices', icon: 'mdi:router-network' },
@@ -69,7 +70,7 @@ export const LicenseInfoContent = () => {
     setInstalling(true);
     try {
       const res = await licenseInfoApiService.installKey(newKey);
-      toast.success(`License imported: valid until ${formatDate(res.valid_until)}`);
+      toast.success(`License imported: valid until ${formatLicenseDay(res.valid_until)}`);
       setNewKey('');
       setNewKeyName('');
       load(true);
@@ -81,11 +82,12 @@ export const LicenseInfoContent = () => {
   };
 
   const active = info ? info.active : status?.active;
-  const message = info?.message || status?.message;
+  const message = formatTimesInText(info?.message || status?.message);
   const daysLeft = info?.days_remaining ?? status?.days_remaining;
   const licStatus = info?.status || status?.status;
   const trial = info?.trial || status?.trial;
   const isTrial = licStatus === 'TRIAL';
+  const formatValidity = isTrial ? formatDate : formatLicenseDay;
   const expired = licStatus === 'GRACE' || licStatus === 'READ_ONLY';
   const enabledModules = (info?.modules || []).filter((m) => m.enabled).length;
 
@@ -169,8 +171,8 @@ export const LicenseInfoContent = () => {
             <Detail label="Servers on this license">
               {info?.servers_allowed ? `${info.servers_listed} of ${info.servers_allowed} in use` : null}
             </Detail>
-            <Detail label="Valid from">{formatDate(info?.valid_from)}</Detail>
-            <Detail label="Valid until">{formatDate(info?.valid_until || status?.valid_until)}</Detail>
+            <Detail label="Valid from">{formatValidity(info?.valid_from)}</Detail>
+            <Detail label="Valid until">{formatValidity(info?.valid_until || status?.valid_until)}</Detail>
             <Detail label="Session idle timeout">
               {info?.session_idle_timeout_minutes ? `${info.session_idle_timeout_minutes} min` : '—'}
             </Detail>

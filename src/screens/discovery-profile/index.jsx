@@ -1,13 +1,15 @@
 "use client";
 import { AssignCredentialModal } from '@/components/features/discovery/assignment-credentials';
 import { CreateDiscoveryModal } from '@/components/features/discovery/create-discovery-modal';
-import { ScheduleModal } from '@/components/features/discovery/schdule-modal';
+import { ScheduleModal } from '@/components/features/discovery/schedule-modal';
 import { Button } from '@/components/ui/button';
 import { SelectComponent } from '@/components/ui/select';
 import { Icon } from '@iconify/react';
 import { useState } from 'react';
 import sharedStyles from '../settings/shared-settings-styles.module.css';
 import styles from './styles.module.css';
+import { useSampleRows } from '@/hooks/settings/useSampleRows';
+import { formatTimesInText } from '@/utils/time';
 
 const discoveryProfiles = [
   {
@@ -16,7 +18,7 @@ const discoveryProfiles = [
     host: 'discovery-sample (4).csv',
     type: 'network',
     discovered: 1,
-    status: 'Last ran at 2025/03/08 11:11:14',
+    status: 'Last ran at 2025-03-08 11:11:14 IST',
     scheduler: null,
     groups: 'Network',
   },
@@ -26,7 +28,7 @@ const discoveryProfiles = [
     host: '172.16.8.15',
     type: 'network',
     discovered: 0,
-    status: 'Last ran failed at 2025/01/08 15:50:17',
+    status: 'Last ran failed at 2025-01-08 15:50:17 IST',
     scheduler: null,
     groups: 'Network',
   },
@@ -36,7 +38,7 @@ const discoveryProfiles = [
     host: '10.100.21.41',
     type: 'network',
     discovered: 0,
-    status: 'Last ran failed at 2025/01/27 16:35:14',
+    status: 'Last ran failed at 2025-01-27 16:35:14 IST',
     scheduler: null,
     groups: 'Network',
   },
@@ -46,7 +48,7 @@ const discoveryProfiles = [
     host: '10.100.21.42',
     type: 'network',
     discovered: 1,
-    status: 'Last ran at 2024/10/01 18:33:57',
+    status: 'Last ran at 2024-10-01 18:33:57 IST',
     scheduler: null,
     groups: 'Network',
   },
@@ -56,7 +58,7 @@ const discoveryProfiles = [
     host: '10.100.59.10',
     type: 'network',
     discovered: 1,
-    status: 'Last ran at 2024/12/24 16:44:51',
+    status: 'Last ran at 2024-12-24 16:44:51 IST',
     scheduler: 'scheduled',
     groups: 'Network',
   },
@@ -66,7 +68,7 @@ const discoveryProfiles = [
     host: '10.20.40.91',
     type: 'server',
     discovered: 1,
-    status: 'Last ran at 2025/04/01 18:04:37',
+    status: 'Last ran at 2025-04-01 18:04:37 IST',
     scheduler: null,
     groups: 'Server',
   },
@@ -76,7 +78,7 @@ const discoveryProfiles = [
     host: '10.20.41.85',
     type: 'server',
     discovered: 1,
-    status: 'Last ran at 2025/04/01 18:26:05',
+    status: 'Last ran at 2025-04-01 18:26:05 IST',
     scheduler: null,
     groups: 'Server',
   },
@@ -86,7 +88,7 @@ const discoveryProfiles = [
     host: '10.20.41.35',
     type: 'server',
     discovered: 0,
-    status: 'Last ran at 2025/01/13 17:29:49',
+    status: 'Last ran at 2025-01-13 17:29:49 IST',
     scheduler: null,
     groups: 'Server',
   },
@@ -96,7 +98,7 @@ const discoveryProfiles = [
     host: '172.16.12.3',
     type: 'network',
     discovered: 1,
-    status: 'Last ran at 2025/01/02 18:46:36',
+    status: 'Last ran at 2025-01-02 18:46:36 IST',
     scheduler: null,
     groups: 'Network',
   },
@@ -106,7 +108,7 @@ const discoveryProfiles = [
     host: '172.16.12.5',
     type: 'network',
     discovered: 1,
-    status: 'Last ran at 2024/09/20 17:55:25',
+    status: 'Last ran at 2024-09-20 17:55:25 IST',
     scheduler: null,
     groups: 'Network',
   },
@@ -116,7 +118,7 @@ const discoveryProfiles = [
     host: '172.16.9.1/24',
     type: 'network',
     discovered: 5,
-    status: 'Last ran at 2025/01/28 18:47:47',
+    status: 'Last ran at 2025-01-28 18:47:47 IST',
     scheduler: null,
     groups: 'Network',
   },
@@ -126,7 +128,7 @@ const discoveryProfiles = [
     host: 'discovery-sample.csv',
     type: 'network',
     discovered: 0,
-    status: 'Last ran failed at 2025/03/08 11:09:53',
+    status: 'Last ran failed at 2025-03-08 11:09:53 IST',
     scheduler: null,
     groups: 'Network',
   },
@@ -136,7 +138,7 @@ const discoveryProfiles = [
     host: '172.16.14.19',
     type: 'network',
     discovered: 0,
-    status: 'Last ran failed at 2025/02/04 17:39:40',
+    status: 'Last ran failed at 2025-02-04 17:39:40 IST',
     scheduler: null,
     groups: 'Network',
   },
@@ -146,7 +148,7 @@ const discoveryProfiles = [
     host: '172.16.10.10',
     type: 'virtualization',
     discovered: 1,
-    status: 'Last ran at 2025/01/29 16:01:10',
+    status: 'Last ran at 2025-01-29 16:01:10 IST',
     scheduler: null,
     groups: 'Virtualization',
   },
@@ -156,7 +158,7 @@ const discoveryProfiles = [
     host: '172.16.10.14-30',
     type: 'virtualization',
     discovered: 0,
-    status: 'Last ran at 2025/02/25 14:16:40',
+    status: 'Last ran at 2025-02-25 14:16:40 IST',
     scheduler: null,
     groups: 'Virtualization',
   },
@@ -172,7 +174,7 @@ export default function DiscoveryProfile() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showActionsMenu, setShowActionsMenu] = useState(null);
 
-  const filteredProfiles = discoveryProfiles.filter(
+  const filteredProfiles = useSampleRows(discoveryProfiles).filter(
     (profile) =>
       profile.name.toLowerCase().includes(tableSearchTerm.toLowerCase()) ||
       profile.host.toLowerCase().includes(tableSearchTerm.toLowerCase())
@@ -281,7 +283,7 @@ export default function DiscoveryProfile() {
                       {profile.discovered}
                     </span>
                   </td>
-                  <td className={styles.table_status}>{profile.status}</td>
+                  <td className={styles.table_status}>{formatTimesInText(profile.status)}</td>
                   <td>
                     {profile.scheduler && (
                       <Icon icon="mdi:pulse" width={18} height={18} style={{ color: "var(--color-text-muted)" }} />

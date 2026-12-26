@@ -31,13 +31,13 @@ import {
   StatusChips,
   VersionRef,
   WizardSteps,
-  deviceText,
-  fmtDuration,
-  jobFooter,
+  getDeviceLabel,
+  formatDuration,
+  buildJobFooter,
   useConfigVersionMap,
   useJobHistory,
 } from '../deployments';
-import js from '../deployments/jobs.module.css';
+import jobStyles from '../deployments/jobs.module.css';
 import {
   AdminOnly,
   ConfirmDialog,
@@ -71,17 +71,17 @@ const SOURCE_OPTIONS = [
   { value: 'DEPLOYMENT_PRE_BACKUP', label: 'Undo deployment' },
 ];
 
-const prettySource = (s) => (s || '').toLowerCase().replace(/_/g, ' ');
+const formatSource = (s) => (s || '').toLowerCase().replace(/_/g, ' ');
 
 const RollbackRecovery = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const urlNum = (k) =>
+  const getUrlNumber = (k) =>
     searchParams.get(k) && !Number.isNaN(Number(searchParams.get(k)))
       ? Number(searchParams.get(k))
       : null;
-  const presetDevice = urlNum('device');
-  const presetJob = urlNum('job');
+  const presetDevice = getUrlNumber('device');
+  const presetJob = getUrlNumber('job');
   const deviceNames = useDeviceNames();
 
   // The restore flow opens straight away when another screen sent us a device (+ version / deployment)
@@ -89,8 +89,8 @@ const RollbackRecovery = () => {
     presetDevice
       ? {
           device_id: presetDevice,
-          version_id: urlNum('version'),
-          deployment_job_id: urlNum('deployment'),
+          version_id: getUrlNumber('version'),
+          deployment_job_id: getUrlNumber('deployment'),
         }
       : searchParams.get('new')
         ? {}
@@ -107,7 +107,7 @@ const RollbackRecovery = () => {
 
   const history = useJobHistory(listRollbacksApi, filters, chip);
   const { jobs } = history;
-  const [versionMap, forgetVersions] = useConfigVersionMap([
+  const [versionMap, reloadVersions] = useConfigVersionMap([
     ...jobs.map((j) => j.device_id),
     detail?.device_id,
   ]);
@@ -134,10 +134,10 @@ const RollbackRecovery = () => {
   usePolling(
     async () => {
       try {
-        const fresh = await getRollbackApi(detail.job_id);
-        setDetail(fresh);
-        if (JOB_TERMINAL.includes(fresh.status)) {
-          forgetVersions(fresh.device_id);
+        const updatedJob = await getRollbackApi(detail.job_id);
+        setDetail(updatedJob);
+        if (JOB_TERMINAL.includes(updatedJob.status)) {
+          reloadVersions(updatedJob.device_id);
           history.refresh(true);
         }
       } catch {
@@ -148,10 +148,10 @@ const RollbackRecovery = () => {
     Boolean(detail) && !JOB_TERMINAL.includes(detail?.status)
   );
 
-  const askCancel = (job) =>
+  const confirmCancel = (job) =>
     ask({
       title: `Cancel rollback #${job.job_id}`,
-      message: `Stop the rollback of ${deviceText(job.device_id, deviceNames)}.`,
+      message: `Stop the rollback of ${getDeviceLabel(job.device_id, deviceNames)}.`,
       changes: [
         'The job is marked CANCELLED before any configuration is applied',
         'The device configuration is not changed',
@@ -173,7 +173,7 @@ const RollbackRecovery = () => {
     });
 
   // A finished rollback (that may have changed the device) can itself be undone
-  const undoTarget = (job) =>
+  const getUndoTarget = (job) =>
     JOB_TERMINAL.includes(job.status) &&
     ['COMPLETED', 'FAILED', 'TIMEOUT'].includes(job.status) &&
     job.pre_rollback_backup_config_version_id
@@ -253,7 +253,7 @@ const RollbackRecovery = () => {
       case 'duration':
         return <DurationCell job={j} />;
       default: {
-        const undo = undoTarget(j);
+        const undoRequest = getUndoTarget(j);
         return (
           <div className={styles.rowActions}>
             {CANCELLABLE.includes(j.status) && (
@@ -262,16 +262,16 @@ const RollbackRecovery = () => {
                   icon="lucide:square"
                   title="Cancel job (before it applies)"
                   danger
-                  onClick={() => askCancel(j)}
+                  onClick={() => confirmCancel(j)}
                 />
               </AdminOnly>
             )}
-            {undo && (
+            {undoRequest && (
               <AdminOnly>
                 <IconButton
                   icon="lucide:undo-2"
                   title="Undo this rollback: restore the backup taken just before it (review the diff first)"
-                  onClick={() => setWizard(undo)}
+                  onClick={() => setWizard(undoRequest)}
                 />
               </AdminOnly>
             )}
@@ -286,7 +286,7 @@ const RollbackRecovery = () => {
     }
   };
 
-  const filtered =
+  const hasFilters =
     chip || filters.search || filters.device_id || filters.source_type;
 
   return (
@@ -316,7 +316,7 @@ const RollbackRecovery = () => {
               onChange={(v) => setFilter('search', v)}
               placeholder="Search requested by…"
             />
-            <div className={js.subFilter}>
+            <div className={jobStyles.subFilter}>
               <FilterSelect
                 value={filters.source_type}
                 onChange={(v) => setFilter('source_type', v)}
@@ -324,7 +324,7 @@ const RollbackRecovery = () => {
                 placeholder="Any restore point"
               />
             </div>
-            <div className={js.subFilter}>
+            <div className={jobStyles.subFilter}>
               <DevicePicker
                 value={filters.device_id}
                 onChange={(v) => setFilter('device_id', v)}
@@ -334,9 +334,9 @@ const RollbackRecovery = () => {
           </div>
         </>
       }
-      footer={jobFooter({ history, chip, setChip, noun: 'rollbacks' })}
+      footer={buildJobFooter({ history, chip, setChip, noun: 'rollbacks' })}
     >
-      <div className={clsx(styles.panel, styles.fillPanel, js.tableArea)}>
+      <div className={clsx(styles.panel, styles.fillPanel, jobStyles.tableArea)}>
         <DataTable
           className={styles.fillTable}
           columns={columns}
@@ -348,19 +348,21 @@ const RollbackRecovery = () => {
           emptyTitle={
             history.error
               ? 'Could not load rollbacks'
-              : filtered
+              : hasFilters
                 ? 'No matching rollbacks'
-                : 'No rollbacks yet'
+                : history.inPeriod
+                  ? 'No rollbacks in the selected period'
+                  : 'No rollbacks yet'
           }
           emptyMessage={
             history.error
               ? errorMessage(history.error)
-              : filtered
+              : hasFilters
                 ? 'Clear the status chip or filters to see all jobs.'
                 : 'A rollback restores a device to a stored backup.'
           }
         />
-        <div className={js.tableFoot}>
+        <div className={jobStyles.tableFoot}>
           <Pagination
             currentPage={history.page}
             totalItems={history.total}
@@ -412,8 +414,8 @@ const RollbackRecovery = () => {
             job={detail}
             versionMap={versionMap}
             deviceNames={deviceNames}
-            onCancel={() => askCancel(detail)}
-            undo={undoTarget(detail)}
+            onCancel={() => confirmCancel(detail)}
+            undoRequest={getUndoTarget(detail)}
             onUndo={(u) => {
               setDetail(null);
               setWizard(u);
@@ -438,7 +440,7 @@ const RollbackDetail = ({
   versionMap,
   deviceNames,
   onCancel,
-  undo,
+  undoRequest,
   onUndo,
 }) => {
   const router = useRouter();
@@ -447,16 +449,16 @@ const RollbackDetail = ({
   const target = versionMap[job.source_config_version_id];
   return (
     <div className={styles.form}>
-      <div className={js.detailHead}>
+      <div className={jobStyles.detailHead}>
         <StatusBadge status={job.status} />
         {verify && (
           <span className={clsx(styles.pill, verify[1])}>{verify[0]}</span>
         )}
         <span className={styles.muted}>
-          {deviceText(job.device_id, deviceNames)} →{' '}
+          {getDeviceLabel(job.device_id, deviceNames)} →{' '}
           {target ? `v${target.version_number}` : 'target backup'}
         </span>
-        <div className={js.detailHeadEnd}>
+        <div className={jobStyles.detailHeadEnd}>
           {CANCELLABLE.includes(job.status) && (
             <AdminOnly>
               <Button variant="danger" size="sm" onClick={onCancel}>
@@ -464,13 +466,13 @@ const RollbackDetail = ({
               </Button>
             </AdminOnly>
           )}
-          {undo && (
+          {undoRequest && (
             <AdminOnly>
               <Button
                 variant="secondary"
                 size="sm"
                 title="Restore the backup taken just before this rollback (you review the diff first)"
-                onClick={() => onUndo(undo)}
+                onClick={() => onUndo(undoRequest)}
               >
                 <Icon icon="lucide:undo-2" width={13} /> Undo this rollback…
               </Button>
@@ -517,7 +519,7 @@ const RollbackDetail = ({
                 <span className={styles.muted}>
                   {' '}
                   · {formatDateTime(target.collected_at)} ·{' '}
-                  {prettySource(target.source)}
+                  {formatSource(target.source)}
                 </span>
               )}
             </>
@@ -539,7 +541,7 @@ const RollbackDetail = ({
         <dd>
           {formatDateTime(job.started_at)} → {formatDateTime(job.completed_at)}{' '}
           <span className={styles.muted}>
-            ({fmtDuration(job.started_at, terminal ? job.completed_at : null)})
+            ({formatDuration(job.started_at, terminal ? job.completed_at : null)})
           </span>
         </dd>
         <dt title="Taken just before the change — restore it to undo this rollback">
@@ -590,14 +592,14 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
   const [versionId, setVersionId] = useState(
     initial.deployment_job_id ? null : initial.version_id || null
   );
-  const [depJobId, setDepJobId] = useState(initial.deployment_job_id || null);
+  const [deploymentJobId, setDeploymentJobId] = useState(initial.deployment_job_id || null);
   const [preview, setPreview] = useState(null);
   const [previewErr, setPreviewErr] = useState(null);
   const [previewing, setPreviewing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [changeReason, setChangeReason] = useState('');
-  const seq = useRef(0);
+  const requestNumber = useRef(0);
 
   const versionsState = useLoader(
     () => (deviceId ? listConfigVersionsApi(deviceId) : Promise.resolve([])),
@@ -607,37 +609,37 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
   // Same rule as the backend preview / pipeline: "current" = newest successful backup
   const current = versions.find((v) => v.status === 'SUCCESS') || null;
 
-  const depsState = useLoader(
+  const deploymentsState = useLoader(
     () =>
       deviceId
         ? listDeploymentsApi({ device_id: deviceId, page_size: 200 })
         : Promise.resolve({ items: [] }),
     [deviceId]
   );
-  const deployments = (depsState.data?.items || []).filter(
+  const deployments = (deploymentsState.data?.items || []).filter(
     (d) => d.pre_backup_config_version_id && JOB_TERMINAL.includes(d.status)
   );
-  const { data: tplData } = useLoader(
+  const { data: templatesData } = useLoader(
     () =>
       mode === 'DEPLOYMENT'
         ? listTemplatesApi({ page_size: 500 })
         : Promise.resolve(null),
     [mode]
   );
-  const tplName = (id) =>
-    (tplData?.items || []).find((t) => t.id === id)?.name || `Template #${id}`;
+  const getTemplateName = (id) =>
+    (templatesData?.items || []).find((t) => t.id === id)?.name || `Template #${id}`;
 
-  const depJob = deployments.find((d) => d.job_id === depJobId) || null;
+  const selectedDeployment = deployments.find((d) => d.job_id === deploymentJobId) || null;
   const targetId =
-    mode === 'VERSION' ? versionId : depJob?.pre_backup_config_version_id;
+    mode === 'VERSION' ? versionId : selectedDeployment?.pre_backup_config_version_id;
   const targetVersion = versions.find((v) => v.id === targetId) || null;
   // A deployment can be picked before its device's deployment list arrives (URL prefill)
-  const depMissing =
-    mode === 'DEPLOYMENT' && depJobId && !depsState.loading && !depJob;
+  const isDeploymentMissing =
+    mode === 'DEPLOYMENT' && deploymentJobId && !deploymentsState.loading && !selectedDeployment;
 
   // Read-only diff vs the current backup, re-run whenever the selection changes
   useEffect(() => {
-    const id = ++seq.current;
+    const id = ++requestNumber.current;
     setPreview(null);
     setPreviewErr(null);
     if (!deviceId || !targetId) return;
@@ -646,12 +648,12 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
       device_id: deviceId,
       target_config_version_id: targetId,
     })
-      .then((res) => id === seq.current && setPreview(res))
+      .then((res) => id === requestNumber.current && setPreview(res))
       .catch(
         (e) =>
-          id === seq.current && setPreviewErr(errorMessage(e, 'Preview failed'))
+          id === requestNumber.current && setPreviewErr(errorMessage(e, 'Preview failed'))
       )
-      .finally(() => id === seq.current && setPreviewing(false));
+      .finally(() => id === requestNumber.current && setPreviewing(false));
   }, [deviceId, targetId]);
 
   const previewValid =
@@ -668,7 +670,7 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
           ? {
               device_id: deviceId,
               source_type: 'DEPLOYMENT_PRE_BACKUP',
-              deployment_job_id: depJobId,
+              deployment_job_id: deploymentJobId,
               change_reason: changeReason.trim() || null,
               async_execution: true,
             }
@@ -691,9 +693,9 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
     }
   };
 
-  const dev = deviceText(deviceId, deviceNames);
-  const tLabel = targetVersion ? `v${targetVersion.version_number}` : 'target';
-  const cLabel = current ? `v${current.version_number}` : 'current';
+  const deviceLabel = getDeviceLabel(deviceId, deviceNames);
+  const targetLabel = targetVersion ? `v${targetVersion.version_number}` : 'target';
+  const currentLabel = current ? `v${current.version_number}` : 'current';
 
   const steps = [
     { label: 'Device', done: Boolean(deviceId) },
@@ -712,7 +714,7 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
       <div className={styles.form}>
         <WizardSteps steps={steps} active={active} />
 
-        <div className={js.wizardBody}>
+        <div className={jobStyles.wizardBody}>
           <div className={styles.formGrid}>
             <FormRow label="Device" required hint="Enrolled (ACTIVE) devices">
               <DevicePicker
@@ -721,7 +723,7 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
                 onChange={(v) => {
                   setDeviceId(v == null ? null : Number(v));
                   setVersionId(null);
-                  setDepJobId(null);
+                  setDeploymentJobId(null);
                 }}
               />
             </FormRow>
@@ -748,7 +750,7 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
           </div>
 
           {deviceId && mode === 'VERSION' && (
-            <div className={js.pickList}>
+            <div className={jobStyles.pickList}>
               {versionsState.loading && !versions.length && (
                 <span className={styles.muted}>Loading backups…</span>
               )}
@@ -778,7 +780,7 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
                     }
                     className={clsx(
                       styles.listItem,
-                      js.pickItem,
+                      jobStyles.pickItem,
                       versionId === v.id && styles.listItemActive
                     )}
                     onClick={() => setVersionId(v.id)}
@@ -801,7 +803,7 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
                         )}
                       </div>
                       <div className={clsx(styles.cellSub, styles.ellipsis)}>
-                        {prettySource(v.source)}
+                        {formatSource(v.source)}
                         {v.created_by ? ` · ${v.created_by}` : ''}
                         {v.change_summary ? ` · ${v.change_summary}` : ''}
                       </div>
@@ -819,19 +821,19 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
           )}
 
           {deviceId && mode === 'DEPLOYMENT' && (
-            <div className={js.pickList}>
-              {depsState.loading && !deployments.length && (
+            <div className={jobStyles.pickList}>
+              {deploymentsState.loading && !deployments.length && (
                 <span className={styles.muted}>Loading deployments…</span>
               )}
-              {!depsState.loading && !deployments.length && (
+              {!deploymentsState.loading && !deployments.length && (
                 <span className={styles.muted}>
                   No finished deployment with a pre-deployment backup on this
                   device.
                 </span>
               )}
-              {depMissing && (
+              {isDeploymentMissing && (
                 <span className={styles.warn}>
-                  Deployment #{depJobId} has no pre-deployment backup on this
+                  Deployment #{deploymentJobId} has no pre-deployment backup on this
                   device.
                 </span>
               )}
@@ -841,14 +843,14 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
                   type="button"
                   className={clsx(
                     styles.listItem,
-                    js.pickItem,
-                    depJobId === d.job_id && styles.listItemActive
+                    jobStyles.pickItem,
+                    deploymentJobId === d.job_id && styles.listItemActive
                   )}
-                  onClick={() => setDepJobId(d.job_id)}
+                  onClick={() => setDeploymentJobId(d.job_id)}
                 >
                   <div className={styles.listItemMain}>
                     <div className={clsx(styles.cellMain, styles.ellipsis)}>
-                      #{d.job_id} · {tplName(d.template_id)}{' '}
+                      #{d.job_id} · {getTemplateName(d.template_id)}{' '}
                       <StatusBadge status={d.status} />
                     </div>
                     <div className={clsx(styles.cellSub, styles.ellipsis)}>
@@ -875,7 +877,7 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
 
           {targetId && (
             <div className={styles.form}>
-              <div className={js.sectionTitle}>
+              <div className={jobStyles.sectionTitle}>
                 Change on the device
                 <span>
                   {previewing && (
@@ -884,7 +886,7 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
                   {previewValid && preview.will_change && (
                     <span className={styles.inlineStats}>
                       <span>
-                        {cLabel} → {tLabel}
+                        {currentLabel} → {targetLabel}
                       </span>
                       <span className={styles.ok}>+{preview.lines_added}</span>
                       <span className={styles.bad}>
@@ -895,14 +897,14 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
                 </span>
               </div>
               {previewErr && (
-                <div className={js.errorBox}>
+                <div className={jobStyles.errorBox}>
                   <strong>Cannot restore</strong>
                   {previewErr}
                 </div>
               )}
               {previewValid && !preview.will_change && (
                 <div className={clsx(styles.notice, styles.noticeInfo)}>
-                  ✓ The device&apos;s latest backup already matches {tLabel}.
+                  ✓ The device&apos;s latest backup already matches {targetLabel}.
                   Nothing to restore.
                 </div>
               )}
@@ -921,7 +923,7 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
                     />
                   </FormRow>
                   <div className={styles.notice}>
-                    The red (−) lines are removed and {tLabel} is re-applied, then
+                    The red (−) lines are removed and {targetLabel} is re-applied, then
                     a new backup verifies the result. Removal works on Aruba,
                     Cisco, Arista and HP; login / SSH / management lines are never
                     removed (their old values are re-applied instead).
@@ -932,8 +934,8 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
           )}
         </div>
 
-        <div className={js.wizardFoot}>
-          <span className={js.wizardFootNote}>
+        <div className={jobStyles.wizardFoot}>
+          <span className={jobStyles.wizardFootNote}>
             {!deviceId
               ? 'Choose the device to restore.'
               : !targetId
@@ -941,7 +943,7 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
                 : previewing
                   ? 'Comparing with the latest backup (read-only)…'
                   : canRestore
-                    ? `Compared with ${cLabel}, the newest backup — a fresh backup is taken before the change.`
+                    ? `Compared with ${currentLabel}, the newest backup — a fresh backup is taken before the change.`
                     : ''}
           </span>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
@@ -952,22 +954,22 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
             onClick={() => setConfirming(true)}
             disabled={!canRestore}
           >
-            <Icon icon="lucide:history" width={14} /> Restore {tLabel}…
+            <Icon icon="lucide:history" width={14} /> Restore {targetLabel}…
           </Button>
         </div>
       </div>
 
       <ConfirmDialog
         isOpen={confirming}
-        title={`Restore ${tLabel} on ${deviceNames[deviceId]?.name || `device #${deviceId}`}`}
-        message={`Roll the configuration of ${dev} back to ${tLabel}${targetVersion ? ` (${formatDateTime(targetVersion.collected_at)})` : ''}.`}
-        warning={`This changes the configuration of ${dev} and saves it: lines added after ${tLabel} are removed and ${tLabel} is re-applied.`}
+        title={`Restore ${targetLabel} on ${deviceNames[deviceId]?.name || `device #${deviceId}`}`}
+        message={`Roll the configuration of ${deviceLabel} back to ${targetLabel}${targetVersion ? ` (${formatDateTime(targetVersion.collected_at)})` : ''}.`}
+        warning={`This changes the configuration of ${deviceLabel} and saves it: lines added after ${targetLabel} are removed and ${targetLabel} is re-applied.`}
         changes={[
           mode === 'DEPLOYMENT'
-            ? `Restore point: pre-deployment backup of deployment #${depJobId} (${tLabel})`
-            : `Restore point: backup ${tLabel}${targetVersion ? ` · ${prettySource(targetVersion.source)}` : ''}`,
+            ? `Restore point: pre-deployment backup of deployment #${deploymentJobId} (${targetLabel})`
+            : `Restore point: backup ${targetLabel}${targetVersion ? ` · ${formatSource(targetVersion.source)}` : ''}`,
           previewValid &&
-            `Change vs ${cLabel} (newest backup): +${preview.lines_added} / −${preview.lines_removed} lines — the diff you reviewed`,
+            `Change vs ${currentLabel} (newest backup): +${preview.lines_added} / −${preview.lines_removed} lines — the diff you reviewed`,
           changeReason.trim() && `Reason / ticket: ${changeReason.trim()}`,
           'A backup of the current configuration is taken first, so this rollback can be undone',
           'The device is locked, the configuration is applied and saved, then verified with a new backup',

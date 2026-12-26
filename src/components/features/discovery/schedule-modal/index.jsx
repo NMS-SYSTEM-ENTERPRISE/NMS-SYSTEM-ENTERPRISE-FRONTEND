@@ -6,34 +6,26 @@ import { TimePickerInput } from '@/components/ui/time-picker-input';
 import { Icon } from '@iconify/react';
 import { useState } from 'react';
 import styles from './styles.module.css';
-import { formatDay, formatTimeOfDay } from '@/utils/time';
-
-// YYYY-MM-DD of a date in the browser's local zone
-const toLocalDay = (value) => {
-  const d = value ? new Date(value) : new Date();
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
+import { dayKey, formatDay, formatTimeOfDay } from '@/utils/time';
 
 const FREQUENCIES = ['hourly', 'daily', 'weekly', 'monthly'];
 
 export const ScheduleModal = ({ profile, profileName, onClose, onSave }) => {
   // Start from the profile's saved schedule when it has a recurring one
-  const savedFreq = (profile?.schedule_type || '').toLowerCase();
-  const hasSaved = FREQUENCIES.includes(savedFreq);
+  const savedFrequency = (profile?.schedule_type || '').toLowerCase();
+  const hasSavedSchedule = FREQUENCIES.includes(savedFrequency);
   const [scheduleData, setScheduleData] = useState({
-    enabled: hasSaved || !profile,
-    frequency: hasSaved ? savedFreq : 'daily',
+    enabled: hasSavedSchedule || !profile,
+    frequency: hasSavedSchedule ? savedFrequency : 'daily',
     time: profile?.schedule_time || '02:00',
     dayOfWeek: String(profile?.schedule_day_of_week ?? '1'),
     dayOfMonth: String(profile?.schedule_day_of_month ?? '1'),
     interval:
-      savedFreq === 'hourly' && profile?.schedule_interval
+      savedFrequency === 'hourly' && profile?.schedule_interval
         ? String(Math.max(1, Math.round(profile.schedule_interval / 60)))
         : '6',
-    startDate: hasSaved && profile?.start_date ? toLocalDay(profile.start_date) : toLocalDay(),
-    endDate: hasSaved && profile?.end_date ? toLocalDay(profile.end_date) : '',
+    startDate: hasSavedSchedule && profile?.start_date ? dayKey(profile.start_date) : dayKey(Date.now()),
+    endDate: hasSavedSchedule && profile?.end_date ? dayKey(profile.end_date) : '',
     runImmediately: false,
   });
   const [error, setError] = useState('');
@@ -42,12 +34,12 @@ export const ScheduleModal = ({ profile, profileName, onClose, onSave }) => {
     e.preventDefault();
     if (scheduleData.enabled) {
       const hours = parseInt(scheduleData.interval, 10);
-      const dom = parseInt(scheduleData.dayOfMonth, 10);
+      const dayOfMonth = parseInt(scheduleData.dayOfMonth, 10);
       if (scheduleData.frequency === 'hourly' && (Number.isNaN(hours) || hours < 1 || hours > 23)) {
         setError('Run Every must be between 1 and 23 hours.');
         return;
       }
-      if (scheduleData.frequency === 'monthly' && (Number.isNaN(dom) || dom < 1 || dom > 31)) {
+      if (scheduleData.frequency === 'monthly' && (Number.isNaN(dayOfMonth) || dayOfMonth < 1 || dayOfMonth > 31)) {
         setError('Day of Month must be between 1 and 31.');
         return;
       }
@@ -95,21 +87,21 @@ export const ScheduleModal = ({ profile, profileName, onClose, onSave }) => {
               <div className={styles.formGroup}>
                 <label>Frequency *</label>
                 <div className={styles.frequencyButtons}>
-                  {['hourly', 'daily', 'weekly', 'monthly'].map((freq) => (
+                  {['hourly', 'daily', 'weekly', 'monthly'].map((frequency) => (
                     <button
-                      key={freq}
+                      key={frequency}
                       type="button"
                       className={`${styles.freqButton} ${
-                        scheduleData.frequency === freq
+                        scheduleData.frequency === frequency
                           ? styles.freqButton_active
                           : ''
                       }`}
                       onClick={() =>
-                        setScheduleData({ ...scheduleData, frequency: freq })
+                        setScheduleData({ ...scheduleData, frequency })
                       }
                     >
                       <Icon icon="mdi:clock-outline" width={16} height={16} />
-                      {freq.charAt(0).toUpperCase() + freq.slice(1)}
+                      {frequency.charAt(0).toUpperCase() + frequency.slice(1)}
                     </button>
                   ))}
                 </div>

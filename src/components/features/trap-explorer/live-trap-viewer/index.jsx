@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@iconify/react';
 import { useEffect, useRef, useState } from 'react';
 import { useTrapExplorer } from '@/hooks/trap-explorer';
-import { trapSender } from '@/utils/network-monitoring/trap-format';
+import { getTrapSourceName } from '@/utils/network-monitoring/trap-format';
 import styles from './styles.module.css';
 import { formatTime } from '@/utils/time';
 
@@ -95,7 +95,7 @@ const Viewer = ({ onClose }) => {
                   <td>
                     <SeverityBadge trap={log} />
                   </td>
-                  <td className={styles.sourceCell}>{trapSender(log)}</td>
+                  <td className={styles.sourceCell}>{getTrapSourceName(log)}</td>
                   <td className={styles.messageCell}>{log.message}</td>
                 </tr>
               ))}

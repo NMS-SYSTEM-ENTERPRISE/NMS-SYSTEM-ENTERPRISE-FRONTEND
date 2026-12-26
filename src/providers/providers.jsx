@@ -2,6 +2,7 @@
 
 import { AppDataProvider } from '@/contexts/AppDataContext';
 import { AuthProvider } from '@/contexts/authentication-context';
+import { DateRangeProvider } from '@/contexts/date-range';
 import { CredentialGroupsProvider } from '@/contexts/discovery-settings/credential-profile/groups-context';
 import { CredentialProfileProvider } from '@/contexts/discovery-settings/credential-profile/profile-context';
 import { CredentialTagsProvider } from '@/contexts/discovery-settings/credential-profile/tags-context';
@@ -23,33 +24,35 @@ export function Providers({ children }) {
     <ToastProvider>
       <AuthProvider>
         <AppDataProvider>
-          <UserProvider>
-            <RoleProvider>
-              <GroupProvider>
-                <UserProfileProvider>
-                  <PatProvider>
-                    <LdapProvider>
-                      <SsoProvider>
-                        <CredentialTagsProvider>
-                          <CredentialGroupsProvider>
-                            <CredentialProfileProvider>
-                              <DiscoveryTagsProvider>
-                                <DiscoveryGroupsProvider>
-                                  <DiscoveryProfileProvider>
-                                    {children}
-                                  </DiscoveryProfileProvider>
-                                </DiscoveryGroupsProvider>
-                              </DiscoveryTagsProvider>
-                            </CredentialProfileProvider>
-                          </CredentialGroupsProvider>
-                        </CredentialTagsProvider>
-                      </SsoProvider>
-                    </LdapProvider>
-                  </PatProvider>
-                </UserProfileProvider>
-              </GroupProvider>
-            </RoleProvider>
-          </UserProvider>
+          <DateRangeProvider>
+            <UserProvider>
+              <RoleProvider>
+                <GroupProvider>
+                  <UserProfileProvider>
+                    <PatProvider>
+                      <LdapProvider>
+                        <SsoProvider>
+                          <CredentialTagsProvider>
+                            <CredentialGroupsProvider>
+                              <CredentialProfileProvider>
+                                <DiscoveryTagsProvider>
+                                  <DiscoveryGroupsProvider>
+                                    <DiscoveryProfileProvider>
+                                      {children}
+                                    </DiscoveryProfileProvider>
+                                  </DiscoveryGroupsProvider>
+                                </DiscoveryTagsProvider>
+                              </CredentialProfileProvider>
+                            </CredentialGroupsProvider>
+                          </CredentialTagsProvider>
+                        </SsoProvider>
+                      </LdapProvider>
+                    </PatProvider>
+                  </UserProfileProvider>
+                </GroupProvider>
+              </RoleProvider>
+            </UserProvider>
+          </DateRangeProvider>
         </AppDataProvider>
       </AuthProvider>
     </ToastProvider>

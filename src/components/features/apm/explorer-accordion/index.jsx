@@ -142,7 +142,7 @@ const TraceMetricsWidget = ({
   );
 };
 
-// Enhanced Trace Table Component
+// Trace Table Component
 const TraceTable = ({ traces, onTraceClick }) => {
   const getStatusColor = (status) => {
     if (status === 'error') return 'var(--color-danger)';
@@ -220,7 +220,7 @@ const TraceTable = ({ traces, onTraceClick }) => {
   );
 };
 
-export const ExplorerAccordion = ({ traceMetrics, traces, onTraceClick }) => {
+export const ExplorerAccordion = ({ traceMetrics, traces, onTraceClick, hasDateRange }) => {
   const [openSections, setOpenSections] = useState({
     metrics: true,
     traces: true,
@@ -244,7 +244,7 @@ export const ExplorerAccordion = ({ traceMetrics, traces, onTraceClick }) => {
         color={themes.metrics}
         isOpen={openSections.metrics}
         onToggle={() => toggle('metrics')}
-        badge="Real-time"
+        badge={hasDateRange ? 'Selected period' : 'Real-time'}
         badgeColor="#10b981"
       >
         <div className={styles.fullLayout}>
@@ -277,7 +277,7 @@ export const ExplorerAccordion = ({ traceMetrics, traces, onTraceClick }) => {
 
       {/* Trace List Section */}
       <AccordionItem
-        title="Recent Traces"
+        title={hasDateRange ? 'Traces' : 'Recent Traces'}
         icon={Zap}
         color={themes.traces}
         isOpen={openSections.traces}

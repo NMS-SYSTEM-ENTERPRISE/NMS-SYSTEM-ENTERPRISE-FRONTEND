@@ -3,19 +3,19 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchLogSourcesApi, fetchSyslogsApi } from '@/networking/network-monitoring/log-management-apis';
 import {
-  liveTrailSourceParams,
+  getLiveTrailSourceParams,
   matchesKeywords,
   splitKeywords,
 } from '@/utils/constants/log-management-live-trail';
 
 export const LogManagementLiveTrailContext = createContext(null);
 
-const ASK_EVERY = 3000; // ms
-const FIRST_LINES = 20; // the newest logs, shown at the start
-const MOST_LINES = 500;
-const MOST_NEW = 1000; // the most the server sends at once
+const POLL_INTERVAL = 3000; // ms
+const INITIAL_LINES = 20; // the newest logs, shown at the start
+const MAX_LINES = 500;
+const MAX_NEW_LOGS = 1000; // the most the server sends at once
 // A server log is stored some seconds after it was written, so its time can be before the last line
-const OVERLAP = 2 * 60 * 1000;
+const POLL_OVERLAP = 2 * 60 * 1000; // ms
 
 export const LogManagementLiveTrailProvider = ({ children }) => {
   const [sources, setSources] = useState([]);
@@ -27,7 +27,7 @@ export const LogManagementLiveTrailProvider = ({ children }) => {
   const [isStreaming, setIsStreaming] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
-  const [hasAnswer, setHasAnswer] = useState(false);
+  const [hasResponse, setHasResponse] = useState(false);
   // Where the trail is: the newest id at the start, the ids shown since, and the time of the last log
   const position = useRef(null);
 
@@ -40,59 +40,59 @@ export const LogManagementLiveTrailProvider = ({ children }) => {
     let isActive = true;
     let timer;
 
-    const ask = async () => {
+    const fetchNewLogs = async () => {
       try {
-        const at = position.current;
+        const current = position.current;
         const { data } = await fetchSyslogsApi({
-          ...liveTrailSourceParams(selectedSource),
-          ...(at?.time && { timestamp_from: new Date(at.time - OVERLAP).toISOString() }),
+          ...getLiveTrailSourceParams(selectedSource),
+          ...(current?.time && { timestamp_from: new Date(current.time - POLL_OVERLAP).toISOString() }),
           page: 1,
-          size: at ? MOST_NEW : FIRST_LINES,
+          size: current ? MAX_NEW_LOGS : INITIAL_LINES,
         });
         if (!isActive) return;
-        const isNew = ({ id }) => !at || (id > at.startId && !at.shown.has(id));
-        const fresh = data.filter(isNew).reverse(); // the newest last
-        const next = at || { startId: Math.max(0, ...data.map(({ id }) => id)), shown: new Set(), time: 0 };
-        fresh.forEach(({ id, timestamp }) => {
-          next.shown.add(id);
+        const isNew = ({ id }) => !current || (id > current.startId && !current.shownIds.has(id));
+        const newLogs = data.filter(isNew).reverse(); // the newest last
+        const next = current || { startId: Math.max(0, ...data.map(({ id }) => id)), shownIds: new Set(), time: 0 };
+        newLogs.forEach(({ id, timestamp }) => {
+          next.shownIds.add(id);
           next.time = Math.max(next.time, new Date(timestamp).getTime());
         });
         position.current = next;
-        if (fresh.length) setLogs((prev) => [...prev, ...fresh].slice(-MOST_LINES));
-        setHasAnswer(true);
+        if (newLogs.length) setLogs((prev) => [...prev, ...newLogs].slice(-MAX_LINES));
+        setHasResponse(true);
         setHasFailed(false);
       } catch (error) {
         if (!isActive) return;
         console.error('Live trail: no answer', error);
         setHasFailed(true);
       }
-      timer = setTimeout(ask, ASK_EVERY); // after the answer, so slow answers do not pile up
+      timer = setTimeout(fetchNewLogs, POLL_INTERVAL); // after the answer, so slow answers do not pile up
     };
 
-    ask();
+    fetchNewLogs();
     return () => {
       isActive = false;
       clearTimeout(timer);
     };
   }, [isStreaming, isPaused, selectedSource]);
 
-  const restart = useCallback(() => {
+  const resetTrail = useCallback(() => {
     position.current = null;
     setLogs([]);
-    setHasAnswer(false);
+    setHasResponse(false);
     setHasFailed(false);
   }, []);
 
   const changeSource = useCallback((source) => {
-    restart();
+    resetTrail();
     setSelectedSource(source || 'all');
-  }, [restart]);
+  }, [resetTrail]);
 
   const handleStart = useCallback(() => {
-    if (!isStreaming) restart();
+    if (!isStreaming) resetTrail();
     setIsStreaming(true);
     setIsPaused(false);
-  }, [isStreaming, restart]);
+  }, [isStreaming, resetTrail]);
 
   const handlePause = useCallback(() => setIsPaused((paused) => !paused), []);
 
@@ -124,7 +124,7 @@ export const LogManagementLiveTrailProvider = ({ children }) => {
     isStreaming,
     isPaused,
     hasFailed,
-    hasAnswer,
+    hasResponse,
     handleStart,
     handlePause,
     handleStop,

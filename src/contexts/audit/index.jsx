@@ -1,28 +1,29 @@
 'use client';
 
-import { createContext, useCallback, useState, useEffect, useRef } from 'react';
+import { createContext, useCallback, useState, useEffect, useMemo, useRef } from 'react';
+import { useDateRange } from '@/contexts/date-range';
 import {
   DEFAULT_AUDIT_EXPANDED_SECTIONS,
   DEFAULT_AUDIT_FILTERS,
   DEFAULT_AUDIT_VIEW,
-  auditFilterParams,
+  buildAuditFilterParams,
   describeEvent,
-  moduleLabel,
+  formatModuleName,
 } from '@/utils/constants/audit';
-import { getAuditLogs, getAuditAnalytics } from '@/networking/settings/system/audit-logs/audit-apis';
+import { getAuditLogsApi, getAuditAnalyticsApi } from '@/networking/settings/system/audit-logs/audit-apis';
 import { formatDayTime } from '@/utils/time';
 
 export const AuditContext = createContext(null);
 
-const TYPING_PAUSE = 300; // ms without a key press before the server is asked
-const EXPORT_PAGE = 500; // the most entries the server sends at once
+const SEARCH_DEBOUNCE_MS = 300; // ms without a key press before the server is asked
+const EXPORT_PAGE_SIZE = 500; // the most entries the server sends at once
 
-const toEvent = (item) => {
+const mapLogToEvent = (item) => {
   return {
     id: String(item.id),
     operationType: item.action,
     message: describeEvent(item),
-    module: moduleLabel(item.module),
+    module: formatModuleName(item.module),
     user: item.username || item.user_id || 'System',
     timestamp: formatDayTime(item.timestamp, { seconds: true }),
     status: item.status_code >= 400 ? 'Failed' : 'Success',
@@ -44,6 +45,8 @@ export const AuditProvider = ({ children }) => {
   );
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [filters, setFilters] = useState(DEFAULT_AUDIT_FILTERS);
+  const dateRange = useDateRange();
+  const { hasDateRange, from, to, setDays, clearDateRange } = dateRange;
 
   const [auditEvents, setAuditEvents] = useState([]);
   const [analyticsData, setAnalyticsData] = useState(null);
@@ -55,26 +58,31 @@ export const AuditProvider = ({ children }) => {
 
   const lastRequest = useRef(0);
 
+  const filterParams = useMemo(
+    () => buildAuditFilterParams(filters, searchQuery, dateRange),
+    [filters, searchQuery, dateRange]
+  );
+  const hasFilters = Object.values(filterParams).some(Boolean);
+
   /** quiet: keep the table on the screen while loading. Returns true when the logs were loaded. */
   const fetchAuditLogs = useCallback(async ({ quiet = false } = {}) => {
     const request = ++lastRequest.current; // an older, slower answer must not replace a newer one
     try {
       if (!quiet) setLoading(true);
       setError(null);
-      const filterParams = auditFilterParams(filters, searchQuery);
       const apiParams = {
         page: currentPage,
         limit: itemsPerPage,
         ...filterParams,
       };
 
-      const data = await getAuditLogs(apiParams);
+      const data = await getAuditLogsApi(apiParams);
       if (request !== lastRequest.current) return;
-      setAuditEvents((data.items || []).map(toEvent));
+      setAuditEvents((data.items || []).map(mapLogToEvent));
       setTotalEvents(data.total_logs || 0);
 
       try {
-        const analytics = await getAuditAnalytics(filterParams);
+        const analytics = await getAuditAnalyticsApi(filterParams);
         if (request !== lastRequest.current) return;
         // Unchanged numbers keep the same object, so the charts are not drawn again at every refresh
         setAnalyticsData((prev) => (JSON.stringify(prev) === JSON.stringify(analytics) ? prev : analytics));
@@ -85,37 +93,41 @@ export const AuditProvider = ({ children }) => {
     } catch (err) {
       if (request !== lastRequest.current) return;
       console.error('Failed to load audit logs', err);
-      if (!quiet) setError('The activity logs could not be loaded');
+      if (!quiet) {
+        // The entries on the screen can belong to another period or filter
+        setAuditEvents([]);
+        setTotalEvents(0);
+        setError(typeof err?.detail === 'string' ? err.detail : 'The activity logs could not be loaded');
+      }
       return false;
     } finally {
       if (request === lastRequest.current) setLoading(false);
     }
-  }, [filters, currentPage, itemsPerPage, searchQuery]);
+  }, [filterParams, currentPage, itemsPerPage]);
 
   useEffect(() => {
-    const timer = setTimeout(() => fetchAuditLogs(), TYPING_PAUSE);
+    const timer = setTimeout(() => fetchAuditLogs(), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [fetchAuditLogs]);
 
   /** Every entry that matches the filters, not only the page on the screen. */
   const fetchAllAuditEvents = useCallback(async () => {
-    const filterParams = auditFilterParams(filters, searchQuery);
-    const found = new Map(); // by id: a new entry moves the others, so one can come twice
+    const eventsById = new Map(); // by id: a new entry moves the others, so one can come twice
     let page = 1;
-    let pages = 1;
+    let totalPages = 1;
     do {
-      const data = await getAuditLogs({ ...filterParams, page, limit: EXPORT_PAGE });
-      (data.items || []).forEach((item) => found.set(item.id, toEvent(item)));
-      pages = data.total_pages;
+      const data = await getAuditLogsApi({ ...filterParams, page, limit: EXPORT_PAGE_SIZE });
+      (data.items || []).forEach((item) => eventsById.set(item.id, mapLogToEvent(item)));
+      totalPages = data.total_pages;
       page += 1;
-    } while (page <= pages);
-    return [...found.values()];
-  }, [filters, searchQuery]);
+    } while (page <= totalPages);
+    return [...eventsById.values()];
+  }, [filterParams]);
 
-  // Reset to page 1 when filters, search, or itemsPerPage change
+  // Reset to page 1 when filters, search, date range or itemsPerPage change
   useEffect(() => {
     setCurrentPage(1);
-  }, [filters, searchQuery, itemsPerPage]);
+  }, [filterParams, itemsPerPage]);
 
   const toggleSection = useCallback((sectionId) => {
     setExpandedSections((prev) => {
@@ -129,12 +141,15 @@ export const AuditProvider = ({ children }) => {
   const handleResetFilters = useCallback(() => {
     setFilters(DEFAULT_AUDIT_FILTERS);
     setSearchQuery('');
-  }, []);
+    clearDateRange();
+  }, [clearDateRange]);
 
   const handleFilterChange = useCallback((key, value) => {
     if (key === 'search') setSearchQuery(value); // the same search as in the header
+    else if (key === 'startDate') setDays(value, to);
+    else if (key === 'endDate') setDays(from, value);
     else setFilters((prev) => ({ ...prev, [key]: value }));
-  }, []);
+  }, [from, to, setDays]);
 
   /** From a number on the overview to the events behind it. */
   const showEvents = useCallback((status) => {
@@ -166,7 +181,9 @@ export const AuditProvider = ({ children }) => {
     toggleSection,
     isSidebarOpen,
     setIsSidebarOpen,
-    filters,
+    filters: { ...filters, startDate: from, endDate: to },
+    hasFilters,
+    hasDateRange,
     handleResetFilters,
     handleFilterChange,
     showEvents,

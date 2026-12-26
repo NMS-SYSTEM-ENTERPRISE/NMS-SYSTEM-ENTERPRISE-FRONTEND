@@ -23,12 +23,12 @@ export const groupsOf = (types, type) => [
 ];
 
 /** Choices of a filter, with 'all' first. */
-export const optionsOf = (allLabel, values) => [
+export const buildOptions = (allLabel, values) => [
   { value: '', label: allLabel },
   ...values.map((value) => ({ value, label: groupLabel(value) })),
 ];
 
-export const groupIcon = (group) => {
+export const getGroupIcon = (group) => {
   const name = (group || '').toLowerCase();
   if (name.includes('ups')) return 'mdi:car-battery';
   if (name.includes('switch') || name === 'network') return 'mdi:switch';

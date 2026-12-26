@@ -3,7 +3,7 @@
 import { createContext, useCallback, useMemo, useState } from 'react';
 import { useToast } from '@/hooks/useToast';
 import {
-  allGroupsApi,
+  getGroupsApi,
   createGroupApi,
   deleteGroupApi,
   editGroupApi,
@@ -19,7 +19,7 @@ export const GroupProvider = ({ children }) => {
     async (params = {}) => {
       setIsLoading(true);
       try {
-        const response = await allGroupsApi(params);
+        const response = await getGroupsApi(params);
         const { status, data } = response;
         if (status === 200 || status === 201) {
           return data;

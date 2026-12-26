@@ -1,224 +1,193 @@
-import { useState, useRef, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DayPicker } from 'react-day-picker';
-import { format } from 'date-fns';
+import { format, parseISO, startOfMonth, subDays, subMonths, endOfMonth } from 'date-fns';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import 'react-day-picker/style.css';
 import styles from './styles.module.css';
-import { formatDay, formatTimeOfDay } from '@/utils/time';
+import { dayKey, dayStart, dayEnd, formatDay, formatTimeOfDay } from '@/utils/time';
 
-/** A day clicked in the calendar */
-const dayText = (day) => formatDay(format(day, 'yyyy-MM-dd'));
+const DAY_START = '00:00';
+const DAY_END = '23:59';
 
-export const MultiDateTimePicker = ({ onClose, onApply }) => {
-  const [selectedDates, setSelectedDates] = useState([]);
-  const [startTime, setStartTime] = useState('00:00');
-  const [endTime, setEndTime] = useState('23:59');
-  const [mode, setMode] = useState('range'); // 'single', 'multiple', 'range'
-  const [rangeDate, setRangeDate] = useState(undefined);
-  const popupRef = useRef(null);
+const TIME_OPTIONS = Array.from({ length: 96 }, (_, i) =>
+  `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`
+);
 
-  // Quick select options
-  const quickSelects = [
-    { label: 'Today', value: 'today' },
-    { label: 'Yesterday', value: 'yesterday' },
-    { label: 'Last 7 Days', value: 'last7days' },
-    { label: 'Last 30 Days', value: 'last30days' },
-    { label: 'This Month', value: 'thisMonth' },
-    { label: 'Last Month', value: 'lastMonth' },
+const MODES = [
+  { id: 'single', label: 'Single', icon: 'mdi:calendar-today' },
+  { id: 'range', label: 'Range', icon: 'mdi:calendar-range' },
+];
+
+const QUICK_SELECTS = [
+  { label: 'Today', getDays: (today) => [today, today] },
+  { label: 'Yesterday', getDays: (today) => [subDays(today, 1), subDays(today, 1)] },
+  { label: 'Last 7 Days', getDays: (today) => [subDays(today, 6), today] },
+  { label: 'Last 30 Days', getDays: (today) => [subDays(today, 29), today] },
+  { label: 'This Month', getDays: (today) => [startOfMonth(today), today] },
+  { label: 'Last Month', getDays: (today) => [startOfMonth(subMonths(today, 1)), endOfMonth(subMonths(today, 1))] },
+];
+
+const toDayKey = (date) => format(date, 'yyyy-MM-dd');
+
+/** The length of a range: '2 days', '1 day 8 hours' */
+const formatLength = (from, startTime, to, endTime) => {
+  const minutes = Math.round((new Date(dayEnd(to, endTime)) - new Date(dayStart(from, startTime))) / 60000);
+  const units = [
+    [Math.floor(minutes / 1440), 'day'],
+    [Math.floor((minutes % 1440) / 60), 'hour'],
+    [minutes % 60, 'minute'],
   ];
+  return units.filter(([count]) => count).map(([count, unit]) => `${count} ${unit}${count === 1 ? '' : 's'}`).join(' ');
+};
 
-  const handleQuickSelect = (value) => {
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
+/** value and onApply: { from, to, startTime, endTime } as '2026-12-24' and '14:30'; null for no range */
+export const MultiDateTimePicker = ({ value, onClose, onApply }) => {
+  const [mode, setMode] = useState(value && value.from === value.to ? 'single' : 'range');
+  const [days, setDays] = useState(
+    value ? { from: parseISO(value.from), to: parseISO(value.to) } : { from: undefined, to: undefined }
+  );
+  const [startTime, setStartTime] = useState(value?.startTime || DAY_START);
+  const [endTime, setEndTime] = useState(value?.endTime || DAY_END);
 
-    switch (value) {
-      case 'today':
-        setMode('single');
-        setSelectedDates([today]);
-        break;
-      case 'yesterday':
-        setMode('single');
-        setSelectedDates([yesterday]);
-        break;
-      case 'last7days': {
-        const last7Days = new Date(today);
-        last7Days.setDate(last7Days.getDate() - 7);
-        setMode('range');
-        setRangeDate({ from: last7Days, to: today });
-        break;
-      }
-      case 'last30days': {
-        const last30Days = new Date(today);
-        last30Days.setDate(last30Days.getDate() - 30);
-        setMode('range');
-        setRangeDate({ from: last30Days, to: today });
-        break;
-      }
-      case 'thisMonth': {
-        const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-        setMode('range');
-        setRangeDate({ from: firstDay, to: today });
-        break;
-      }
-      case 'lastMonth': {
-        const firstDay = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-        const lastDay = new Date(today.getFullYear(), today.getMonth(), 0);
-        setMode('range');
-        setRangeDate({ from: firstDay, to: lastDay });
-        break;
-      }
-      default:
-        break;
-    }
+  const today = parseISO(dayKey(Date.now())); // the day at the NMS, not at the browser
+  const from = days.from && toDayKey(days.from);
+  const to = days.from && toDayKey(days.to || days.from);
+  const isEndBeforeStart = Boolean(from) && dayEnd(to, endTime) <= dayStart(from, startTime);
+  const isStartInFuture = Boolean(from) && dayStart(from, startTime) >= new Date().toISOString();
+
+  // The keyboard starts in the dialog and goes back to the button that opened it
+  const dialogRef = useRef(null);
+  useEffect(() => {
+    const opener = document.activeElement;
+    dialogRef.current.focus();
+    return () => opener?.focus();
+  }, []);
+
+  useEffect(() => {
+    const closeOnEscape = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
+
+  const handleModeChange = (id) => {
+    setMode(id);
+    if (id === 'single') setDays({ from: days.from, to: days.from });
+  };
+
+  const handleQuickSelect = ([first, last]) => {
+    setMode(toDayKey(first) === toDayKey(last) ? 'single' : 'range');
+    setDays({ from: first, to: last });
+  };
+
+  // A click after a complete range starts a new one; the second click completes it
+  const handleRangeSelect = (range, clickedDay) => {
+    if (from !== to) setDays({ from: clickedDay, to: clickedDay });
+    else setDays(range || { from: clickedDay, to: clickedDay }); // the same day twice: that day
   };
 
   const handleApply = () => {
-    const result = {
-      mode,
-      dates: mode === 'range' ? rangeDate : selectedDates,
-      startTime,
-      endTime,
-    };
-    onApply?.(result);
-    onClose?.();
+    onApply(from ? { from, to, startTime, endTime } : null);
+    onClose();
   };
 
   const handleReset = () => {
-    setSelectedDates([]);
-    setRangeDate(undefined);
-    setStartTime('00:00');
-    setEndTime('23:59');
+    setDays({ from: undefined, to: undefined });
+    setStartTime(DAY_START);
+    setEndTime(DAY_END);
   };
 
-  const formatSelectedDates = () => {
-    if (mode === 'range' && rangeDate?.from) {
-      const fromStr = dayText(rangeDate.from);
-      const toStr = rangeDate.to ? dayText(rangeDate.to) : '...';
-      return `${fromStr} - ${toStr}`;
-    }
-    if (mode === 'single' && selectedDates.length > 0) {
-      return dayText(selectedDates[0]);
-    }
-    if (mode === 'multiple' && selectedDates.length > 0) {
-      return `${selectedDates.length} date(s) selected`;
-    }
-    return 'No dates selected';
+  const getSelectedText = () => {
+    if (!from) return 'No dates selected';
+    if (from === to) return formatDay(from);
+    return `${formatDay(from)}, ${formatTimeOfDay(startTime)} - ${formatDay(to)}, ${formatTimeOfDay(endTime)}`;
   };
 
-  // Generate time options
-  const generateTimeOptions = () => {
-    const options = [];
-    for (let hour = 0; hour < 24; hour++) {
-      for (let minute = 0; minute < 60; minute += 15) {
-        const timeStr = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
-        options.push(timeStr);
-      }
-    }
-    return options;
+  const getSelectedTime = () => {
+    if (isEndBeforeStart) return 'The end time must be after the start time';
+    if (isStartInFuture) return 'The start time is in the future';
+    if (from !== to) return `${formatLength(from, startTime, to, endTime)} without a break`;
+    return `${formatTimeOfDay(startTime)} - ${formatTimeOfDay(endTime)}`;
   };
 
-  const timeOptions = generateTimeOptions();
+  const calendarProps = {
+    numberOfMonths: 1,
+    className: styles.calendar,
+    showOutsideDays: true,
+    defaultMonth: days.to || days.from || today,
+    today,
+    disabled: { after: today },
+  };
 
   return (
-    <div className={styles.multiDateTimePicker} ref={popupRef}>
-      {/* Header */}
+    <div
+      ref={dialogRef}
+      className={styles.multiDateTimePicker}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Select Date & Time"
+      tabIndex={-1}
+    >
       <div className={styles.header}>
         <div className={styles.headerTitle}>
           <Icon icon="mdi:calendar-clock" width={20} height={20} />
           <span>Select Date & Time</span>
         </div>
-        <button className={styles.closeButton} onClick={onClose}>
+        <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Close">
           <Icon icon="mdi:close" width={18} height={18} />
         </button>
       </div>
 
       <div className={styles.content}>
-        {/* Mode Selector */}
         <div className={styles.modeSelector}>
-          <button
-            className={clsx(styles.modeButton, mode === 'single' && styles.active)}
-            onClick={() => {
-              setMode('single');
-              setRangeDate(undefined);
-            }}
-          >
-            <Icon icon="mdi:calendar-today" width={16} height={16} />
-            Single
-          </button>
-          <button
-            className={clsx(styles.modeButton, mode === 'multiple' && styles.active)}
-            onClick={() => {
-              setMode('multiple');
-              setRangeDate(undefined);
-            }}
-          >
-            <Icon icon="mdi:calendar-multiple" width={16} height={16} />
-            Multiple
-          </button>
-          <button
-            className={clsx(styles.modeButton, mode === 'range' && styles.active)}
-            onClick={() => {
-              setMode('range');
-              setSelectedDates([]);
-            }}
-          >
-            <Icon icon="mdi:calendar-range" width={16} height={16} />
-            Range
-          </button>
+          {MODES.map(({ id, label, icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={clsx(styles.modeButton, mode === id && styles.active)}
+              onClick={() => handleModeChange(id)}
+            >
+              <Icon icon={icon} width={16} height={16} />
+              {label}
+            </button>
+          ))}
         </div>
 
         <div className={styles.mainContent}>
-          {/* Quick Select Sidebar */}
           <div className={styles.quickSelectSidebar}>
             <div className={styles.sidebarTitle}>Quick Select</div>
-            {quickSelects.map((option) => (
+            {QUICK_SELECTS.map(({ label, getDays }) => (
               <button
-                key={option.value}
+                key={label}
+                type="button"
                 className={styles.quickSelectButton}
-                onClick={() => handleQuickSelect(option.value)}
+                onClick={() => handleQuickSelect(getDays(today))}
               >
                 <Icon icon="mdi:clock-fast" width={14} height={14} />
-                {option.label}
+                {label}
               </button>
             ))}
           </div>
 
-          {/* Calendar */}
           <div className={styles.calendarWrapper}>
             {mode === 'range' ? (
               <DayPicker
                 mode="range"
-                selected={rangeDate}
-                onSelect={setRangeDate}
-                numberOfMonths={1}
-                className={styles.calendar}
-                showOutsideDays
-              />
-            ) : mode === 'multiple' ? (
-              <DayPicker
-                mode="multiple"
-                selected={selectedDates}
-                onSelect={setSelectedDates}
-                numberOfMonths={1}
-                className={styles.calendar}
-                showOutsideDays
+                selected={days}
+                onSelect={handleRangeSelect}
+                {...calendarProps}
               />
             ) : (
               <DayPicker
                 mode="single"
-                selected={selectedDates[0]}
-                onSelect={(date) => setSelectedDates(date ? [date] : [])}
-                numberOfMonths={1}
-                className={styles.calendar}
-                showOutsideDays
+                selected={days.from}
+                onSelect={(date) => setDays({ from: date, to: date })}
+                {...calendarProps}
               />
             )}
           </div>
         </div>
 
-        {/* Time Selection */}
         <div className={styles.timeSection}>
           <div className={styles.timeSectionTitle}>
             <Icon icon="mdi:clock-outline" width={16} height={16} />
@@ -226,14 +195,15 @@ export const MultiDateTimePicker = ({ onClose, onApply }) => {
           </div>
           <div className={styles.timeInputs}>
             <div className={styles.timeInput}>
-              <label>Start Time</label>
+              <label htmlFor="date-range-start">{from && from !== to ? `Start Time, ${formatDay(from)}` : 'Start Time'}</label>
               <select
+                id="date-range-start"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
                 className={styles.timeSelect}
               >
-                {timeOptions.map((time) => (
-                  <option key={`start-${time}`} value={time}>
+                {TIME_OPTIONS.map((time) => (
+                  <option key={time} value={time}>
                     {formatTimeOfDay(time)}
                   </option>
                 ))}
@@ -243,14 +213,15 @@ export const MultiDateTimePicker = ({ onClose, onApply }) => {
               <Icon icon="mdi:arrow-right" width={16} height={16} />
             </div>
             <div className={styles.timeInput}>
-              <label>End Time</label>
+              <label htmlFor="date-range-end">{from && from !== to ? `End Time, ${formatDay(to)}` : 'End Time'}</label>
               <select
+                id="date-range-end"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
                 className={styles.timeSelect}
               >
-                {timeOptions.map((time) => (
-                  <option key={`end-${time}`} value={time}>
+                {[...TIME_OPTIONS, DAY_END].map((time) => (
+                  <option key={time} value={time}>
                     {formatTimeOfDay(time)}
                   </option>
                 ))}
@@ -259,28 +230,26 @@ export const MultiDateTimePicker = ({ onClose, onApply }) => {
           </div>
         </div>
 
-        {/* Selected Summary */}
         <div className={styles.summary}>
           <div className={styles.summaryLabel}>Selected Date Range</div>
-          <div className={styles.summaryValue}>{formatSelectedDates()}</div>
+          <div className={styles.summaryValue}>{getSelectedText()}</div>
           <div className={styles.summaryTime}>
             <Icon icon="mdi:clock-outline" width={14} height={14} />
-            {formatTimeOfDay(startTime)} - {formatTimeOfDay(endTime)}
+            {getSelectedTime()}
           </div>
         </div>
       </div>
 
-      {/* Footer Actions */}
       <div className={styles.footer}>
-        <button className={styles.resetButton} onClick={handleReset}>
+        <button type="button" className={styles.resetButton} onClick={handleReset}>
           <Icon icon="mdi:refresh" width={16} height={16} />
           Reset
         </button>
         <div className={styles.footerActions}>
-          <button className={styles.cancelButton} onClick={onClose}>
+          <button type="button" className={styles.cancelButton} onClick={onClose}>
             Cancel
           </button>
-          <button className={styles.applyButton} onClick={handleApply}>
+          <button type="button" className={styles.applyButton} onClick={handleApply} disabled={isEndBeforeStart || isStartInFuture}>
             <Icon icon="mdi:check" width={16} height={16} />
             Apply
           </button>
@@ -289,4 +258,3 @@ export const MultiDateTimePicker = ({ onClose, onApply }) => {
     </div>
   );
 };
-

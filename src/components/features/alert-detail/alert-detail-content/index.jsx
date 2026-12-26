@@ -7,16 +7,17 @@ import { AlertDetailAccordion } from '@/components/features/alert-detail/alert-d
 import { AlertDetailHeader } from '@/components/features/alert-detail/alert-detail-header';
 import sharedStyles from '@/components/features/alert-detail/shared/styles.module.css';
 import { AlertChart } from '@/components/features/alerts/alert-chart';
-import { dailyOption } from '@/components/features/alerts/alert-chart/options';
+import { buildBarOption, isHourly } from '@/components/features/alerts/alert-chart/options';
 import { NoDataFound } from '@/components/ui/no-data-found';
 import { AlertDetailSkeleton } from '@/components/ui/skeleton-loaders/alerts-skeleton';
+import { useDateRange } from '@/contexts/date-range';
 import { useAlertDetail } from '@/hooks/alert-detail';
 import { getAlertById, getAlertHistory } from '@/networking/network-monitoring/network-monitoring-apis';
 import { ALERT_DETAIL_SECTIONS } from '@/utils/constants/alert-detail';
 import { DEFAULT_DEVICE_STYLE, DEVICE_CATEGORY_STYLES } from '@/utils/constants/alerts';
 import { formatDayTime } from '@/utils/time';
 
-const REFRESH_EVERY = 30000;
+const REFRESH_INTERVAL = 30000;
 
 const Section = ({ id, children }) => {
   const { openSections, toggleSection } = useAlertDetail();
@@ -42,21 +43,22 @@ const Meta = ({ label, children }) => (
 );
 
 const Charts = ({ history }) => {
+  const step = isHourly(history.perDay.map((item) => item.day)) ? 'HOUR' : 'DAY';
   const [count, minutes] = useMemo(() => {
-    const days = history.perDay.map((item) => item.day);
+    const steps = history.perDay.map((item) => item.day);
     return [
-      dailyOption(days, history.perDay.map((item) => item.count), { name: 'Times happened', color: '#06b6d4' }),
-      dailyOption(days, history.perDay.map((item) => item.minutes), { name: 'Minutes open', color: '#f97316', unit: 'min' }),
+      buildBarOption(steps, history.perDay.map((item) => item.count), { name: 'Times happened', color: '#06b6d4' }),
+      buildBarOption(steps, history.perDay.map((item) => item.minutes), { name: 'Minutes open', color: '#f97316', unit: 'min' }),
     ];
   }, [history]);
   return (
     <div className={sharedStyles.analyticsRow}>
       <div className={sharedStyles.chartContainer}>
-        <span className={sharedStyles.chartName}>TIMES HAPPENED PER DAY</span>
+        <span className={sharedStyles.chartName}>TIMES HAPPENED PER {step}</span>
         <AlertChart option={count} />
       </div>
       <div className={sharedStyles.chartContainer}>
-        <span className={sharedStyles.chartName}>MINUTES OPEN PER DAY</span>
+        <span className={sharedStyles.chartName}>MINUTES OPEN PER {step}</span>
         <AlertChart option={minutes} />
       </div>
     </div>
@@ -66,27 +68,32 @@ const Charts = ({ history }) => {
 export const AlertDetailContent = () => {
   const { alertId } = useParams();
   const router = useRouter();
+  const { hasDateRange, timeParams } = useDateRange(); // for the history; the alert itself is as it is now
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     let isOpen = true;
+    const requestKey = JSON.stringify([alertId, timeParams]);
     const load = async () => {
       try {
-        const [alert, history] = await Promise.all([getAlertById(alertId), getAlertHistory(alertId)]);
-        if (isOpen) setData({ alert, history });
+        const [alert, history] = await Promise.all([getAlertById(alertId), getAlertHistory(alertId, timeParams)]);
+        if (isOpen) setData({ alert, history, hasDateRange, requestKey });
       } catch (err) {
         console.error('Failed to load the alert:', err);
-        if (isOpen) setError(err);
+        if (!isOpen) return;
+        setError(err);
+        // A failed refresh keeps what is on the screen, but not the data of another alert or period
+        setData((prev) => (prev?.requestKey === requestKey ? prev : null));
       }
     };
     load();
-    const timer = setInterval(load, REFRESH_EVERY);
+    const timer = setInterval(load, REFRESH_INTERVAL);
     return () => {
       isOpen = false;
       clearInterval(timer);
     };
-  }, [alertId]);
+  }, [alertId, hasDateRange, timeParams]);
 
   if (!data && !error) return <AlertDetailSkeleton />;
 
@@ -104,6 +111,7 @@ export const AlertDetailContent = () => {
   }
 
   const { alert, history } = data;
+  const period = data.hasDateRange ? 'the selected period' : `the last ${history.days} days`;
   const device = DEVICE_CATEGORY_STYLES[alert.category] || DEFAULT_DEVICE_STYLE;
 
   return (
@@ -116,7 +124,7 @@ export const AlertDetailContent = () => {
             <div className={sharedStyles.statsRow}>
               <Tile label="ID">{alert.id}</Tile>
               <Tile label="STATUS" color={alert.isActive ? 'danger' : 'success'}>{alert.isActive ? 'ACTIVE' : 'CLEARED'}</Tile>
-              <Tile label={`OCCURRENCES · LAST ${history.days} DAYS`}>{history.occurrences}</Tile>
+              <Tile label={`OCCURRENCES · ${data.hasDateRange ? 'SELECTED PERIOD' : `LAST ${history.days} DAYS`}`}>{history.occurrences}</Tile>
               <Tile label="DURATION">{alert.duration}</Tile>
             </div>
           </Section>
@@ -165,7 +173,7 @@ export const AlertDetailContent = () => {
 
           <Section id="history">
             {history.latest.length === 0 ? (
-              <NoDataFound title="No Recent History" description={`This alert did not open in the last ${history.days} days.`}
+              <NoDataFound title="No Recent History" description={`This alert did not open in ${period}.`}
                 icon="mdi:history" />
             ) : (
               <div className={sharedStyles.historyTimeline}>

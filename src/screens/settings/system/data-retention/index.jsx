@@ -13,7 +13,7 @@ import {
   resetDataRetentionApi,
   saveDataRetentionApi,
 } from '@/networking/settings/system/system-apis';
-import { formatBytes } from '@/utils/flow/look';
+import { formatBytes } from '@/utils/flow/formatters';
 import { formatDay, formatDayTime } from '@/utils/time';
 import { useCallback, useEffect, useState } from 'react';
 import styles from '../../shared-settings-styles.module.css';
@@ -41,60 +41,60 @@ const SECTIONS = [
 ];
 const FIELDS = SECTIONS.flatMap((section) => section.fields);
 
-const toForm = (setting) => ({
+const mapSettingToForm = (setting) => ({
   ...Object.fromEntries(FIELDS.map(({ key }) => [key, String(setting[key])])),
   auto_delete: setting.auto_delete,
 });
 
-const problem = ({ min }, value) =>
+const validateDays = ({ min }, value) =>
   /^\d+$/.test(value) && Number(value) >= min && Number(value) <= MAX_DAYS
     ? null
     : `A number from ${min} to ${MAX_DAYS}`;
 
 const DataRetention = () => {
-  const [saved, setSaved] = useState(null);
+  const [savedSetting, setSavedSetting] = useState(null);
   const [form, setForm] = useState(null);
-  const [askFirst, setAskFirst] = useState(null); // the fields with data that would be deleted
+  const [expiredFields, setExpiredFields] = useState(null); // fields with data that would be deleted; null: the window is closed
   const isAdmin = useIsAdmin();
   const { busy, run } = useRequest();
   const { showSuccess, showError } = useToast();
 
-  const show = useCallback((setting) => {
-    setSaved(setting);
-    setForm(toForm(setting));
+  const applySetting = useCallback((setting) => {
+    setSavedSetting(setting);
+    setForm(mapSettingToForm(setting));
   }, []);
 
   useEffect(() => {
     getDataRetentionApi()
-      .then(({ data }) => show(data))
+      .then(({ data }) => applySetting(data))
       .catch((error) => showError(error?.detail || 'The data retention settings could not be loaded.'));
-  }, [show, showError]);
+  }, [applySetting, showError]);
 
   if (!form) return null;
 
-  const valid = FIELDS.every((field) => !problem(field, form[field.key]));
-  const changed = JSON.stringify(form) !== JSON.stringify(toForm(saved));
+  const isValid = FIELDS.every((field) => !validateDays(field, form[field.key]));
+  const hasChanges = JSON.stringify(form) !== JSON.stringify(mapSettingToForm(savedSetting));
 
-  const save = async () => {
-    setAskFirst(null);
+  const saveSetting = async () => {
+    setExpiredFields(null);
     const values = Object.fromEntries(FIELDS.map(({ key }) => [key, Number(form[key])]));
     const setting = await run('save', () => saveDataRetentionApi({ ...values, auto_delete: form.auto_delete }));
     if (!setting) return;
-    show(setting);
+    applySetting(setting);
     showSuccess('Data retention saved.');
   };
 
   const handleSave = () => {
-    if (!form.auto_delete) return save();
+    if (!form.auto_delete) return saveSetting();
     const isTooOld = ({ key }) =>
-      saved.stored[key].oldest && Date.now() - new Date(saved.stored[key].oldest) > Number(form[key]) * 86400000;
-    setAskFirst(FIELDS.filter(isTooOld));
+      savedSetting.stored[key].oldest && Date.now() - new Date(savedSetting.stored[key].oldest) > Number(form[key]) * 86400000;
+    setExpiredFields(FIELDS.filter(isTooOld));
   };
 
   const handleReset = async () => {
     const setting = await run('reset', resetDataRetentionApi);
     if (!setting) return;
-    show(setting);
+    applySetting(setting);
     showSuccess('The default days are back. Automatic deletion is off.');
   };
 
@@ -117,7 +117,7 @@ const DataRetention = () => {
               <h3 className={styles.sectionTitle}>{title}</h3>
               <div className={styles.formGrid}>
                 {fields.map((field) => {
-                  const { oldest, size_bytes: size } = saved.stored[field.key];
+                  const { oldest, size_bytes: size } = savedSetting.stored[field.key];
                   return (
                     <FormField
                       key={field.key}
@@ -130,7 +130,7 @@ const DataRetention = () => {
                         max={MAX_DAYS}
                         value={form[field.key]}
                         onChange={(e) => setForm({ ...form, [field.key]: e.target.value })}
-                        error={problem(field, form[field.key])}
+                        error={validateDays(field, form[field.key])}
                         disabled={!isAdmin}
                       />
                     </FormField>
@@ -144,8 +144,8 @@ const DataRetention = () => {
             <h3 className={styles.sectionTitle}>Automatic deletion</h3>
             <FormField
               helpText={
-                saved.last_cleanup_at
-                  ? `Last cleanup: ${formatDayTime(saved.last_cleanup_at)}`
+                savedSetting.last_cleanup_at
+                  ? `Last cleanup: ${formatDayTime(savedSetting.last_cleanup_at)}`
                   : 'Every hour, data older than the days above is deleted. Open alerts and alerts with a ticket stay.'
               }
             >
@@ -165,7 +165,7 @@ const DataRetention = () => {
             <Button variant="secondary" onClick={handleReset} disabled={!!busy}>
               Reset to defaults
             </Button>
-            <Button variant="cyan" onClick={handleSave} disabled={!!busy || !changed || !valid}>
+            <Button variant="cyan" onClick={handleSave} disabled={!!busy || !hasChanges || !isValid}>
               {busy === 'save' ? 'Saving…' : 'Save'}
             </Button>
           </div>
@@ -173,21 +173,21 @@ const DataRetention = () => {
       </div>
 
       <ConfirmModal
-        isOpen={!!askFirst}
+        isOpen={!!expiredFields}
         title="Delete old data automatically?"
         confirmText="Save and delete old data"
         danger
-        onConfirm={save}
-        onClose={() => setAskFirst(null)}
+        onConfirm={saveSetting}
+        onClose={() => setExpiredFields(null)}
       >
-        {askFirst?.length ? (
+        {expiredFields?.length ? (
           <>
             <p>Within an hour this data is deleted:</p>
             <ul>
-              {askFirst.map(({ key, label }) => (
+              {expiredFields.map(({ key, label }) => (
                 <li key={key}>
                   {label}: older than {form[key]} {form[key] === '1' ? 'day' : 'days'} (stored since{' '}
-                  {formatDay(saved.stored[key].oldest)})
+                  {formatDay(savedSetting.stored[key].oldest)})
                 </li>
               ))}
             </ul>

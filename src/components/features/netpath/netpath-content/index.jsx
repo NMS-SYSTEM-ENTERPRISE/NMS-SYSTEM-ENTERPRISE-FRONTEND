@@ -1,6 +1,6 @@
 'use client';
 import { DestinationList } from '@/components/features/netpath/destination-list';
-import { uniqueSorted } from '@/components/features/netpath/helpers';
+import { getUniqueSorted } from '@/components/features/netpath/helpers';
 import styles from '@/components/features/netpath/netpath.module.css';
 import { OverallNetFlowModal } from '@/components/features/netpath/overall-netflow-modal';
 import { PathView } from '@/components/features/netpath/path-view';
@@ -28,7 +28,7 @@ export const NetPathContent = () => {
   const [target, setTarget] = useState('');
   const [filters, setFilters] = useState(NO_FILTERS);
   const [analysis, setAnalysis] = useState(null);
-  const [busy, setBusy] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [showMap, setShowMap] = useState(false);
   const request = useRef(0);
@@ -45,26 +45,26 @@ export const NetPathContent = () => {
     loadDevices()
       .then((list) => {
         const linked = list.filter((d) => d.linked);
-        const known = (ip) => (list.some((d) => d.ip_address === ip) ? ip : '');
+        const getKnownIp = (ip) => (list.some((d) => d.ip_address === ip) ? ip : '');
         const start = linked.find((d) => (d.device_group || '').toLowerCase().includes('core')) || linked[0];
-        const first = known(params.get('source')) || start?.ip_address || '';
+        const first = getKnownIp(params.get('source')) || start?.ip_address || '';
         setSource(first);
-        setTarget(known(params.get('target')));
-        if (!first) setBusy(false);
+        setTarget(getKnownIp(params.get('target')));
+        if (!first) setIsLoading(false);
       })
       .catch(() => {
         setError('The devices could not be loaded.');
-        setBusy(false);
+        setIsLoading(false);
       });
   }, [loadDevices]);
 
   // quiet: a background refresh, the shown data stays until the new data is there
-  const load = useCallback(
+  const loadAnalysis = useCallback(
     async (quiet = false) => {
       if (!source) return;
       request.current += 1;
       const current = request.current;
-      if (!quiet) setBusy(true);
+      if (!quiet) setIsLoading(true);
       try {
         const active = Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
         const result = await analyzeNetPath(source, target || undefined, target ? {} : active);
@@ -74,25 +74,25 @@ export const NetPathContent = () => {
       } catch {
         if (current === request.current) setError('The path could not be loaded. The last data is shown.');
       } finally {
-        if (current === request.current) setBusy(false);
+        if (current === request.current) setIsLoading(false);
       }
     },
     [source, target, filters]
   );
 
   useEffect(() => {
-    const timer = setTimeout(load, filters.search ? SEARCH_DELAY_MS : 0);
+    const timer = setTimeout(loadAnalysis, filters.search ? SEARCH_DELAY_MS : 0);
     return () => clearTimeout(timer);
-  }, [load, filters.search]);
+  }, [loadAnalysis, filters.search]);
 
   useEffect(() => {
     const timer = setInterval(() => {
       if (document.hidden) return;
-      load(true);
+      loadAnalysis(true);
       loadDevices().catch(() => {}); // the next refresh tries again
     }, REFRESH_MS);
     return () => clearInterval(timer);
-  }, [load, loadDevices]);
+  }, [loadAnalysis, loadDevices]);
 
   // The address can be shared or bookmarked
   useEffect(() => {
@@ -116,17 +116,17 @@ export const NetPathContent = () => {
         .sort((a, b) => a.isDisabled - b.isDisabled),
     [devices]
   );
-  const types = useMemo(() => uniqueSorted(linked.map((d) => d.device_type)), [linked]);
+  const types = useMemo(() => getUniqueSorted(linked.map((d) => d.device_type)), [linked]);
   const groups = useMemo(
     () =>
-      uniqueSorted(
+      getUniqueSorted(
         linked.filter((d) => !filters.device_type || d.device_type === filters.device_type).map((d) => d.device_group)
       ),
     [linked, filters.device_type]
   );
 
   // Another type: a group chosen for the old type would match nothing
-  const changeFilters = (next) =>
+  const handleFilterChange = (next) =>
     setFilters(next.device_type === filters.device_type ? next : { ...next, device_group: '' });
 
   // Data of the previous selection is not shown under a new source / destination
@@ -185,24 +185,24 @@ export const NetPathContent = () => {
           <Button
             variant="secondary"
             className={styles.iconButton}
-            onClick={() => load()}
-            disabled={!source || busy}
+            onClick={() => loadAnalysis()}
+            disabled={!source || isLoading}
             title="Refresh now (it also refreshes every minute)"
             aria-label="Refresh"
           >
-            <Icon icon="mdi:refresh" width={18} height={18} className={busy ? styles.spin : undefined} />
+            <Icon icon="mdi:refresh" width={18} height={18} className={isLoading ? styles.spin : undefined} />
           </Button>
         </div>
       </div>
 
       {error && <div className={styles.error}>{error}</div>}
-      {!shown && <div className={`${styles.panel} ${styles.center}`}>{busy ? 'Loading…' : 'Choose a source device.'}</div>}
+      {!shown && <div className={`${styles.panel} ${styles.center}`}>{isLoading ? 'Loading…' : 'Choose a source device.'}</div>}
       {shown && target && <PathView analysis={shown} />}
       {shown && !target && (
         <DestinationList
           analysis={shown}
           filters={filters}
-          onFilter={changeFilters}
+          onFilter={handleFilterChange}
           types={types}
           groups={groups}
           unlinked={devices.length - linked.length}

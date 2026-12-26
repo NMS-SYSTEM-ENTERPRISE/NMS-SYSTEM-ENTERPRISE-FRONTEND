@@ -14,6 +14,7 @@ export const FlowHeader = () => {
     setSelectedInterface,
     refresh,
     filterOptions,
+    hasDateRange,
   } = useFlow();
 
   return (
@@ -23,7 +24,7 @@ export const FlowHeader = () => {
           <Icon icon="mdi:swap-horizontal-bold" width={24} height={24} />
         </div>
         <h1 className={sharedStyles.headerTitle}>Flow Analysis</h1>
-        <span className={sharedStyles.headerWindow}>Last 1 hour</span>
+        <span className={sharedStyles.headerWindow}>{hasDateRange ? 'Selected period' : 'Last 1 hour'}</span>
       </div>
 
       <div className={sharedStyles.headerRight}>

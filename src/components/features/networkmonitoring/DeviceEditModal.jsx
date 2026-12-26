@@ -10,13 +10,13 @@ import { Modal } from '@/components/ui/modal';
 import { SelectComponent } from '@/components/ui/select';
 import { getDeviceSettings, updateDeviceSettings } from '@/networking/network-monitoring/network-monitoring-apis';
 
-const errorText = (err) => {
+const getErrorText = (err) => {
   const detail = err?.response?.data?.detail;
   if (Array.isArray(detail)) return detail.map((d) => d.msg).join('; ');
   return detail || err?.message || 'Request failed';
 };
 
-const everyText = (seconds) => {
+const formatInterval = (seconds) => {
   const s = Number(seconds);
   if (!s) return '';
   if (s % 3600 === 0) return `every ${s / 3600} h`;
@@ -33,7 +33,7 @@ export const DeviceEditModal = ({ deviceIp, isOpen, onClose, onSaved }) => {
   const [settings, setSettings] = useState(null);
   const [form, setForm] = useState({});
   const [loadError, setLoadError] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (!isOpen || !deviceIp) return;
@@ -51,13 +51,13 @@ export const DeviceEditModal = ({ deviceIp, isOpen, onClose, onSaved }) => {
           polling_interval: data.polling_interval ?? '',
         });
       })
-      .catch((err) => active && setLoadError(errorText(err)));
+      .catch((err) => active && setLoadError(getErrorText(err)));
     return () => {
       active = false;
     };
   }, [isOpen, deviceIp]);
 
-  const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e?.target ? e.target.value : e }));
+  const handleChange = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e?.target ? e.target.value : e }));
 
   const limits = settings?.options?.polling_interval;
   const interval = form.polling_interval === '' ? null : Number(form.polling_interval);
@@ -78,16 +78,16 @@ export const DeviceEditModal = ({ deviceIp, isOpen, onClose, onSaved }) => {
 
   const handleSave = async () => {
     if (!hasChanges || intervalError) return;
-    setSaving(true);
+    setIsSaving(true);
     try {
       await updateDeviceSettings(deviceIp, changes);
       toast.success(`Device ${deviceIp} updated`);
       onSaved?.();
       onClose();
     } catch (err) {
-      toast.error(`Not saved: ${errorText(err)}`);
+      toast.error(`Not saved: ${getErrorText(err)}`);
     } finally {
-      setSaving(false);
+      setIsSaving(false);
     }
   };
 
@@ -106,25 +106,25 @@ export const DeviceEditModal = ({ deviceIp, isOpen, onClose, onSaved }) => {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--padding-lg, 16px)' }}>
           <FormField label="Name" helpText={`Empty: shown as ${settings.hostname || settings.ip_address}`}>
-            <Input value={form.display_name} onChange={set('display_name')} maxLength={255}
+            <Input value={form.display_name} onChange={handleChange('display_name')} maxLength={255}
               placeholder={settings.hostname || settings.ip_address} />
           </FormField>
 
           <FormField label="Type" helpText="Decides the monitoring tab (Network, CCTV, UPS, Server & Apps)">
-            <SelectComponent options={typeOptions} value={form.device_type} onChange={set('device_type')}
+            <SelectComponent options={typeOptions} value={form.device_type} onChange={handleChange('device_type')}
               isClearable={false} placeholder="Select a type" />
           </FormField>
 
           <FormField label="Group" helpText="Pick a group or type a new name; empty: Ungrouped">
-            <SelectComponent options={groupOptions} value={form.device_group} onChange={set('device_group')}
+            <SelectComponent options={groupOptions} value={form.device_group} onChange={handleChange('device_group')}
               isCreatable placeholder="Ungrouped" />
           </FormField>
 
           {settings.snmp ? (
             <FormField label="SNMP polling interval (seconds)"
-              helpText={intervalError ? undefined : `${everyText(interval)} · default ${limits.default} s`}>
+              helpText={intervalError ? undefined : `${formatInterval(interval)} · default ${limits.default} s`}>
               <Input type="number" min={limits.min} max={limits.max} step={1} value={form.polling_interval}
-                onChange={set('polling_interval')} error={intervalError} />
+                onChange={handleChange('polling_interval')} error={intervalError} />
             </FormField>
           ) : (
             <p style={{ color: 'var(--color-text-secondary)', fontSize: '13px', margin: 0 }}>
@@ -133,9 +133,9 @@ export const DeviceEditModal = ({ deviceIp, isOpen, onClose, onSaved }) => {
           )}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            <Button variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
-            <Button onClick={handleSave} disabled={!hasChanges || !!intervalError || saving}>
-              {saving ? 'Saving…' : 'Save'}
+            <Button variant="secondary" onClick={onClose} disabled={isSaving}>Cancel</Button>
+            <Button onClick={handleSave} disabled={!hasChanges || !!intervalError || isSaving}>
+              {isSaving ? 'Saving…' : 'Save'}
             </Button>
           </div>
         </div>

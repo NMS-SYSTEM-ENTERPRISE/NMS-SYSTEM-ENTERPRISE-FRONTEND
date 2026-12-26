@@ -2,8 +2,8 @@
 
 import * as echarts from '@/lib/echarts';
 import { useEffect, useRef } from 'react';
+import { getTimeLabelFormatter } from '@/hooks/log-management/log-management-chart-options';
 import { TRAP_SEVERITY } from '@/utils/constants/trap-explorer';
-import { formatTime } from '@/utils/time';
 
 const getCssVar = (name) => {
   if (typeof window === 'undefined') return '';
@@ -30,7 +30,7 @@ const withAlpha = (color, alpha) => {
 };
 
 /** 'var(--x)' -> its value: a canvas cannot read CSS variables. */
-const cssColor = (color) => getCssVar(color.slice(4, -1)) || '#6b7280';
+const resolveCssColor = (color) => getCssVar(color.slice(4, -1)) || '#6b7280';
 
 export const useTrapDashboardCharts = (trendsOpen, chartData) => {
   const volumeChartRef = useRef(null);
@@ -71,6 +71,8 @@ export const useTrapDashboardCharts = (trendsOpen, chartData) => {
     const muted = getCssVar('--color-text-muted') || '#94a3b8';
     const bgSecondary = getCssVar('--color-bg-secondary') || '#0b0f19';
     const textPrimary = getCssVar('--color-text-primary') || '#f3f4f6';
+    const times = chartData.hours.map((hour) => hour.time);
+    const formatLabel = getTimeLabelFormatter(times);
 
     chart.setOption({
       backgroundColor: 'transparent',
@@ -84,9 +86,9 @@ export const useTrapDashboardCharts = (trendsOpen, chartData) => {
       xAxis: {
         type: 'category',
         boundaryGap: false,
-        data: chartData.hours.map((hour) => formatTime(hour.time)),
+        data: times.map((time) => formatLabel(time)),
         axisLine: { lineStyle: { color: border } },
-        axisLabel: { color: muted, fontSize: 10 },
+        axisLabel: { color: muted, fontSize: 10, alignMaxLabel: 'right' },
       },
       yAxis: {
         type: 'value',
@@ -99,7 +101,7 @@ export const useTrapDashboardCharts = (trendsOpen, chartData) => {
           name: 'Traps',
           type: 'line',
           smooth: true,
-          showSymbol: false,
+          showSymbol: times.length === 1, // one step alone would draw no line
           lineStyle: { width: 2, color: cyan },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
@@ -136,7 +138,7 @@ export const useTrapDashboardCharts = (trendsOpen, chartData) => {
           data: Object.entries(TRAP_SEVERITY).map(([key, { label, color }]) => ({
             value: chartData.severities[key],
             name: label,
-            itemStyle: { color: cssColor(color) },
+            itemStyle: { color: resolveCssColor(color) },
           })),
         },
       ],

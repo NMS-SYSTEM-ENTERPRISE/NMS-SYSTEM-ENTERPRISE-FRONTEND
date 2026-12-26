@@ -39,6 +39,12 @@ const NO_MATCH = {
   description: 'No logs match your search or filters.',
 };
 
+const EMPTY_PERIOD = {
+  title: 'No Logs Found',
+  icon: 'mdi:database-search',
+  description: 'No logs in the selected period match the view, your search and your filters.',
+};
+
 const FAILED = {
   title: 'Logs Not Loaded',
   icon: 'mdi:alert-circle',
@@ -46,13 +52,15 @@ const FAILED = {
 };
 
 export const LogManagementContent = () => {
-  const { isLoading, hasFailed, activeView, layoutView, events, summary, filters, searchQuery } = useLogManagement();
+  const { isLoading, hasFailed, activeView, layoutView, events, filters, hasDateRange, searchQuery } = useLogManagement();
 
-  const content = () => {
+  const renderContent = () => {
     if (isLoading) return <LogManagementSkeleton />;
     if (events.length === 0) {
       const isFiltered = searchQuery.trim() || hasLogFilters(filters);
-      const empty = hasFailed ? FAILED : isFiltered ? NO_MATCH : EMPTY_VIEWS[activeView];
+      let empty = isFiltered ? NO_MATCH : EMPTY_VIEWS[activeView];
+      if (hasDateRange) empty = EMPTY_PERIOD;
+      if (hasFailed) empty = FAILED;
       return <div className={sharedStyles.emptyState}><NoDataFound {...empty} /></div>;
     }
     if (layoutView === 'list') return <LogManagementEventsTable />;
@@ -71,7 +79,7 @@ export const LogManagementContent = () => {
       <div className={sharedStyles.mainContentWrapper}>
         <LogManagementHeader />
         <LogManagementFilterBar />
-        <div className={sharedStyles.contentArea}>{content()}</div>
+        <div className={sharedStyles.contentArea}>{renderContent()}</div>
       </div>
       <LogManagementEventDetail />
       <LogManagementFilterSidebar />

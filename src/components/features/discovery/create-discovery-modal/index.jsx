@@ -236,7 +236,7 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
   };
 
   // A newly chosen CSV is uploaded first; the profile stores the server path
-  const resolveCsvPath = async () => {
+  const uploadCsvFile = async () => {
     if (inputMode !== 'csv' || !formData.csvFile) return '';
     if (formData.csvFile.serverPath) return formData.csvFile.serverPath;
     const body = new FormData();
@@ -249,12 +249,12 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
       }));
       return data.csv_file_path;
     } catch (error) {
-      const msg =
+      const message =
         (typeof error?.detail === 'string' && error.detail) ||
         error?.message ||
         'CSV upload failed.';
-      setErrors((prev) => ({ ...prev, csvFile: msg }));
-      showError(msg);
+      setErrors((prev) => ({ ...prev, csvFile: message }));
+      showError(message);
       return null;
     }
   };
@@ -264,7 +264,7 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
     if (isSaving) return;
     if (validateForm()) {
       setIsSaving(true);
-      const csvPath = await resolveCsvPath();
+      const csvPath = await uploadCsvFile();
       if (csvPath === null) {
         setIsSaving(false);
         return;

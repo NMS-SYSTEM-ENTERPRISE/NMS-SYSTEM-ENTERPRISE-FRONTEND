@@ -1,8 +1,10 @@
 'use client';
 
+import { useDateRange } from '@/contexts/date-range';
 import { getVCenterAlarms } from '@/networking/network-monitoring/virtualization-apis';
 import { PageTabs } from '@/screens/ncm/shared/frame';
 import { useLoader, usePolling, useUrlParams } from '@/screens/ncm/shared/hooks';
+import ncm from '@/screens/ncm/shared/ncm.module.css';
 import { formatDateTime } from '@/screens/ncm/shared/ncm-utils';
 import { FilterSelect, FooterStat, SearchBox } from '@/screens/ncm/shared/primitives';
 import { useMemo, useState } from 'react';
@@ -15,7 +17,7 @@ import styles from '../shared/virtualization.module.css';
 
 const ALARM_COLUMNS = [
   { key: 'severity', label: 'Severity', width: '120px', sortBy: (a) => a.severity,
-    render: (a) => <Badge of={HEALTH} value={a.severity} /> },
+    render: (a) => <Badge states={HEALTH} value={a.severity} /> },
   { key: 'name', label: 'Alarm', sortBy: (a) => a.name,
     render: (a) => (
       <>
@@ -34,11 +36,12 @@ const SEVERITY_OPTIONS = Object.entries(SEVERITY).map(([value, { label }]) => ({
 
 const AlarmsAndEvents = () => {
   const { params, vcenterId } = useVCenters();
+  const { hasDateRange, timeParams } = useDateRange();
   const [url, setUrl] = useUrlParams();
   const [eventLoader, setEventLoader] = useState(null);
-  const alarmLoader = useLoader(() => getVCenterAlarms(params), [vcenterId]);
+  const alarmLoader = useLoader(() => getVCenterAlarms({ ...params, ...timeParams }), [vcenterId, timeParams]);
   usePolling(() => alarmLoader.reload(true), REFRESH_MS, true);
-  const onEvents = url.tab === 'events';
+  const isEventsTab = url.tab === 'events';
   const filters = useMemo(
     () => ({
       vcenter_id: vcenterId || undefined,
@@ -53,10 +56,10 @@ const AlarmsAndEvents = () => {
     <Page
       title="Alarms & Events"
       icon="lucide:bell"
-      loader={onEvents ? eventLoader : alarmLoader}
+      loader={isEventsTab ? eventLoader : alarmLoader}
       tabs={
         <PageTabs
-          value={onEvents ? 'events' : 'alarms'}
+          value={isEventsTab ? 'events' : 'alarms'}
           onChange={(tab) => setUrl({ tab: tab === 'events' ? tab : null, search: null, severity: null })}
           tabs={[
             { key: 'alarms', label: 'Open alarms', count: alarms?.length },
@@ -64,7 +67,7 @@ const AlarmsAndEvents = () => {
           ]}
         />
       }
-      filters={onEvents && (
+      filters={isEventsTab && (
         <div className={styles.filters}>
           <SearchBox value={url.search} onChange={(search) => setUrl({ search })}
             placeholder="Search event, object or user" />
@@ -72,16 +75,24 @@ const AlarmsAndEvents = () => {
             options={SEVERITY_OPTIONS} placeholder="All severities" />
         </div>
       )}
-      status={onEvents
+      status={isEventsTab
         ? eventLoader?.data && <FooterStat value={eventLoader.data.total} label="events" />
         : alarms && <FooterStat value={alarms.length} label="open alarms" />}
     >
-      {onEvents ? (
+      {isEventsTab ? (
         <EventList filters={filters} onLoader={setEventLoader} />
       ) : (
-        <List columns={ALARM_COLUMNS} rows={alarms} isLoading={alarmLoader.loading && !alarms}
-          emptyTitle="No open alarms" emptyMessage="The vCenter reports no problem."
-          emptyIcon="lucide:circle-check" />
+        <>
+          {hasDateRange && (
+            <p className={ncm.adminNote}>Alarms that were raised in the selected period and are still open.</p>
+          )}
+          <List columns={ALARM_COLUMNS} rows={alarms} isLoading={alarmLoader.loading && !alarms}
+            emptyTitle="No open alarms"
+            emptyMessage={hasDateRange
+              ? 'No alarm of the selected period is still open.'
+              : 'The vCenter reports no problem.'}
+            emptyIcon="lucide:circle-check" />
+        </>
       )}
     </Page>
   );

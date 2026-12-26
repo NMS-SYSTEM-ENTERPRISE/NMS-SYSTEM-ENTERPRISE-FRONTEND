@@ -1,18 +1,18 @@
 // Layouts of the Topology map: { device id: { x, y } }.
 import cytoscape from 'cytoscape';
-import { nameBox } from './device-look';
+import { getNameBox } from './device-look';
 
 const TAU = 2 * Math.PI;
 const GAP = 12; // between two devices
-const average = (values) => values.reduce((sum, v) => sum + v, 0) / values.length;
-const byConnections = (a, b) => b.data('connections') - a.data('connections') || a.id().localeCompare(b.id());
-const level = (node) => node.data('level');
+const getAverage = (values) => values.reduce((sum, v) => sum + v, 0) / values.length;
+const compareByConnections = (a, b) => b.data('connections') - a.data('connections') || a.id().localeCompare(b.id());
+const getLevel = (node) => node.data('level');
 
 /** { switch: [its endpoints] } and the devices that are not an endpoint of a shown device. */
 const groupEndpoints = (cy) => {
   const endpoints = new Map();
   const backbone = [];
-  cy.nodes().toArray().sort(byConnections).forEach((node) => {
+  cy.nodes().toArray().sort(compareByConnections).forEach((node) => {
     const [parent] = node.neighborhood('node').toArray();
     if (node.data('endpoint') && parent && !parent.data('endpoint')) {
       endpoints.set(parent.id(), [...(endpoints.get(parent.id()) || []), node]);
@@ -25,10 +25,10 @@ const groupEndpoints = (cy) => {
 
 /** The room of a device: its name below it and its endpoints with their names in an arc above it.
  * up, down: from the middle of the device to the top and the bottom. */
-const makeCell = (node, own = []) => {
-  const name = nameBox(node);
+const createCell = (node, own = []) => {
+  const name = getNameBox(node);
   const radius = node.height() / 2;
-  const names = own.map(nameBox);
+  const names = own.map(getNameBox);
   const room = Math.max(...names.map((n) => n.w), 34) + 6;
   const orbit = own.length ? Math.max(radius + 24, (own.length * room) / Math.PI) : 0;
   const arc = own.map((endpoint, i) => {
@@ -43,13 +43,13 @@ const makeCell = (node, own = []) => {
   return { node, id: node.id(), arc, up, down, w: 2 * half + GAP, h: up + down + GAP };
 };
 
-const makeCells = (cy) => {
+const createCells = (cy) => {
   const { endpoints, backbone } = groupEndpoints(cy);
-  return backbone.map((node) => makeCell(node, endpoints.get(node.id())));
+  return backbone.map((node) => createCell(node, endpoints.get(node.id())));
 };
 
 /** Positions of the devices and their endpoints; x and y are the middle of the cell. */
-const place = (cells) => {
+const getPositions = (cells) => {
   const positions = {};
   cells.forEach((cell) => {
     const y = cell.y + (cell.up - cell.down) / 2;
@@ -60,7 +60,7 @@ const place = (cells) => {
 };
 
 /** Move the cells apart until none covers another one. */
-const separate = (cells) => {
+const separateCells = (cells) => {
   for (let round = 0; round < 600; round += 1) {
     let moved = false;
     for (let i = 0; i < cells.length; i += 1) {
@@ -83,9 +83,9 @@ const separate = (cells) => {
 };
 
 /** The same picture in the form of the screen, and only as large as the devices need. */
-const pack = (cells, aspect) => {
+const packCells = (cells, aspect) => {
   // Far devices closer to the middle
-  const middle = { x: average(cells.map((c) => c.x)), y: average(cells.map((c) => c.y)) };
+  const middle = { x: getAverage(cells.map((c) => c.x)), y: getAverage(cells.map((c) => c.y)) };
   cells.forEach((c) => {
     const distance = Math.hypot(c.x - middle.x, c.y - middle.y) || 1;
     c.x = (c.x - middle.x) * distance ** -0.35;
@@ -101,17 +101,17 @@ const pack = (cells, aspect) => {
 };
 
 /** The switches spread by their cables. */
-const clusters = (cy, aspect) => {
-  const cells = makeCells(cy);
+const arrangeClusters = (cy, aspect) => {
+  const cells = createCells(cy);
   // Start: every device on the ring of its level, in the direction of the one above it. The same start
   // gives the same map at every opening.
   const angles = new Map();
   const start = new Map();
-  cells.map((c) => c.node).sort((a, b) => level(a) - level(b) || byConnections(a, b)).forEach((node, i) => {
+  cells.map((c) => c.node).sort((a, b) => getLevel(a) - getLevel(b) || compareByConnections(a, b)).forEach((node, i) => {
     const above = node.neighborhood('node').toArray().map((n) => angles.get(n.id())).filter((a) => a !== undefined);
-    const angle = above.length ? above[0] + ((i % 9) - 4) * (0.9 / (level(node) + 1)) : i * 2.4;
+    const angle = above.length ? above[0] + ((i % 9) - 4) * (0.9 / (getLevel(node) + 1)) : i * 2.4;
     angles.set(node.id(), angle);
-    start.set(node.id(), { x: 260 * level(node) * Math.cos(angle) + i, y: 260 * level(node) * Math.sin(angle) });
+    start.set(node.id(), { x: 260 * getLevel(node) * Math.cos(angle) + i, y: 260 * getLevel(node) * Math.sin(angle) });
   });
 
   const model = cytoscape({
@@ -132,13 +132,13 @@ const clusters = (cy, aspect) => {
   }).run();
   cells.forEach((c) => Object.assign(c, model.getElementById(c.id).position()));
   model.destroy();
-  pack(cells, aspect);
-  separate(cells);
-  return place(cells);
+  packCells(cells, aspect);
+  separateCells(cells);
+  return getPositions(cells);
 };
 
 /** Boxes in rows; returns the size of the whole. Sets x and y (left top) of every box. */
-const intoRows = (boxes, width, gap) => {
+const arrangeInRows = (boxes, width, gap) => {
   let x = 0;
   let y = 0;
   let height = 0;
@@ -158,7 +158,7 @@ const intoRows = (boxes, width, gap) => {
 };
 
 /** Boxes one after the other, each at the highest free place; returns the size of the whole. */
-const intoGaps = (boxes, width, gap) => {
+const arrangeInGaps = (boxes, width, gap) => {
   let floor = [{ x: 0, end: width, y: 0 }]; // how far down each part of the width is filled
   let used = 0;
   let height = 0;
@@ -184,7 +184,7 @@ const intoGaps = (boxes, width, gap) => {
 };
 
 /** `arrange` the boxes in the width that fits the screen best. */
-const fitScreen = (arrange, boxes, aspect, gap) => {
+const fitToScreen = (arrange, boxes, aspect, gap) => {
   const widest = Math.max(...boxes.map((b) => b.w));
   const all = boxes.reduce((sum, b) => sum + b.w + gap, 0);
   let best = null;
@@ -198,25 +198,25 @@ const fitScreen = (arrange, boxes, aspect, gap) => {
 };
 
 /** Top down: every device above the devices behind it, each branch in its own block. */
-const hierarchical = (cy, aspect) => {
-  const cells = makeCells(cy);
+const arrangeHierarchy = (cy, aspect) => {
+  const cells = createCells(cy);
   const cellOf = new Map(cells.map((c) => [c.id, c]));
   const children = new Map(cells.map((c) => [c.id, []]));
   const tops = [];
   cells.forEach((cell) => {
     const [parent] = cell.node.neighborhood('node').toArray()
-      .filter((n) => cellOf.has(n.id()) && level(n) < level(cell.node))
-      .sort(byConnections);
+      .filter((n) => cellOf.has(n.id()) && getLevel(n) < getLevel(cell.node))
+      .sort(compareByConnections);
     if (parent) children.get(parent.id()).push(cell);
     else tops.push(cell);
   });
   /** The devices of `row` side by side, everything behind them below. `shape`: width / height of a branch. */
-  const block = (row, shape) => {
+  const createBlock = (row, shape) => {
     const rowWidth = row.reduce((sum, c) => sum + c.w, 0);
     const up = Math.max(...row.map((c) => c.up));
     const rowHeight = up + Math.max(...row.map((c) => c.down)) + GAP;
-    const inner = row.flatMap((c) => children.get(c.id)).map((c) => block([c], shape)).sort((a, b) => b.h - a.h);
-    const body = inner.length ? fitScreen(intoGaps, inner, shape, 4) : { w: 0, h: 0 };
+    const inner = row.flatMap((c) => children.get(c.id)).map((c) => createBlock([c], shape)).sort((a, b) => b.h - a.h);
+    const body = inner.length ? fitToScreen(arrangeInGaps, inner, shape, 4) : { w: 0, h: 0 };
     const w = Math.max(rowWidth, body.w);
     return {
       w,
@@ -233,70 +233,70 @@ const hierarchical = (cy, aspect) => {
     };
   };
   // The core devices together at the top; parts without a cable to them in their own block
-  const first = Math.min(...tops.map((c) => level(c.node)));
-  const core = tops.filter((c) => level(c.node) === first);
-  const others = tops.filter((c) => level(c.node) !== first);
+  const first = Math.min(...tops.map((c) => getLevel(c.node)));
+  const core = tops.filter((c) => getLevel(c.node) === first);
+  const others = tops.filter((c) => getLevel(c.node) !== first);
   // Wide or narrow branches: what fills the screen best
   const [best] = [0.6, 0.8, 1, 1.3, 1.7, 2.2, 3, 4]
     .map((shape) => {
-      const blocks = [block(core, shape), ...others.map((c) => block([c], shape))];
-      const size = fitScreen(intoGaps, blocks, aspect, 30);
+      const blocks = [createBlock(core, shape), ...others.map((c) => createBlock([c], shape))];
+      const size = fitToScreen(arrangeInGaps, blocks, aspect, 30);
       return { blocks, scale: Math.min(aspect / size.w, 1 / size.h) };
     })
     .sort((a, b) => b.scale - a.scale);
   best.blocks.forEach((b) => b.place(b.x, b.y));
-  return place(cells);
+  return getPositions(cells);
 };
 
 /** Full rings around the core: the more cables between a device and the core, the further outside. */
-const circular = (cy, aspect) => {
+const arrangeCircle = (cy, aspect) => {
   const wide = Math.min(Math.max(aspect, 1), 1.8);
-  const cells = makeCells(cy).sort((a, b) => level(a.node) - level(b.node) || byConnections(a.node, b.node));
+  const cells = createCells(cy).sort((a, b) => getLevel(a.node) - getLevel(b.node) || compareByConnections(a.node, b.node));
   const waiting = [...cells];
   const angles = new Map();
   let radius = 0;
   let previous = 0;
   while (waiting.length) {
-    const core = waiting.filter((c) => level(c.node) === level(waiting[0].node));
+    const core = waiting.filter((c) => getLevel(c.node) === getLevel(waiting[0].node));
     const next = previous ? waiting.slice(0, 40) : core;
-    const height = average(next.map((c) => c.h));
+    const height = getAverage(next.map((c) => c.h));
     radius += previous ? (previous + height) / 2 : (core.length > 1 ? height / 2 : 0);
-    const room = Math.floor((TAU * radius * Math.sqrt((1 + wide * wide) / 2)) / average(next.map((c) => c.w)));
+    const room = Math.floor((TAU * radius * Math.sqrt((1 + wide * wide) / 2)) / getAverage(next.map((c) => c.w)));
     const ring = waiting.splice(0, previous ? Math.max(room, 1) : Math.min(core.length, Math.max(room, 1)));
     previous = height;
     const step = TAU / ring.length;
     // Every device in the direction of the ones it is connected to
     const wanted = new Map(ring.map((c, i) => {
       const near = c.node.neighborhood('node').toArray().filter((m) => angles.has(m.id())).map((m) => angles.get(m.id()));
-      return [c, near.length ? Math.atan2(average(near.map(Math.sin)), average(near.map(Math.cos))) : i * step - Math.PI];
+      return [c, near.length ? Math.atan2(getAverage(near.map(Math.sin)), getAverage(near.map(Math.cos))) : i * step - Math.PI];
     }));
     ring.sort((a, b) => wanted.get(a) - wanted.get(b));
     const offsets = ring.map((c, i) => wanted.get(c) - i * step);
-    const turn = Math.atan2(average(offsets.map(Math.sin)), average(offsets.map(Math.cos)));
+    const turn = Math.atan2(getAverage(offsets.map(Math.sin)), getAverage(offsets.map(Math.cos)));
     ring.forEach((c, i) => {
       const angle = turn + i * step;
       angles.set(c.id, angle);
       Object.assign(c, { x: wide * radius * Math.cos(angle), y: radius * Math.sin(angle) });
     });
   }
-  separate(cells);
-  return place(cells);
+  separateCells(cells);
+  return getPositions(cells);
 };
 
 /** The device types one after the other, most connections first. */
-const grid = (cy, aspect) => {
-  const cells = makeCells(cy);
+const arrangeGrid = (cy, aspect) => {
+  const cells = createCells(cy);
   const types = [...new Set(cells.map((c) => c.node.data('type')))];
   const boxes = types.flatMap((type) => cells.filter((c) => c.node.data('type') === type));
-  fitScreen(intoRows, boxes, aspect, 6);
+  fitToScreen(arrangeInRows, boxes, aspect, 6);
   boxes.forEach((c) => {
     c.x += c.w / 2;
     c.y += c.h / 2;
   });
-  return place(boxes);
+  return getPositions(boxes);
 };
 
-const LAYOUTS = { clusters, hierarchical, circular, grid };
+const LAYOUTS = { clusters: arrangeClusters, hierarchical: arrangeHierarchy, circular: arrangeCircle, grid: arrangeGrid };
 
 export const LAYOUT_OPTIONS = [
   { value: 'clusters', label: 'Force-Directed' },
@@ -305,7 +305,7 @@ export const LAYOUT_OPTIONS = [
   { value: 'grid', label: 'Grid' },
 ];
 
-export const layoutPositions = (cy, type) => {
+export const getLayoutPositions = (cy, type) => {
   if (cy.nodes().empty()) return {};
-  return (LAYOUTS[type] || clusters)(cy, cy.width() / Math.max(cy.height(), 1));
+  return (LAYOUTS[type] || arrangeClusters)(cy, cy.width() / Math.max(cy.height(), 1));
 };

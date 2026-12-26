@@ -21,8 +21,8 @@ export const SsoScreenProvider = ({ children }) => {
 
   const handleSave = useCallback(async () => {
     if (!config) return;
-    const updated = await updateSsoConfig(config);
-    if (updated) setConfig(updated);
+    const updatedConfig = await updateSsoConfig(config);
+    if (updatedConfig) setConfig(updatedConfig);
   }, [config, updateSsoConfig]);
 
   const handleReset = useCallback(async () => {
@@ -31,8 +31,8 @@ export const SsoScreenProvider = ({ children }) => {
         'Are you sure you want to reset all SSO configurations to their defaults?'
       )
     ) {
-      const resetData = await resetSsoConfig();
-      if (resetData) setConfig(resetData);
+      const defaultConfig = await resetSsoConfig();
+      if (defaultConfig) setConfig(defaultConfig);
     }
   }, [resetSsoConfig]);
 

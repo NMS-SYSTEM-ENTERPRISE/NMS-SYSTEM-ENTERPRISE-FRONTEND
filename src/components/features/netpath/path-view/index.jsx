@@ -3,22 +3,22 @@ import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { Fragment } from 'react';
 import {
-  deviceIcon,
+  getDeviceIcon,
   formatBps,
   formatLatency,
   formatPercent,
-  levelColor,
-  statusOf,
+  getLevelColor,
+  getStatusStyle,
 } from '../helpers';
 import styles from '../netpath.module.css';
 import { formatTime } from '@/utils/time';
 
-const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+const formatCount = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 // Cameras, UPS and servers have no port name: only the switch end of their cable is known
-const portLabel = (port) => port.name || 'device';
+const getPortLabel = (port) => port.name || 'device';
 
-const role = (index, last) => {
+const getHopRole = (index, last) => {
   if (index === 0) return 'Source';
   return index === last ? 'Destination' : `Hop ${index}`;
 };
@@ -35,7 +35,7 @@ const Tile = ({ label, value, note, color }) => (
   </div>
 );
 
-const linkColor = (link) => (link.status === 'down' ? 'var(--color-danger)' : 'var(--color-success)');
+const getLinkColor = (link) => (link.status === 'down' ? 'var(--color-danger)' : 'var(--color-success)');
 
 // Source -> hops -> destination on one line; it shrinks to the width of the screen
 const Diagram = ({ hops, links }) => (
@@ -45,17 +45,17 @@ const Diagram = ({ hops, links }) => (
         {i > 0 && (
           <div
             className={styles.cable}
-            title={`${portLabel(links[i - 1].source_port)} → ${portLabel(links[i - 1].target_port)}`}
+            title={`${getPortLabel(links[i - 1].source_port)} → ${getPortLabel(links[i - 1].target_port)}`}
           >
             <span className={styles.cableText}>{formatBps(links[i - 1].speed_bps)}</span>
-            <span className={styles.cableLine} style={{ background: linkColor(links[i - 1]) }} />
+            <span className={styles.cableLine} style={{ background: getLinkColor(links[i - 1]) }} />
             <span className={styles.cableText}>{formatPercent(links[i - 1].usage_percent)}</span>
           </div>
         )}
         <div className={styles.node} title={`${hop.name} (${hop.ip_address})`}>
-          <span className={styles.nodeRole}>{role(i, hops.length - 1)}</span>
-          <span className={styles.nodeIcon} style={{ borderColor: statusOf(hop.status).color }}>
-            <img src={deviceIcon(hop.device_type, hop.status)} alt={hop.device_type || 'Device'} width={24} height={24} />
+          <span className={styles.nodeRole}>{getHopRole(i, hops.length - 1)}</span>
+          <span className={styles.nodeIcon} style={{ borderColor: getStatusStyle(hop.status).color }}>
+            <img src={getDeviceIcon(hop.device_type, hop.status)} alt={hop.device_type || 'Device'} width={24} height={24} />
           </span>
           <span className={styles.nodeName}>{hop.name}</span>
         </div>
@@ -66,16 +66,16 @@ const Diagram = ({ hops, links }) => (
 
 const Port = ({ port }) => (
   <span title={port.alias || undefined}>
-    {portLabel(port)}
+    {getPortLabel(port)}
     {port.status && port.status !== 'up' && <em className={styles.bad}> {port.status}</em>}
   </span>
 );
 
 const HopRow = ({ hop, link, index, last }) => {
-  const status = statusOf(hop.status);
+  const status = getStatusStyle(hop.status);
   return (
     <tr>
-      <td className={styles.muted}>{role(index, last)}</td>
+      <td className={styles.muted}>{getHopRole(index, last)}</td>
       <td>
         <div className={styles.deviceName}>
           {hop.name}
@@ -97,7 +97,7 @@ const HopRow = ({ hop, link, index, last }) => {
         <div className={styles.sub}>{hop.uptime ? `for ${hop.uptime}` : ''}</div>
       </td>
       <td>
-        <span style={{ color: levelColor(hop.latency_ms, 100, 500) }}>{formatLatency(hop.latency_ms)}</span>
+        <span style={{ color: getLevelColor(hop.latency_ms, 100, 500) }}>{formatLatency(hop.latency_ms)}</span>
         <div className={styles.sub}>
           avg {formatLatency(hop.latency_avg_ms)} · max {formatLatency(hop.latency_max_ms)}
         </div>
@@ -107,8 +107,8 @@ const HopRow = ({ hop, link, index, last }) => {
         <div className={styles.sub}>loss {formatPercent(hop.packet_loss_avg)}</div>
       </td>
       <td>
-        <span style={{ color: levelColor(hop.cpu_percent, 70, 85) }}>{formatPercent(hop.cpu_percent)}</span>
-        <div className={styles.sub} style={{ color: levelColor(hop.memory_percent, 70, 85) }}>
+        <span style={{ color: getLevelColor(hop.cpu_percent, 70, 85) }}>{formatPercent(hop.cpu_percent)}</span>
+        <div className={styles.sub} style={{ color: getLevelColor(hop.memory_percent, 70, 85) }}>
           mem {formatPercent(hop.memory_percent)}
         </div>
       </td>
@@ -119,13 +119,13 @@ const HopRow = ({ hop, link, index, last }) => {
               <Port port={link.source_port} /> → <Port port={link.target_port} />
             </span>
             <div className={styles.sub}>
-              <span style={{ color: linkColor(link) }}>{link.status === 'down' ? 'Down' : 'Up'}</span>
+              <span style={{ color: getLinkColor(link) }}>{link.status === 'down' ? 'Down' : 'Up'}</span>
               {link.cables > 1 && ` · ${link.cables} cables`}
             </div>
           </td>
           <td>
             {formatBps(link.speed_bps)}
-            <div className={styles.sub} style={{ color: levelColor(link.usage_percent, 70, 90) }}>
+            <div className={styles.sub} style={{ color: getLevelColor(link.usage_percent, 70, 90) }}>
               {formatPercent(link.usage_percent)} used
             </div>
           </td>
@@ -175,19 +175,19 @@ export const PathView = ({ analysis }) => {
           note={analysis.message}
           color={color}
         />
-        <Tile label="Hops" value={analysis.hop_count} note={`${plural(hops.length, 'device')} on the path`} />
+        <Tile label="Hops" value={analysis.hop_count} note={`${formatCount(hops.length, 'device')} on the path`} />
         <Tile
           label="Ping to destination"
           value={formatLatency(destination.latency_ms)}
           note={`from the NMS server · avg ${formatLatency(destination.latency_avg_ms)}`}
-          color={levelColor(destination.latency_ms, 100, 500)}
+          color={getLevelColor(destination.latency_ms, 100, 500)}
         />
         <Tile label="Slowest cable" value={formatBps(analysis.slowest_bps)} note="limits the speed of the path" />
         <Tile
           label="Busiest cable"
           value={formatPercent(analysis.busiest_percent)}
           note="of its speed in use now"
-          color={levelColor(analysis.busiest_percent, 70, 90)}
+          color={getLevelColor(analysis.busiest_percent, 70, 90)}
         />
         <Tile
           label="No other route"

@@ -24,20 +24,20 @@ export const isAdminArea = (pathname = '') =>
 /** Non-admins: a line above settings they can only read, and no page where they cannot read either. */
 export const AdminNotice = ({ pathname, children }) => {
   const isAdmin = useIsAdmin();
-  const adminOnly = isUnder(pathname, ADMIN_PAGES);
+  const isAdminOnly = isUnder(pathname, ADMIN_PAGES);
 
-  if (adminOnly && isAdmin === null) return null;
+  if (isAdminOnly && isAdmin === null) return null;
   return (
     <>
       {isAdmin === false && (
         <p className={styles.notice}>
-          {adminOnly ? 'Only administrators can open this page.' : 'Only administrators can change these settings.'}
+          {isAdminOnly ? 'Only administrators can open this page.' : 'Only administrators can change these settings.'}
         </p>
       )}
       {isAdmin && isUnder(pathname, NOT_CONNECTED) && (
         <p className={styles.notice}>Not connected yet: this page shows sample data and saves nothing.</p>
       )}
-      {!(adminOnly && isAdmin === false) && children}
+      {!(isAdminOnly && isAdmin === false) && children}
     </>
   );
 };

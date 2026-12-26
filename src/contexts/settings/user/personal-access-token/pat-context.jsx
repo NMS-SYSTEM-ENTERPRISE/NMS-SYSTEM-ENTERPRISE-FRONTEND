@@ -3,7 +3,7 @@
 import { createContext, useCallback, useMemo, useState } from 'react';
 import { useToast } from '@/hooks/useToast';
 import {
-  allPatsApi,
+  getPatsApi,
   generatePatApi,
   createPatApi,
   deletePatApi,
@@ -20,7 +20,7 @@ export const PatProvider = ({ children }) => {
     async (params = {}) => {
       setIsLoading(true);
       try {
-        const response = await allPatsApi(params);
+        const response = await getPatsApi(params);
         const { status, data } = response;
         if (status === 200 || status === 201) {
           return data;

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SelectComponent } from '@/components/ui/select';
 import { useSlo } from '@/hooks/slo';
-import { STATUS_OPTIONS, groupsOf, optionsOf } from '@/utils/constants/service-level';
+import { STATUS_OPTIONS, buildOptions, groupsOf } from '@/utils/constants/service-level';
 import { SLO_TYPE_OPTIONS } from '@/utils/constants/slo';
 import { Icon } from '@iconify/react';
 import { useState } from 'react';
@@ -17,9 +17,9 @@ export const SloActionSidebar = () => {
 
   if (!showActionSidebar) return null;
 
-  const set = (key) => (e) => setFilters({ ...filters, [key]: e.target.value });
-  const typeOptions = optionsOf('All device types', types.map(({ name }) => name));
-  const groupOptions = optionsOf('All groups', groupsOf(types, filters.deviceType));
+  const handleChange = (key) => (e) => setFilters({ ...filters, [key]: e.target.value });
+  const typeOptions = buildOptions('All device types', types.map(({ name }) => name));
+  const groupOptions = buildOptions('All groups', groupsOf(types, filters.deviceType));
 
   return (
     <>
@@ -95,7 +95,7 @@ export const SloActionSidebar = () => {
                   <label className={styles.filterLabel}>Device Group</label>
                   <SelectComponent
                     value={filters.deviceGroup}
-                    onChange={set('deviceGroup')}
+                    onChange={handleChange('deviceGroup')}
                     options={groupOptions}
                     placeholder={groupOptions[0].label}
                   />
@@ -105,7 +105,7 @@ export const SloActionSidebar = () => {
                   <label className={styles.filterLabel}>Status</label>
                   <SelectComponent
                     value={filters.status}
-                    onChange={set('status')}
+                    onChange={handleChange('status')}
                     options={STATUS_OPTIONS}
                     placeholder={STATUS_OPTIONS[0].label}
                   />
@@ -115,7 +115,7 @@ export const SloActionSidebar = () => {
                   <label className={styles.filterLabel}>Objective</label>
                   <SelectComponent
                     value={filters.sloType}
-                    onChange={set('sloType')}
+                    onChange={handleChange('sloType')}
                     options={SLO_TYPE_OPTIONS}
                     placeholder={SLO_TYPE_OPTIONS[0].label}
                   />

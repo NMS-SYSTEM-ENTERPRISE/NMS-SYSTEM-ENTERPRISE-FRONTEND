@@ -1,16 +1,17 @@
 'use client';
 
 import { Pagination } from '@/components/ui/pagination';
+import { useDateRange } from '@/contexts/date-range';
 import { getVCenterEvents, getVms } from '@/networking/network-monitoring/virtualization-apis';
 import { useLoader, usePolling } from '@/screens/ncm/shared/hooks';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { EVENT_COLUMNS, VM_COLUMNS, vmHref } from './columns';
+import { EVENT_COLUMNS, getVmPath, VM_COLUMNS } from './columns';
 import { REFRESH_MS } from './format';
 import { List, LoadError } from './parts';
 
 /** Loads one page of a list from the API. Other filters start again at page 1. */
-const usePage = (load, filters) => {
+const usePagedList = (load, filters) => {
   const key = JSON.stringify(filters);
   const [page, setPage] = useState({ number: 1, size: 25 });
   useEffect(() => setPage((p) => (p.number === 1 ? p : { ...p, number: 1 })), [key]);
@@ -27,7 +28,7 @@ const usePage = (load, filters) => {
 };
 
 /** Lets the page around the list use its total and its Refresh button. */
-const useReport = (loader, onLoader) => {
+const useLoaderCallback = (loader, onLoader) => {
   const { data, loading, refreshing, reload } = loader;
   useEffect(() => {
     onLoader?.({ data, loading, refreshing, reload });
@@ -38,8 +39,8 @@ const useReport = (loader, onLoader) => {
 export const VmList = ({ filters, hide = [], onLoader }) => {
   const router = useRouter();
   const [sort, setSort] = useState({ key: 'name', dir: 'asc' });
-  const { loader, pagination } = usePage(getVms, { ...filters, sort: sort.key, order: sort.dir });
-  useReport(loader, onLoader);
+  const { loader, pagination } = usePagedList(getVms, { ...filters, sort: sort.key, order: sort.dir });
+  useLoaderCallback(loader, onLoader);
   return (
     <>
       {loader.error && <LoadError message="The virtual machines could not be loaded. Press Refresh." />}
@@ -50,7 +51,7 @@ export const VmList = ({ filters, hide = [], onLoader }) => {
         sortKey={sort.key}
         sortDir={sort.dir}
         onSort={(key) => setSort((s) => ({ key, dir: s.key === key && s.dir === 'asc' ? 'desc' : 'asc' }))}
-        onRowClick={(vm) => router.push(vmHref(vm))}
+        onRowClick={(vm) => router.push(getVmPath(vm))}
         emptyTitle="No virtual machines"
         emptyMessage="No virtual machine matches."
       />
@@ -59,10 +60,11 @@ export const VmList = ({ filters, hide = [], onLoader }) => {
   );
 };
 
-/** vCenter events, the newest first. */
+/** vCenter events of the period in the top bar, the newest first. */
 export const EventList = ({ filters, hide = [], onLoader }) => {
-  const { loader, pagination } = usePage(getVCenterEvents, filters);
-  useReport(loader, onLoader);
+  const { hasDateRange, timeParams } = useDateRange();
+  const { loader, pagination } = usePagedList(getVCenterEvents, { ...filters, ...timeParams });
+  useLoaderCallback(loader, onLoader);
   return (
     <>
       {loader.error && <LoadError message="The events could not be loaded. Press Refresh." />}
@@ -71,7 +73,7 @@ export const EventList = ({ filters, hide = [], onLoader }) => {
         rows={loader.data?.items}
         isLoading={loader.loading && !loader.data}
         emptyTitle="No events"
-        emptyMessage="No event matches."
+        emptyMessage={hasDateRange ? 'No event in the selected period matches.' : 'No event matches.'}
       />
       <Pagination {...pagination} />
     </>

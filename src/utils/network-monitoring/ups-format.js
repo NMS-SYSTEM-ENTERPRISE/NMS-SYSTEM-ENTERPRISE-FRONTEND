@@ -1,14 +1,14 @@
 // UPS value colours, shared by the device list and the UPS detail page.
 // Battery charge is good when high; output load is bad when high.
 
-export const batteryColor = (percent) => {
+export const getBatteryColor = (percent) => {
   if (percent == null) return '#64748b';
   if (percent >= 50) return '#22c55e';
   if (percent >= 20) return '#f59e0b';
   return '#ef4444';
 };
 
-export const loadColor = (percent) => {
+export const getLoadColor = (percent) => {
   if (percent == null) return '#64748b';
   if (percent > 80) return '#ef4444';
   if (percent > 60) return '#f59e0b';
@@ -24,5 +24,5 @@ export const formatRuntime = (minutes) => {
 };
 
 // A number with its unit, or null when the UPS does not report it
-export const withUnit = (value, unit, digits = 1) =>
+export const formatWithUnit = (value, unit, digits = 1) =>
   value == null ? null : `${Number(value).toFixed(digits).replace(/\.0+$/, '')} ${unit}`;

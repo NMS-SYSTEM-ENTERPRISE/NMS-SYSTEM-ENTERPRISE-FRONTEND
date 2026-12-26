@@ -11,16 +11,16 @@ import { EVENTS_COLOR, FAILURE_COLOR, SUCCESS_COLOR } from '@/utils/constants/au
 import { NoDataFound } from '@/components/ui/no-data-found';
 
 export const AuditSummaryAccordion = () => {
-  const { expandedSections, toggleSection, totalEvents, analyticsData, showEvents } = useAudit();
+  const { expandedSections, toggleSection, totalEvents, analyticsData, showEvents, hasDateRange, error } = useAudit();
 
-  // The small line is the same number per day
+  // The small line is the same number per day, or per hour in a short period
   const metrics = useMemo(() => {
     const trend = analyticsData?.trend || [];
     return [
-      { status: 'All', label: 'TOTAL EVENTS', value: analyticsData?.total_events, color: EVENTS_COLOR, perDay: trend.map((d) => d.count) },
-      { status: 'Success', label: 'SUCCESSFUL EVENTS', value: analyticsData?.success_events, color: SUCCESS_COLOR, perDay: trend.map((d) => d.count - d.failures) },
-      { status: 'Failed', label: 'FAILURES', value: analyticsData?.failure_events, color: FAILURE_COLOR, perDay: trend.map((d) => d.failures) },
-    ].map((metric) => ({ ...metric, option: buildSparklineOption(metric.perDay, metric.color) }));
+      { status: 'All', label: 'TOTAL EVENTS', value: analyticsData?.total_events, color: EVENTS_COLOR, trendValues: trend.map((point) => point.count) },
+      { status: 'Success', label: 'SUCCESSFUL EVENTS', value: analyticsData?.success_events, color: SUCCESS_COLOR, trendValues: trend.map((point) => point.count - point.failures) },
+      { status: 'Failed', label: 'FAILURES', value: analyticsData?.failure_events, color: FAILURE_COLOR, trendValues: trend.map((point) => point.failures) },
+    ].map((metric) => ({ ...metric, option: buildSparklineOption(metric.trendValues, metric.color) }));
   }, [analyticsData]);
 
   const isOpen = expandedSections.has('summary');
@@ -37,7 +37,10 @@ export const AuditSummaryAccordion = () => {
         </div>
         <div className={sharedStyles.headerInfo}>
           <h3 className={sharedStyles.sectionTitle}>
-            Real-time Analytics <span className={sharedStyles.badge} data-type="live">LIVE</span>
+            {hasDateRange ? 'Event Summary' : 'Real-time Analytics'}{' '}
+            <span className={sharedStyles.badge} data-type={hasDateRange ? 'analytics' : 'live'}>
+              {hasDateRange ? 'SELECTED PERIOD' : 'LIVE'}
+            </span>
           </h3>
         </div>
         <Icon
@@ -53,7 +56,7 @@ export const AuditSummaryAccordion = () => {
         <div className={sharedStyles.accordionContent}>
           {totalEvents === 0 ? (
             <div style={{ padding: '40px', display: 'flex', justifyContent: 'center' }}>
-              <NoDataFound title="No Analytics Data" description="No audit logs available for real-time analysis." icon="mdi:pulse" />
+              <NoDataFound title={error || 'No Analytics Data'} description={hasDateRange ? 'No events in the selected period.' : 'No audit logs available for real-time analysis.'} icon="mdi:pulse" />
             </div>
           ) : (
             <div className={sharedStyles.realtimeGrid}>

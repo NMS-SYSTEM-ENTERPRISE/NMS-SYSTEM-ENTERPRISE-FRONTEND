@@ -9,8 +9,8 @@ import {
   NCM_GLOSSARY,
   NCM_STATUS,
   TONE_ICON,
-  countText,
-  statusInfo,
+  formatCount,
+  getStatusInfo,
 } from './ncm-utils';
 import styles from './ncm.module.css';
 
@@ -21,7 +21,7 @@ import styles from './ncm.module.css';
  * icon and hint override them. dot={false} hides the icon.
  */
 export const StatusBadge = ({ status, tone, label, icon, hint, dot = true }) => {
-  const info = statusInfo(status);
+  const info = getStatusInfo(status);
   if (!info && !label) return <span className={styles.muted}>—</span>;
   const t = tone || info?.tone || 'neutral';
   return (
@@ -50,13 +50,13 @@ export const CountBadge = ({ n, tone }) =>
         tone && n > 0 && styles[`tone_${tone}`]
       )}
     >
-      {countText(n)}
+      {formatCount(n)}
     </span>
   );
 
 /* ── Popover + menu ────────────────────────────────────────────────────────── */
 
-const useOutside = (open, onClose) => {
+const useCloseOnOutsideClick = (open, onClose) => {
   const ref = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
@@ -77,7 +77,7 @@ const useOutside = (open, onClose) => {
 /** Icon button that opens a panel under it. */
 const Popover = ({ icon, title, children }) => {
   const [open, setOpen] = useState(false);
-  const ref = useOutside(open, () => setOpen(false));
+  const ref = useCloseOnOutsideClick(open, () => setOpen(false));
   return (
     <span ref={ref} className={styles.popAnchor}>
       <button
@@ -162,10 +162,10 @@ export const GlossaryPopover = () => (
  * ('critical'|'high'|'medium' or legacy 'bad'|'warn'|'ok'). onClick → dotted underline (filter).
  */
 export const FooterStat = ({ label, value, tone, hint, onClick }) => {
-  const toneCls = tone ? styles[`tone_${tone}`] || styles[tone] : undefined;
+  const toneClass = tone ? styles[`tone_${tone}`] || styles[tone] : undefined;
   const inner = (
     <>
-      <strong className={toneCls}>{value ?? '—'}</strong> {label}
+      <strong className={toneClass}>{value ?? '—'}</strong> {label}
     </>
   );
   return (
@@ -301,7 +301,7 @@ export const IconButton = ({
     small && styles.iconBtnSm,
     danger && styles.iconBtnDanger
   );
-  const ic = (
+  const iconElement = (
     <Icon
       icon={spinning ? 'lucide:loader-2' : icon}
       width={15}
@@ -317,7 +317,7 @@ export const IconButton = ({
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
       >
-        {ic}
+        {iconElement}
       </Link>
     );
   return (
@@ -332,7 +332,7 @@ export const IconButton = ({
       }}
       disabled={disabled}
     >
-      {ic}
+      {iconElement}
     </button>
   );
 };

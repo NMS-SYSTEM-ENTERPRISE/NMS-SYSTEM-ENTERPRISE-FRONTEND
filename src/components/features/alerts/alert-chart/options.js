@@ -1,6 +1,6 @@
-import { formatShortDay } from '@/utils/time';
+import { dayKey, formatShortDay, formatShortDayTime, formatTime } from '@/utils/time';
 
-const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const getCssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 // An alert has the same colour in every chart
 const ALERT_COLORS = {
@@ -12,33 +12,40 @@ const ALERT_COLORS = {
 };
 const OTHER_COLORS = ['#06b6d4', '#10b981', '#3b82f6', '#ec4899', '#84cc16', '#14b8a6', '#d946ef', '#64748b'];
 
-const alertColors = (names) => {
+const createColorGetter = (names) => {
   const others = names.filter((name) => !ALERT_COLORS[name]);
   return (name) => ALERT_COLORS[name] || OTHER_COLORS[others.indexOf(name) % OTHER_COLORS.length];
 };
 
-export const dayLabel = formatShortDay;
+/** The steps of a chart are days ('2026-12-24') or, in a short period, hours (a time) */
+export const isHourly = (steps) => steps[0]?.length > 10;
 
-const tooltip = () => ({
-  backgroundColor: cssVar('--color-bg-primary'),
-  borderColor: cssVar('--color-border'),
-  textStyle: { color: cssVar('--color-text-primary'), fontSize: 11 },
+export const formatChartSteps = (steps) => {
+  if (!isHourly(steps)) return steps.map((step) => formatShortDay(step));
+  const isOneDay = dayKey(steps[0]) === dayKey(steps.at(-1));
+  return steps.map((step) => (isOneDay ? formatTime(step) : formatShortDayTime(step)));
+};
+
+const buildTooltip = () => ({
+  backgroundColor: getCssVar('--color-bg-primary'),
+  borderColor: getCssVar('--color-border'),
+  textStyle: { color: getCssVar('--color-text-primary'), fontSize: 11 },
 });
 
-const legend = () => ({
+const buildLegend = () => ({
   type: 'scroll',
-  textStyle: { color: cssVar('--color-text-muted'), fontSize: 11 },
+  textStyle: { color: getCssVar('--color-text-muted'), fontSize: 11 },
   itemWidth: 10,
   itemHeight: 10,
   icon: 'circle',
 });
 
-const dayAxes = (days, unit) => {
-  const line = { color: cssVar('--color-border') };
-  const label = { color: cssVar('--color-text-muted'), fontSize: 10 };
+const buildAxes = (steps, unit) => {
+  const line = { color: getCssVar('--color-border') };
+  const label = { color: getCssVar('--color-text-muted'), fontSize: 10 };
   return {
     grid: { left: 8, right: 8, bottom: 28, top: unit ? 28 : 12, containLabel: true },
-    xAxis: { type: 'category', data: days.map(dayLabel), axisLine: { lineStyle: line }, axisLabel: label },
+    xAxis: { type: 'category', data: formatChartSteps(steps), axisLine: { lineStyle: line }, axisLabel: label },
     yAxis: {
       type: 'value', minInterval: 1, name: unit, nameTextStyle: label,
       splitLine: { lineStyle: { ...line, type: 'dashed' } }, axisLabel: label,
@@ -47,41 +54,41 @@ const dayAxes = (days, unit) => {
 };
 
 /** Share of each alert name: [{ name, count }] */
-export const classificationOption = (classification) => {
-  const color = alertColors(classification.map((item) => item.name).sort());
+export const buildClassificationOption = (classification) => {
+  const getColor = createColorGetter(classification.map((item) => item.name).sort());
   return {
-    tooltip: { ...tooltip(), trigger: 'item', formatter: '{b}: {c} ({d}%)' },
-    legend: { ...legend(), bottom: 0 },
+    tooltip: { ...buildTooltip(), trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+    legend: { ...buildLegend(), bottom: 0 },
     series: [{
       type: 'pie',
       radius: ['50%', '76%'],
       center: ['50%', '44%'],
-      itemStyle: { borderRadius: 4, borderColor: cssVar('--color-bg-primary'), borderWidth: 2 },
+      itemStyle: { borderRadius: 4, borderColor: getCssVar('--color-bg-primary'), borderWidth: 2 },
       label: { show: false },
-      data: classification.map(({ name, count }) => ({ name, value: count, itemStyle: { color: color(name) } })),
+      data: classification.map(({ name, count }) => ({ name, value: count, itemStyle: { color: getColor(name) } })),
     }],
   };
 };
 
-/** Alerts opened per day, one stacked bar per alert name: [{ day, counts: { name: count } }] */
-export const perDayOption = (perDay, classification) => {
+/** Alerts opened per day or hour, one stacked bar per alert name: [{ day, counts: { name: count } }] */
+export const buildPerDayOption = (perDay, classification) => {
   const names = classification.map((item) => item.name);
-  const color = alertColors([...names].sort());
+  const getColor = createColorGetter([...names].sort());
   return {
-    tooltip: { ...tooltip(), trigger: 'axis', axisPointer: { type: 'shadow' } },
-    legend: { ...legend(), bottom: 0 },
-    ...dayAxes(perDay.map((item) => item.day)),
+    tooltip: { ...buildTooltip(), trigger: 'axis', axisPointer: { type: 'shadow' } },
+    legend: { ...buildLegend(), bottom: 0 },
+    ...buildAxes(perDay.map((item) => item.day)),
     series: names.map((name) => ({
-      name, type: 'bar', stack: 'total', barMaxWidth: 32, itemStyle: { color: color(name) },
+      name, type: 'bar', stack: 'total', barMaxWidth: 32, itemStyle: { color: getColor(name) },
       data: perDay.map((item) => item.counts[name] || 0),
     })),
   };
 };
 
-/** One value per day */
-export const dailyOption = (days, values, { name, color, unit }) => ({
-  tooltip: { ...tooltip(), trigger: 'axis', axisPointer: { type: 'shadow' } },
-  ...dayAxes(days, unit),
+/** One value per day or hour */
+export const buildBarOption = (steps, values, { name, color, unit }) => ({
+  tooltip: { ...buildTooltip(), trigger: 'axis', axisPointer: { type: 'shadow' } },
+  ...buildAxes(steps, unit),
   series: [{
     name, type: 'bar', barMaxWidth: 32, data: values, itemStyle: { color, borderRadius: [4, 4, 0, 0] },
   }],

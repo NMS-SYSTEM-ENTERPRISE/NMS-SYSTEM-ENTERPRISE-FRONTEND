@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Input } from '@/components/ui/input';
 import styles from './styles.module.css';
-import { formatDayTime } from '@/utils/time';
+import { formatDayTime, formatTimeOfDay } from '@/utils/time';
 
 // Mock service data
 const SERVICE_DATA = {
@@ -69,6 +69,8 @@ const TRACE_DATA = [
   },
 ];
 
+const CHART_TIMES = ['10:00', '10:05', '10:10', '10:15', '10:20', '10:25', '10:30', '10:35', '10:40', '10:45', '10:50', '10:55'];
+
 const Chart = ({ option, height = '300px' }) => {
   const chartRef = useRef(null);
   const chartInstance = useRef(null);
@@ -104,6 +106,10 @@ const ServiceDetail = () => {
   const { serviceId } = useParams();
   const [activeTab, setActiveTab] = useState('overview');
   const [timeRange, setTimeRange] = useState('1h');
+  const [openedAt, setOpenedAt] = useState(null);
+
+  // Not while rendering: the server does not know the format of the user
+  useEffect(() => setOpenedAt(new Date()), []);
 
   const service = SERVICE_DATA[serviceId] || SERVICE_DATA['hibernatewithmysql'];
 
@@ -112,6 +118,7 @@ const ServiceDetail = () => {
   };
 
   // Chart Options
+  const chartTimes = CHART_TIMES.map(formatTimeOfDay);
   const responseTimeOption = {
     tooltip: {
       trigger: 'axis',
@@ -122,7 +129,7 @@ const ServiceDetail = () => {
     grid: { left: 10, right: 10, top: 10, bottom: 20, containLabel: true },
     xAxis: {
       type: 'category',
-      data: ['10:00', '10:05', '10:10', '10:15', '10:20', '10:25', '10:30', '10:35', '10:40', '10:45', '10:50', '10:55'],
+      data: chartTimes,
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: { color: '#6b7280' },
@@ -160,7 +167,7 @@ const ServiceDetail = () => {
     grid: { left: 10, right: 10, top: 10, bottom: 20, containLabel: true },
     xAxis: {
       type: 'category',
-      data: ['10:00', '10:05', '10:10', '10:15', '10:20', '10:25', '10:30', '10:35', '10:40', '10:45', '10:50', '10:55'],
+      data: chartTimes,
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: { color: '#6b7280' },
@@ -203,7 +210,7 @@ const ServiceDetail = () => {
     grid: { left: 10, right: 10, top: 10, bottom: 30, containLabel: true },
     xAxis: {
       type: 'category',
-      data: ['10:00', '10:05', '10:10', '10:15', '10:20', '10:25', '10:30', '10:35', '10:40', '10:45', '10:50', '10:55'],
+      data: chartTimes,
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: { color: '#6b7280' },
@@ -309,7 +316,7 @@ const ServiceDetail = () => {
     xAxis: {
       type: 'category',
       boundaryGap: false,
-      data: ['10:00', '10:05', '10:10', '10:15', '10:20', '10:25', '10:30', '10:35', '10:40', '10:45', '10:50', '10:55'],
+      data: chartTimes,
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: { color: '#6b7280' },
@@ -347,7 +354,7 @@ const ServiceDetail = () => {
     grid: { left: 10, right: 10, top: 10, bottom: 20, containLabel: true },
     xAxis: {
       type: 'category',
-      data: ['10:00', '10:05', '10:10', '10:15', '10:20', '10:25', '10:30', '10:35', '10:40', '10:45', '10:50', '10:55'],
+      data: chartTimes,
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: { color: '#6b7280' },
@@ -402,7 +409,7 @@ const ServiceDetail = () => {
             </button>
           </div>
           <span className={styles.timestamp}>
-            {formatDayTime(new Date())}
+            {formatDayTime(openedAt)}
           </span>
         </div>
       </div>

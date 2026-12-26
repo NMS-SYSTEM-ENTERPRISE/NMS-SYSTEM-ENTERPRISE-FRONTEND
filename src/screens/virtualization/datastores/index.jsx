@@ -7,14 +7,14 @@ import { FilterSelect, FooterStat, SearchBox } from '@/screens/ncm/shared/primit
 import { Modal } from '@/components/ui/modal';
 import { useMemo, useState } from 'react';
 import { DATASTORE_COLUMNS } from '../shared/columns';
-import { formatBytes, REFRESH_MS, yesNo } from '../shared/format';
+import { formatBytes, formatYesNo, REFRESH_MS } from '../shared/format';
 import { Page } from '../shared/frame';
 import { Facts, List, TextLink } from '../shared/parts';
 import { UsageCharts } from '../shared/usage-chart';
 import { useVCenters } from '../shared/vcenters';
 import styles from '../shared/virtualization.module.css';
 
-const Details = ({ datastore, onClose }) => (
+const DatastoreDetails = ({ datastore, onClose }) => (
   <Modal isOpen onClose={onClose} title={datastore.name} className={ncm.mediumModal}>
     <div className={ncm.form}>
       <Facts
@@ -23,8 +23,8 @@ const Details = ({ datastore, onClose }) => (
           ['Free', formatBytes(datastore.free_bytes)],
           ['Provisioned', formatBytes(datastore.provisioned_bytes)],
           ['Datacenter', datastore.datacenter],
-          ['Accessible', yesNo(datastore.accessible)],
-          ['Shared by hosts', yesNo(datastore.shared)],
+          ['Accessible', formatYesNo(datastore.accessible)],
+          ['Shared by hosts', formatYesNo(datastore.shared)],
           ['Virtual machines', datastore.vm_count > 0
             ? <TextLink href={`/virtualization/vms?datastore=${datastore.id}`}>Show all {datastore.vm_count}</TextLink>
             : 'None'],
@@ -54,7 +54,7 @@ const Datastores = () => {
       d.name.toLowerCase().includes(search.toLowerCase()) && (!type || d.datastore_type === type)),
     [data, search, type]
   );
-  const open = data?.find((d) => d.id === openId);
+  const openDatastore = data?.find((d) => d.id === openId);
 
   return (
     <Page
@@ -71,7 +71,7 @@ const Datastores = () => {
     >
       <List columns={DATASTORE_COLUMNS} rows={rows} defaultSort={{ key: 'name', dir: 'asc' }}
         isLoading={loader.loading && !data} onRowClick={(d) => setOpenId(d.id)} emptyMessage="No datastore matches." />
-      {open && <Details datastore={open} onClose={() => setOpenId(null)} />}
+      {openDatastore && <DatastoreDetails datastore={openDatastore} onClose={() => setOpenId(null)} />}
     </Page>
   );
 };

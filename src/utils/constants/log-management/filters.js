@@ -1,7 +1,8 @@
+import { dayKey, dayStart, formatDayTime } from '@/utils/time';
 import { SEVERITY_OPTIONS } from './severities';
 
 const HOUR = 60 * 60 * 1000;
-const RANGE_LENGTH = { last_hour: HOUR, last_24h: 24 * HOUR, last_7d: 7 * 24 * HOUR };
+const TIME_RANGE_DURATIONS = { last_hour: HOUR, last_24h: 24 * HOUR, last_7d: 7 * 24 * HOUR };
 
 const TIME_RANGE_OPTIONS = [
   { value: 'today', label: 'Today' },
@@ -15,25 +16,23 @@ const TIME_RANGE_OPTIONS = [
 export const LOG_PAGE_SIZES = [25, 50, 100];
 
 /** The most logs the server sends at once. */
-export const LOG_EXPORT_PAGE = 1000;
+export const LOG_EXPORT_PAGE_SIZE = 1000;
 
 export const DEFAULT_LOG_FILTERS = {
   severity: '',
   source: '',
-  timeRange: 'today',
-  dateFrom: '',
-  dateTo: '',
+  timeRange: 'today', // 'dates' only together with a date range in the top bar
 };
 
 /** ip -> name, for the devices the NMS knows. */
-export const sourceNames = (sources) =>
+export const getSourceNames = (sources) =>
   Object.fromEntries(sources.filter(({ ip, name }) => name && name !== ip).map(({ ip, name }) => [ip, name]));
 
 /** "name (ip)", or the IP alone when the NMS does not know the device. */
-export const sourceOptions = (sources) =>
+export const getSourceOptions = (sources) =>
   sources.map(({ ip, name }) => ({ value: ip, label: name && name !== ip ? `${name} (${ip})` : ip }));
 
-export const logFilterFields = (filters, sources) => [
+export const getLogFilterFields = (filters, sources) => [
   {
     key: 'severity',
     type: 'select',
@@ -46,7 +45,7 @@ export const logFilterFields = (filters, sources) => [
     type: 'select',
     label: 'Source',
     placeholder: 'All devices and servers',
-    options: sourceOptions(sources),
+    options: getSourceOptions(sources),
   },
   { key: 'timeRange', type: 'select', label: 'Time Range', options: TIME_RANGE_OPTIONS, isClearable: false },
   ...(filters.timeRange === 'dates'
@@ -57,34 +56,31 @@ export const logFilterFields = (filters, sources) => [
     : []),
 ];
 
-const timeLimits = ({ timeRange, dateFrom, dateTo }) => {
-  if (timeRange === 'today') return { timestamp_from: new Date(new Date().setHours(0, 0, 0, 0)).toISOString() };
-  if (timeRange === 'dates') {
-    return {
-      timestamp_from: dateFrom ? new Date(`${dateFrom}T00:00:00`).toISOString() : undefined,
-      timestamp_to: dateTo ? new Date(`${dateTo}T23:59:59.999`).toISOString() : undefined,
-    };
-  }
-  const length = RANGE_LENGTH[timeRange];
-  return length ? { timestamp_from: new Date(Date.now() - length).toISOString() } : {};
+const getTimeLimits = ({ timeRange, startTime, endTime }) => {
+  if (timeRange === 'today') return { timestamp_from: dayStart(dayKey(Date.now())) };
+  if (timeRange === 'dates') return { timestamp_from: startTime, timestamp_to: endTime };
+  const duration = TIME_RANGE_DURATIONS[timeRange];
+  return duration ? { timestamp_from: new Date(Date.now() - duration).toISOString() } : {};
 };
 
 /** The filters of the screen as parameters of the API; an unused one is left out. */
-export const logFilterParams = (filters, searchQuery, view) => ({
+export const buildLogFilterParams = (filters, searchQuery, view) => ({
   search: searchQuery.trim() || undefined,
   severity: filters.severity || undefined,
   source_ip: filters.source || undefined,
   kind: view === 'all' ? undefined : view,
-  ...timeLimits(filters),
+  ...getTimeLimits(filters),
 });
 
 /** The filters in use, for the bar above the logs: [{ key, label }]. */
-export const activeLogFilters = (filters, searchQuery, sources) => {
-  const active = logFilterFields(filters, sources)
-    .filter(({ key }) => filters[key] !== DEFAULT_LOG_FILTERS[key])
+export const getActiveLogFilters = (filters, searchQuery, sources) => {
+  const active = getLogFilterFields(filters, sources)
+    .filter(({ key }) => key in DEFAULT_LOG_FILTERS && filters[key] !== DEFAULT_LOG_FILTERS[key])
     .map(({ key, label, options }) => ({
       key,
-      label: `${label}: ${options?.find(({ value }) => value === filters[key])?.label || filters[key]}`,
+      label: `${label}: ${filters[key] === 'dates'
+        ? `${formatDayTime(filters.startTime)} – ${formatDayTime(filters.endTime)}`
+        : options.find(({ value }) => value === filters[key])?.label || filters[key]}`,
     }));
   if (searchQuery.trim()) active.unshift({ key: 'search', label: `Search: ${searchQuery.trim()}` });
   return active;

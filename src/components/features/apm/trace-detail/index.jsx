@@ -7,61 +7,6 @@ import { LineChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'rec
 import styles from './styles.module.css';
 import { formatDayTime } from '@/utils/time';
 
-// Mock trace detail data
-const TRACE_DETAILS = {
-  id: '87afd2365ccfd2ce71bfbbf23778cd60',
-  serviceName: 'hibernatewithmysql',
-  traceId: '87afd2365ccfd2ce71bfbbf23778cd60',
-  spans: 5,
-  responseTime: 5692,
-  method: 'GET',
-  url: '/products',
-  status: 200,
-  timestamp: 'Mon, Oct 13, 2025 06:41:48 PM',
-  spans_data: [
-    {
-      id: 'span-1',
-      name: 'GET /products',
-      service: 'hibernatewithmysql',
-      duration: 5692,
-      startTime: 0,
-      type: 'HTTP',
-    },
-    {
-      id: 'span-2',
-      name: 'ProductRepository.findAll',
-      service: 'hibernatewithmysql',
-      duration: 4087,
-      startTime: 200,
-      type: 'DATABASE',
-    },
-    {
-      id: 'span-3',
-      name: 'SELECT Product',
-      service: 'mysql',
-      duration: 1848,
-      startTime: 400,
-      type: 'SQL',
-    },
-    {
-      id: 'span-4',
-      name: 'SELECT springboot.product_tbl',
-      service: 'mysql',
-      duration: 937,
-      startTime: 2300,
-      type: 'SQL',
-    },
-    {
-      id: 'span-5',
-      name: 'Transaction',
-      service: 'hibernatewithmysql',
-      duration: 410,
-      startTime: 3300,
-      type: 'INTERNAL',
-    },
-  ],
-};
-
 const TraceDetail = () => {
   const router = useRouter();
   const { traceId } = useParams();

@@ -1,4 +1,4 @@
-import { ALL_LOGS_COLOR, LOG_SEVERITIES, SOURCES_COLOR, severityColor } from '@/utils/constants/log-management';
+import { ALL_LOGS_COLOR, LOG_SEVERITIES, SOURCES_COLOR, getSeverityColor } from '@/utils/constants/log-management';
 import { formatShortDay, formatShortDayTime, formatTime } from '@/utils/time';
 
 const TEXT = '#9ca3af';
@@ -10,13 +10,13 @@ const tooltip = {
   borderColor: 'rgba(255, 255, 255, 0.1)',
   textStyle: { color: '#f3f4f6', fontSize: 12 },
 };
-const wholeNumbers = { type: 'value', min: 0, minInterval: 1 };
+const WHOLE_NUMBER_AXIS = { type: 'value', min: 0, minInterval: 1 };
 
 /** The numbers of the overview; `field` is the matching line in the timeline of the summary. */
 export const LOG_METRICS = [
   { field: 'total', label: 'Total Events', color: ALL_LOGS_COLOR, severities: LOG_SEVERITIES.map(({ value }) => value) },
-  { field: 'critical', label: 'Errors & Critical', color: severityColor('critical'), severities: ['emergency', 'alert', 'critical', 'error'] },
-  { field: 'warnings', label: 'Warnings', color: severityColor('warning'), severities: ['warning'] },
+  { field: 'critical', label: 'Errors & Critical', color: getSeverityColor('critical'), severities: ['emergency', 'alert', 'critical', 'error'] },
+  { field: 'warnings', label: 'Warnings', color: getSeverityColor('warning'), severities: ['warning'] },
 ];
 
 /** How many logs of these severities there are, also those that are not loaded. */
@@ -26,7 +26,7 @@ export const countLogs = (summary, severities) =>
 export const buildSparklineOption = (timeline, { field, color }) => ({
   grid: { left: 0, right: 0, top: 4, bottom: 2 },
   xAxis: { type: 'category', show: false, boundaryGap: false },
-  yAxis: { ...wholeNumbers, show: false },
+  yAxis: { ...WHOLE_NUMBER_AXIS, show: false },
   series: [
     {
       type: 'line',
@@ -41,10 +41,16 @@ export const buildSparklineOption = (timeline, { field, color }) => ({
   ],
 });
 
+/** How the steps of a time axis are written: the day, the day and the time, or the time only. */
+export const getTimeLabelFormatter = (times) => {
+  if (times.length < 2) return formatTime;
+  if (new Date(times[1]) - new Date(times[0]) >= DAY) return formatShortDay;
+  return new Date(times.at(-1)) - new Date(times[0]) >= DAY ? formatShortDayTime : formatTime;
+};
+
 export const buildTimelineOption = (timeline) => {
-  const isDaily = timeline.length > 1 && new Date(timeline[1].time) - new Date(timeline[0].time) >= DAY;
-  const isLong = timeline.length > 1 && new Date(timeline.at(-1).time) - new Date(timeline[0].time) >= DAY;
-  const label = isDaily ? formatShortDay : isLong ? formatShortDayTime : formatTime;
+  const times = timeline.map(({ time }) => time);
+  const formatLabel = getTimeLabelFormatter(times);
   return {
     tooltip: { ...tooltip, trigger: 'axis' },
     legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 10, icon: 'roundRect', textStyle: { color: TEXT, fontSize: 12 } },
@@ -52,13 +58,13 @@ export const buildTimelineOption = (timeline) => {
     xAxis: {
       type: 'category',
       boundaryGap: false,
-      data: timeline.map(({ time }) => label(time)),
+      data: times.map((time) => formatLabel(time)),
       axisLine: { lineStyle: { color: GRID_LINE } },
       axisTick: { show: false },
       axisLabel: { color: TEXT, fontSize: 11, hideOverlap: true },
     },
     yAxis: {
-      ...wholeNumbers,
+      ...WHOLE_NUMBER_AXIS,
       splitLine: { lineStyle: { color: GRID_LINE } },
       axisLabel: { color: TEXT, fontSize: 11 },
     },
@@ -110,14 +116,14 @@ export const buildSeverityOption = (summary) => {
   };
 };
 
-export const buildSourcesOption = (topSources, nameOf) => ({
+export const buildSourcesOption = (topSources, getSourceName) => ({
   tooltip: { ...tooltip, trigger: 'axis', axisPointer: { type: 'shadow' } },
   grid: { left: 4, right: 56, top: 0, bottom: 0, containLabel: true },
   xAxis: { type: 'value', show: false },
   yAxis: {
     type: 'category',
     inverse: true, // the most on top
-    data: topSources.map(({ name }) => nameOf(name)),
+    data: topSources.map(({ name }) => getSourceName(name)),
     axisLine: { show: false },
     axisTick: { show: false },
     axisLabel: { color: TEXT, fontSize: 12, width: 230, overflow: 'truncate' },

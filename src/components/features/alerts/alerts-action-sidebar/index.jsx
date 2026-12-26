@@ -9,12 +9,11 @@ import styles from './styles.module.css';
 import { ALERT_SEVERITY_TABS, ALERT_STATUS_OPTIONS } from '@/utils/constants/alerts';
 
 const SEVERITY_FILTER_OPTIONS = ALERT_SEVERITY_TABS.filter((tab) => tab.id).map((tab) => ({ value: tab.id, label: tab.label }));
-const NO_FILTERS = { search: '', severity: null, status: 'active' };
 
 export const AlertsActionSidebar = () => {
-  const { isFlap, setView, showFilterSidebar, setShowFilterSidebar, filters, setFilters } = useAlerts();
+  const { isFlap, setView, showFilterSidebar, setShowFilterSidebar, filters, setFilters, defaultStatus } = useAlerts();
   const [draft, setDraft] = useState(filters);
-  const change = (changes) => setDraft((old) => ({ ...old, ...changes }));
+  const updateDraft = (changes) => setDraft((prev) => ({ ...prev, ...changes }));
 
   useEffect(() => {
     setDraft(filters);
@@ -30,7 +29,7 @@ export const AlertsActionSidebar = () => {
     if (e.key === 'Enter') handleApplyFilters();
   };
 
-  const handleResetFilters = () => setFilters(NO_FILTERS);
+  const handleResetFilters = () => setFilters({ search: '', severity: null, status: defaultStatus });
 
   if (!showFilterSidebar) return null;
 
@@ -63,13 +62,13 @@ export const AlertsActionSidebar = () => {
                 className={styles.searchInput}
                 placeholder="Search by device, alert or port..."
                 value={draft.search}
-                onChange={(e) => change({ search: e.target.value })}
+                onChange={(e) => updateDraft({ search: e.target.value })}
                 onKeyDown={handleKeyDown}
               />
               {draft.search && (
                 <button
                   className={styles.searchClear}
-                  onClick={() => change({ search: '' })}
+                  onClick={() => updateDraft({ search: '' })}
                   aria-label="Clear search"
                 >
                   <Icon icon="mdi:close-circle" width={14} />
@@ -91,7 +90,7 @@ export const AlertsActionSidebar = () => {
                   <label className={styles.filterLabel}>Status</label>
                   <SelectComponent
                     value={draft.status}
-                    onChange={(e) => change({ status: e.target.value || 'active' })}
+                    onChange={(e) => updateDraft({ status: e.target.value || defaultStatus })}
                     options={ALERT_STATUS_OPTIONS}
                     isClearable={false}
                   />
@@ -101,7 +100,7 @@ export const AlertsActionSidebar = () => {
                     <label className={styles.filterLabel}>Severity</label>
                     <SelectComponent
                       value={draft.severity}
-                      onChange={(e) => change({ severity: e.target.value || null })}
+                      onChange={(e) => updateDraft({ severity: e.target.value || null })}
                       options={SEVERITY_FILTER_OPTIONS}
                       placeholder="Any severity"
                     />

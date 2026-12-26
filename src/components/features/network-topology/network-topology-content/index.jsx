@@ -12,13 +12,13 @@ import { useNetworkTopology } from '@/hooks/network-topology';
 import { useCytoscape } from '@/hooks/network-topology/useCytoscape';
 import { LAYOUT_OPTIONS } from '@/utils/network-topology/layouts';
 import {
-  deviceKindName,
-  deviceTree,
+  getDeviceKindName,
+  buildDeviceTree,
   getDeviceIconName,
   getIconDataUri,
   STATUS_COLORS,
-  topologyViews,
-  viewContent,
+  getTopologyViews,
+  filterByView,
 } from '@/utils/network-topology/utils';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
@@ -250,7 +250,7 @@ export const NetworkTopologyContent = () => {
     }
   };
 
-  const views = useMemo(() => topologyViews(topologyData?.devices || []), [topologyData]);
+  const views = useMemo(() => getTopologyViews(topologyData?.devices || []), [topologyData]);
   const currentView = views.find((v) => v.value === viewMode) || views[0];
 
   // The devices of the selected type are gone: show all
@@ -262,18 +262,18 @@ export const NetworkTopologyContent = () => {
     () => new Map((topologyData?.devices || []).map((d) => [d.id, d])),
     [topologyData]
   );
-  const shown = useMemo(() => viewContent(topologyData, viewMode), [topologyData, viewMode]);
+  const shown = useMemo(() => filterByView(topologyData, viewMode), [topologyData, viewMode]);
   const groups = useMemo(
-    () => deviceTree(topologyData?.devices || [], currentView, searchQuery),
+    () => buildDeviceTree(topologyData?.devices || [], currentView, searchQuery),
     [topologyData, currentView, searchQuery]
   );
   // A search opens the groups with a match
   const isOpen = (id) => (searchQuery ? expandedNodes[id] !== false : Boolean(expandedNodes[id]));
-  const toggle = (id) => setExpandedNodes((prev) => ({ ...prev, [id]: !isOpen(id) }));
+  const toggleFolder = (id) => setExpandedNodes((prev) => ({ ...prev, [id]: !isOpen(id) }));
 
   const renderFolder = (id, name, count, children) => (
     <div key={id} className={styles.treeNode}>
-      <div className={styles.treeNodeLabel} onClick={() => toggle(id)} title={name}>
+      <div className={styles.treeNodeLabel} onClick={() => toggleFolder(id)} title={name}>
         <Icon
           icon={isOpen(id) ? 'mdi:chevron-down' : 'mdi:chevron-right'}
           width={16}
@@ -589,7 +589,7 @@ export const NetworkTopologyContent = () => {
                 >
                   <strong>{hovered.device.name}</strong>
                   <span>{hovered.device.ip}</span>
-                  <span>{deviceKindName(hovered.device)}</span>
+                  <span>{getDeviceKindName(hovered.device)}</span>
                   <span>
                     <b style={{ color: STATUS_COLORS[hovered.device.status] }}>{hovered.device.status}</b>
                     {` • ${hovered.device.connections} connection${hovered.device.connections === 1 ? '' : 's'}`}

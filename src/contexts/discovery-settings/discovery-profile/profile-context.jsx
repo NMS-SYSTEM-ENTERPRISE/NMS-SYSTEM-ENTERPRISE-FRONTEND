@@ -25,10 +25,10 @@ const extractErrorMessage = (error, fallback = 'An error occurred.') => {
   if (error?.detail) {
     if (typeof error.detail === 'string') return error.detail;
     if (Array.isArray(error.detail)) {
-      const msgs = error.detail
+      const messages = error.detail
         .map((e) => (typeof e === 'string' ? e : e?.msg))
         .filter(Boolean);
-      return msgs.length > 0 ? msgs.join('; ') : fallback;
+      return messages.length > 0 ? messages.join('; ') : fallback;
     }
   }
   if (typeof error?.message === 'string') return error.message;

@@ -18,6 +18,9 @@ export const ALERT_SEVERITY_TABS = [
   { id: 'warning', label: 'Warning' },
 ];
 
+/** Only with a date range: its alerts that are over */
+export const CLEARED_ALERTS_TAB = { id: 'info', label: 'Cleared' };
+
 export const ALERT_STATUS_OPTIONS = [
   { value: 'active', label: 'Active' },
   { value: 'cleared', label: 'Cleared' },

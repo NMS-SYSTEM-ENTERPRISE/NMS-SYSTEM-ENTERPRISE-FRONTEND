@@ -2,12 +2,12 @@ import { getIconDataUri } from '@/utils/network-topology/utils';
 
 // Formatting shared by the Path Analysis views. A value that was not measured is shown as "—".
 
-export const STATUS = {
+export const STATUS_STYLES = {
   UP: { label: 'Up', color: 'var(--color-success)' },
   DOWN: { label: 'Down', color: 'var(--color-danger)' },
   UNKNOWN: { label: 'Unknown', color: 'var(--color-text-muted)' },
 };
-export const statusOf = (status) => STATUS[(status || '').toUpperCase()] || STATUS.UNKNOWN;
+export const getStatusStyle = (status) => STATUS_STYLES[(status || '').toUpperCase()] || STATUS_STYLES.UNKNOWN;
 
 // Whole milliseconds are stored: 0 means the ping took less than 1 ms
 export const formatLatency = (ms) => {
@@ -31,16 +31,16 @@ export const formatBps = (bps) => {
 };
 
 // Red / orange text for values that need attention
-export const levelColor = (value, warning, critical) => {
+export const getLevelColor = (value, warning, critical) => {
   if (value == null || value < warning) return undefined;
   return value >= critical ? 'var(--color-danger)' : 'var(--color-chart-orange)';
 };
 
-export const uniqueSorted = (values) =>
+export const getUniqueSorted = (values) =>
   [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
 // Status in the words of the shared device icons, which are coloured by status
 const ICON_STATUS = { UP: 'online', DOWN: 'offline' };
 
 /** Picture of a device type (switch, camera, server, ...), coloured by its status. */
-export const deviceIcon = (type, status) => getIconDataUri(type, ICON_STATUS[status]);
+export const getDeviceIcon = (type, status) => getIconDataUri(type, ICON_STATUS[status]);

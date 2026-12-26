@@ -1,5 +1,5 @@
+import { formatChartSteps } from '@/components/features/alerts/alert-chart/options';
 import { TICKET_STATUSES } from '@/utils/constants/ticketing';
-import { formatShortDay } from '@/utils/time';
 
 const CREATED_COLOR = '#22d3ee';
 const WORKLOAD_COLOR = '#a78bfa';
@@ -7,12 +7,12 @@ const TEXT = '#9ca3af';
 const GRID_LINE = 'rgba(255, 255, 255, 0.06)';
 const CLOSED_COLOR = TICKET_STATUSES.find(({ id }) => id === 'closed').color;
 
-const wholeNumbers = { type: 'value', min: 0, minInterval: 1 };
+const COUNT_AXIS = { type: 'value', min: 0, minInterval: 1 };
 
 export const buildSparklineOption = (data, color) => ({
   grid: { left: 0, right: 0, top: 2, bottom: 1 },
   xAxis: { type: 'category', show: false, boundaryGap: false },
-  yAxis: { ...wholeNumbers, show: false },
+  yAxis: { ...COUNT_AXIS, show: false },
   series: [
     {
       type: 'line',
@@ -61,13 +61,13 @@ export const buildPerDayOption = (timeline) => ({
   grid: { left: 4, right: 4, top: 34, bottom: 0, containLabel: true },
   xAxis: {
     type: 'category',
-    data: timeline.map(({ day }) => formatShortDay(day)),
+    data: formatChartSteps(timeline.map(({ day }) => day)),
     axisLine: { lineStyle: { color: GRID_LINE } },
     axisTick: { show: false },
     axisLabel: { color: TEXT, fontSize: 11 },
   },
   yAxis: {
-    ...wholeNumbers,
+    ...COUNT_AXIS,
     splitLine: { lineStyle: { color: GRID_LINE } },
     axisLabel: { color: TEXT, fontSize: 11 },
   },
@@ -83,10 +83,10 @@ export const buildPerDayOption = (timeline) => ({
   })),
 });
 
-export const buildTechWorkloadOption = (workload) => ({
+export const buildWorkloadOption = (workload) => ({
   tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
   grid: { left: 4, right: 40, top: 4, bottom: 4, containLabel: true },
-  xAxis: { ...wholeNumbers, show: false },
+  xAxis: { ...COUNT_AXIS, show: false },
   yAxis: {
     type: 'category',
     inverse: true, // the most tickets on top

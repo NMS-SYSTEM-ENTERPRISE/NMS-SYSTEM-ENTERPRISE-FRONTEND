@@ -5,6 +5,7 @@ import sharedStyles from '@/components/features/dashboard-custom/shared/styles.m
 import { useDashboardCustomWidgetPreview } from '@/hooks/dashboard-custom';
 import { SEVERITY_BADGE_CLASS } from '@/utils/constants/dashboard-custom';
 import { PREVIEW_TABLE_ROWS } from '@/utils/dummy-data/dashboard-custom';
+import { formatDayTime } from '@/utils/time';
 
 export const DashboardCustomWidgetPreview = ({ activeTab, widgetForm }) => {
   const { chartRef, isTablePreview } = useDashboardCustomWidgetPreview(activeTab, widgetForm);
@@ -34,7 +35,7 @@ export const DashboardCustomWidgetPreview = ({ activeTab, widgetForm }) => {
                     {row.severity}
                   </span>
                 </td>
-                <td>{row.time}</td>
+                <td>{formatDayTime(row.time, { seconds: true })}</td>
                 <td>{row.source}</td>
                 <td>{row.message}</td>
               </tr>
@@ -45,5 +46,6 @@ export const DashboardCustomWidgetPreview = ({ activeTab, widgetForm }) => {
     );
   }
 
-  return <div ref={chartRef} className={sharedStyles.chartFill} />;
+  // key: never the element of the table, the chart empties its element when it goes away
+  return <div key="chart" ref={chartRef} className={sharedStyles.chartFill} />;
 };

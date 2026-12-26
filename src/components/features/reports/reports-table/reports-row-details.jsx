@@ -6,7 +6,7 @@ import { formatDayTime } from '@/utils/time';
 
 const SHOWN_NAMES = 3;
 
-const shorten = (names) =>
+const formatNames = (names) =>
   names.length > SHOWN_NAMES
     ? `${names.slice(0, SHOWN_NAMES).join(', ')} and ${names.length - SHOWN_NAMES} more`
     : names.join(', ');
@@ -43,7 +43,7 @@ export const ReportsRowDetails = ({ report }) => {
               icon="mdi:server-network"
               color="labelIconCyan"
               label="Devices"
-              value={shorten(devices) || 'All Devices'}
+              value={formatNames(devices) || 'All Devices'}
               title={devices.join(', ')}
             />
           )}
@@ -52,7 +52,7 @@ export const ReportsRowDetails = ({ report }) => {
               icon="mdi:folder"
               color="labelIconAmber"
               label="Groups"
-              value={shorten(groups)}
+              value={formatNames(groups)}
               title={groups.join(', ')}
             />
           )}

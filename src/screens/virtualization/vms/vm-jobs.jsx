@@ -1,20 +1,21 @@
 'use client';
 
+import { useDateRange } from '@/contexts/date-range';
 import { getVmJobs } from '@/networking/network-monitoring/virtualization-apis';
 import { useLoader, usePolling } from '@/screens/ncm/shared/hooks';
 import { formatDateTime } from '@/screens/ncm/shared/ncm-utils';
 import { useEffect, useRef } from 'react';
 import { JOB_STATE } from '../shared/format';
-import { Badge, List, Panel } from '../shared/parts';
+import { Badge, DateRangeNote, List, Panel } from '../shared/parts';
 import styles from '../shared/virtualization.module.css';
 
-const LOOK_EVERY = 4000;
+const POLL_INTERVAL_MS = 4000;
 
 const COLUMNS = [
   { key: 'vm_name', label: 'Name', render: (job) => <span className={styles.name}>{job.vm_name}</span> },
   { key: 'state', label: 'State', render: (job) => (
     <>
-      <Badge of={JOB_STATE} value={job.state} />
+      <Badge states={JOB_STATE} value={job.state} />
       {job.state === 'running' && job.progress != null && <span className={styles.sub}>{job.progress}%</span>}
       {job.state === 'unknown' && <span className={styles.sub}>Look for the machine in the list</span>}
       {job.error && <span className={styles.sub}>{job.error}</span>}
@@ -25,22 +26,32 @@ const COLUMNS = [
   { key: 'time', label: 'Started', render: (job) => formatDateTime(job.time) },
 ];
 
-/** The machines created here in the last day. Hidden when there are none. */
-export const VmJobs = ({ created, onFinished }) => {
-  const { data: jobs, reload } = useLoader(getVmJobs, [created]);
-  const running = jobs?.filter((job) => job.state === 'running').length || 0;
-  usePolling(() => reload(true), LOOK_EVERY, running > 0);
+/** The machines created here in the period of the top bar, or in the last day. */
+export const VmJobs = ({ createdCount, onFinished }) => {
+  const { hasDateRange, timeParams } = useDateRange();
+  const { data: jobs, reload } = useLoader(() => getVmJobs(timeParams), [createdCount, timeParams]);
+  const runningCount = jobs?.filter((job) => job.state === 'running').length || 0;
+  usePolling(() => reload(true), POLL_INTERVAL_MS, runningCount > 0);
 
-  const before = useRef(0);
+  const previousCount = useRef(0);
   useEffect(() => {
-    if (running < before.current) onFinished();
-    before.current = running;
-  }, [running, onFinished]);
+    if (runningCount < previousCount.current) onFinished();
+    previousCount.current = runningCount;
+  }, [runningCount, onFinished]);
 
-  if (!jobs?.length) return null;
+  if (!jobs) return null;
   return (
-    <Panel title="Created in the last 24 hours" icon="lucide:plus">
-      <List columns={COLUMNS} rows={jobs} />
-    </Panel>
+    <>
+      <DateRangeNote>
+        {jobs.length
+          ? 'The first list shows the machines created from the NMS in the selected period.'
+          : 'No machine was created from the NMS in the selected period.'}
+      </DateRangeNote>
+      {jobs.length > 0 && (
+        <Panel title={hasDateRange ? 'Created in the selected period' : 'Created in the last 24 hours'} icon="lucide:plus">
+          <List columns={COLUMNS} rows={jobs} />
+        </Panel>
+      )}
+    </>
   );
 };

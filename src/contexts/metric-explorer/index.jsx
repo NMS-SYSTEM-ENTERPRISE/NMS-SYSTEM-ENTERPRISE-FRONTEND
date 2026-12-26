@@ -6,7 +6,8 @@ import {
   getMetricExplorerSeries,
   updateMetricExplorerWorkspace,
 } from '@/networking/network-monitoring/network-monitoring-apis';
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDateRange } from '@/contexts/date-range';
 import { useToast } from '@/hooks/useToast';
 
 export const MetricExplorerContext = createContext(null);
@@ -36,9 +37,11 @@ const serializeWorkspaceMetrics = (metrics = []) => metrics.map(serializeMetric)
 
 export const MetricExplorerProvider = ({ children }) => {
   const { showSuccess, showError } = useToast();
+  // The range of the top bar goes before the time range of each chart; it is not saved in the workspace
+  const { hasDateRange, timeParams, clearDateRange } = useDateRange();
   const [metricTabs, setMetricTabs] = useState([buildEmptyWorkspace()]);
   const [activeTabId, setActiveTabId] = useState('local-1');
-  const [expandedChart, setExpandedChart] = useState(null);
+  const [expandedChartId, setExpandedChartId] = useState(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [monitors, setMonitors] = useState([]);
   const [metricsCatalog, setMetricsCatalog] = useState([]);
@@ -50,10 +53,18 @@ export const MetricExplorerProvider = ({ children }) => {
   const [deletingTab, setDeletingTab] = useState(null);
   const [newTabName, setNewTabName] = useState('');
 
+  const latestTabs = useRef(metricTabs);
+  const latestRequests = useRef({}); // chart id -> number of its newest request
+
+  useEffect(() => {
+    latestTabs.current = metricTabs;
+  }, [metricTabs]);
+
   const activeTab = useMemo(
     () => metricTabs.find((tab) => tab.id === activeTabId),
     [metricTabs, activeTabId]
   );
+  const expandedChart = activeTab?.selectedMetrics.find((metric) => metric.id === expandedChartId) || null;
 
   const persistWorkspace = useCallback(async (tabId, updates) => {
     if (!tabId || String(tabId).startsWith('local-')) return;
@@ -67,6 +78,8 @@ export const MetricExplorerProvider = ({ children }) => {
 
   const loadMetricSeries = useCallback(async (tabId, metricConfig) => {
     if (!metricConfig.monitorIp || !metricConfig.name) return;
+    const request = (latestRequests.current[metricConfig.id] || 0) + 1;
+    latestRequests.current[metricConfig.id] = request;
     setMetricTabs((prev) =>
       prev.map((tab) =>
         tab.id === tabId
@@ -87,7 +100,9 @@ export const MetricExplorerProvider = ({ children }) => {
         deviceIp: metricConfig.monitorIp,
         metric: metricConfig.name,
         timeRange: metricConfig.timeRange || '6h',
+        timeParams,
       });
+      if (request !== latestRequests.current[metricConfig.id]) return;
       setMetricTabs((prev) =>
         prev.map((tab) =>
           tab.id === tabId
@@ -109,6 +124,7 @@ export const MetricExplorerProvider = ({ children }) => {
         )
       );
     } catch (error) {
+      if (request !== latestRequests.current[metricConfig.id]) return;
       console.error('Failed to load metric series:', error);
       setMetricTabs((prev) =>
         prev.map((tab) =>
@@ -117,7 +133,7 @@ export const MetricExplorerProvider = ({ children }) => {
                 ...tab,
                 selectedMetrics: tab.selectedMetrics.map((metric) =>
                   metric.id === metricConfig.id
-                    ? { ...metric, isLoading: false, message: 'Unable to load this metric series.' }
+                    ? { ...metric, data: [], isLoading: false, message: 'Unable to load this metric series.' }
                     : metric
                 ),
               }
@@ -125,7 +141,7 @@ export const MetricExplorerProvider = ({ children }) => {
         )
       );
     }
-  }, []);
+  }, [timeParams]);
 
   useEffect(() => {
     const fetchBootstrap = async () => {
@@ -161,9 +177,6 @@ export const MetricExplorerProvider = ({ children }) => {
         const nextTabs = tabs.length ? tabs : [buildEmptyWorkspace()];
         setMetricTabs(nextTabs);
         setActiveTabId(nextTabs[0].id);
-        nextTabs.forEach((tab) => {
-          tab.selectedMetrics.forEach((metric) => loadMetricSeries(tab.id, metric));
-        });
       } catch (error) {
         console.error('Failed to load metric explorer metadata:', error);
         setErrorMessage('Unable to load metric explorer data right now.');
@@ -173,7 +186,15 @@ export const MetricExplorerProvider = ({ children }) => {
     };
 
     fetchBootstrap();
-  }, [loadMetricSeries]);
+  }, []);
+
+  // All charts: after the workspaces are loaded and when the range of the top bar changes
+  useEffect(() => {
+    if (isLoading) return;
+    latestTabs.current.forEach((tab) => {
+      tab.selectedMetrics.forEach((metric) => loadMetricSeries(tab.id, metric));
+    });
+  }, [isLoading, loadMetricSeries]);
 
   const handleAddTab = useCallback(async () => {
     try {
@@ -198,11 +219,6 @@ export const MetricExplorerProvider = ({ children }) => {
       setErrorMessage('Unable to create workspace right now.');
     }
   }, [metricTabs.length, showSuccess, showError]);
-
-  const handleCloseTab = useCallback((tabId, e) => {
-    e?.stopPropagation();
-    setDeletingTab(metricTabs.find((tab) => tab.id === tabId) || null);
-  }, [metricTabs]);
 
   const handleUpdateTab = useCallback((tabId, updates) => {
     let nextSelectedMetrics = null;
@@ -290,13 +306,14 @@ export const MetricExplorerProvider = ({ children }) => {
       persistWorkspace(activeTab.id, { selected_metrics: serializeWorkspaceMetrics(nextMetrics) });
 
       if (targetMetric && Object.prototype.hasOwnProperty.call(updates, 'timeRange')) {
-        loadMetricSeries(activeTab.id, { ...targetMetric, ...updates });
+        if (hasDateRange) clearDateRange(); // loads all charts again
+        else loadMetricSeries(activeTab.id, { ...targetMetric, ...updates });
         showSuccess(`Time range updated for "${targetMetric.displayName}".`);
       } else if (targetMetric && Object.prototype.hasOwnProperty.call(updates, 'displayName')) {
         showSuccess(`Metric renamed to "${updates.displayName}".`);
       }
     },
-    [activeTab, loadMetricSeries, persistWorkspace, showSuccess]
+    [activeTab, clearDateRange, hasDateRange, loadMetricSeries, persistWorkspace, showSuccess]
   );
 
   const handleRenameClick = useCallback((tab) => {
@@ -350,7 +367,8 @@ export const MetricExplorerProvider = ({ children }) => {
     setActiveTabId,
     activeTab,
     expandedChart,
-    setExpandedChart,
+    setExpandedChartId,
+    hasDateRange,
     isSidebarOpen,
     setIsSidebarOpen,
     renamingTab,
@@ -366,7 +384,6 @@ export const MetricExplorerProvider = ({ children }) => {
     errorMessage,
     setErrorMessage,
     handleAddTab,
-    handleCloseTab,
     handleUpdateTab,
     handleAddMetric,
     handleRemoveMetric,

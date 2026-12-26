@@ -48,17 +48,17 @@ export const AssignCredentialModal = ({ profile, onClose, onAssign }) => {
   }, [profile, currentPage, pageSize, searchTags, getProfileDevices]);
 
   const getTypeIcon = (type = '') => {
-    const t = type.toLowerCase();
-    if (t.includes('virtual') || t.includes('esxi')) {
+    const typeText = type.toLowerCase();
+    if (typeText.includes('virtual') || typeText.includes('esxi')) {
       return <Icon icon="mdi:package-variant" width={20} height={20} style={{ color: 'var(--color-chart-purple)' }} />;
     }
-    if (t.includes('citrix')) {
+    if (typeText.includes('citrix')) {
       return <Icon icon="mdi:pulse" width={20} height={20} style={{ color: 'var(--color-chart-cyan)' }} />;
     }
-    if (t.includes('cisco') || t.includes('database')) {
+    if (typeText.includes('cisco') || typeText.includes('database')) {
       return <Icon icon="mdi:database" width={20} height={20} style={{ color: 'var(--color-chart-orange)' }} />;
     }
-    if (t.includes('ping') || t.includes('snmp')) {
+    if (typeText.includes('ping') || typeText.includes('snmp')) {
       return <Icon icon="mdi:lan-connect" width={20} height={20} style={{ color: 'var(--color-chart-blue)' }} />;
     }
     return <Icon icon="mdi:wifi" width={20} height={20} style={{ color: 'var(--color-chart-blue)' }} />;

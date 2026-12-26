@@ -1,6 +1,6 @@
 "use client";
 import { Icon } from '@iconify/react';
-import { deviceName } from '@/utils/flow/look';
+import { getDeviceName } from '@/utils/flow/formatters';
 import {
   Cell,
   Pie,
@@ -42,7 +42,7 @@ export const TopTalkersWidget = ({ data, total }) => {
                 itemStyle={{ color: 'var(--color-text-primary)' }}
                 formatter={(value, name, props) => [
                   `${props.payload.percent}% (${value} Mbps)`,
-                  deviceName(props.payload.ip, props.payload.name) || props.payload.ip,
+                  getDeviceName(props.payload.ip, props.payload.name) || props.payload.ip,
                 ]}
               />
             </PieChart>
@@ -71,7 +71,7 @@ export const TopTalkersWidget = ({ data, total }) => {
                     />
                     <div className={styles.talkerDetails}>
                       <div className={styles.talkerIP}>{talker.ip}</div>
-                      {deviceName(talker.ip, talker.name) && <div className={styles.talkerHost}>{talker.name}</div>}
+                      {getDeviceName(talker.ip, talker.name) && <div className={styles.talkerHost}>{talker.name}</div>}
                     </div>
                   </div>
                   <div className={styles.talkerStats}>

@@ -92,7 +92,7 @@ export const JOB_TABS = [
 ];
 
 /** The side menu item of a pathname. */
-export const activeNavPath = (pathname = '') =>
+export const getActiveNavPath = (pathname = '') =>
   NCM_TABS.find((t) =>
     t.exact
       ? pathname === t.path

@@ -28,7 +28,7 @@ const ResourceAccordion = dynamic(
 );
 
 export const DashboardContent = () => {
-  const { statistics, performance, resources, isLoading } = useDashboard();
+  const { statistics, performance, resources, isLoading, error, statusTime } = useDashboard();
 
   if (isLoading) {
     return (
@@ -48,7 +48,11 @@ export const DashboardContent = () => {
         <main className={sharedStyles.dashboardContent}>
           <NoDataFound
             title="Dashboard Data Unavailable"
-            description="There are currently no network metrics or statistics to display."
+            description={
+              typeof error?.detail === 'string'
+                ? error.detail
+                : 'There are currently no network metrics or statistics to display.'
+            }
             icon="lucide:layout-dashboard"
           />
         </main>
@@ -60,7 +64,7 @@ export const DashboardContent = () => {
     <div className={sharedStyles.dashboard}>
       <main className={sharedStyles.dashboardContent}>
         <div className={sharedStyles.dashboardSection}>
-          <InfrastructureAccordion statistics={statistics} />
+          <InfrastructureAccordion statistics={statistics} statusTime={statusTime} />
         </div>
 
         <div className={sharedStyles.dashboardSection}>

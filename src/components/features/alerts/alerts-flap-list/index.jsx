@@ -11,7 +11,7 @@ import { formatDayTime } from '@/utils/time';
 
 export const AlertsFlapList = () => {
   const router = useRouter();
-  const { list, currentPage, itemsPerPage } = useAlerts();
+  const { list, currentPage, itemsPerPage, hasDateRange } = useAlerts();
 
   return (
     <AlertsTable
@@ -19,7 +19,8 @@ export const AlertsFlapList = () => {
       header={
         <>
           <p className={sharedStyles.listNote}>
-            Problems that keep coming back: the same alert on the same device, {list?.minFlaps} times or more in the last {list?.days} days.
+            Problems that keep coming back: the same alert on the same device, {list?.minFlaps} times or more
+            {hasDateRange ? ' in the selected period' : ` in the last ${list?.days} days`}.
             Cleared alerts are counted too.
           </p>
           <div className={clsx(sharedStyles.tableHeaderRow, sharedStyles.flapGrid)}>

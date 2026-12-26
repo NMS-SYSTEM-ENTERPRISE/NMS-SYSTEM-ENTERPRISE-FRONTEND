@@ -29,12 +29,12 @@ const COLUMNS = [
 ];
 
 // A text that starts like a formula must not run when the file is opened in Excel
-const csvCell = (value) => `"${String(value ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
+const formatCsvCell = (value) => `"${String(value ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
 
-const toCsv = (events) =>
-  [COLUMNS.map((c) => c.label).join(','), ...events.map((e) => COLUMNS.map((c) => csvCell(e[c.key])).join(','))].join('\n');
+const buildCsv = (events) =>
+  [COLUMNS.map((c) => c.label).join(','), ...events.map((e) => COLUMNS.map((c) => formatCsvCell(e[c.key])).join(','))].join('\n');
 
-const download = (content, type, extension) => {
+const downloadFile = (content, type, extension) => {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement('a');
   link.href = url;
@@ -46,7 +46,7 @@ const download = (content, type, extension) => {
 };
 
 /** The browser prints the table to PDF. Cells are set as text: a typed login name can contain HTML. */
-const print = (printWindow, events) => {
+const printEvents = (printWindow, events) => {
   const doc = printWindow.document;
   doc.title = 'Activity Logs Export';
   const style = doc.createElement('style');
@@ -94,7 +94,7 @@ export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details' }) =
 
   if (!isOpen) return null;
 
-  const withAllEvents = async (action) => {
+  const processAllEvents = async (action) => {
     setIsExporting(true);
     try {
       const events = await fetchAllAuditEvents();
@@ -108,7 +108,7 @@ export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details' }) =
     }
   };
 
-  const handleCopy = () => withAllEvents(async (events) => {
+  const handleCopy = () => processAllEvents(async (events) => {
     if (await copyToClipboard(JSON.stringify(events, null, 2))) toast.success(`${events.length} audit logs copied`);
     else toast.error('The browser did not allow copying');
   }).catch(() => {});
@@ -120,10 +120,10 @@ export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details' }) =
       toast.error('The browser blocked the print window');
       return;
     }
-    withAllEvents((events) => {
-      if (printWindow) print(printWindow, events);
-      else if (exportFormat === 'json') download(JSON.stringify(events, null, 2), 'application/json', 'json');
-      else download(`\uFEFF${toCsv(events)}`, 'text/csv;charset=utf-8', 'csv');
+    processAllEvents((events) => {
+      if (printWindow) printEvents(printWindow, events);
+      else if (exportFormat === 'json') downloadFile(JSON.stringify(events, null, 2), 'application/json', 'json');
+      else downloadFile(`\uFEFF${buildCsv(events)}`, 'text/csv;charset=utf-8', 'csv');
       toast.success(`${events.length} audit logs exported as ${exportFormat.toUpperCase()}`);
     }).catch(() => printWindow?.close());
   };

@@ -6,12 +6,12 @@ import { Input } from '@/components/ui/input';
 import { useRequest } from '@/hooks/settings/useRequest';
 import { useToast } from '@/hooks/useToast';
 import { resetMyAuthenticatorApi } from '@/networking/settings/user/users/my-account-apis';
-import shared from '@/screens/settings/shared-settings-styles.module.css';
+import sharedStyles from '@/screens/settings/shared-settings-styles.module.css';
 import { useState } from 'react';
 import styles from './styles.module.css';
 
 /** What this user sees at the next sign-in */
-const statusOf = (account) => {
+const getTwoFactorStatus = (account) => {
   if (!account.two_factor_on)
     return ['neutral', 'Off', 'You sign in with your password only. An administrator can switch it on for everybody.'];
   if (account.two_factor_mode !== 'Authenticator App')
@@ -25,20 +25,20 @@ export const TwoFactorStatus = ({ account, onSaved }) => {
   const [password, setPassword] = useState(null); // null: the window is closed
   const { busy, run } = useRequest();
   const { showSuccess } = useToast();
-  const [variant, label, text] = statusOf(account);
+  const [variant, label, text] = getTwoFactorStatus(account);
 
   const handleReset = async () => {
     if (!password || busy) return;
-    const saved = await run('reset', () => resetMyAuthenticatorApi({ current_password: password }));
-    if (!saved) return;
+    const updatedAccount = await run('reset', () => resetMyAuthenticatorApi({ current_password: password }));
+    if (!updatedAccount) return;
     setPassword(null);
-    onSaved(saved);
+    onSaved(updatedAccount);
     showSuccess('The old phone is disconnected.');
   };
 
   return (
-    <div className={shared.settingsSection}>
-      <h3 className={shared.sectionTitle}>Two Factor Authentication</h3>
+    <div className={sharedStyles.settingsSection}>
+      <h3 className={sharedStyles.sectionTitle}>Two Factor Authentication</h3>
       <div className={styles.row}>
         <div className={styles.status}>
           <Badge variant={variant}>{label}</Badge>

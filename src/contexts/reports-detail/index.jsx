@@ -1,8 +1,9 @@
 'use client';
 
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
+import { useDateRange } from '@/contexts/date-range';
 import { downloadReport, getReportDetail } from '@/networking/network-monitoring/network-monitoring-apis';
 
 export const ReportsDetailContext = createContext(null);
@@ -17,21 +18,32 @@ export const ReportsDetailProvider = ({ children }) => {
   const [error, setError] = useState(null); // 'missing' or 'failed'
   const [isDownloading, setIsDownloading] = useState(false);
 
+  // A report with a fixed period (the situation now, the forecast) does not follow the top bar
+  const { hasDateRange, timeParams } = useDateRange({ enabled: report?.has_fixed_period === false });
+  const period = hasDateRange ? timeParams : undefined;
+  const lastRequest = useRef(0);
+
   /** Makes the report again. The rows on the screen stay until the new ones arrive. */
   const loadReport = useCallback(async () => {
+    lastRequest.current += 1;
+    const request = lastRequest.current; // an older, slower answer must not replace a newer one
     setLoading(true);
     try {
-      setReport(await getReportDetail(reportId));
+      const data = await getReportDetail(reportId, period);
+      if (request !== lastRequest.current) return;
+      setReport({ ...data, isSelectedPeriod: Boolean(period) });
       setError(null);
     } catch (err) {
+      if (request !== lastRequest.current) return;
       console.error('Failed to load the report:', err);
       setError(err?.detail === 'Report not found' ? 'missing' : 'failed');
-      toast.error('The report could not be loaded');
+      toast.error(typeof err?.detail === 'string' ? err.detail : 'The report could not be loaded');
     }
     setLoading(false);
-  }, [reportId]);
+  }, [reportId, period]);
 
   useEffect(() => {
+    setCurrentPage(1);
     loadReport();
   }, [loadReport]);
 
@@ -56,13 +68,13 @@ export const ReportsDetailProvider = ({ children }) => {
   const handleDownload = useCallback(async () => {
     setIsDownloading(true);
     try {
-      await downloadReport(reportId, report.title);
+      await downloadReport(reportId, report.title, period);
     } catch (err) {
       console.error('Failed to download the report:', err);
       toast.error('The report could not be downloaded');
     }
     setIsDownloading(false);
-  }, [reportId, report]);
+  }, [reportId, report, period]);
 
   const value = {
     report,

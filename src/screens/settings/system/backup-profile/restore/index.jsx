@@ -5,6 +5,7 @@ import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import React, { useState } from 'react';
 import styles from '../../../shared-settings-styles.module.css';
+import { useSampleRows } from '@/hooks/settings/useSampleRows';
 import { formatDayTime } from '@/utils/time';
 const MOCK_BACKUPS = [
   {
@@ -13,7 +14,7 @@ const MOCK_BACKUPS = [
     size: '1812 MB',
     profileName: 'Config DB Backup',
     location: 'LOCAL',
-    timestamp: '2024/12/01 12:00:00',
+    timestamp: '2024-12-01 12:00:00',
   },
   {
     id: 2,
@@ -21,7 +22,7 @@ const MOCK_BACKUPS = [
     size: '1812 MB',
     profileName: 'Config DB Backup',
     location: 'LOCAL',
-    timestamp: '2024/12/02 12:00:00',
+    timestamp: '2024-12-02 12:00:00',
   },
   {
     id: 3,
@@ -29,7 +30,7 @@ const MOCK_BACKUPS = [
     size: '1812 MB',
     profileName: 'Config DB Backup',
     location: 'LOCAL',
-    timestamp: '2024/12/03 00:00:00',
+    timestamp: '2024-12-03 00:00:00',
   },
   {
     id: 4,
@@ -37,7 +38,7 @@ const MOCK_BACKUPS = [
     size: '1828 MB',
     profileName: 'Config DB Backup',
     location: 'LOCAL',
-    timestamp: '2024/12/11 10:11:04',
+    timestamp: '2024-12-11 10:11:04',
   },
   {
     id: 5,
@@ -45,7 +46,7 @@ const MOCK_BACKUPS = [
     size: '1855 MB',
     profileName: 'Config DB Backup',
     location: 'LOCAL',
-    timestamp: '2025/01/03 12:42:05',
+    timestamp: '2025-01-03 12:42:05',
   },
   {
     id: 6,
@@ -53,7 +54,7 @@ const MOCK_BACKUPS = [
     size: '1770 MB',
     profileName: 'Config DB Backup',
     location: 'LOCAL',
-    timestamp: '2025/02/22 00:00:00',
+    timestamp: '2025-02-22 00:00:00',
   },
   {
     id: 7,
@@ -61,13 +62,13 @@ const MOCK_BACKUPS = [
     size: '1770 MB',
     profileName: 'Config DB Backup',
     location: 'LOCAL',
-    timestamp: '2025/02/25 00:00:00',
+    timestamp: '2025-02-25 00:00:00',
   },
 ];
 const RestoreBackup = () => {
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState('');
-  const [backups, setBackups] = useState(MOCK_BACKUPS);
+  const backups = useSampleRows(MOCK_BACKUPS);
   const [showImportModal, setShowImportModal] = useState(false);
   const filteredBackups = backups.filter((backup) =>
     backup.fileName.toLowerCase().includes(searchTerm.toLowerCase())

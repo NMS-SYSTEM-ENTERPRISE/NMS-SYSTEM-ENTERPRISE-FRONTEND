@@ -9,17 +9,31 @@ import { Input } from '@/components/ui/input';
 import { MetricChartSkeleton } from '@/components/ui/skeleton-loaders/metric-explorer-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
 import styles from './styles.module.css';
-import { formatDay, formatTime } from '@/utils/time';
+import { formatDay, formatShortDayTime, formatTime } from '@/utils/time';
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** The unit as it is written behind a value: "%", " ms", " GB"; nothing for a plain number */
+export const getUnitText = (unit) => ({ '%': '%', bytes: ' B', count: '' })[unit] ?? ` ${unit}`;
+
+/** The texts of the time axis, about `count` of them, with the day when the points cover more than a day */
+export const getTimeLabels = (data, count) => {
+  const isLongerThanDay = data.length > 0 && data[data.length - 1].timestamp - data[0].timestamp > DAY;
+  const formatLabel = isLongerThanDay ? formatShortDayTime : formatTime;
+  return data.map(({ timestamp }, i) =>
+    i % Math.ceil(data.length / count) === 0 || i === data.length - 1 ? formatLabel(timestamp) : ''
+  );
+};
 
 export const MetricChart = ({
   metric,
   onRemove,
   onUpdate,
   onExpand,
+  hasDateRange,
 }) => {
   const chartRef = useRef(null);
   const chartInstance = useRef(null);
-  const containerRef = useRef(null);
 
   const { data = [], name, displayName, monitor, timeRange, unit = '%', isLoading, message } = metric;
   const displayTitle = displayName || name;
@@ -33,7 +47,7 @@ export const MetricChart = ({
   const min = hasData ? Math.min(...values) : 0;
   const max = hasData ? Math.max(...values) : 0;
   const avg = hasData ? values.reduce((a, b) => a + b, 0) / values.length : 0;
-  const formatValue = (value) => `${Number(value || 0).toFixed(2)}${unit === 'bytes' ? ' B' : unit}`;
+  const formatValue = (value) => `${Number(value || 0).toFixed(2)}${getUnitText(unit)}`;
 
   useEffect(() => {
     if (!chartRef.current) return;
@@ -43,25 +57,20 @@ export const MetricChart = ({
     const chart = echarts.init(chartRef.current);
     chartInstance.current = chart;
 
-    const timeLabels = data.map((d, i) => {
-      if (i % Math.ceil(data.length / 8) === 0 || i === data.length - 1) {
-        return formatTime(d.timestamp);
-      }
-      return '';
-    });
+    const timeLabels = getTimeLabels(data, 8);
 
     const option = {
       grid: { left: 40, right: 30, top: 30, bottom: 40, borderColor: '#1f2937' },
       xAxis: {
         type: 'category',
         data: timeLabels,
-        axisLabel: { color: '#9ca3af', fontSize: 11, fontFamily: 'var(--font-manrope), var(--font-geist-sans), sans-serif' },
+        axisLabel: { color: '#9ca3af', fontSize: 11, fontFamily: 'var(--font-manrope), var(--font-geist-sans), sans-serif', interval: (_, label) => label !== '', hideOverlap: true },
         axisLine: { show: false },
         axisTick: { show: false },
       },
       yAxis: {
         type: 'value',
-        axisLabel: { color: '#9ca3af', fontSize: 11, fontFamily: 'var(--font-manrope), var(--font-geist-sans), sans-serif', formatter: `{value}${unit === 'bytes' ? ' B' : unit}` },
+        axisLabel: { color: '#9ca3af', fontSize: 11, fontFamily: 'var(--font-manrope), var(--font-geist-sans), sans-serif', formatter: `{value}${getUnitText(unit)}` },
         splitLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.05)', type: 'dashed' } },
       },
       series: [
@@ -168,7 +177,7 @@ export const MetricChart = ({
   };
 
   return (
-    <div className={styles.chartCard} ref={containerRef}>
+    <div className={styles.chartCard}>
       <div className={styles.chartHeader}>
         <div className={styles.chartTitle}>
           <Icon icon="mdi:clipboard-text" className={styles.metricIcon} width={16} height={16} />
@@ -179,7 +188,7 @@ export const MetricChart = ({
         </div>
         <div className={styles.chartActions}>
           <TimeRangeSelector
-            value={timeRange}
+            value={hasDateRange ? null : timeRange}
             onChange={(value) => onUpdate({ timeRange: value })}
           />
           <Button variant="ghost" className={styles.actionBtn} onClick={onExpand}>

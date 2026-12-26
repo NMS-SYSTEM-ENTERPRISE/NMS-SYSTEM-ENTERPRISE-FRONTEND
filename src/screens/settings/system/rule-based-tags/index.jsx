@@ -4,6 +4,8 @@ import { SelectComponent } from '@/components/ui/select';
 import { Icon } from '@iconify/react';
 import { useState } from 'react';
 import styles from '../../shared-settings-styles.module.css';
+import { useSampleRows } from '@/hooks/settings/useSampleRows';
+import { formatDayTime } from '@/utils/time';
 const MOCK_RULES = [
   {
     id: 1,
@@ -12,7 +14,7 @@ const MOCK_RULES = [
     operation: 'Assign',
     qualifiedCount: 105,
     tag: 'vm.[object:Ip]',
-    lastRanAt: 'Wed, Mar 19, 2025 11:58:43 AM',
+    lastRanAt: '2025-03-19 11:58:43',
   },
   {
     id: 2,
@@ -21,7 +23,7 @@ const MOCK_RULES = [
     operation: 'Assign',
     qualifiedCount: 17,
     tag: 'service:prod',
-    lastRanAt: 'Wed, Mar 19, 2025 12:57:27 PM',
+    lastRanAt: '2025-03-19 12:57:27',
   },
   {
     id: 3,
@@ -30,7 +32,7 @@ const MOCK_RULES = [
     operation: 'Assign',
     qualifiedCount: 73,
     tag: 'monitor:[object.name]',
-    lastRanAt: 'Wed, Mar 19, 2025 01:14:54 PM',
+    lastRanAt: '2025-03-19 13:14:54',
   },
 ];
 const RuleBasedTags = () => {
@@ -48,7 +50,7 @@ const RuleBasedTags = () => {
     operator: 'Select Operator',
     conditionValue: '',
   });
-  const filteredRules = MOCK_RULES.filter((rule) =>
+  const filteredRules = useSampleRows(MOCK_RULES).filter((rule) =>
     rule.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
   return (
@@ -114,7 +116,7 @@ const RuleBasedTags = () => {
                         {rule.tag}
                       </span>
                     </td>
-                    <td>{rule.lastRanAt}</td>
+                    <td>{formatDayTime(rule.lastRanAt)}</td>
                     <td>
                       <div className={styles.actions}>
                         <button className={styles.actionBtn} title="Run">

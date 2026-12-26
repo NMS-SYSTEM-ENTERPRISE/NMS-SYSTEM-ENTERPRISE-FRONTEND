@@ -31,7 +31,7 @@ const initialLayouts = buildResponsiveLayouts(LG_LAYOUT);
 
 const STATUS_COLORS = { UP: '#10b981', DOWN: '#ef4444' };
 const PORT_STATUS_COLORS = { up: '#10b981', down: '#ef4444', lowerLayerDown: '#ef4444', notPresent: '#ef4444' };
-const loadColor = (pct) => (pct > 85 ? '#ef4444' : pct > 70 ? '#f59e0b' : '#10b981');
+const getLoadColor = (pct) => (pct > 85 ? '#ef4444' : pct > 70 ? '#f59e0b' : '#10b981');
 const NOT_REPORTED = 'Not reported by the device';
 
 const GAUGE = {
@@ -94,14 +94,14 @@ const ServerDetail = ({ data }) => {
   const memLoad = perf.memory_consumption_percent ?? null;
 
   useEffect(() => {
-    const gauge = (ref, name, value) => {
+    const drawGauge = (ref, name, value) => {
       if (!ref.current || value == null) return null;
       const chart = echarts.getInstanceByDom(ref.current) || echarts.init(ref.current);
       chart.setOption({ series: [{ ...GAUGE, name, data: [{ value: +value.toFixed(1) }] }] });
       return chart;
     };
-    chartsRef.current.cpuGauge = gauge(cpuGaugeRef, 'CPU', cpuLoad);
-    chartsRef.current.memoryGauge = gauge(memoryGaugeRef, 'Memory', memLoad);
+    chartsRef.current.cpuGauge = drawGauge(cpuGaugeRef, 'CPU', cpuLoad);
+    chartsRef.current.memoryGauge = drawGauge(memoryGaugeRef, 'Memory', memLoad);
     if (processorChartRef.current && processors.length > 0) {
       const chart = echarts.getInstanceByDom(processorChartRef.current) || echarts.init(processorChartRef.current);
       chart.setOption({
@@ -111,7 +111,7 @@ const ServerDetail = ({ data }) => {
         yAxis: { type: 'value', min: 0, max: 100, axisLabel: { color: '#9ca3af', formatter: '{value}%' }, splitLine: { lineStyle: { color: '#1f2937' } } },
         series: [{
           type: 'bar',
-          data: processors.map((p) => ({ value: p.load_percent, itemStyle: { color: loadColor(p.load_percent ?? 0) } })),
+          data: processors.map((p) => ({ value: p.load_percent, itemStyle: { color: getLoadColor(p.load_percent ?? 0) } })),
         }],
       });
       chartsRef.current.processors = chart;

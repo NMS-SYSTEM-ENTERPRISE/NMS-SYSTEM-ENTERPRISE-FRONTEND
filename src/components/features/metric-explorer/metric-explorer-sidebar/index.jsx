@@ -22,7 +22,7 @@ export const MetricExplorerSidebar = ({
   activeTab,
   onUpdateTab,
   onAddMetric,
-  activeTabId, // Passed but not used for tabs anymore
+  activeTabId,
   isSidebarOpen = true,
   monitors = [],
   metrics = [],
@@ -42,7 +42,7 @@ export const MetricExplorerSidebar = ({
 
   // Collapsed View
   if (!isSidebarOpen) {
-    const categories = getCategories(metricItems.map((metric) => metric.name)); // Show all categories in collapsed state
+    const categories = getCategories(metricItems.map((metric) => metric.name));
     return (
       <div className={styles.sidebar} style={{ alignItems: 'center', padding: '16px 0', background: 'transparent' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -152,7 +152,7 @@ export const MetricExplorerSidebar = ({
           {Object.entries(
             filteredMetrics.reduce((acc, metric) => {
               const parts = metric.name.split('.');
-              // Improved grouping: always take the second part if available (e.g. system.cpu -> cpu)
+              // The second part of the name when there is one: system.cpu.percent -> cpu
               const category = parts.length >= 2 ? parts[1] : parts[0];
               if (!acc[category]) acc[category] = [];
               acc[category].push(metric);

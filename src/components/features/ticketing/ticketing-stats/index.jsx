@@ -8,9 +8,10 @@ import { useTicketing } from '@/hooks/ticketing';
 import { useMemo } from 'react';
 
 export const TicketingStats = () => {
-  const { statusCounts, summary, setActiveCategory } = useTicketing();
+  const { statusCounts, summary, setActiveCategory, hasDateRange } = useTicketing();
 
-  // Small line under each number, last 14 days: open and acknowledged at the end of each day, closed per day
+  // Small line under each number, last 14 days or the date range: open and acknowledged at the end of each
+  // day (or hour), closed per day
   const sparklines = useMemo(() => {
     const perDay = (field) => (summary?.timeline || []).map((day) => day[field]);
     return {
@@ -33,7 +34,7 @@ export const TicketingStats = () => {
           type="button"
           className={sharedStyles.metricWidget}
           onClick={() => setActiveCategory(id)}
-          title={`Show the ${label.toLowerCase()} tickets`}
+          title={`Show the ${label.toLowerCase()} tickets${hasDateRange ? ' that were created in the selected period' : ''}`}
         >
           <span className={sharedStyles.statValue} style={{ color }}>{statusCounts[id]}</span>
           <span className={sharedStyles.statLabel}>{label} Tickets</span>

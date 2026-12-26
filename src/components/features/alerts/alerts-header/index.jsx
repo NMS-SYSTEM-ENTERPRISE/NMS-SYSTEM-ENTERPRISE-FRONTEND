@@ -5,7 +5,7 @@ import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import sharedStyles from '@/components/features/alerts/shared/styles.module.css';
 import { useAlerts } from '@/hooks/alerts';
-import { ALERT_CATEGORIES, ALERT_SEVERITY_TABS } from '@/utils/constants/alerts';
+import { ALERT_CATEGORIES, ALERT_SEVERITY_TABS, CLEARED_ALERTS_TAB } from '@/utils/constants/alerts';
 
 const VIEWS = [
   { id: 'overview', label: 'Overview', icon: 'mdi:view-dashboard' },
@@ -13,11 +13,17 @@ const VIEWS = [
 ];
 
 export const AlertsHeader = () => {
-  const { activeTab, isFlap, view, setView, filters, setFilters, overview, setShowFilterSidebar, refresh } = useAlerts();
+  const { activeTab, isFlap, hasDateRange, defaultStatus, view, setView, filters, setFilters, overview,
+    setShowFilterSidebar, refresh } = useAlerts();
+
+  const tabs = hasDateRange ? [...ALERT_SEVERITY_TABS, CLEARED_ALERTS_TAB] : ALERT_SEVERITY_TABS;
+  const activeSeverity = hasDateRange && filters.status === 'cleared' ? CLEARED_ALERTS_TAB.id : filters.severity;
+  const total = overview && Object.values(overview.severities).reduce((sum, count) => sum + count, 0);
 
   // The overview shows all severities: choosing one opens the list of it
-  const chooseSeverity = (severity) => {
-    setFilters({ severity, status: 'active' });
+  const handleSeverityChange = (severity) => {
+    if (severity === CLEARED_ALERTS_TAB.id) setFilters({ severity: null, status: 'cleared' });
+    else setFilters({ severity, status: severity ? 'active' : defaultStatus });
     if (severity) setView('list');
   };
 
@@ -34,16 +40,17 @@ export const AlertsHeader = () => {
         {!isFlap && (
           <>
             <div className={sharedStyles.severityTabs}>
-              {ALERT_SEVERITY_TABS.map(({ id, label }) => (
+              {tabs.map(({ id, label }) => (
                 <Button
                   key={label}
                   variant="ghost"
-                  className={clsx(sharedStyles.severityTab, filters.severity === id && sharedStyles.severityTabActive)}
-                  onClick={() => chooseSeverity(id)}
+                  className={clsx(sharedStyles.severityTab, activeSeverity === id && sharedStyles.severityTabActive)}
+                  onClick={() => handleSeverityChange(id)}
+                  title={hasDateRange && id && id !== CLEARED_ALERTS_TAB.id ? 'Still open' : undefined}
                 >
                   {label}{' '}
                   <span className={sharedStyles.countBadge}>
-                    {overview ? (id ? overview.severities[id] : overview.active) : '–'}
+                    {overview ? (id ? overview.severities[id] ?? 0 : total) : '–'}
                   </span>
                 </Button>
               ))}
@@ -56,7 +63,7 @@ export const AlertsHeader = () => {
                   className={clsx(sharedStyles.viewToggleBtn, view === id && sharedStyles.viewToggleBtnActive)}
                   onClick={() => {
                     setView(id);
-                    if (id === 'overview') setFilters({ severity: null });
+                    if (id === 'overview') setFilters({ severity: null, ...(hasDateRange && { status: defaultStatus }) });
                   }}
                 >
                   <Icon icon={icon} width={16} /> {label}

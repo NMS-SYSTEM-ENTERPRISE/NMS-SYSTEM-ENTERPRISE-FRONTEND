@@ -3,22 +3,22 @@ import cytoscape from 'cytoscape';
 import { Icon } from '@iconify/react';
 import { getOverallNetFlow } from '@/networking/network-monitoring/network-monitoring-apis';
 import { Loader } from '@/components/ui/loader';
-import { LAYOUT_OPTIONS, layoutPositions } from '@/utils/network-topology/layouts';
-import { deviceIcon, statusOf, uniqueSorted } from '../helpers';
-import { MAP_STYLE, mapElements, markView, zoomTo } from './map';
+import { LAYOUT_OPTIONS, getLayoutPositions } from '@/utils/network-topology/layouts';
+import { getDeviceIcon, getStatusStyle, getUniqueSorted } from '../helpers';
+import { MAP_STYLE, buildMapElements, markView, zoomTo } from './map';
 import styles from './styles.module.css';
 
-const cables = (count) => `${count} ${count === 1 ? 'cable' : 'cables'}`;
+const formatCableCount = (count) => `${count} ${count === 1 ? 'cable' : 'cables'}`;
 
 /** Map of every discovered cable. path: IPs of the path shown on the page, highlighted here. */
 export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
   const [deviceType, setDeviceType] = useState('');
   const [deviceGroup, setDeviceGroup] = useState('');
   const [layoutType, setLayoutType] = useState('clusters');
-  const [reloads, setReloads] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
   const [counts, setCounts] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
   const [selected, setSelected] = useState(null); // the clicked device or cable: { id, text }
   const [focusOn, setFocusOn] = useState(false);
   const [hovered, setHovered] = useState(null);
@@ -35,7 +35,7 @@ export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
     viewRef.current = { layoutType, selected, focusPath };
   }, [layoutType, selected, focusPath]);
   const groups = useMemo(
-    () => uniqueSorted(devices.filter((d) => !deviceType || d.device_type === deviceType).map((d) => d.device_group)),
+    () => getUniqueSorted(devices.filter((d) => !deviceType || d.device_type === deviceType).map((d) => d.device_group)),
     [devices, deviceType]
   );
 
@@ -44,8 +44,8 @@ export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
     let observer;
     let cancelled = false;
     const draw = async () => {
-      setLoading(true);
-      setFailed(false);
+      setIsLoading(true);
+      setHasError(false);
       setSelected(null);
       try {
         const params = {};
@@ -66,7 +66,7 @@ export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
 
         cy = cytoscape({
           container: containerRef.current,
-          elements: mapElements(data, pathKey ? pathKey.split(',') : []),
+          elements: buildMapElements(data, pathKey ? pathKey.split(',') : []),
           style: MAP_STYLE,
           layout: { name: 'preset' },
           minZoom: 0.05,
@@ -75,7 +75,7 @@ export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
           boxSelectionEnabled: false,
         });
         cyRef.current = cy;
-        const positions = layoutPositions(cy, viewRef.current.layoutType);
+        const positions = getLayoutPositions(cy, viewRef.current.layoutType);
         cy.nodes().positions((node) => positions[node.id()]);
         zoomTo(cy, markView(cy, null, viewRef.current.focusPath));
 
@@ -84,7 +84,7 @@ export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
             setSelected(null);
           } else if (evt.target.isNode()) {
             const { id, name, connections } = evt.target.data();
-            setSelected({ id, text: `${name} and its ${cables(connections)}` });
+            setSelected({ id, text: `${name} and its ${formatCableCount(connections)}` });
           } else {
             const [a, b] = evt.target.connectedNodes().map((n) => n.data('name'));
             setSelected({ id: evt.target.id(), text: `Cable ${a} ↔ ${b}` });
@@ -106,9 +106,9 @@ export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
         observer.observe(containerRef.current);
       } catch (err) {
         console.error('Failed to load the network map', err);
-        if (!cancelled) setFailed(true);
+        if (!cancelled) setHasError(true);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
 
@@ -121,7 +121,7 @@ export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
       cy?.stop();
       cy?.destroy();
     };
-  }, [deviceType, deviceGroup, pathKey, reloads]);
+  }, [deviceType, deviceGroup, pathKey, reloadKey]);
 
   // Another layout, another device clicked, Focus View on or off, back to all devices
   const drawnLayout = useRef(layoutType);
@@ -130,7 +130,7 @@ export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
     if (!cy) return;
     if (drawnLayout.current !== layoutType) {
       drawnLayout.current = layoutType;
-      const positions = layoutPositions(cy, layoutType);
+      const positions = getLayoutPositions(cy, layoutType);
       cy.nodes().positions((node) => positions[node.id()]);
     }
     zoomTo(cy, markView(cy, selected?.id, focusPath));
@@ -140,14 +140,14 @@ export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
     const cy = cyRef.current;
     cy?.zoom({ level: cy.zoom() * factor, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
   };
-  const showAll = () => {
+  const handleShowAll = () => {
     setSelected(null);
     setFocusOn(false);
     if (cyRef.current) zoomTo(cyRef.current, markView(cyRef.current, null, false));
   };
-  const reload = () => {
+  const handleReload = () => {
     setFocusOn(false);
-    setReloads((n) => n + 1);
+    setReloadKey((n) => n + 1);
   };
 
   const toggleFullscreen = async () => {
@@ -239,7 +239,7 @@ export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
             <Icon icon="mdi:target-variant" width={18} /> Focus View
           </button>
         )}
-        <button className={styles.controlBtn} onClick={reload} disabled={loading} title="Reload the map">
+        <button className={styles.controlBtn} onClick={handleReload} disabled={isLoading} title="Reload the map">
           <Icon icon="mdi:refresh" width={24} />
         </button>
         <button className={styles.controlBtn} onClick={() => zoomBy(1.4)} title="Zoom In">
@@ -248,7 +248,7 @@ export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
         <button className={styles.controlBtn} onClick={() => zoomBy(1 / 1.4)} title="Zoom Out">
           <Icon icon="mdi:magnify-minus-outline" width={24} />
         </button>
-        <button className={styles.controlBtn} onClick={showAll} title="Show all devices">
+        <button className={styles.controlBtn} onClick={handleShowAll} title="Show all devices">
           <Icon icon="mdi:image-filter-center-focus" width={24} />
         </button>
         <button className={styles.controlBtn} onClick={toggleFullscreen} title="Toggle Fullscreen (F11)">
@@ -264,7 +264,7 @@ export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
         <div className={styles.legend}>
           {counts.byType.map(([type, count]) => (
             <span key={type}>
-              <img src={deviceIcon(type)} alt="" width={18} height={18} /> {type} ({count})
+              <img src={getDeviceIcon(type)} alt="" width={18} height={18} /> {type} ({count})
             </span>
           ))}
           <span>
@@ -282,18 +282,18 @@ export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
         </div>
       )}
 
-      {(selected || focusPath) && !loading && (
+      {(selected || focusPath) && !isLoading && (
         <div className={styles.viewBar}>
           <span>{selected?.text || `Path: ${path.length} devices from the source to the destination`}</span>
-          <button onClick={showAll}>
+          <button onClick={handleShowAll}>
             <Icon icon="mdi:arrow-left" width={16} /> Show all devices
           </button>
         </div>
       )}
 
       <div className={styles.cyContainer}>
-        <Loader show={loading} fullScreen={false} message="Loading the map…" />
-        {failed && <div className={styles.loader}>The map could not be loaded.</div>}
+        <Loader show={isLoading} fullScreen={false} message="Loading the map…" />
+        {hasError && <div className={styles.loader}>The map could not be loaded.</div>}
         {hovered && (
           <div
             className={styles.tooltip}
@@ -303,8 +303,8 @@ export const OverallNetFlowModal = ({ onClose, types, devices, path }) => {
             <span>{hovered.ip}</span>
             <span>{[hovered.type, hovered.group?.replace(/_/g, ' ')].filter(Boolean).join(' • ')}</span>
             <span>
-              <b style={{ color: statusOf(hovered.status).color }}>{statusOf(hovered.status).label}</b>
-              {` • ${cables(hovered.connections)}`}
+              <b style={{ color: getStatusStyle(hovered.status).color }}>{getStatusStyle(hovered.status).label}</b>
+              {` • ${formatCableCount(hovered.connections)}`}
             </span>
           </div>
         )}

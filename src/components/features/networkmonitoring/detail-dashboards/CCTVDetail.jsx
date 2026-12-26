@@ -7,14 +7,15 @@ import 'react-grid-layout/css/styles.css';
 import { Responsive, WidthProvider } from 'react-grid-layout/legacy';
 import 'react-resizable/css/styles.css';
 
-import { getDeviceHistory } from '@/networking/network-monitoring/network-monitoring-apis';
-import { HISTORY_HOURS, hasValues, timeAxis, timePoints, timeTooltip } from '@/utils/network-monitoring/history-chart';
+import { useDeviceHistory } from '@/hooks/network-monitoring/useDeviceHistory';
+import { buildTimeAxis, buildTimePoints, buildTimeTooltip, hasValues } from '@/utils/network-monitoring/history-chart';
 import {
   buildResponsiveLayouts,
   GRID_BREAKPOINTS,
   GRID_COLS,
 } from '@/utils/network-monitoring/build-responsive-layouts';
 import { formatLatency } from '@/utils/network-monitoring/format-latency';
+import { formatDayTime } from '@/utils/time';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -33,6 +34,8 @@ const initialLayouts = buildResponsiveLayouts(LG_LAYOUT);
 
 const STATUS_COLORS = { UP: '#10b981', DOWN: '#ef4444' };
 const PORT_STATUS_COLORS = { up: '#10b981', down: '#ef4444', lowerLayerDown: '#ef4444', notPresent: '#ef4444' };
+// Cameras write their own clock as '2026/12/26 9:09:04' or '2026-12-26 10:53:1'
+const formatCameraClock = (text) => text && formatDayTime(`${text.replaceAll('-', '/')} +0530`, { seconds: true });
 const NOT_REPORTED = 'Not reported by the camera';
 const NO_CAMERA_DATA = 'The camera has not sent its details yet: they appear after its next SNMP poll';
 
@@ -53,11 +56,11 @@ const GAUGE = {
   detail: { fontSize: 22, offsetCenter: [0, '15%'], valueAnimation: true, formatter: '{value}%', color: 'inherit', fontWeight: 'bold' },
 };
 
-// points: [[time, value], ...] from timePoints (a null point is a gap)
-const lineOption = (points, name, color, unit, max) => ({
+// points: [[time, value], ...] from buildTimePoints (a null point is a gap)
+const buildLineOption = ({ points, range, name, color, unit, max }) => ({
   grid: { left: 48, right: 16, top: 16, bottom: 28 },
-  tooltip: timeTooltip(unit),
-  xAxis: timeAxis(HISTORY_HOURS),
+  tooltip: buildTimeTooltip(unit),
+  xAxis: buildTimeAxis(range),
   yAxis: { type: 'value', min: 0, max, axisLabel: { color: '#9ca3af', formatter: `{value} ${unit}` }, splitLine: { lineStyle: { color: '#1f2937' } } },
   series: [{ name, type: 'line', data: points, showSymbol: false, connectNulls: false, lineStyle: { color, width: 2 }, areaStyle: { color, opacity: 0.12 } }],
 });
@@ -121,7 +124,10 @@ const CCTVDetail = ({ data }) => {
   const cpuHistoryRef = useRef(null);
   const chartsRef = useRef({});
   const [layouts, setLayouts] = useState(initialLayouts);
-  const [history, setHistory] = useState([]);
+  const { history, range, error, periodText } = useDeviceHistory(data);
+  // The values of the current state say so while the charts show an old period
+  const nowText = range ? ' (now)' : '';
+  const emptyText = range ? error || 'No data in the selected period' : undefined;
 
   const frontendData = data?.frontend_data || {};
   const identity = frontendData.identity || {};
@@ -135,20 +141,15 @@ const CCTVDetail = ({ data }) => {
   const cpu = perf.cpu_load_percent ?? camera.cpu_percent ?? null;
   const statusColor = STATUS_COLORS[identity.status] || '#64748b';
 
-  useEffect(() => {
-    if (!data?.device_ip) return;
-    getDeviceHistory(data.device_ip, HISTORY_HOURS)
-      .then((rows) => setHistory(rows || []))
-      .catch(() => setHistory([]));
-  }, [data?.device_ip, data?.last_polled_at]);
-
-  const latencies = timePoints(history, 'latency_ms');
-  const cpuValues = timePoints(history, 'cpu_load_percent');
+  const latencies = buildTimePoints(history, 'latency_ms', range);
+  const cpuValues = buildTimePoints(history, 'cpu_load_percent', range);
   const hasLatency = hasValues(latencies);
   const hasCpuHistory = hasValues(cpuValues);
+  // A record is the average of ping_count pings
+  const countPings = (records) => records.reduce((sum, h) => sum + (h.ping_count ?? 1), 0);
   const pings = history.filter((h) => h.status);
   const availability = pings.length
-    ? +((pings.filter((h) => h.status === 'UP').length / pings.length) * 100).toFixed(1)
+    ? +((countPings(pings.filter((h) => h.status === 'UP')) / countPings(pings)) * 100).toFixed(1)
     : null;
   const historyKey = `${history.length}:${history.length ? history[history.length - 1].time : ''}`;
 
@@ -162,8 +163,8 @@ const CCTVDetail = ({ data }) => {
     if (cpu != null) {
       draw('cpuGauge', cpuGaugeRef, { series: [{ ...GAUGE, name: 'CPU', data: [{ value: +Number(cpu).toFixed(1) }] }] });
     }
-    if (hasLatency) draw('latency', latencyRef, lineOption(latencies, 'Latency', '#f59e0b', 'ms'));
-    if (hasCpuHistory) draw('cpuHistory', cpuHistoryRef, lineOption(cpuValues, 'CPU', '#06b6d4', '%', 100));
+    if (hasLatency) draw('latency', latencyRef, buildLineOption({ points: latencies, range, name: 'Latency', color: '#f59e0b', unit: 'ms' }));
+    if (hasCpuHistory) draw('cpuHistory', cpuHistoryRef, buildLineOption({ points: cpuValues, range, name: 'CPU', color: '#06b6d4', unit: '%', max: 100 }));
 
     const handleResize = () => Object.values(chartsRef.current).forEach((chart) => chart && chart.resize());
     window.addEventListener('resize', handleResize);
@@ -173,7 +174,7 @@ const CCTVDetail = ({ data }) => {
       chartsRef.current = {};
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cpu, historyKey, hasLatency, hasCpuHistory]);
+  }, [cpu, historyKey, range, hasLatency, hasCpuHistory]);
 
   const onLayoutChange = (currentLayout, allLayouts) => {
     setLayouts(allLayouts);
@@ -210,7 +211,7 @@ const CCTVDetail = ({ data }) => {
               ['Firmware', camera.firmware || camera.software_version],
               ['Hardware version', camera.hardware_version],
               ['Video channels', camera.video_channels],
-              ['Camera clock', camera.device_time],
+              ['Camera clock', formatCameraClock(camera.device_time)],
             ]}
           />
         )}
@@ -224,8 +225,8 @@ const CCTVDetail = ({ data }) => {
             {identity.status || 'UNKNOWN'}
           </div>
           <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <InfoRow label="Latency" value={formatLatency(identity.latency_ms)} />
-            <InfoRow label="Availability (24 h)" value={availability != null ? `${availability}%` : null} />
+            <InfoRow label={`Latency${nowText}`} value={formatLatency(identity.latency_ms)} />
+            <InfoRow label={`Availability (${range ? periodText : '24 h'})`} value={availability != null ? `${availability}%` : null} />
             <InfoRow label="Uptime" value={camera.run_time || sysInfo.uptime_days} />
             <InfoRow label="Group" value={identity.group?.length ? identity.group.join(', ') : 'Ungrouped'} />
           </div>
@@ -233,7 +234,7 @@ const CCTVDetail = ({ data }) => {
       </div>
 
       <div key="cpu" className={styles.widgetCard}>
-        <WidgetTitle icon={Cpu} title="CPU Utilization" color="#06b6d4" />
+        <WidgetTitle icon={Cpu} title={`CPU Utilization${nowText}`} color="#06b6d4" />
         {cpu == null ? <Empty /> : <div ref={cpuGaugeRef} style={{ height: 'calc(100% - 50px)', width: '100%' }} />}
       </div>
 
@@ -288,13 +289,13 @@ const CCTVDetail = ({ data }) => {
       </div>
 
       <div key="latency" className={styles.widgetCard}>
-        <WidgetTitle icon={Timer} title="Latency (last 24 h)" color="#f59e0b" />
-        {!hasLatency ? <Empty text="No ping replies in the last 24 h" /> : <div ref={latencyRef} style={{ height: 'calc(100% - 50px)', width: '100%' }} />}
+        <WidgetTitle icon={Timer} title={`Latency (${periodText})`} color="#f59e0b" />
+        {!hasLatency ? <Empty text={error || `No ping replies in the ${periodText}`} /> : <div ref={latencyRef} style={{ height: 'calc(100% - 50px)', width: '100%' }} />}
       </div>
 
       <div key="cpuHistory" className={styles.widgetCard}>
-        <WidgetTitle icon={Cpu} title="CPU (last 24 h)" color="#06b6d4" />
-        {!hasCpuHistory ? <Empty /> : <div ref={cpuHistoryRef} style={{ height: 'calc(100% - 50px)', width: '100%' }} />}
+        <WidgetTitle icon={Cpu} title={`CPU (${periodText})`} color="#06b6d4" />
+        {!hasCpuHistory ? <Empty text={emptyText} /> : <div ref={cpuHistoryRef} style={{ height: 'calc(100% - 50px)', width: '100%' }} />}
       </div>
 
       <div key="ports" className={styles.widgetCard}>

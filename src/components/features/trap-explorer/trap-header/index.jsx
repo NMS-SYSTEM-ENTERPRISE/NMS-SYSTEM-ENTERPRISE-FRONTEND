@@ -3,7 +3,7 @@
 import { Icon } from '@iconify/react';
 import { useState, useEffect } from 'react';
 import { useTrapExplorer } from '@/hooks/trap-explorer';
-import { TRAP_FILTER_LABELS, filterText } from '@/utils/constants/trap-explorer';
+import { TRAP_FILTER_LABELS, getFilterLabel } from '@/utils/constants/trap-explorer';
 import styles from './styles.module.css';
 
 export const TrapHeader = () => {
@@ -18,7 +18,7 @@ export const TrapHeader = () => {
     resetFilters,
     changeFilters,
     refresh,
-    list,
+    trapList,
   } = useTrapExplorer();
 
   const [localSearch, setLocalSearch] = useState(searchQuery);
@@ -121,11 +121,11 @@ export const TrapHeader = () => {
               <Icon icon="mdi:filter-variant" width={18} height={18} />
             </button>
             <button
-              className={`${styles.actionBtn} ${list.isRefreshing ? styles.actionBtnSpin : ''}`}
+              className={`${styles.actionBtn} ${trapList.isRefreshing ? styles.actionBtnSpin : ''}`}
               onClick={refresh}
               title="Refresh"
               aria-label="Refresh"
-              disabled={list.isRefreshing}
+              disabled={trapList.isRefreshing}
             >
               <Icon icon="mdi:refresh" width={18} height={18} />
             </button>
@@ -141,7 +141,7 @@ export const TrapHeader = () => {
           {activeFilters.map(([key, value]) => (
             <span key={key} className={styles.filterTag}>
               <span className={styles.filterTagKey}>{TRAP_FILTER_LABELS[key]}</span>
-              <span className={styles.filterTagValue}>{filterText(key, value)}</span>
+              <span className={styles.filterTagValue}>{getFilterLabel(key, value)}</span>
               <button className={styles.filterTagClose} onClick={() => changeFilters({ [key]: '' })} aria-label={`Remove ${TRAP_FILTER_LABELS[key]}`}>
                 <Icon icon="mdi:close" width={12} />
               </button>

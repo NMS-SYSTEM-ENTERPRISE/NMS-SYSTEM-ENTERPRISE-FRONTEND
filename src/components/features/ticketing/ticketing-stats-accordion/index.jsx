@@ -8,7 +8,7 @@ import { useTicketing } from '@/hooks/ticketing';
 import { NoDataFound } from '@/components/ui/no-data-found';
 
 export const TicketingStatsAccordion = () => {
-  const { expandedSections, toggleSection, totalTickets } = useTicketing();
+  const { expandedSections, toggleSection, totalTickets, hasDateRange } = useTicketing();
   const isOpen = expandedSections.has('stats');
 
   return (
@@ -23,9 +23,9 @@ export const TicketingStatsAccordion = () => {
         </div>
         <div className={sharedStyles.headerInfo}>
           <h3 className={sharedStyles.sectionTitle}>
-            Real-time Analytics{' '}
+            {hasDateRange ? 'Ticket Analytics' : 'Real-time Analytics'}{' '}
             <span className={sharedStyles.badge} data-type="dashboard">
-              Live
+              {hasDateRange ? 'Selected Period' : 'Live'}
             </span>
           </h3>
         </div>
@@ -41,7 +41,8 @@ export const TicketingStatsAccordion = () => {
       <div className={sharedStyles.accordionContent}>
         {totalTickets === 0 ? (
           <div style={{ padding: '40px', display: 'flex', justifyContent: 'center' }}>
-            <NoDataFound title="No Overview Data" description="No ticketing data available to generate stats." icon="mdi:monitor-dashboard" />
+            <NoDataFound title="No Overview Data"
+              description={hasDateRange ? 'No ticket was created in the selected period.' : 'No ticketing data available to generate stats.'} icon="mdi:monitor-dashboard" />
           </div>
         ) : (
           <TicketingStats />

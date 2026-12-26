@@ -3,7 +3,7 @@
 import { createContext, useCallback, useMemo, useState } from 'react';
 import { useToast } from '@/hooks/useToast';
 import {
-  allLdapApi,
+  getLdapServersApi,
   createLdapApi,
   deleteLdapApi,
   updateLdapApi,
@@ -20,7 +20,7 @@ export const LdapProvider = ({ children }) => {
     async (params = {}) => {
       setIsLoading(true);
       try {
-        const response = await allLdapApi(params);
+        const response = await getLdapServersApi(params);
         const { status, data } = response;
         if (status === 200 || status === 201) {
           return data;

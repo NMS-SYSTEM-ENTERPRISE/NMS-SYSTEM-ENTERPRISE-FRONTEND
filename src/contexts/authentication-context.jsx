@@ -133,14 +133,19 @@ const AuthProvider = (props) => {
 
   //  The choices may have been changed on another device since this one signed in
   useEffect(() => {
-    if (!isLoggedIn) return;
+    if (!isLoggedIn) return undefined;
+    let signedIn = true; // an answer after the sign-out must not bring the account back
     getMyAccountApi()
       .then(({ data }) => {
+        if (!signedIn) return;
         const { date_format, time_format } = readUserData();
         updateUserData(data);
         if (data.date_format !== date_format || data.time_format !== time_format) setFormatChanges((n) => n + 1);
       })
       .catch((error) => console.error('The account could not be loaded:', error));
+    return () => {
+      signedIn = false;
+    };
   }, [isLoggedIn, updateUserData]);
 
   //  Context Value

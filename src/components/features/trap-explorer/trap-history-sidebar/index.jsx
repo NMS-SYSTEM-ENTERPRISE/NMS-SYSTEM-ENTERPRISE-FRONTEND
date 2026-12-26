@@ -6,18 +6,18 @@ import { Icon } from '@iconify/react';
 import { useMemo } from 'react';
 import { useTrapExplorer } from '@/hooks/trap-explorer';
 import { useTrapQuery } from '@/hooks/trap-explorer/useTrapQuery';
-import { timesReceived, trapSender } from '@/utils/network-monitoring/trap-format';
+import { formatTrapCount, getTrapSourceName } from '@/utils/network-monitoring/trap-format';
 import styles from './styles.module.css';
 import { formatDayTime } from '@/utils/time';
 
 const HISTORY_ROWS = 50;
 
-/** Every stored trap of this kind from the same device, newest first. */
+/** The traps of this kind from the same device, of the date range when one is chosen, newest first. */
 const HistoryPanel = ({ trap, onClose }) => {
-  const { refreshKey } = useTrapExplorer();
+  const { refreshKey, hasDateRange, timeParams } = useTrapExplorer();
   const query = useMemo(
-    () => ({ trapName: trap.name, sourceIp: trap.source, limit: HISTORY_ROWS }),
-    [trap.name, trap.source]
+    () => ({ trapName: trap.name, sourceIp: trap.source, limit: HISTORY_ROWS, ...timeParams }),
+    [trap.name, trap.source, timeParams]
   );
   const history = useTrapQuery(query, refreshKey);
 
@@ -54,7 +54,7 @@ const HistoryPanel = ({ trap, onClose }) => {
               </div>
               <div className={styles.summaryItem}>
                 <span className={styles.summaryLabel}>Source</span>
-                <span className={styles.summaryValue}>{trapSender(trap)}</span>
+                <span className={styles.summaryValue}>{getTrapSourceName(trap)}</span>
               </div>
               <div className={styles.summaryItem}>
                 <span className={styles.summaryLabel}>Interface</span>
@@ -72,11 +72,14 @@ const HistoryPanel = ({ trap, onClose }) => {
           <div className={styles.logList}>
             <h3 className={styles.sectionTitle}>
               <Icon icon="mdi:format-list-checks" />
-              Received From This Device
+              Received From This Device{hasDateRange && ' In The Selected Period'}
             </h3>
             <div className={styles.logContainer}>
               {history.isLoading && <div className={styles.logDetail}>Loading…</div>}
               {history.hasFailed && <div className={styles.logDetail}>The history could not be loaded.</div>}
+              {!history.isLoading && !history.hasFailed && history.items.length === 0 && (
+                <div className={styles.logDetail}>None{hasDateRange && ' in the selected period'}.</div>
+              )}
               {history.items.map((item) => (
                 <div key={item.id} className={styles.logItem}>
                   <div className={styles.logLine} />
@@ -89,7 +92,7 @@ const HistoryPanel = ({ trap, onClose }) => {
                       </Badge>
                     </div>
                     <div className={styles.logMessage}>{item.message}</div>
-                    <div className={styles.logDetail}>{timesReceived(item.count)}</div>
+                    <div className={styles.logDetail}>{formatTrapCount(item.count)}</div>
                   </div>
                 </div>
               ))}

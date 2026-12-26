@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { DeviceEditModal } from './DeviceEditModal';
 import { useNetworkMonitoring } from '@/hooks/network-monitoring';
 import { LIST_URL_KEY } from '@/utils/constants/network-monitoring';
-import { batteryColor, loadColor } from '@/utils/network-monitoring/ups-format';
+import { getBatteryColor, getLoadColor } from '@/utils/network-monitoring/ups-format';
 
 // --- Sub-Components ---
 
@@ -38,7 +38,7 @@ const ROW_GRIDS = {
   CCTV: '2fr 60px 1.2fr 100px 1fr 1fr 1fr 1.3fr 110px',       // CPU | Latency | Uptime | Traffic
   default: '2fr 60px 1.2fr 100px 1fr 1fr 1fr 1.3fr 110px',    // CPU | Memory | Disk | Traffic
 };
-const rowGrid = (category) => ROW_GRIDS[category] || ROW_GRIDS.default;
+const getRowGrid = (category) => ROW_GRIDS[category] || ROW_GRIDS.default;
 
 const DetailCard = ({ label, value, icon, subValue }) => (
   <div className={styles.detailCard}>
@@ -228,7 +228,7 @@ const AccordionRow = ({
       */}
       <div
         className={styles.rowMain}
-        style={{ gridTemplateColumns: rowGrid(category), cursor: 'pointer' }}
+        style={{ gridTemplateColumns: getRowGrid(category), cursor: 'pointer' }}
         onClick={onToggle}
       >
         {/* Col 1: Identity */}
@@ -325,9 +325,9 @@ const AccordionRow = ({
           {category === 'UPS' ? (
             item.upsMetrics &&
               item.upsMetrics.battery_charge_percent !== undefined ? (
-              renderGauge('BATT', item.upsMetrics.battery_charge_percent, batteryColor)
+              renderGauge('BATT', item.upsMetrics.battery_charge_percent, getBatteryColor)
             ) : item.battery !== undefined ? (
-              renderGauge('BATT', item.battery, batteryColor)
+              renderGauge('BATT', item.battery, getBatteryColor)
             ) : (
               <span className={styles.rowSub}>-</span>
             )
@@ -343,9 +343,9 @@ const AccordionRow = ({
           {category === 'UPS' ? (
             item.upsMetrics &&
               item.upsMetrics.output_load_percent !== undefined ? (
-              renderGauge('LOAD', item.upsMetrics.output_load_percent, loadColor)
+              renderGauge('LOAD', item.upsMetrics.output_load_percent, getLoadColor)
             ) : item.load !== undefined ? (
-              renderGauge('LOAD', item.load, loadColor)
+              renderGauge('LOAD', item.load, getLoadColor)
             ) : (
               <span className={styles.rowSub}>-</span>
             )
@@ -682,7 +682,7 @@ export const DetailsView = ({
       {/* Unified Table Container */}
       <div className={styles.listContainer}>
         {/* Table Header Row */}
-        <div className={styles.tableHeaderRow} style={{ gridTemplateColumns: rowGrid(category) }}>
+        <div className={styles.tableHeaderRow} style={{ gridTemplateColumns: getRowGrid(category) }}>
           <span>Identity</span>
           <span>Type</span>
           <span>IP Address</span>

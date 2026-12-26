@@ -3,7 +3,7 @@ export const DEFAULT_SLA_FILTERS = {
   device_type: '',
   status: '',
   quick_select: 'Last 24 Hours',
-  start_date: '',
+  start_date: '', // the custom dates are kept in the date range of the top bar
   end_date: '',
   start_time: '00:00',
   end_time: '23:59',

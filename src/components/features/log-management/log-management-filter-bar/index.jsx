@@ -3,7 +3,7 @@
 import sharedStyles from '@/components/features/log-management/shared/styles.module.css';
 import { SelectComponent } from '@/components/ui/select';
 import { useLogManagement } from '@/hooks/log-management';
-import { DEFAULT_LOG_FILTERS, SEVERITY_OPTIONS, activeLogFilters } from '@/utils/constants/log-management';
+import { DEFAULT_LOG_FILTERS, SEVERITY_OPTIONS, getActiveLogFilters } from '@/utils/constants/log-management';
 import { Icon } from '@iconify/react';
 
 const VIEW_NAMES = { all: 'All Logs', system: 'System Logs', network: 'Network Logs' };
@@ -21,7 +21,7 @@ export const LogManagementFilterBar = () => {
     handleFilterChange,
     handleResetFilters,
   } = useLogManagement();
-  const active = activeLogFilters(filters, searchQuery, sources);
+  const active = getActiveLogFilters(filters, searchQuery, sources);
   const isList = layoutView === 'list';
   if (active.length === 0 && !isList) return null;
 

@@ -6,6 +6,7 @@ import {
   listDriftResultsApi,
   runDriftApi,
 } from '@/networking/ncm/ncm-apis';
+import { useDateRange } from '@/contexts/date-range';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -28,7 +29,7 @@ import {
 import { errorMessage, formatDateTime, timeAgo } from '../shared/ncm-utils';
 import styles from '../shared/ncm.module.css';
 import { BaselinePolicyDialog, POLICY_TEXT } from './baseline-policy';
-import dr from './drift.module.css';
+import driftStyles from './drift.module.css';
 
 /** Status chips (client-side filter on the latest result per device). */
 const STATUS_CHIPS = [
@@ -52,17 +53,17 @@ const STATUS_CHIPS = [
 const STATUS_KEYS = STATUS_CHIPS.map((c) => c.key);
 const DAY_MS = 86400000;
 
-const versionsText = (r) =>
+const formatVersions = (r) =>
   r.baseline_version_number
     ? `Baseline v${r.baseline_version_number} → latest v${r.current_version_number ?? '—'}`
     : 'No baseline';
 
-const itemTone = (r) =>
+const getItemClass = (r) =>
   r.status === 'DRIFT_DETECTED'
-    ? dr.itemDrift
+    ? driftStyles.itemDrift
     : r.status === 'NO_DRIFT'
-      ? dr.itemOk
-      : dr.itemPending;
+      ? driftStyles.itemOk
+      : driftStyles.itemPending;
 
 const DriftDetection = () => {
   const router = useRouter();
@@ -81,17 +82,19 @@ const DriftDetection = () => {
   const [historyPick, setHistoryPick] = useState(null); // an older check shown in "changes"
   const [running, setRunning] = useState(null); // device id | 'all'
   const [confirmAll, setConfirmAll] = useState(false);
-  const [history, setHistory] = useState(null); // { deviceId, rows, error }
   // Baseline policy (opened from the header; /ncm/settings links here with ?baseline_policy=1)
   const policyState = useLoader(() => getBaselinePolicyApi(), []);
   const [policyOpen, setPolicyOpen] = useState(
     searchParams.get('baseline_policy') === '1'
   );
 
+  // With a range in the top bar: the latest result of every device in that period
+  const { hasDateRange, startTime, endTime, timeParams } = useDateRange();
+
   // One request: the latest result of every device. Search / status / group filter locally.
   const latest = useLoader(
-    () => listDriftResultsApi({ latest_only: true, limit: 1000 }),
-    []
+    () => listDriftResultsApi({ latest_only: true, limit: 1000, ...timeParams }),
+    [timeParams]
   );
   const all = useMemo(() => latest.data || [], [latest.data]);
 
@@ -104,17 +107,18 @@ const DriftDetection = () => {
   }, [all]);
 
   const footerInfo = useMemo(() => {
-    const now = Date.now();
+    const start = hasDateRange ? new Date(startTime) : Date.now() - DAY_MS;
+    const end = hasDateRange ? new Date(endTime) : Infinity;
     let lastCheck = null;
     let newDrift = 0;
     all.forEach((r) => {
       const t = new Date(r.detected_at).getTime();
       if (!Number.isNaN(t) && (!lastCheck || t > lastCheck)) lastCheck = t;
-      const since = new Date(r.changed_at).getTime();
-      if (r.status === 'DRIFT_DETECTED' && now - since < DAY_MS) newDrift += 1;
+      const changedTime = new Date(r.changed_at).getTime();
+      if (r.status === 'DRIFT_DETECTED' && changedTime > start && changedTime <= end) newDrift += 1;
     });
     return { lastCheck, newDrift };
-  }, [all]);
+  }, [all, hasDateRange, startTime, endTime]);
 
   const groups = useMemo(
     () => [...new Set(all.map((r) => r.device_group).filter(Boolean))].sort(),
@@ -148,43 +152,30 @@ const DriftDetection = () => {
   const selected =
     rows.find((r) => r.device_id === selectedId) || rows[0] || null;
   const selectedDeviceId = selected?.device_id ?? null;
-  // An older check picked from History belongs to one device only
+  // An older check picked from History belongs to one device and period only
   useEffect(() => {
     setHistoryPick(null);
-  }, [selectedDeviceId]);
+  }, [selectedDeviceId, timeParams]);
 
   const select = (r) => {
     setSelectedId(r.device_id);
     setHistoryPick(null);
   };
 
-  const loadHistory = async (deviceId) => {
-    setHistory({ deviceId, rows: null });
-    try {
-      const h = await listDriftResultsApi({
-        device_id: deviceId,
-        latest_only: false,
-        limit: 100,
-      });
-      setHistory((cur) =>
-        cur?.deviceId === deviceId ? { deviceId, rows: h || [] } : cur
-      );
-    } catch (e) {
-      setHistory((cur) =>
-        cur?.deviceId === deviceId
-          ? { deviceId, rows: [], error: errorMessage(e) }
-          : cur
-      );
-    }
-  };
-
   // History is loaded on demand for the selected device
-  useEffect(() => {
-    if (view === 'history' && selectedDeviceId != null) {
-      if (history?.deviceId !== selectedDeviceId) loadHistory(selectedDeviceId);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, selectedDeviceId]);
+  const historyDeviceId = view === 'history' ? selectedDeviceId : null;
+  const history = useLoader(
+    () =>
+      historyDeviceId == null
+        ? Promise.resolve([])
+        : listDriftResultsApi({
+            device_id: historyDeviceId,
+            latest_only: false,
+            limit: 100,
+            ...timeParams,
+          }),
+    [historyDeviceId, timeParams]
+  );
 
   const runForDevice = async (r) => {
     setRunning(r.device_id);
@@ -194,9 +185,8 @@ const DriftDetection = () => {
         `${r.device_name || r.device_ip}: ${res.change_summary || res.status}`
       );
       setHistoryPick(null);
-      setHistory(null);
+      history.reload(true);
       await latest.reload(true);
-      if (view === 'history') loadHistory(r.device_id);
     } catch (e) {
       toast.error(errorMessage(e, 'Check failed'));
     } finally {
@@ -210,7 +200,7 @@ const DriftDetection = () => {
     try {
       const res = await runDriftApi();
       toast.success(res.message || 'Check started');
-      setHistory(null);
+      history.reload(true);
       // Background job: refresh a few times while it runs
       [5000, 15000, 30000].forEach((ms) =>
         setTimeout(() => latest.reload(true), ms)
@@ -234,18 +224,21 @@ const DriftDetection = () => {
       <span className={styles.muted}>No baseline</span>
     );
 
-  const shown = historyPick || selected;
+  const shownResult = historyPick || selected;
+  const emptyText = hasDateRange
+    ? 'No device was checked in the selected period.'
+    : 'No results yet. Enroll devices or run Check all.';
   const backupsHref = (r) => `/ncm/backups?device=${r.device_id}`;
 
   const detailBody = () => {
     if (!selected)
       return (
-        <div className={dr.state}>
+        <div className={driftStyles.state}>
           {latest.loading
             ? 'Loading…'
             : all.length
               ? 'Select a device on the left.'
-              : 'No results yet. Enroll devices or run Check all.'}
+              : emptyText}
         </div>
       );
     if (view === 'history')
@@ -259,15 +252,15 @@ const DriftDetection = () => {
             { key: 'change', label: 'Change' },
             { key: 'versions', label: 'Versions' },
           ]}
-          data={history?.rows || []}
-          isLoading={!history || !history.rows}
+          data={history.error ? [] : history.data || []}
+          isLoading={history.loading}
           keyExtractor={(r) => r.id}
           onRowClick={(r) => {
             setHistoryPick(r.id === selected.id ? null : r);
             setView('changes');
           }}
-          emptyTitle={history?.error ? 'Could not load history' : 'No history'}
-          emptyMessage={history?.error || ''}
+          emptyTitle={history.error ? 'Could not load history' : 'No history'}
+          emptyMessage={history.error ? errorMessage(history.error) : ''}
           renderCell={(r, c) => {
             if (c.key === 'changed_at' || c.key === 'detected_at')
               return (
@@ -279,23 +272,23 @@ const DriftDetection = () => {
             if (c.key === 'change') return changeText(r);
             return (
               <span className={clsx(styles.cellSub, styles.mono)}>
-                {versionsText(r)}
+                {formatVersions(r)}
               </span>
             );
           }}
         />
       );
     // Changes view
-    if (shown.status === 'DRIFT_DETECTED')
+    if (shownResult.status === 'DRIFT_DETECTED')
       return (
-        <div className={clsx(styles.fillScroll, dr.diffFill)}>
-          <DiffView diff={shown.diff_text} emptyText="No diff stored." />
+        <div className={clsx(styles.fillScroll, driftStyles.diffFill)}>
+          <DiffView diff={shownResult.diff_text} emptyText="No diff stored." />
         </div>
       );
     return (
       <div className={styles.fillScroll}>
-        <div className={dr.state}>
-          {shown.status === 'NO_DRIFT' ? (
+        <div className={driftStyles.state}>
+          {shownResult.status === 'NO_DRIFT' ? (
             <>
               <Icon
                 icon="lucide:check-circle-2"
@@ -303,8 +296,8 @@ const DriftDetection = () => {
                 className={styles.ok}
               />
               <span>
-                ✓ Latest backup v{shown.current_version_number} matches baseline
-                v{shown.baseline_version_number}. Nothing changed (uptime /
+                ✓ Latest backup v{shownResult.current_version_number} matches baseline
+                v{shownResult.baseline_version_number}. Nothing changed (uptime /
                 clock lines ignored).
               </span>
             </>
@@ -316,11 +309,11 @@ const DriftDetection = () => {
                 className={styles.muted}
               />
               <span>
-                {shown.change_summary || 'No baseline / backup to compare yet.'}{' '}
+                {shownResult.change_summary || 'No baseline / backup to compare yet.'}{' '}
                 <button
                   type="button"
                   className={styles.linkButton}
-                  onClick={() => router.push(backupsHref(shown))}
+                  onClick={() => router.push(backupsHref(shownResult))}
                 >
                   Open Backups →
                 </button>
@@ -409,22 +402,28 @@ const DriftDetection = () => {
         status: (
           <>
             <FooterStat
-              label="changed in the last 24 h"
+              label={
+                hasDateRange
+                  ? 'changed in the selected period'
+                  : 'changed in the last 24 h'
+              }
               value={latest.data ? footerInfo.newDrift : null}
               tone={footerInfo.newDrift ? 'warn' : undefined}
-              hint="Devices whose configuration started to differ from the baseline in the last 24 hours. Click to show changed devices."
+              hint={`Devices whose configuration started to differ from the baseline in the ${hasDateRange ? 'selected period' : 'last 24 hours'}. Click to show changed devices.`}
               onClick={() => setStatus('DRIFT_DETECTED')}
             />
-            <span
-              title={
-                footerInfo.lastCheck
-                  ? formatDateTime(footerInfo.lastCheck)
-                  : undefined
-              }
-            >
-              Last check{' '}
-              {footerInfo.lastCheck ? timeAgo(footerInfo.lastCheck) : '—'}
-            </span>
+            {!hasDateRange && (
+              <span
+                title={
+                  footerInfo.lastCheck
+                    ? formatDateTime(footerInfo.lastCheck)
+                    : undefined
+                }
+              >
+                Last check{' '}
+                {footerInfo.lastCheck ? timeAgo(footerInfo.lastCheck) : '—'}
+              </span>
+            )}
             {(search || status || group) && (
               <span>
                 Showing {rows.length} of {all.length}
@@ -443,7 +442,7 @@ const DriftDetection = () => {
         </div>
       )}
 
-      <div className={clsx(styles.backupSplit, dr.split)}>
+      <div className={clsx(styles.backupSplit, driftStyles.split)}>
         {/* ── Devices ── */}
         <div className={clsx(styles.panel, styles.fillPanel)}>
           <div className={styles.panelTitle}>
@@ -457,7 +456,7 @@ const DriftDetection = () => {
               <span className={styles.muted}>
                 {all.length
                   ? 'No device matches. Change the search or filter.'
-                  : 'No results yet. Enroll devices or run Check all.'}
+                  : emptyText}
               </span>
             ) : (
               rows.map((r) => (
@@ -465,11 +464,11 @@ const DriftDetection = () => {
                   key={r.device_id}
                   className={clsx(
                     styles.listItem,
-                    dr.item,
-                    itemTone(r),
+                    driftStyles.item,
+                    getItemClass(r),
                     selected?.device_id === r.device_id && styles.listItemActive
                   )}
-                  title={`${r.device_name || ''} (${r.device_ip})${r.device_group ? `\nGroup: ${r.device_group}` : ''}${r.vendor ? `\nVendor: ${r.vendor}` : ''}\n${versionsText(r)}\n${r.change_summary || ''}`}
+                  title={`${r.device_name || ''} (${r.device_ip})${r.device_group ? `\nGroup: ${r.device_group}` : ''}${r.vendor ? `\nVendor: ${r.vendor}` : ''}\n${formatVersions(r)}\n${r.change_summary || ''}`}
                   onClick={() => select(r)}
                 >
                   <div className={styles.listItemMain}>
@@ -493,11 +492,13 @@ const DriftDetection = () => {
                       className={styles.cellSub}
                       title={`Since ${formatDateTime(r.changed_at)} · last checked ${formatDateTime(r.detected_at)}`}
                     >
-                      {timeAgo(
-                        r.status === 'DRIFT_DETECTED'
-                          ? r.changed_at
-                          : r.detected_at
-                      )}
+                      {hasDateRange
+                        ? formatDateTime(r.changed_at)
+                        : timeAgo(
+                            r.status === 'DRIFT_DETECTED'
+                              ? r.changed_at
+                              : r.detected_at
+                          )}
                     </span>
                   </div>
                 </div>
@@ -510,29 +511,31 @@ const DriftDetection = () => {
         <div className={clsx(styles.panel, styles.fillPanel)}>
           {selected && (
             <>
-              <div className={dr.detailHead}>
+              <div className={driftStyles.detailHead}>
                 <div className={styles.listItemMain}>
-                  <div className={dr.detailName}>
+                  <div className={driftStyles.detailName}>
                     <span className={styles.ellipsis}>
                       {selected.device_name || `Device #${selected.device_id}`}
                     </span>
                     <StatusBadge status={selected.status} />
                   </div>
-                  <div className={dr.meta}>
+                  <div className={driftStyles.meta}>
                     <span className={styles.mono}>{selected.device_ip}</span>
                     {selected.device_group && (
                       <span>{selected.device_group}</span>
                     )}
                     {selected.vendor && <span>{selected.vendor}</span>}
                     <span className={styles.mono}>
-                      {versionsText(selected)}
+                      {formatVersions(selected)}
                     </span>
                     <span title={formatDateTime(selected.detected_at)}>
-                      checked {timeAgo(selected.detected_at)}
+                      {hasDateRange
+                        ? `last checked ${formatDateTime(selected.detected_at)}`
+                        : `checked ${timeAgo(selected.detected_at)}`}
                     </span>
                   </div>
                 </div>
-                <div className={dr.detailActions}>
+                <div className={driftStyles.detailActions}>
                   <IconButton
                     icon="lucide:refresh-cw"
                     title="Re-check now (compares the latest stored backup with the baseline; does not log in to the device)"
@@ -590,11 +593,11 @@ const DriftDetection = () => {
                     History
                   </button>
                 </div>
-                {view === 'changes' && shown.status === 'DRIFT_DETECTED' && (
+                {view === 'changes' && shownResult.status === 'DRIFT_DETECTED' && (
                   <span className={styles.cellSub}>
-                    {changeText(shown)} lines vs baseline v
-                    {shown.baseline_version_number} · since{' '}
-                    {formatDateTime(shown.changed_at)}
+                    {changeText(shownResult)} lines vs baseline v
+                    {shownResult.baseline_version_number} · since{' '}
+                    {formatDateTime(shownResult.changed_at)}
                   </span>
                 )}
                 {historyPick && view === 'changes' && (
@@ -626,7 +629,7 @@ const DriftDetection = () => {
         title="Check all devices for changes"
         message="The latest stored backup of every enrolled device is compared with its baseline, in the background."
         changes={[
-          `${all.length || 'Every'} enrolled device${all.length === 1 ? '' : 's'}: latest stored backup compared with the baseline`,
+          `${(!hasDateRange && all.length) || 'Every'} enrolled device${hasDateRange || all.length === 1 ? '' : 's'}: latest stored backup compared with the baseline`,
           'The results are updated; nothing is changed on any device',
           'No device is contacted; to fetch fresh configurations use Back up all in Backups',
         ]}

@@ -151,6 +151,7 @@
 /* Filter Group */
 .filterGroup {
   margin-bottom: var(--margin-lg);
+  display: grid;
 }
 
 .filterLabel {

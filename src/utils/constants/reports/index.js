@@ -33,7 +33,7 @@ const REPORT_ICONS = {
   inventory: 'mdi:database',
 };
 
-export const reportIcon = (id) => REPORT_ICONS[id] || 'mdi:file-document';
+export const getReportIcon = (id) => REPORT_ICONS[id] || 'mdi:file-document';
 
 export const EMPTY_REPORT = {
   name: '',

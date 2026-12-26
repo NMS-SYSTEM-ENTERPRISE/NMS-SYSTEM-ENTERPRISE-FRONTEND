@@ -1,4 +1,4 @@
-import { PasswordRules, passwordError, usePasswordRules } from '@/components/features/settings/shared/password-rules';
+import { PasswordRules, validatePassword, usePasswordRules } from '@/components/features/settings/shared/password-rules';
 import { FilterSidebar } from '@/components/ui/filter-sidebar';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -10,8 +10,8 @@ import mainStyles from '@/screens/settings/shared-settings-styles.module.css';
 import localStyles from './styles.module.css';
 import classNames from 'classnames';
 import { useMemo, useState, useEffect } from 'react';
-import { allGroupsApi } from '@/networking/settings/user/groups/group-apis';
-import { allRolesApi } from '@/networking/settings/user/roles/role-apis';
+import { getGroupsApi } from '@/networking/settings/user/groups/group-apis';
+import { getRolesApi } from '@/networking/settings/user/roles/role-apis';
 
 /** Create User slide-in sidebar form */
 export const CreateUserSidebar = ({
@@ -32,8 +32,8 @@ export const CreateUserSidebar = ({
       const fetchOptions = async () => {
         try {
           const [groupsRes, rolesRes] = await Promise.all([
-            allGroupsApi({ limit: 100 }),
-            allRolesApi({ limit: 100 }),
+            getGroupsApi({ limit: 100 }),
+            getRolesApi({ limit: 100 }),
           ]);
           if (groupsRes?.data?.items) {
             setGroupOptions(
@@ -67,7 +67,7 @@ export const CreateUserSidebar = ({
       // On a change an empty password keeps the old one
       password: (value) => {
         if (!value) return isEditing ? null : 'Password is required';
-        return passwordError(passwordRules, value);
+        return validatePassword(passwordRules, value);
       },
       confirmPassword: (value, values) => {
         if ((values.password || '') !== (value || '')) return 'Passwords do not match';

@@ -2,7 +2,7 @@ import { FilterSidebar } from '@/components/ui/filter-sidebar';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { SelectComponent } from '@/components/ui/select';
-import { allUsersApi } from '@/networking/settings/user/users/user-apis';
+import { getUsersApi } from '@/networking/settings/user/users/user-apis';
 import { TOKEN_VALIDITY_OPTIONS as VALIDITY_OPTIONS } from '@/utils/constants/settings/users';
 import { TokenInputRow } from './TokenInputRow';
 import { useFormValidation, required, selectRequired } from '@/hooks/useFormValidation';
@@ -27,7 +27,7 @@ export const CreateTokenSidebar = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    allUsersApi({ limit: 500 })
+    getUsersApi({ limit: 500 })
       .then(({ data }) => setUserOptions(data.items.map((u) => ({ value: u.id, label: u.username }))))
       .catch((error) => console.error('Failed to load the users:', error));
   }, [isOpen]);

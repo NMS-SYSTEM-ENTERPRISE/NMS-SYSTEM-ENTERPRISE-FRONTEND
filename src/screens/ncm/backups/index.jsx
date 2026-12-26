@@ -17,6 +17,7 @@ import {
   triggerBackupApi,
   triggerBulkBackupApi,
 } from '@/networking/ncm/ncm-apis';
+import { useDateRange } from '@/contexts/date-range';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import Link from 'next/link';
@@ -62,10 +63,15 @@ const SOURCE_OPTIONS = Object.entries(SOURCE_LABELS).map(([value, label]) => ({
   value,
   label,
 }));
-const sourceLabel = (s) =>
+const getSourceLabel = (s) =>
   SOURCE_LABELS[s] || (s ? s.replace(/_/g, ' ').toLowerCase() : '—');
 
 /** Device-list filters (state comes from GET /backups/summary). */
+const PERIOD_FILTER = {
+  key: 'CHANGED',
+  label: 'Stored in the period',
+  hint: 'A configuration version was stored in the selected period',
+};
 const STATE_FILTERS = [
   { key: 'ALL', label: 'All' },
   {
@@ -90,9 +96,10 @@ const STATE_FILTERS = [
   },
 ];
 
-const matchesState = (d, key) => {
+const matchesState = (d, key, inPeriod) => {
   if (key === 'ALL') return true;
   if (key === 'NO_BASELINE') return d.drift?.status === 'NO_BASELINE';
+  if (key === 'CHANGED' && inPeriod) return d.versions_in_period > 0;
   if (key === 'CHANGED') return Boolean(d.last_change?.recent);
   return d.state === key;
 };
@@ -143,6 +150,8 @@ const ConfigBackups = () => {
   const [jobOpen, setJobOpen] = useState(false);
   const [ask, confirmDialog] = useConfirm();
   const isAdmin = useNcmAdmin();
+  // The top bar range selects the versions; the state of the devices is always the current one
+  const { hasDateRange, timeParams } = useDateRange();
 
   // A link with ?device=<id> (e.g. from Drift or Devices) selects that device
   useEffect(() => {
@@ -150,7 +159,10 @@ const ConfigBackups = () => {
   }, [urlDevice]);
 
   // One call: every NCM-active device with latest / baseline / drift state
-  const summaryState = useLoader(() => getBackupSummaryApi(), []);
+  const summaryState = useLoader(
+    () => getBackupSummaryApi(timeParams),
+    [timeParams]
+  );
   const allDevices = useMemo(
     () => summaryState.data?.devices || [],
     [summaryState.data]
@@ -162,10 +174,10 @@ const ConfigBackups = () => {
       Object.fromEntries(
         STATE_FILTERS.map((f) => [
           f.key,
-          allDevices.filter((d) => matchesState(d, f.key)).length,
+          allDevices.filter((d) => matchesState(d, f.key, hasDateRange)).length,
         ])
       ),
-    [allDevices]
+    [allDevices, hasDateRange]
   );
 
   // Devices whose last successful backup check is older than STALE_HOURS (or never)
@@ -179,7 +191,7 @@ const ConfigBackups = () => {
   const devices = useMemo(() => {
     const q = search.toLowerCase();
     return allDevices
-      .filter((d) => matchesState(d, stateFilter))
+      .filter((d) => matchesState(d, stateFilter, hasDateRange))
       .filter(
         (d) =>
           !q ||
@@ -188,7 +200,7 @@ const ConfigBackups = () => {
             .some((v) => String(v).toLowerCase().includes(q))
       )
       .sort((a, b) => (a.device_name || '').localeCompare(b.device_name || ''));
-  }, [allDevices, search, stateFilter]);
+  }, [allDevices, search, stateFilter, hasDateRange]);
 
   const device = allDevices.find((d) => d.device_id === deviceId);
 
@@ -209,9 +221,9 @@ const ConfigBackups = () => {
   const versionsState = useLoader(
     () =>
       deviceId
-        ? listConfigVersionsApi(deviceId, { source })
+        ? listConfigVersionsApi(deviceId, { source, ...timeParams })
         : Promise.resolve([]),
-    [deviceId, source]
+    [deviceId, source, timeParams]
   );
   const versions = useMemo(
     () =>
@@ -221,7 +233,7 @@ const ConfigBackups = () => {
     [versionsState.data]
   );
 
-  useEffect(() => setCompare([]), [deviceId]);
+  useEffect(() => setCompare([]), [deviceId, timeParams]);
 
   const reloadAll = () => {
     summaryState.reload(true);
@@ -491,7 +503,7 @@ const ConfigBackups = () => {
             className={clsx(styles.cellSub, styles.noWrap)}
             title={`Source: ${v.source || '—'}\nBy: ${v.created_by || '—'}`}
           >
-            {sourceLabel(v.source)}
+            {getSourceLabel(v.source)}
           </span>
         );
       case 'actions':
@@ -541,7 +553,7 @@ const ConfigBackups = () => {
 
   const drift = device?.drift;
   const bulkRunning = bulkJob?.status === 'running';
-  const jobPct = bulkJob?.attempted
+  const jobPercent = bulkJob?.attempted
     ? Math.round((100 * (bulkJob.processed || 0)) / bulkJob.attempted)
     : 100;
   const jobResults = useMemo(
@@ -633,7 +645,7 @@ const ConfigBackups = () => {
     </>
   );
 
-  const jobStat = bulkJob && (
+  const jobStatus = bulkJob && (
     <span
       className={local.jobStat}
       role="button"
@@ -653,7 +665,7 @@ const ConfigBackups = () => {
           <span className={local.miniTrack}>
             <span
               className={local.miniBar}
-              style={{ width: `${jobPct}%`, display: 'block' }}
+              style={{ width: `${jobPercent}%`, display: 'block' }}
             />
           </span>
         </>
@@ -696,7 +708,7 @@ const ConfigBackups = () => {
           tone={staleCount ? 'warn' : undefined}
           hint={`Devices whose last successful backup check is older than ${STALE_HOURS} hours (or never). Check their schedules / reachability.`}
         />
-        {jobStat}
+        {jobStatus}
       </>
     ),
     actions: (
@@ -783,7 +795,9 @@ const ConfigBackups = () => {
             />
           </div>
           <div className={styles.chipRow}>
-            {STATE_FILTERS.map((f) => (
+            {STATE_FILTERS.map((f) =>
+              hasDateRange && f.key === PERIOD_FILTER.key ? PERIOD_FILTER : f
+            ).map((f) => (
               <button
                 key={f.key}
                 type="button"
@@ -1019,11 +1033,15 @@ const ConfigBackups = () => {
               keyExtractor={(v) => v.id}
               renderCell={renderCell}
               isLoading={versionsState.loading}
-              emptyTitle="No versions"
+              emptyTitle={
+                hasDateRange ? 'No versions in the selected period' : 'No versions'
+              }
               emptyMessage={
                 source
                   ? 'No version from this source. Choose "Any source".'
-                  : 'No configuration versions yet. Use "Back up now".'
+                  : hasDateRange
+                    ? 'This device stored no configuration in that time. A version is stored only when the configuration changes.'
+                    : 'No configuration versions yet. Use "Back up now".'
               }
             />
           ) : (
@@ -1152,7 +1170,7 @@ const ConfigBackups = () => {
               <div className={local.jobTrack}>
                 <div
                   className={styles.progressBar}
-                  style={{ width: `${jobPct}%` }}
+                  style={{ width: `${jobPercent}%` }}
                 />
               </div>
             )}

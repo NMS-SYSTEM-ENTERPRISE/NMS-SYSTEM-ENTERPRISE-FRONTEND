@@ -1,11 +1,11 @@
 /** Table columns that more than one Virtualization screen uses. */
 import { formatDateTime } from '@/screens/ncm/shared/ncm-utils';
-import { formatBytes, formatMhz, formatUptime, HEALTH, percentOf, POWER, SEVERITY } from './format';
+import { calculatePercent, formatBytes, formatMhz, formatUptime, HEALTH, POWER, SEVERITY } from './format';
 import { Badge, Meter, TextLink } from './parts';
 import styles from './virtualization.module.css';
 
-export const vmHref = (vm) => `/virtualization/vms/${vm.id}`;
-export const hostHref = (host) => `/virtualization/hosts/${host.id}`;
+export const getVmPath = (vm) => `/virtualization/vms/${vm.id}`;
+export const getHostPath = (host) => `/virtualization/hosts/${host.id}`;
 
 const VM_NAME = {
   key: 'name',
@@ -27,12 +27,12 @@ export const VM_COLUMNS = [
   VM_NAME,
   {
     key: 'power_state', label: 'State', sortable: true, width: '132px',
-    render: (vm) => <Badge of={POWER} value={vm.power_state} />,
+    render: (vm) => <Badge states={POWER} value={vm.power_state} />,
   },
-  { key: 'status', label: 'Status', width: '116px', render: (vm) => <Badge of={HEALTH} value={vm.status} /> },
+  { key: 'status', label: 'Status', width: '116px', render: (vm) => <Badge states={HEALTH} value={vm.status} /> },
   {
     key: 'host', label: 'Host', sortable: true,
-    render: (vm) => (vm.host_id ? <TextLink href={hostHref({ id: vm.host_id })}>{vm.host}</TextLink> : '—'),
+    render: (vm) => (vm.host_id ? <TextLink href={getHostPath({ id: vm.host_id })}>{vm.host}</TextLink> : '—'),
   },
   { key: 'ip_address', label: 'IP address' },
   { key: 'guest_os', label: 'System', sortable: true },
@@ -51,13 +51,13 @@ export const VM_COLUMNS = [
 
 export const DATASTORE_COLUMNS = [
   { key: 'name', label: 'Name', sortBy: (d) => d.name, render: (d) => <span className={styles.name}>{d.name}</span> },
-  { key: 'status', label: 'Status', render: (d) => <Badge of={HEALTH} value={d.status} /> },
+  { key: 'status', label: 'Status', render: (d) => <Badge states={HEALTH} value={d.status} /> },
   { key: 'datastore_type', label: 'Type', sortBy: (d) => d.datastore_type,
     render: (d) => (d.datastore_type === 'vsan' ? 'vSAN' : d.datastore_type) || '—' },
   { key: 'capacity_bytes', label: 'Capacity', sortBy: (d) => d.capacity_bytes,
     render: (d) => formatBytes(d.capacity_bytes) },
   { key: 'free_bytes', label: 'Free', sortBy: (d) => d.free_bytes, render: (d) => formatBytes(d.free_bytes) },
-  { key: 'used', label: 'Used', sortBy: (d) => percentOf(d.capacity_bytes - d.free_bytes, d.capacity_bytes),
+  { key: 'used', label: 'Used', sortBy: (d) => calculatePercent(d.capacity_bytes - d.free_bytes, d.capacity_bytes),
     render: (d) => <Meter used={d.capacity_bytes - d.free_bytes} total={d.capacity_bytes} format={formatBytes} /> },
   { key: 'provisioned_bytes', label: 'Provisioned', sortBy: (d) => d.provisioned_bytes,
     render: (d) => formatBytes(d.provisioned_bytes) },
@@ -67,7 +67,7 @@ export const DATASTORE_COLUMNS = [
 
 export const EVENT_COLUMNS = [
   { key: 'time', label: 'Time', width: '160px', render: (e) => formatDateTime(e.time) },
-  { key: 'severity', label: 'Severity', width: '110px', render: (e) => <Badge of={SEVERITY} value={e.severity} /> },
+  { key: 'severity', label: 'Severity', width: '110px', render: (e) => <Badge states={SEVERITY} value={e.severity} /> },
   { key: 'message', label: 'Event', render: (e) => <span className={styles.name}>{e.message}</span> },
   { key: 'object_name', label: 'Object', width: '170px', render: (e) => e.object_name || '—' },
   { key: 'username', label: 'User', width: '230px' },

@@ -18,7 +18,8 @@ export const MetricExplorerContent = () => {
     setActiveTabId,
     activeTab,
     expandedChart,
-    setExpandedChart,
+    setExpandedChartId,
+    hasDateRange,
     isSidebarOpen,
     setIsSidebarOpen,
     renamingTab,
@@ -157,7 +158,8 @@ export const MetricExplorerContent = () => {
               metrics={activeTab?.selectedMetrics || []}
               onRemoveMetric={handleRemoveMetric}
               onUpdateMetric={handleUpdateMetric}
-              onExpandChart={setExpandedChart}
+              onExpandChart={setExpandedChartId}
+              hasDateRange={hasDateRange}
             />
           </div>
         </div>
@@ -166,8 +168,9 @@ export const MetricExplorerContent = () => {
       {expandedChart && (
         <ChartModal
           metric={expandedChart}
-          onClose={() => setExpandedChart(null)}
-          onSaveAsWidget={() => setExpandedChart(null)}
+          hasDateRange={hasDateRange}
+          onClose={() => setExpandedChartId(null)}
+          onSaveAsWidget={() => setExpandedChartId(null)}
         />
       )}
 

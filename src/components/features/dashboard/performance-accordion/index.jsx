@@ -259,7 +259,8 @@ export const PerformanceAccordion = ({
   const cpuBadge = badges.cpu_peak || badges.cpuPeak || '—';
   const memoryBadge = badges.memory_status || badges.memoryStatus || '—';
   const networkAlerts = badges.network_alerts ?? badges.networkAlerts ?? 0;
-  const networkBadge = networkAlerts > 0 ? `${networkAlerts} Alerts` : 'Stable';
+  const hasNetworkData = latencyData.length > 0 || droppedPacketsData.length > 0;
+  const networkBadge = networkAlerts > 0 ? `${networkAlerts} Alerts` : hasNetworkData ? 'Stable' : 'No data';
 
   return (
     <div className={styles.accordionContainer}>
@@ -309,7 +310,7 @@ export const PerformanceAccordion = ({
         isOpen={openSections.network}
         onToggle={() => toggle('network')}
         badge={networkBadge}
-        badgeColor={networkAlerts > 0 ? '#f59e0b' : '#10b981'}
+        badgeColor={networkAlerts > 0 ? '#f59e0b' : hasNetworkData ? '#10b981' : '#64748b'}
         contentLayout="full"
       >
         {/* Render using the Split Layout Logic in CSS */}

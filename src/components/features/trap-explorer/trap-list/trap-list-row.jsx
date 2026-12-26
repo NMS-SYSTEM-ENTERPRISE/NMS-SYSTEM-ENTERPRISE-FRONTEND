@@ -5,9 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { toast } from 'sonner';
-import { severityOf } from '@/utils/constants/trap-explorer';
+import { getTrapSeverity } from '@/utils/constants/trap-explorer';
 import { copyToClipboard } from '@/utils/copyToClipboard';
-import { timesReceived, trapSender } from '@/utils/network-monitoring/trap-format';
+import { formatTrapCount, getTrapSourceName } from '@/utils/network-monitoring/trap-format';
 import styles from './styles.module.css';
 import { formatDay, formatTime } from '@/utils/time';
 
@@ -21,7 +21,7 @@ const Meta = ({ label, value, accent = false }) => (
 );
 
 export const TrapListRow = ({ trap, isExpanded, onToggle, onViewHistory, onAcknowledge }) => {
-  const { icon, color } = severityOf(trap);
+  const { icon, color } = getTrapSeverity(trap);
 
   const handleCopy = async () => {
     if (await copyToClipboard(trap.message)) toast.success('Message copied');
@@ -47,7 +47,7 @@ export const TrapListRow = ({ trap, isExpanded, onToggle, onViewHistory, onAckno
         <div className={styles.columnSource}>
           <div className={styles.sourceText} title={trap.source}>
             <Icon icon="mdi:ip-network" width={14} />
-            <span className={styles.sourceName}>{trapSender(trap)}</span>
+            <span className={styles.sourceName}>{getTrapSourceName(trap)}</span>
           </div>
         </div>
 
@@ -142,7 +142,7 @@ export const TrapListRow = ({ trap, isExpanded, onToggle, onViewHistory, onAckno
                       <span className={styles.timelineLabel}>Last received</span>
                       <span className={styles.timelineTime}>{formatTime(trap.timestamp, { seconds: true })}</span>
                     </div>
-                    <div className={styles.timelineSub}>{timesReceived(trap.count)}</div>
+                    <div className={styles.timelineSub}>{formatTrapCount(trap.count)}</div>
                   </div>
                 </div>
                 <div className={styles.timelineItem}>

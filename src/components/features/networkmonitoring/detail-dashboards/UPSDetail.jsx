@@ -6,9 +6,9 @@ import { Responsive, WidthProvider } from 'react-grid-layout/legacy';
 import { MdDragIndicator } from 'react-icons/md';
 import 'react-resizable/css/styles.css';
 
-import { getDeviceHistory } from '@/networking/network-monitoring/network-monitoring-apis';
-import { HISTORY_HOURS, hasValues, timeAxis, timePoints, timeTooltip } from '@/utils/network-monitoring/history-chart';
-import { batteryColor, formatRuntime, loadColor, withUnit } from '@/utils/network-monitoring/ups-format';
+import { useDeviceHistory } from '@/hooks/network-monitoring/useDeviceHistory';
+import { buildTimeAxis, buildTimePoints, buildTimeTooltip, hasValues } from '@/utils/network-monitoring/history-chart';
+import { getBatteryColor, formatRuntime, getLoadColor, formatWithUnit } from '@/utils/network-monitoring/ups-format';
 import {
   buildResponsiveLayouts,
   GRID_BREAKPOINTS,
@@ -20,7 +20,7 @@ const ResponsiveGridLayout = WidthProvider(Responsive);
 // Summary cards, always shown
 const CARDS = ['battery_charge', 'load_capacity', 'status', 'readings'];
 
-// Trend charts of the last HISTORY_HOURS. A chart is shown only when the UPS reports at
+// Trend charts of the history. A chart is shown only when the UPS reports at
 // least one of its values, so a UPS that sends more (or fewer) values gets more (or fewer)
 // charts. minSpan: the smallest range of the y axis, so a change of one device step (e.g.
 // 0.18 V of battery voltage) is drawn as the small change it is, not as a full-height swing.
@@ -57,7 +57,7 @@ const TRENDS = [
 ];
 
 // Cards in one row of four, then the charts two per row (a last chart alone takes the row)
-const layoutFor = (trends) => buildResponsiveLayouts([
+const buildLayouts = (trends) => buildResponsiveLayouts([
   ...CARDS.map((i, n) => ({ i, x: n * 3, y: 0, w: 3, h: 3 })),
   ...trends.map((t, n) => {
     const alone = n === trends.length - 1 && n % 2 === 0;
@@ -73,14 +73,14 @@ const GRID = { left: 8, right: 16, top: 32, bottom: 4, containLabel: true };
 
 // y bound that keeps at least minSpan between min and max, centred on the data and
 // rounded to a quarter of minSpan, so the axis ends on whole steps (e.g. 210 V, 39 V)
-const bound = (minSpan, side) => ({ min, max }) => {
+const buildAxisBound = (minSpan, side) => ({ min, max }) => {
   const span = max - min;
   const pad = Math.max(span * 0.1, (minSpan - span) / 2);
   const step = minSpan / 4;
   return side === 'min' ? Math.floor((min - pad) / step) * step : Math.ceil((max + pad) / step) * step;
 };
 
-const trendOption = (trend, history) => {
+const buildTrendOption = (trend, history, range) => {
   const yAxis = {
     type: 'value',
     splitNumber: 4,
@@ -91,19 +91,19 @@ const trendOption = (trend, history) => {
     [yAxis.min, yAxis.max] = trend.fixed;
     yAxis.interval = (trend.fixed[1] - trend.fixed[0]) / 4;
   }
-  else Object.assign(yAxis, { min: bound(trend.minSpan, 'min'), max: bound(trend.minSpan, 'max') });
+  else Object.assign(yAxis, { min: buildAxisBound(trend.minSpan, 'min'), max: buildAxisBound(trend.minSpan, 'max') });
 
   const series = trend.series
-    .map((s) => ({ ...s, points: timePoints(history, s.field) }))
+    .map((s) => ({ ...s, points: buildTimePoints(history, s.field, range) }))
     .filter((s) => hasValues(s.points));
 
   return {
-    tooltip: timeTooltip(trend.unit, TOOLTIP_BASE),
+    tooltip: buildTimeTooltip(trend.unit, TOOLTIP_BASE),
     legend: series.length > 1
       ? { data: series.map((s) => s.name), textStyle: { color: '#ccc' }, top: 0, icon: 'roundRect', itemHeight: 4 }
       : undefined,
     grid: GRID,
-    xAxis: timeAxis(HISTORY_HOURS),
+    xAxis: buildTimeAxis(range),
     yAxis,
     series: series.map((s) => ({
       name: s.name,
@@ -119,7 +119,7 @@ const trendOption = (trend, history) => {
   };
 };
 
-const ring = (name, value, color) => ({
+const buildRingOption = (name, value, color) => ({
   tooltip: { formatter: `${name}: ${value == null ? '-' : `${value}%`}` },
   series: [{
     name,
@@ -160,37 +160,52 @@ const Widget = ({ title, children }) => (
   </>
 );
 
+// Draws itself: the grid adds the trend widgets one render after the history has arrived
+const TrendChart = ({ trend, history, range }) => {
+  const elementRef = useRef(null);
+  const chartRef = useRef(null);
+
+  useEffect(() => {
+    chartRef.current = echarts.init(elementRef.current);
+    const observer = new ResizeObserver(() => chartRef.current.resize());
+    observer.observe(elementRef.current);
+    return () => {
+      observer.disconnect();
+      chartRef.current.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    chartRef.current.setOption(buildTrendOption(trend, history, range), true);
+  }, [trend, history, range]);
+
+  return <div ref={elementRef} style={{ width: '100%', height: '100%' }} />;
+};
+
 const UPSDetail = ({ data }) => {
   const batteryRef = useRef(null);
   const loadRef = useRef(null);
-  const trendRefs = useRef({});
   const chartsRef = useRef({});
 
-  const [historyData, setHistoryData] = useState([]);
+  const { history, range, error, periodText } = useDeviceHistory(data);
+  // The cards with the current state say so while the charts show an old period
+  const nowText = range ? ' (now)' : '';
 
   const ups = data?.frontend_data?.ups_metrics || {};
   const charge = ups.battery_charge_percent ?? null;
   const load = ups.output_load_percent ?? null;
 
-  useEffect(() => {
-    if (data?.device_ip) {
-      getDeviceHistory(data.device_ip, HISTORY_HOURS)
-        .then((history) => setHistoryData(history || []))
-        .catch(console.error);
-    }
-  }, [data?.device_ip, data?.last_polled_at]);
-
   // The trend charts this UPS has data for
   const trends = useMemo(
-    () => TRENDS.filter((t) => t.series.some((s) => historyData.some((h) => h[s.field] != null))),
-    [historyData],
+    () => TRENDS.filter((t) => t.series.some((s) => history.some((h) => h[s.field] != null))),
+    [history],
   );
   const trendKeys = trends.map((t) => t.key).join(',');
   // The layout follows the charts shown. A layout the grid reports back (after a drag or
   // resize) is kept for that set of charts, and only when it really differs: storing every
   // report as a new object makes the grid report again, an endless render loop.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const defaultLayouts = useMemo(() => layoutFor(trends), [trendKeys]);
+  const defaultLayouts = useMemo(() => buildLayouts(trends), [trendKeys]);
   const [savedLayouts, setSavedLayouts] = useState(null);
   const layouts = savedLayouts && savedLayouts.key === trendKeys ? savedLayouts.layouts : defaultLayouts;
 
@@ -202,9 +217,8 @@ const UPSDetail = ({ data }) => {
       chartsRef.current[key] = chart;
     };
 
-    draw('battery', batteryRef.current, ring('Battery charge', charge, batteryColor(charge)));
-    draw('load', loadRef.current, ring('Output load', load, loadColor(load)));
-    trends.forEach((t) => draw(t.key, trendRefs.current[t.key], trendOption(t, historyData)));
+    draw('battery', batteryRef.current, buildRingOption('Battery charge', charge, getBatteryColor(charge)));
+    draw('load', loadRef.current, buildRingOption('Output load', load, getLoadColor(load)));
 
     const handleResize = () => Object.values(chartsRef.current).forEach((chart) => chart && chart.resize());
     window.addEventListener('resize', handleResize);
@@ -214,7 +228,7 @@ const UPSDetail = ({ data }) => {
       chartsRef.current = {};
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, historyData, trendKeys]);
+  }, [data]);
 
   const onLayoutChange = (_layout, allLayouts) => {
     setSavedLayouts((prev) => {
@@ -229,7 +243,7 @@ const UPSDetail = ({ data }) => {
   const status = ups.battery_status;
   const alarms = ups.alarms_present;
   const inputRange = ups.input_voltage_min != null && ups.input_voltage_max != null
-    ? `${withUnit(ups.input_voltage_min, 'V')} – ${withUnit(ups.input_voltage_max, 'V')}`
+    ? `${formatWithUnit(ups.input_voltage_min, 'V')} – ${formatWithUnit(ups.input_voltage_max, 'V')}`
     : null;
 
   return (
@@ -248,49 +262,54 @@ const UPSDetail = ({ data }) => {
         isResizable={true}
       >
         <div key="battery_charge" className={styles.widgetCard}>
-          <Widget title="Battery Charge">
+          <Widget title={`Battery Charge${nowText}`}>
             <div ref={batteryRef} style={{ width: '100%', height: '100%' }} />
           </Widget>
         </div>
 
         <div key="load_capacity" className={styles.widgetCard}>
-          <Widget title="Output Load">
+          <Widget title={`Output Load${nowText}`}>
             <div ref={loadRef} style={{ width: '100%', height: '100%' }} />
           </Widget>
         </div>
 
         <div key="status" className={styles.widgetCard}>
-          <Widget title="Status">
+          <Widget title={`Status${nowText}`}>
             <InfoRows rows={[
               { label: 'Battery', value: status ? BATTERY_STATUS[status] || status : null, color: BATTERY_STATUS_COLOR[status] },
               { label: 'Est. runtime', value: formatRuntime(ups.battery_minutes_remaining) },
               { label: 'Active alarms', value: alarms ?? null, color: alarms > 0 ? '#ef4444' : '#22c55e' },
-              { label: 'Battery temperature', value: withUnit(ups.battery_temperature, '°C') },
-              { label: 'Battery voltage', value: withUnit(ups.battery_voltage, 'V', 2) },
+              { label: 'Battery temperature', value: formatWithUnit(ups.battery_temperature, '°C') },
+              { label: 'Battery voltage', value: formatWithUnit(ups.battery_voltage, 'V', 2) },
             ]} />
           </Widget>
         </div>
 
         <div key="readings" className={styles.widgetCard}>
-          <Widget title="Input / Output">
+          <Widget title={`Input / Output${nowText}`}>
             <InfoRows rows={[
-              { label: 'Input voltage', value: withUnit(ups.input_voltage, 'V') },
+              { label: 'Input voltage', value: formatWithUnit(ups.input_voltage, 'V') },
               { label: 'Input range (recorded)', value: inputRange },
-              { label: 'Input frequency', value: withUnit(ups.input_frequency, 'Hz') },
-              { label: 'Output voltage', value: withUnit(ups.output_voltage, 'V') },
-              { label: 'Output frequency', value: withUnit(ups.output_frequency, 'Hz') },
+              { label: 'Input frequency', value: formatWithUnit(ups.input_frequency, 'Hz') },
+              { label: 'Output voltage', value: formatWithUnit(ups.output_voltage, 'V') },
+              { label: 'Output frequency', value: formatWithUnit(ups.output_frequency, 'Hz') },
             ]} />
           </Widget>
         </div>
 
         {trends.map((t) => (
           <div key={t.key} className={styles.widgetCard}>
-            <Widget title={`${t.title} (last ${HISTORY_HOURS} h)`}>
-              <div ref={(el) => { trendRefs.current[t.key] = el; }} style={{ width: '100%', height: '100%' }} />
+            <Widget title={`${t.title} (${periodText})`}>
+              <TrendChart trend={t} history={history} range={range} />
             </Widget>
           </div>
         ))}
       </ResponsiveGridLayout>
+      {range && !trends.length && (
+        <p style={{ color: '#9ca3af', fontSize: '0.85rem', textAlign: 'center', padding: '32px' }}>
+          {error || 'No UPS values in the selected period'}
+        </p>
+      )}
     </div>
   );
 };

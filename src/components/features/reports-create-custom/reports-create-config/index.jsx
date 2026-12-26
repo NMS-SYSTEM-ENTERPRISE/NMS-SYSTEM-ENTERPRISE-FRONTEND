@@ -8,7 +8,7 @@ import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import sharedStyles from '@/components/features/reports-create-custom/shared/styles.module.css';
 import { useReportsCreateCustom } from '@/hooks/reports-create-custom';
-import { reportIcon } from '@/utils/constants/reports';
+import { getReportIcon } from '@/utils/constants/reports';
 
 export const ReportsCreateConfig = () => {
   const router = useRouter();
@@ -40,7 +40,7 @@ export const ReportsCreateConfig = () => {
     <div className={sharedStyles.rightPanel}>
       <div className={sharedStyles.configHeader}>
         <div className={sharedStyles.configHeaderLeft}>
-          <Icon icon={reportIcon(selectedReportType.id)} width={24} />
+          <Icon icon={getReportIcon(selectedReportType.id)} width={24} />
           <div>
             <h2>{selectedReportType.name} Report</h2>
             <p>{selectedReportType.description}</p>

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@iconify/react';
 import sharedStyles from '@/components/features/reports/shared/styles.module.css';
 import { useReports } from '@/hooks/reports';
-import { REPORT_VIEWS, reportIcon } from '@/utils/constants/reports';
+import { REPORT_VIEWS, getReportIcon } from '@/utils/constants/reports';
 
 export const ReportsSidebar = () => {
   const { isSidebarOpen, setIsSidebarOpen, selectedCategory, setSelectedCategory, categories } = useReports();
@@ -45,7 +45,7 @@ export const ReportsSidebar = () => {
             >
               <div className={sharedStyles.treeBranch} />
               <div className={sharedStyles.itemIconWrapper}>
-                <Icon icon={reportIcon(category.id)} width={18} />
+                <Icon icon={getReportIcon(category.id)} width={18} />
               </div>
               <span className={sharedStyles.navText}>{category.label}</span>
             </button>

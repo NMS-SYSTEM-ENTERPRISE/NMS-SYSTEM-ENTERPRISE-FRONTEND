@@ -2,13 +2,13 @@ import { ROUTE_PATHS } from '@/utils/constants/route-paths';
 
 const NETWORK_KINDS = ['switch', 'router', 'firewall', 'gateway', 'access-point', 'controller', 'network'];
 /** View of a device: its type. */
-export const deviceView = (device) => device.type.trim().toLowerCase();
+export const getDeviceView = (device) => device.type.trim().toLowerCase();
 
 /** The tabs: all devices, then one per device type, the largest first. */
-export const topologyViews = (devices) => {
+export const getTopologyViews = (devices) => {
   const types = new Map();
   devices.forEach((device) => {
-    const view = types.get(deviceView(device)) || { value: deviceView(device), title: device.type, count: 0 };
+    const view = types.get(getDeviceView(device)) || { value: getDeviceView(device), title: device.type, count: 0 };
     view.count += 1;
     types.set(view.value, view);
   });
@@ -20,11 +20,11 @@ export const topologyViews = (devices) => {
 
 /** Devices and cables of a view. A type whose devices are not cabled to each other (cameras, UPS)
  * is shown with the switches they are connected to. */
-export const viewContent = (data, viewMode) => {
+export const filterByView = (data, viewMode) => {
   const devices = data?.devices || [];
   const connections = data?.connections || [];
   if (viewMode === 'all') return { devices, connections };
-  const own = new Set(devices.filter((d) => deviceView(d) === viewMode).map((d) => d.id));
+  const own = new Set(devices.filter((d) => getDeviceView(d) === viewMode).map((d) => d.id));
   const between = connections.filter((c) => own.has(c.source) && own.has(c.target));
   if (between.length) return { devices: devices.filter((d) => own.has(d.id)), connections: between };
   const cables = connections.filter((c) => own.has(c.source) || own.has(c.target));
@@ -33,14 +33,14 @@ export const viewContent = (data, viewMode) => {
 };
 
 /** The device list: groups of the view with their devices, filtered by name or IP address. */
-export const deviceTree = (devices, view, search) => {
+export const buildDeviceTree = (devices, view, search) => {
   const query = (search || '').trim().toLowerCase();
   const groups = new Map();
   devices
-    .filter((d) => view.value === 'all' || deviceView(d) === view.value)
+    .filter((d) => view.value === 'all' || getDeviceView(d) === view.value)
     .filter((d) => !query || d.name.toLowerCase().includes(query) || d.ip.includes(query))
     .forEach((device) => {
-      const name = groupName(device, devices);
+      const name = getGroupName(device, devices);
       groups.set(name, [...(groups.get(name) || []), device]);
     });
   return [...groups.keys()].sort().map((name) => ({
@@ -51,8 +51,8 @@ export const deviceTree = (devices, view, search) => {
 };
 
 /** cytoscape elements. `endpoint`: a camera, UPS, server ... that hangs on one switch. */
-export const generateElements = (data, viewMode) => {
-  const { devices, connections } = viewContent(data, viewMode);
+export const buildElements = (data, viewMode) => {
+  const { devices, connections } = filterByView(data, viewMode);
   return {
     nodes: devices.map((device) => ({
       data: {
@@ -153,30 +153,30 @@ const KIND_NAMES = {
   printer: ['Printer', 'Printers'],
   controller: ['Controller', 'Controllers'],
 };
-const SHORT_FORMS = ['anpr', 'ptz', 'tor', 'ip', 'nvr', 'dvr', 'ups', 'cctv'];
-const NO_MEANING = ['network', 'group', 'device', 'devices', 'default'];
+const ACRONYMS = ['anpr', 'ptz', 'tor', 'ip', 'nvr', 'dvr', 'ups', 'cctv'];
+const GENERIC_WORDS = ['network', 'group', 'device', 'devices', 'default'];
 
 /** What the group adds to the type: "ptz" -> "PTZ", "aggregation switch" -> "Aggregation", "UPS-Group" -> "". */
-const groupPrefix = (device) => {
+const getGroupPrefix = (device) => {
   const type = [device.type, ...(KIND_NAMES[resolveDeviceKind(device.type)] || [])].join(' ').toLowerCase().split(/\s+/);
   return (device.device_group || '')
     .toLowerCase()
     .split(/[\s_-]+/)
-    .filter((word) => word && !type.includes(word) && !NO_MEANING.includes(word))
-    .map((word) => (SHORT_FORMS.includes(word) ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1)))
+    .filter((word) => word && !type.includes(word) && !GENERIC_WORDS.includes(word))
+    .map((word) => (ACRONYMS.includes(word) ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1)))
     .join(' ');
 };
 
 /** Kind of one device for people: "Aggregation Switch", "PTZ Camera", "UPS". */
-export const deviceKindName = (device) =>
-  `${groupPrefix(device)} ${KIND_NAMES[resolveDeviceKind(device.type)]?.[0] || device.type}`.trim();
+export const getDeviceKindName = (device) =>
+  `${getGroupPrefix(device)} ${KIND_NAMES[resolveDeviceKind(device.type)]?.[0] || device.type}`.trim();
 
 /** Name of its group in the list: "Aggregation Switches", "Other Switches" for those without a group. */
-const groupName = (device, devices) => {
+const getGroupName = (device, devices) => {
   const plural = KIND_NAMES[resolveDeviceKind(device.type)]?.[1] || device.type;
-  const prefix = groupPrefix(device);
+  const prefix = getGroupPrefix(device);
   if (prefix) return `${prefix} ${plural}`;
-  return devices.some((d) => d.type === device.type && groupPrefix(d)) ? `Other ${plural}` : plural;
+  return devices.some((d) => d.type === device.type && getGroupPrefix(d)) ? `Other ${plural}` : plural;
 };
 
 // SVG Icons for devices (24x24 viewBox, colored dynamically by device status)
@@ -199,11 +199,11 @@ const DEVICE_ICONS = {
 
 export const STATUS_COLORS = { online: '#4ade80', offline: '#f87171', unknown: '#8e8e93' };
 
-export const svgDataUri = (svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+export const getSvgDataUri = (svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 
 /** Icon of a device type in any colour. */
-export const deviceIconUri = (type, color) =>
-  svgDataUri((DEVICE_ICONS[resolveDeviceKind(type)] || DEVICE_ICONS.default)(color));
+export const getDeviceIconUri = (type, color) =>
+  getSvgDataUri((DEVICE_ICONS[resolveDeviceKind(type)] || DEVICE_ICONS.default)(color));
 
 /** Icon of a device type in the colour of its status. */
-export const getIconDataUri = (type, status) => deviceIconUri(type, STATUS_COLORS[status] || STATUS_COLORS.unknown);
+export const getIconDataUri = (type, status) => getDeviceIconUri(type, STATUS_COLORS[status] || STATUS_COLORS.unknown);

@@ -2,14 +2,14 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { SelectComponent } from '@/components/ui/select';
 import { Icon } from '@iconify/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import styles from './styles.module.css';
 
 import { getFlowExplorer } from '@/networking/network-monitoring/network-monitoring-apis';
-import { useFlowData } from '@/hooks/flow';
+import { useFlow, useFlowData } from '@/hooks/flow';
 import {
-  DESTINATION_COLOR, SERVICE_COLOR, SOURCE_COLOR, deviceName, formatBytes, formatNumber, nodeIcon,
-} from '@/utils/flow/look';
+  DESTINATION_COLOR, SERVICE_COLOR, SOURCE_COLOR, getDeviceName, formatBytes, formatNumber, getNodeIcon,
+} from '@/utils/flow/formatters';
 import { FlowViewSkeleton } from '@/components/ui/skeleton-loaders/flow-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
 import { formatDay, formatTime } from '@/utils/time';
@@ -24,10 +24,10 @@ const SketchNodes = ({ label, nodes, color }) => (
       <div key={node.ip} className={styles.sketchSlot}>
         <div className={styles.nodeItem}>
           <div className={styles.nodeIconWrap} style={{ borderColor: color }}>
-            <Icon icon={nodeIcon(node.type)} width={22} color={color} />
+            <Icon icon={getNodeIcon(node.type)} width={22} color={color} />
           </div>
           <div className={styles.nodeDetails}>
-            <span className={styles.nodeIp} title={node.ip}>{deviceName(node.ip, node.name) || node.ip}</span>
+            <span className={styles.nodeIp} title={node.ip}>{getDeviceName(node.ip, node.name) || node.ip}</span>
             <span className={styles.nodeTag}>{formatBytes(node.bytes)}</span>
           </div>
         </div>
@@ -70,11 +70,13 @@ export const FlowExplorer = () => {
     topology: true,
     results: true
   });
+  const { hasDateRange, periodText, timeParams } = useFlow();
   const [localFilters, setLocalFilters] = useState(NO_FILTERS);
   const [activeFilters, setActiveFilters] = useState(NO_FILTERS);
   const { data: explorerData, error, isLoading } = useFlowData(getFlowExplorer, activeFilters);
 
   const [currentPage, setCurrentPage] = useState(1);
+  useEffect(() => setCurrentPage(1), [timeParams]);
   const itemsPerPage = 10;
   const streams = explorerData?.streams || [];
   const totalPages = Math.max(1, Math.ceil(streams.length / itemsPerPage));
@@ -153,7 +155,7 @@ export const FlowExplorer = () => {
                   </div>
                 </div>
                 <div className={styles.filterActions}>
-                  {error && <span className={styles.queryError} role="alert">{error}</span>}
+                  {error && explorerData && <span className={styles.queryError} role="alert">{error}</span>}
                   <Button variant="ghost" className={styles.clearBtn} onClick={() => runQuery(NO_FILTERS)}>Clear All</Button>
                   <Button className={styles.applyBtn} onClick={() => runQuery(localFilters)}>
                     <Icon icon="mdi:play-circle-outline" width={18} /> Run Query
@@ -166,8 +168,8 @@ export const FlowExplorer = () => {
 
         {!explorerData?.matchingRecords ? (
           <NoDataFound
-            title="No Matching Flows"
-            description="No traffic of the last hour matches this selection."
+            title={explorerData ? 'No Matching Flows' : 'Flow Data Unavailable'}
+            description={explorerData ? `No traffic of ${periodText} matches this selection.` : error}
             icon="mdi:database-search-outline"
           />
         ) : (<>
@@ -235,7 +237,7 @@ export const FlowExplorer = () => {
             </div>
             <div className={styles.headerRight}>
               <div className={styles.liveIndicator}>
-                <span className={styles.pulseDot} />
+                {!hasDateRange && <span className={styles.pulseDot} />}
                 LATEST {streams.length}
               </div>
               <Icon icon="mdi:chevron-down" className={`${styles.chevron} ${expandedSections.results ? styles.chevronOpen : ''}`} />

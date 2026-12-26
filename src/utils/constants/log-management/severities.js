@@ -10,18 +10,18 @@ export const LOG_SEVERITIES = [
   { value: 'debug', label: 'Debug', color: '#6b7280', icon: 'mdi:information-outline' },
 ];
 
-const COLORS = Object.fromEntries(LOG_SEVERITIES.map(({ value, color }) => [value, color]));
+const SEVERITY_COLORS = Object.fromEntries(LOG_SEVERITIES.map(({ value, color }) => [value, color]));
 
-export const severityColor = (severity) => COLORS[severity] || COLORS.debug;
+export const getSeverityColor = (severity) => SEVERITY_COLORS[severity] || SEVERITY_COLORS.debug;
 
 /** CSS variable for the severity badge. */
-export const severityStyle = (severity) => ({ '--severity-color': severityColor(severity) });
+export const getSeverityStyle = (severity) => ({ '--severity-color': getSeverityColor(severity) });
 
 export const ALL_LOGS_COLOR = '#06b6d4';
 export const SOURCES_COLOR = '#c084fc';
 
-const ICONS = Object.fromEntries(LOG_SEVERITIES.map(({ value, icon }) => [value, icon]));
+const SEVERITY_ICONS = Object.fromEntries(LOG_SEVERITIES.map(({ value, icon }) => [value, icon]));
 
-export const severityIcon = (severity) => ICONS[severity] || ICONS.debug;
+export const getSeverityIcon = (severity) => SEVERITY_ICONS[severity] || SEVERITY_ICONS.debug;
 
 export const SEVERITY_OPTIONS = LOG_SEVERITIES.map(({ value, label }) => ({ value, label }));

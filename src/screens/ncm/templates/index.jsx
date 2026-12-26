@@ -81,7 +81,7 @@ const DATA_TYPES = [
   { value: 'PORT', label: 'Port', example: '1–65535', icon: 'lucide:plug' },
 ];
 const TYPE_INFO = Object.fromEntries(DATA_TYPES.map((t) => [t.value, t]));
-const typeLabel = (dt) => TYPE_INFO[dt]?.label || dt;
+const getTypeLabel = (dt) => TYPE_INFO[dt]?.label || dt;
 const VENDORS = [
   'Cisco',
   'Aruba',
@@ -96,7 +96,7 @@ const VENDORS = [
 const REDACTED = '***REDACTED***';
 
 // Backend error "Template references undefined variables: ['a', 'b']" -> ['a', 'b']
-const undefinedFromErrors = (errors) =>
+const getUndefinedNames = (errors) =>
   (errors || [])
     .filter((e) => e.includes('undefined variables'))
     .flatMap((e) => [...e.matchAll(/'([^']+)'/g)].map((m) => m[1]));
@@ -113,7 +113,7 @@ const JINJA_WORDS = new Set([
   'None',
   'not',
 ]);
-const referencedNames = (content) => {
+const getReferencedNames = (content) => {
   const text = content || '';
   const locals = new Set();
   for (const m of text.matchAll(/\{%-?\s*for\s+([\w\s,]+?)\s+in\s/g))
@@ -127,7 +127,7 @@ const referencedNames = (content) => {
     names.add(m[1]);
   return [...names].filter((n) => !locals.has(n) && !JINJA_WORDS.has(n));
 };
-const usesVar = (content, name) =>
+const isVariableUsed = (content, name) =>
   new RegExp(`\\b${name}\\b`).test(content || '');
 
 const STEP_ICON = {
@@ -266,13 +266,13 @@ const Templates = () => {
   const latestCheck = latestVersion && validations[latestVersion.id];
   const steps = useMemo(() => {
     if (!selected || !versionsReady || !variablesReady) return [];
-    const undef = undefinedFromErrors(latestCheck?.errors);
+    const undefinedNames = getUndefinedNames(latestCheck?.errors);
     const n = variables.length;
-    const variablesStep = undef.length
+    const variablesStep = undefinedNames.length
       ? {
           state: 'bad',
-          label: `${undef.length} undefined`,
-          hint: `v${latestVersion.version_number} uses variables that are not defined: ${undef.join(', ')}`,
+          label: `${undefinedNames.length} undefined`,
+          hint: `v${latestVersion.version_number} uses variables that are not defined: ${undefinedNames.join(', ')}`,
         }
       : n
         ? {
@@ -338,19 +338,19 @@ const Templates = () => {
         hint: 'This version is used by deployments',
       };
     const testedId = tested[selected.id];
-    const testedVer = versions.find((v) => v.id === testedId);
+    const testedVersion = versions.find((v) => v.id === testedId);
     const testStep =
-      testedVer && (!activeVersion || testedVer.id === activeVersion.id)
+      testedVersion && (!activeVersion || testedVersion.id === activeVersion.id)
         ? {
             state: 'ok',
-            label: `Tested v${testedVer.version_number}`,
+            label: `Tested v${testedVersion.version_number}`,
             hint: 'Rendered successfully in this session',
           }
         : {
             state: 'todo',
             label: 'Test',
-            hint: testedVer
-              ? `v${testedVer.version_number} was tested; test the ACTIVE version too`
+            hint: testedVersion
+              ? `v${testedVersion.version_number} was tested; test the ACTIVE version too`
               : 'Render with values (optionally against a device) before deploying',
           };
     return [
@@ -419,7 +419,7 @@ const Templates = () => {
     }
   };
 
-  const doDelete = async () => {
+  const deleteItem = async () => {
     try {
       await deleteTemplateApi(deleting.id);
       toast.success('Template deactivated');
@@ -940,7 +940,7 @@ const Templates = () => {
         ]}
         confirmLabel="Deactivate"
         danger
-        onConfirm={doDelete}
+        onConfirm={deleteItem}
         onClose={() => setDeleting(null)}
       />
     </NcmPage>
@@ -1038,7 +1038,7 @@ const VersionsPanel = ({
           {
             action: {
               label: 'Promote now',
-              onClick: () => askPromote({ ...v, status: 'DRAFT' }),
+              onClick: () => confirmPromote({ ...v, status: 'DRAFT' }),
             },
           }
         );
@@ -1073,11 +1073,11 @@ const VersionsPanel = ({
       toast.success(`v${v.version_number} is now ACTIVE`);
       reload();
     } catch (e) {
-      const errs = e?.detail?.validation_errors;
-      if (errs)
+      const validationErrors = e?.detail?.validation_errors;
+      if (validationErrors)
         recordValidation(v.id, {
           valid: false,
-          errors: errs,
+          errors: validationErrors,
           warnings: [],
           version_number: v.version_number,
         });
@@ -1085,7 +1085,7 @@ const VersionsPanel = ({
     }
   };
 
-  const askPromote = (v) =>
+  const confirmPromote = (v) =>
     ask({
       title: `Promote v${v.version_number} to ACTIVE`,
       message: `Make v${v.version_number} of "${template.name}" the version that deployments use?`,
@@ -1111,13 +1111,13 @@ const VersionsPanel = ({
       : null;
 
   const editorRefs = useMemo(
-    () => (editor ? referencedNames(editor.content) : []),
+    () => (editor ? getReferencedNames(editor.content) : []),
     [editor]
   );
   const definedNames = new Set(variables.map((v) => v.name));
   const editorUndefined = editorRefs.filter((n) => !definedNames.has(n));
   const textRef = useRef(null);
-  const insertVar = (name) => {
+  const insertVariable = (name) => {
     const el = textRef.current;
     const snippet = `{{ ${name} }}`;
     if (!el) return;
@@ -1155,7 +1155,7 @@ const VersionsPanel = ({
               <Button
                 size="sm"
                 variant="primary"
-                onClick={() => askPromote(promotable)}
+                onClick={() => confirmPromote(promotable)}
                 title="Make this valid draft the ACTIVE (deployed) version"
               >
                 <Icon icon="lucide:badge-check" width={14} /> Promote v
@@ -1241,7 +1241,7 @@ const VersionsPanel = ({
                   <IconButton
                     icon="lucide:badge-check"
                     title="Promote to ACTIVE (validated first; only a valid version can become ACTIVE)"
-                    onClick={() => askPromote(v)}
+                    onClick={() => confirmPromote(v)}
                   />
                 </AdminOnly>
               )}
@@ -1286,14 +1286,14 @@ const VersionsPanel = ({
                   </span>
                 )}
                 {variables.map((v) => {
-                  const used = usesVar(editor.content, v.name);
+                  const used = isVariableUsed(editor.content, v.name);
                   return (
                     <button
                       key={v.id}
                       type="button"
                       className={local.varItem}
-                      title={`Insert {{ ${v.name} }}${v.description ? `\n${v.description}` : ''}\n${typeLabel(v.data_type)}${v.required ? ', required' : ', optional'}${used ? '' : '\nNot used in this content yet'}`}
-                      onClick={() => insertVar(v.name)}
+                      title={`Insert {{ ${v.name} }}${v.description ? `\n${v.description}` : ''}\n${getTypeLabel(v.data_type)}${v.required ? ', required' : ', optional'}${used ? '' : '\nNot used in this content yet'}`}
+                      onClick={() => insertVariable(v.name)}
                     >
                       <Icon
                         icon={used ? 'lucide:circle-check' : 'lucide:circle'}
@@ -1302,7 +1302,7 @@ const VersionsPanel = ({
                       />
                       <span className={local.varName}>{v.name}</span>
                       <span className={local.varType}>
-                        {typeLabel(v.data_type)}
+                        {getTypeLabel(v.data_type)}
                       </span>
                     </button>
                   );
@@ -1443,7 +1443,7 @@ const VariablesPanel = ({
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(null);
-  const undefinedNames = undefinedFromErrors(latestCheck?.errors);
+  const undefinedNames = getUndefinedNames(latestCheck?.errors);
   const openForm = (v) =>
     setForm({
       ...EMPTY_VAR,
@@ -1485,7 +1485,7 @@ const VariablesPanel = ({
     }
   };
 
-  const doDelete = async () => {
+  const deleteItem = async () => {
     try {
       await deleteTemplateVariableApi(template.id, deleting.id);
       toast.success('Variable deleted');
@@ -1582,7 +1582,7 @@ const VariablesPanel = ({
                 title={`${v.data_type}${t ? ` · e.g. ${t.example}` : ''}${v.validation_pattern ? `\nMust match: ${v.validation_pattern}` : ''}`}
               >
                 <Icon icon={t?.icon || 'lucide:type'} width={14} />
-                {typeLabel(v.data_type)}
+                {getTypeLabel(v.data_type)}
                 {v.validation_pattern && (
                   <span className={clsx(styles.pill, styles.mono)}>regex</span>
                 )}
@@ -1614,7 +1614,7 @@ const VariablesPanel = ({
             );
           if (c.key === 'used') {
             if (!latestVersion) return <span className={styles.muted}>—</span>;
-            return usesVar(latestVersion.template_content, v.name) ? (
+            return isVariableUsed(latestVersion.template_content, v.name) ? (
               <span
                 className={styles.ok}
                 title="Referenced in the latest version"
@@ -1780,7 +1780,7 @@ const VariablesPanel = ({
         ]}
         confirmLabel="Delete"
         danger
-        onConfirm={doDelete}
+        onConfirm={deleteItem}
         onClose={() => setDeleting(null)}
       />
     </>
@@ -1794,7 +1794,7 @@ export const VariableInputs = ({ variables, values, onChange, className }) =>
       {variables.map((v) => (
         <FormRow
           key={v.id}
-          label={`${v.name} · ${typeLabel(v.data_type).toLowerCase()}`}
+          label={`${v.name} · ${getTypeLabel(v.data_type).toLowerCase()}`}
           required={v.required}
           hint={v.description}
         >
@@ -1840,7 +1840,7 @@ export const VariableInputs = ({ variables, values, onChange, className }) =>
   );
 
 // Empty values are dropped so the backend applies variable defaults
-export const compactVars = (values) =>
+export const removeEmptyValues = (values) =>
   Object.fromEntries(
     Object.entries(values).filter(([, v]) => v !== '' && v !== undefined)
   );
@@ -1874,7 +1874,7 @@ const TestPanel = ({
     try {
       const res = await previewTemplateApi({
         template_id: template.id,
-        variables: compactVars(values),
+        variables: removeEmptyValues(values),
         device_id: deviceId || undefined,
         version_id: versionId ? Number(versionId) : undefined,
       });
@@ -1882,8 +1882,8 @@ const TestPanel = ({
       setView(res.diff?.unified_diff !== undefined ? 'diff' : 'rendered');
       onTested(res.template_version_id);
     } catch (e) {
-      const errs = e?.detail?.validation_errors;
-      setProblems(errs?.length ? errs : [errorMessage(e, 'Rendering failed')]);
+      const validationErrors = e?.detail?.validation_errors;
+      setProblems(validationErrors?.length ? validationErrors : [errorMessage(e, 'Rendering failed')]);
     } finally {
       setBusy(false);
     }

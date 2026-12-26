@@ -1,7 +1,7 @@
 import { authApi } from '@/services/axios';
 import { GROUP_ENDPOINTS } from './group-endpoints';
 
-export const allGroupsApi = async (params = {}) =>
+export const getGroupsApi = async (params = {}) =>
   authApi.get(GROUP_ENDPOINTS.GET_ALL_GROUPS, { params });
 
 export const createGroupApi = async (data) =>

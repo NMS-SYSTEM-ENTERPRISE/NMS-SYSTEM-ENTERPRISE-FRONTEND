@@ -4,8 +4,6 @@ export const DEFAULT_AUDIT_FILTERS = {
   user: '',
   remoteIp: '',
   status: 'All',
-  startDate: '',
-  endDate: '',
 };
 
 export const AUDIT_FILTER_SIDEBAR_CONFIG = [
@@ -59,16 +57,15 @@ export const AUDIT_FILTER_SIDEBAR_CONFIG = [
   { key: 'endDate', type: 'input', inputType: 'date', label: 'To' },
 ];
 
-const chosen = (value) => (value && value !== 'All' ? value : undefined);
+const getSelectedValue = (value) => (value && value !== 'All' ? value : undefined);
 
-/** The filters as the API expects them; a filter that is not used is left out. */
-export const auditFilterParams = (filters, search) => ({
+/** The filters as the API expects them; a filter that is not used is left out. The period is the one of the top bar. */
+export const buildAuditFilterParams = (filters, search, { timeParams }) => ({
   search: search.trim() || undefined,
-  module: chosen(filters.module),
-  action: chosen(filters.operationType),
+  module: getSelectedValue(filters.module),
+  action: getSelectedValue(filters.operationType),
   user: filters.user.trim() || undefined,
   ip_address: filters.remoteIp.trim() || undefined,
-  status: chosen(filters.status)?.toLowerCase(),
-  start_date: filters.startDate || undefined,
-  end_date: filters.endDate || undefined,
+  status: getSelectedValue(filters.status)?.toLowerCase(),
+  ...timeParams,
 });

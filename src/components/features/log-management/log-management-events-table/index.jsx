@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import sharedStyles from '@/components/features/log-management/shared/styles.module.css';
 import { Pagination } from '@/components/ui/pagination';
 import { useLogManagement } from '@/hooks/log-management';
-import { LOG_PAGE_SIZES, formatLogTime, severityStyle, sourceNames } from '@/utils/constants/log-management';
+import { LOG_PAGE_SIZES, formatLogTime, getSeverityStyle, getSourceNames } from '@/utils/constants/log-management';
 
 const COLUMNS = ['Time', 'Severity', 'Source', 'Category', 'Message'];
 
@@ -14,7 +14,7 @@ export const LogManagementEventsTable = () => {
   const {
     events, summary, sources, setSelectedEvent, page, setPage, pageSize, changePageSize, isPageLoading,
   } = useLogManagement();
-  const names = sourceNames(sources);
+  const names = getSourceNames(sources);
   const boxRef = useRef(null);
 
   useEffect(() => {
@@ -43,7 +43,7 @@ export const LogManagementEventsTable = () => {
               >
                 <td className={sharedStyles.timeCell}>{formatLogTime(event.timestamp)}</td>
                 <td>
-                  <span className={sharedStyles.severityBadge} style={severityStyle(event.severity)}>
+                  <span className={sharedStyles.severityBadge} style={getSeverityStyle(event.severity)}>
                     {event.severity}
                   </span>
                 </td>

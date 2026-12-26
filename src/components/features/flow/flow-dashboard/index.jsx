@@ -3,18 +3,18 @@ import * as echarts from '@/lib/echarts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './styles.module.css';
 import { getFlowDashboard } from '@/networking/network-monitoring/network-monitoring-apis';
-import { useFlowData } from '@/hooks/flow';
-import { deviceName, formatBytes, formatNumber, formatPercent, withColors } from '@/utils/flow/look';
+import { useFlow, useFlowData } from '@/hooks/flow';
+import { getDeviceName, formatBytes, formatChartTime, formatNumber, formatPercent, addColors } from '@/utils/flow/formatters';
 import { FlowViewSkeleton } from '@/components/ui/skeleton-loaders/flow-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
-import { formatTime } from '@/utils/time';
 
 export const FlowDashboard = () => {
+  const { hasDateRange, periodText } = useFlow();
   const { data, error, isLoading } = useFlowData(getFlowDashboard);
   const dashboardData = useMemo(() => data && {
     ...data,
-    applications: withColors(data.applications),
-    protocols: withColors(data.protocols),
+    applications: addColors(data.applications),
+    protocols: addColors(data.protocols),
   }, [data]);
   const [expandedSections, setExpandedSections] = useState({
     realtime: true,
@@ -92,7 +92,7 @@ export const FlowDashboard = () => {
         itemHeight: 8,
         textStyle: { color: '#9ca3af', fontSize: 10, fontFamily: 'var(--font-geist-mono), monospace' },
       },
-      xAxis: { type: 'category', data: data.map(d => formatTime(d.time)), show: false },
+      xAxis: { type: 'category', data: data.map(d => formatChartTime(d.time, dashboardData.windowMinutes)), show: false },
       yAxis: { type: 'value', show: false },
       series: [{
         name: title,
@@ -169,7 +169,7 @@ export const FlowDashboard = () => {
     });
   };
 
-  const latest = (series) => series[series.length - 1]?.value ?? 0;
+  const getLatestValue = (series) => series[series.length - 1]?.value ?? 0;
 
   if (isLoading) {
     return <FlowViewSkeleton />;
@@ -180,12 +180,20 @@ export const FlowDashboard = () => {
       <div style={{ padding: '40px' }}>
         <NoDataFound
           title={dashboardData ? 'No Flow Data' : 'Flow Data Unavailable'}
-          description={dashboardData ? 'No traffic was reported in the last hour for this selection.' : error}
+          description={dashboardData ? `No traffic was reported in ${periodText} for this selection.` : error}
           icon="mdi:chart-box-outline"
         />
       </div>
     );
   }
+
+  // Beside the charts: the average of a chosen period, or the last minute of the live data
+  const records = dashboardData.protocols.reduce((sum, protocol) => sum + protocol.records, 0);
+  const bytes = dashboardData.protocols.reduce((sum, protocol) => sum + protocol.bytes, 0);
+  const recordsPerMinute = hasDateRange ? records / dashboardData.windowMinutes : getLatestValue(dashboardData.records);
+  const recordsPerSecond = hasDateRange ? Number((recordsPerMinute / 60).toFixed(2)) : getLatestValue(dashboardData.recordsPerSecond);
+  const bytesPerMinute = hasDateRange ? bytes / dashboardData.windowMinutes : getLatestValue(dashboardData.volume);
+  const average = hasDateRange ? ' (AVG)' : '';
 
   return (
     <div className={styles.dashboard}>
@@ -198,7 +206,7 @@ export const FlowDashboard = () => {
               <div className={styles.iconWrapper} style={{ color: 'var(--color-chart-cyan)' }}>
                 <Icon icon="mdi:pulse" width={20} />
               </div>
-              <span className={styles.headerTitle}>Real-time Analytics <span className={styles.badge}>LIVE</span></span>
+              <span className={styles.headerTitle}>{hasDateRange ? 'Traffic over Time' : 'Real-time Analytics'} <span className={styles.badge}>{hasDateRange ? 'SELECTED PERIOD' : 'LIVE'}</span></span>
             </div>
             <Icon icon="mdi:chevron-down" className={`${styles.chevron} ${expandedSections.realtime ? styles.chevronOpen : ''}`} />
           </div>
@@ -207,8 +215,8 @@ export const FlowDashboard = () => {
               <div className={styles.timelineSection}>
                 <div className={styles.timelineMetric}>
                   <div className={styles.metricInfo}>
-                    <span className={styles.metricLabel}>RECORDS / SEC</span>
-                    <span className={styles.metricVal} style={{ color: 'var(--color-chart-cyan)' }}>{formatNumber(latest(dashboardData.recordsPerSecond))}</span>
+                    <span className={styles.metricLabel}>RECORDS / SEC{average}</span>
+                    <span className={styles.metricVal} style={{ color: 'var(--color-chart-cyan)' }}>{formatNumber(recordsPerSecond)}</span>
                   </div>
                   <div className={styles.sparklineBody}>
                     <div ref={eventsPerSecondChartRef} className={styles.miniChart} />
@@ -216,8 +224,8 @@ export const FlowDashboard = () => {
                 </div>
                 <div className={styles.timelineMetric}>
                   <div className={styles.metricInfo}>
-                    <span className={styles.metricLabel}>RECORDS / MIN</span>
-                    <span className={styles.metricVal} style={{ color: 'var(--color-chart-purple)' }}>{formatNumber(latest(dashboardData.records))}</span>
+                    <span className={styles.metricLabel}>RECORDS / MIN{average}</span>
+                    <span className={styles.metricVal} style={{ color: 'var(--color-chart-purple)' }}>{formatNumber(Math.round(recordsPerMinute))}</span>
                   </div>
                   <div className={styles.sparklineBody}>
                     <div ref={flowEventsChartRef} className={styles.miniChart} />
@@ -225,8 +233,8 @@ export const FlowDashboard = () => {
                 </div>
                 <div className={styles.timelineMetric}>
                   <div className={styles.metricInfo}>
-                    <span className={styles.metricLabel}>VOLUME / MIN</span>
-                    <span className={styles.metricVal} style={{ color: 'var(--color-danger)' }}>{formatBytes(latest(dashboardData.volume))}</span>
+                    <span className={styles.metricLabel}>VOLUME / MIN{average}</span>
+                    <span className={styles.metricVal} style={{ color: 'var(--color-danger)' }}>{formatBytes(bytesPerMinute)}</span>
                   </div>
                   <div className={styles.sparklineBody}>
                     <div ref={flowVolumeChartRef} className={styles.miniChart} />
@@ -311,8 +319,8 @@ export const FlowDashboard = () => {
                 <div className={styles.tableBodyScroll}>
                   {dashboardData.topConversations.map((item) => (
                     <div key={`${item.sourceIp}-${item.destinationIp}`} className={styles.premiumRow}>
-                      <span className={styles.accentText} title={item.sourceIp}>{deviceName(item.sourceIp, item.sourceName) || item.sourceIp}</span>
-                      <span className={styles.accentText} title={item.destinationIp}>{deviceName(item.destinationIp, item.destinationName) || item.destinationIp}</span>
+                      <span className={styles.accentText} title={item.sourceIp}>{getDeviceName(item.sourceIp, item.sourceName) || item.sourceIp}</span>
+                      <span className={styles.accentText} title={item.destinationIp}>{getDeviceName(item.destinationIp, item.destinationName) || item.destinationIp}</span>
                       <span className={styles.tagBadge}>{item.application}</span>
                       <span className={styles.monoText}>{formatBytes(item.bytes)}</span>
                       <span className={styles.monoText}>{formatBytes(item.sentBytes)}</span>

@@ -11,15 +11,15 @@ import {
   buildModulesOption,
   buildTimelineOption,
   buildUsersOption,
-  moduleShares,
+  calculateModuleShares,
 } from '@/hooks/audit/audit-chart-options';
 import { NoDataFound } from '@/components/ui/no-data-found';
 
 export const AuditAnalyticsAccordion = () => {
-  const { expandedSections, toggleSection, totalEvents, analyticsData } = useAudit();
+  const { expandedSections, toggleSection, totalEvents, analyticsData, hasDateRange, error } = useAudit();
 
   const shares = useMemo(
-    () => moduleShares(analyticsData?.top_modules || [], analyticsData?.total_events || 0),
+    () => calculateModuleShares(analyticsData?.top_modules || [], analyticsData?.total_events || 0),
     [analyticsData]
   );
   const charts = useMemo(() => ({
@@ -62,7 +62,7 @@ export const AuditAnalyticsAccordion = () => {
         <div className={sharedStyles.accordionContent}>
           {totalEvents === 0 ? (
             <div style={{ padding: '40px', display: 'flex', justifyContent: 'center' }}>
-              <NoDataFound title="No Activity" description="No activity logs match your filters or search." icon="mdi:chart-arc" />
+              <NoDataFound title={error || 'No Activity'} description="No activity logs match your filters or search." icon="mdi:chart-arc" />
             </div>
           ) : (
             <div className={sharedStyles.distributionGrid}>
@@ -93,12 +93,12 @@ export const AuditAnalyticsAccordion = () => {
                 </div>
               </div>
               <div className={sharedStyles.distributionCard}>
-                <span className={sharedStyles.subHeader}>EVENTS TIMELINE · LAST 30 DAYS</span>
+                <span className={sharedStyles.subHeader}>EVENTS TIMELINE · {hasDateRange ? 'SELECTED PERIOD' : 'LAST 30 DAYS'}</span>
                 <div className={sharedStyles.horizontalBarWrap}>
                   {!analyticsData?.trend?.length ? (
                     <div className={sharedStyles.timelineEmptyState}>
                       <Icon icon="mdi:timeline-text-outline" width={32} className={sharedStyles.timelineEmptyIcon} />
-                      <span className={sharedStyles.timelineEmptyText}>No events in the last 30 days.</span>
+                      <span className={sharedStyles.timelineEmptyText}>No events in the {hasDateRange ? 'selected period' : 'last 30 days'}.</span>
                     </div>
                   ) : (
                     <AuditChart option={charts.timeline} size="lg" />

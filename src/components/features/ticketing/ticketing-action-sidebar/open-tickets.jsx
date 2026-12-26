@@ -7,7 +7,7 @@ import styles from './styles.module.css';
 
 /** Behind the bell: the newest tickets nobody has acknowledged yet. */
 export const OpenTickets = () => {
-  const { loadOpenTickets, handleOpenSidebar, handleCloseSidebar, setActiveCategory, summary } = useTicketing();
+  const { loadOpenTickets, handleOpenSidebar, handleCloseSidebar, setActiveCategory, summary, hasDateRange } = useTicketing();
   const [tickets, setTickets] = useState(null);
   const [failed, setFailed] = useState(false);
 
@@ -23,7 +23,7 @@ export const OpenTickets = () => {
 
   if (failed) return <div className={styles.emptyState}>The open tickets could not be loaded.</div>;
   if (!tickets) return <div className={styles.emptyState}>Loading...</div>;
-  if (tickets.length === 0) return <div className={styles.emptyState}>There are no open tickets.</div>;
+  if (tickets.length === 0) return <div className={styles.emptyState}>{hasDateRange ? 'No open tickets from the selected period.' : 'There are no open tickets.'}</div>;
 
   return (
     <div className={styles.section}>

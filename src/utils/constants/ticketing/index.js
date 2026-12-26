@@ -6,5 +6,5 @@ export {
   TICKETING_FILTER_SIDEBAR_CONFIG,
   TICKET_PRIORITY_OPTIONS,
   UNASSIGNED,
-  ticketFilterParams,
+  buildTicketParams,
 } from './filters';

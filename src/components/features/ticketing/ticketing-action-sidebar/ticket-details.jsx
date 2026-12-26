@@ -6,18 +6,18 @@ import { SelectComponent } from '@/components/ui/select';
 import { getStatusClass } from '@/components/features/ticketing/shared/badges';
 import sharedStyles from '@/components/features/ticketing/shared/styles.module.css';
 import { useTicketing } from '@/hooks/ticketing';
-import { ticketStepApi, updateTicketApi } from '@/networking/network-monitoring/ticketing-apis';
+import { runTicketActionApi, updateTicketApi } from '@/networking/network-monitoring/ticketing-apis';
 import { TICKET_PRIORITY_OPTIONS, UNASSIGNED } from '@/utils/constants/ticketing';
 import styles from './styles.module.css';
 
-const STEPS = {
+const ACTIONS = {
   acknowledge: { label: 'Acknowledge', done: 'acknowledged' },
   close: { label: 'Close', done: 'closed' },
   reopen: { label: 'Reopen', done: 'reopened' },
 };
 
-// The steps the server accepts for each status, the usual next one first
-const NEXT_STEPS = {
+// The actions the server accepts for each status, the usual next one first
+const ALLOWED_ACTIONS = {
   Open: ['acknowledge', 'close'],
   Acknowledged: ['close'],
   Closed: ['reopen'],
@@ -39,15 +39,15 @@ export const TicketDetails = () => {
     return saved;
   };
 
-  const change = (data) => save(() => updateTicketApi(ticket.id, data), 'updated');
+  const updateTicket = (data) => save(() => updateTicketApi(ticket.id, data), 'updated');
 
   const sendComment = async (request, message) => {
     if (await save(request, message)) setComment('');
   };
 
-  const people = [...new Set([UNASSIGNED, ...assignees, ticket.assignee])];
+  const assigneeNames = [...new Set([UNASSIGNED, ...assignees, ticket.assignee])];
 
-  const facts = [
+  const details = [
     ['Requester', ticket.requester],
     ['Created', ticket.created],
     ['Device', ticket.deviceName],
@@ -70,8 +70,8 @@ export const TicketDetails = () => {
           <label>Assignee</label>
           <SelectComponent
             value={ticket.assignee}
-            onChange={(e) => e.target.value !== ticket.assignee && change({ assignee: e.target.value })}
-            options={people.map((name) => ({ value: name, label: name }))}
+            onChange={(e) => e.target.value !== ticket.assignee && updateTicket({ assignee: e.target.value })}
+            options={assigneeNames.map((name) => ({ value: name, label: name }))}
             isClearable={false}
             isDisabled={isSaving}
           />
@@ -80,13 +80,13 @@ export const TicketDetails = () => {
           <label>Priority</label>
           <SelectComponent
             value={ticket.priority}
-            onChange={(e) => e.target.value !== ticket.priority && change({ priority: e.target.value })}
+            onChange={(e) => e.target.value !== ticket.priority && updateTicket({ priority: e.target.value })}
             options={TICKET_PRIORITY_OPTIONS}
             isClearable={false}
             isDisabled={isSaving}
           />
         </div>
-        {facts.map(([label, value]) => (
+        {details.map(([label, value]) => (
           <div key={label} className={styles.detailItem}>
             <label>{label}</label>
             <div>{value}</div>
@@ -154,15 +154,15 @@ export const TicketDetails = () => {
       </div>
 
       <div className={styles.footerActions}>
-        {(NEXT_STEPS[ticket.status] || []).map((step, index) => (
+        {(ALLOWED_ACTIONS[ticket.status] || []).map((action, index) => (
           <button
-            key={step}
+            key={action}
             type="button"
             className={index === 0 ? styles.primaryBtn : styles.secondaryBtn}
             disabled={isSaving}
-            onClick={() => sendComment(() => ticketStepApi(ticket.id, step, comment), STEPS[step].done)}
+            onClick={() => sendComment(() => runTicketActionApi(ticket.id, action, comment), ACTIONS[action].done)}
           >
-            {STEPS[step].label}
+            {ACTIONS[action].label}
           </button>
         ))}
       </div>

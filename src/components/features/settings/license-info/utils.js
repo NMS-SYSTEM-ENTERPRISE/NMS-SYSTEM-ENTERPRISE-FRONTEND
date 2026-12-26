@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { formatDay, formatDayTime } from '@/utils/time';
+import { formatDay, formatDayTime, formatTimesInText } from '@/utils/time';
 
 /** Readable message from an API error (axios interceptor rejects with response.data). */
 export const apiError = (err, fallback = 'Something went wrong') => {
@@ -8,7 +8,7 @@ export const apiError = (err, fallback = 'Something went wrong') => {
   if (typeof err === 'string') return `${fallback}: the server reported an error (see /var/log/nms/nms-api-error.log).`;
   if (err.code === 'ECONNABORTED') return `${fallback}: the server took too long to answer. Wait a minute and try again.`;
   const { detail } = err;
-  if (typeof detail === 'string') return detail;
+  if (typeof detail === 'string') return formatTimesInText(detail);
   if (Array.isArray(detail) && detail.length) {
     // FastAPI 422: [{ loc: ['body', 'email'], msg: '...' }]
     return detail
@@ -24,6 +24,9 @@ export const apiError = (err, fallback = 'Something went wrong') => {
 
 export const formatDate = formatDay;
 export const formatDateTime = formatDayTime;
+
+/** The last day of a license ends at 23:59 UTC, which is already the next day in India */
+export const formatLicenseDay = (value) => formatDay(value?.slice(0, 10));
 
 /** 'just now', '5 min ago', '3 h ago', '2 d ago' */
 export const timeAgo = (value) => {

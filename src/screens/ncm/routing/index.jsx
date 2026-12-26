@@ -70,7 +70,7 @@ const MODES = {
     hint: 'Direct first. If a route policy is set and the device cannot be reached, NCM retries through it.',
   },
 };
-const modeOf = (m) => MODES[(m || 'AUTO').toUpperCase()] || MODES.AUTO;
+const getModeInfo = (m) => MODES[(m || 'AUTO').toUpperCase()] || MODES.AUTO;
 
 const TABS = [
   {
@@ -94,7 +94,7 @@ const TABS = [
 ];
 
 const ModeBadge = ({ mode }) => {
-  const m = modeOf(mode);
+  const m = getModeInfo(mode);
   return <StatusBadge label={m.label} tone={m.tone} icon={m.icon} hint={m.hint} />;
 };
 
@@ -107,15 +107,15 @@ const SetRouteModal = ({ devices, policies, onClose, onDone, ask }) => {
   const [mode, setMode] = useState(single ? single.access_mode || 'AUTO' : 'AUTO');
   const [policyId, setPolicyId] = useState(single?.route_policy_id ? String(single.route_policy_id) : '');
   const [saving, setSaving] = useState(false);
-  const usable = policies.filter((p) => p.enabled && p.jump_hosts?.some((j) => j.enabled));
+  const usablePolicies = policies.filter((p) => p.enabled && p.jump_hosts?.some((j) => j.enabled));
   const policy = policies.find((p) => String(p.id) === policyId);
 
   const submit = () => {
     if (mode === 'JUMP_HOST' && !policyId) return toast.error('Choose a route policy');
-    const target = `${modeOf(mode).label}${mode !== 'DIRECT' && policy ? ` via "${policy.name}"` : ''}`;
-    const who = single ? `${single.display_name || single.ip_address}` : `${devices.length} devices`;
+    const target = `${getModeInfo(mode).label}${mode !== 'DIRECT' && policy ? ` via "${policy.name}"` : ''}`;
+    const targetLabel = single ? `${single.display_name || single.ip_address}` : `${devices.length} devices`;
     ask({
-      title: `Set route for ${who}`,
+      title: `Set route for ${targetLabel}`,
       warning:
         mode === 'JUMP_HOST'
           ? 'Backups, deployments and rollbacks of these devices will only connect through the jump host. If it is down they fail.'
@@ -172,7 +172,7 @@ const SetRouteModal = ({ devices, policies, onClose, onDone, ask }) => {
             label={mode === 'AUTO' ? 'Fallback route policy' : 'Route policy'}
             required={mode === 'JUMP_HOST'}
             hint={
-              usable.length
+              usablePolicies.length
                 ? mode === 'AUTO'
                   ? 'Optional: used only when the device cannot be reached directly'
                   : undefined
@@ -182,7 +182,7 @@ const SetRouteModal = ({ devices, policies, onClose, onDone, ask }) => {
             <select className={styles.nativeSelect} value={policyId} onChange={(e) => setPolicyId(e.target.value)}>
               <option value="">{mode === 'AUTO' ? 'None (direct only)' : 'Choose a policy…'}</option>
               {policies.map((p) => {
-                const ok = usable.includes(p);
+                const ok = usablePolicies.includes(p);
                 return (
                   <option key={p.id} value={p.id} disabled={!ok && mode === 'JUMP_HOST'}>
                     {p.name}
@@ -241,7 +241,7 @@ const DevicesTab = ({ policies, ask, setFooter, initialPolicy }) => {
     setSelected((s) =>
       allOnPage ? s.filter((id) => !rows.some((r) => r.device_id === id)) : [...new Set([...s, ...rows.map((r) => r.device_id)])]
     );
-  const toggleOne = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const toggleDevice = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   const runPreview = async (d) => {
     setPreview((p) => ({ ...p, [d.device_id]: { loading: true } }));
@@ -297,7 +297,7 @@ const DevicesTab = ({ policies, ask, setFooter, initialPolicy }) => {
           <input
             type="checkbox"
             checked={selected.includes(d.device_id)}
-            onChange={() => toggleOne(d.device_id)}
+            onChange={() => toggleDevice(d.device_id)}
             onClick={(e) => e.stopPropagation()}
             aria-label={`Select ${d.display_name}`}
           />
@@ -386,7 +386,7 @@ const DevicesTab = ({ policies, ask, setFooter, initialPolicy }) => {
               type="button"
               className={clsx(styles.chip, mode === c.key && styles.chipActive)}
               onClick={() => setMode(c.key)}
-              title={c.key ? modeOf(c.key).hint : undefined}
+              title={c.key ? getModeInfo(c.key).hint : undefined}
             >
               {c.label} {c.n}
             </button>
@@ -487,7 +487,7 @@ const PolicyModal = ({ initial, jumpHosts, onClose, onSaved }) => {
   const isEdit = Boolean(initial.id);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const available = jumpHosts.filter((j) => !form.chain.some((c) => c.jump_host_id === j.id));
-  const move = (i, d) =>
+  const moveJumpHost = (i, d) =>
     setForm((f) => {
       const c = [...f.chain];
       [c[i], c[i + d]] = [c[i + d], c[i]];
@@ -496,15 +496,15 @@ const PolicyModal = ({ initial, jumpHosts, onClose, onSaved }) => {
 
   const save = async () => {
     if (!form.name.trim()) return toast.error('Policy name is required');
-    const nums = ['connection_timeout', 'auth_timeout', 'max_retries'].map((k) => Number(form[k]));
-    if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 600)) return toast.error('Timeouts and retries must be whole numbers 0–600');
+    const numbers = ['connection_timeout', 'auth_timeout', 'max_retries'].map((k) => Number(form[k]));
+    if (numbers.some((n) => !Number.isInteger(n) || n < 0 || n > 600)) return toast.error('Timeouts and retries must be whole numbers 0–600');
     const body = {
       name: form.name.trim(),
       description: form.description?.trim() || null,
       enabled: form.enabled,
-      connection_timeout: nums[0],
-      auth_timeout: nums[1],
-      max_retries: nums[2],
+      connection_timeout: numbers[0],
+      auth_timeout: numbers[1],
+      max_retries: numbers[2],
     };
     setSaving(true);
     try {
@@ -512,16 +512,16 @@ const PolicyModal = ({ initial, jumpHosts, onClose, onSaved }) => {
       if (isEdit) await updateRoutePolicyApi(id, body);
       else id = (await createRoutePolicyApi(body)).policy_id;
       // Sync the jump host chain: remove dropped/re-ordered, then add in order
-      const before = initial.chain || [];
-      const want = form.chain.map((c, i) => ({ ...c, order_num: i }));
-      const same = (a, b) => a && b && a.jump_host_id === b.jump_host_id && a.order_num === b.order_num;
-      for (const b of before) {
-        const w = want.find((x) => x.jump_host_id === b.jump_host_id);
-        if (!same(b, w)) await removePolicyJumpHostApi(id, b.jump_host_id);
+      const savedChain = initial.chain || [];
+      const newChain = form.chain.map((c, i) => ({ ...c, order_num: i }));
+      const isSameHop = (a, b) => a && b && a.jump_host_id === b.jump_host_id && a.order_num === b.order_num;
+      for (const b of savedChain) {
+        const w = newChain.find((x) => x.jump_host_id === b.jump_host_id);
+        if (!isSameHop(b, w)) await removePolicyJumpHostApi(id, b.jump_host_id);
       }
-      for (const w of want) {
-        const b = before.find((x) => x.jump_host_id === w.jump_host_id);
-        if (!same(b, w)) await addPolicyJumpHostApi(id, w.jump_host_id, w.order_num);
+      for (const w of newChain) {
+        const b = savedChain.find((x) => x.jump_host_id === w.jump_host_id);
+        if (!isSameHop(b, w)) await addPolicyJumpHostApi(id, w.jump_host_id, w.order_num);
       }
       toast.success(`Route policy "${body.name}" ${isEdit ? 'updated' : 'created'}`);
       onSaved();
@@ -568,8 +568,8 @@ const PolicyModal = ({ initial, jumpHosts, onClose, onSaved }) => {
                         {j.enabled === false ? ' · disabled' : ''}
                       </div>
                     </div>
-                    <IconButton icon="lucide:arrow-up" title="Move up" disabled={i === 0} onClick={() => move(i, -1)} />
-                    <IconButton icon="lucide:arrow-down" title="Move down" disabled={i === form.chain.length - 1} onClick={() => move(i, 1)} />
+                    <IconButton icon="lucide:arrow-up" title="Move up" disabled={i === 0} onClick={() => moveJumpHost(i, -1)} />
+                    <IconButton icon="lucide:arrow-down" title="Move down" disabled={i === form.chain.length - 1} onClick={() => moveJumpHost(i, 1)} />
                     <IconButton icon="lucide:x" title="Remove" danger onClick={() => set('chain', form.chain.filter((x) => x.jump_host_id !== c.jump_host_id))} />
                   </div>
                 );
@@ -790,18 +790,18 @@ const PoliciesTab = ({ policiesState, jumpHosts, ask, setFooter, openDevices, cr
 
 /* ═════════════════════════════ Jump hosts tab ═════════════════════════════ */
 
-const EMPTY_JH = { name: '', hostname: '', port: 22, username: '', password: '', site: '', enabled: true };
+const EMPTY_JUMP_HOST = { name: '', hostname: '', port: 22, username: '', password: '', site: '', enabled: true };
 
-const JumpHostsTab = ({ jhState, ask, setFooter, onChanged, createRequest }) => {
+const JumpHostsTab = ({ jumpHostsState, ask, setFooter, onChanged, createRequest }) => {
   const isAdmin = useNcmAdmin();
-  const { data, loading, error, reload } = jhState;
+  const { data, loading, error, reload } = jumpHostsState;
   const [search, setSearch] = useState('');
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [tests, setTests] = useState({});
   const hosts = useMemo(() => data?.items || [], [data]);
   useEffect(() => {
-    if (createRequest) setForm({ ...EMPTY_JH });
+    if (createRequest) setForm({ ...EMPTY_JUMP_HOST });
   }, [createRequest]);
   const rows = hosts.filter(
     (j) => !search || [j.name, j.hostname, j.site, j.username].filter(Boolean).some((v) => v.toLowerCase().includes(search.toLowerCase()))
@@ -937,7 +937,7 @@ const JumpHostsTab = ({ jhState, ask, setFooter, onChanged, createRequest }) => 
             <IconButton
               icon="lucide:pencil"
               title="Edit"
-              onClick={() => setForm({ ...EMPTY_JH, ...j, password: '', site: j.site || '', username: j.username || '' })}
+              onClick={() => setForm({ ...EMPTY_JUMP_HOST, ...j, password: '', site: j.site || '', username: j.username || '' })}
             />
             <IconButton icon="lucide:trash-2" title="Delete" danger onClick={() => remove(j)} />
           </div>
@@ -963,7 +963,7 @@ const JumpHostsTab = ({ jhState, ask, setFooter, onChanged, createRequest }) => 
         renderCell={renderCell}
         onRowClick={
           isAdmin
-            ? (j) => setForm({ ...EMPTY_JH, ...j, password: '', site: j.site || '', username: j.username || '' })
+            ? (j) => setForm({ ...EMPTY_JUMP_HOST, ...j, password: '', site: j.site || '', username: j.username || '' })
             : undefined
         }
         isLoading={loading && !data}
@@ -1020,29 +1020,29 @@ const Routing = () => {
   const tab = TABS.some((t) => t.key === params.tab) ? params.tab : 'devices';
   const [ask, confirmDialog] = useConfirm();
   const [footer, setFooter] = useState({});
-  const [createReq, setCreateReq] = useState({ policies: 0, 'jump-hosts': 0 });
+  const [createRequests, setCreateRequests] = useState({ policies: 0, 'jump-hosts': 0 });
   const policiesState = useLoader(() => listRoutePoliciesApi({ page_size: 500 }), []);
-  const jhState = useLoader(() => listJumpHostsApi({ page_size: 500 }), []);
+  const jumpHostsState = useLoader(() => listJumpHostsApi({ page_size: 500 }), []);
   const policies = useMemo(() => policiesState.data?.items || [], [policiesState.data]);
-  const jumpHosts = useMemo(() => jhState.data?.items || [], [jhState.data]);
+  const jumpHosts = useMemo(() => jumpHostsState.data?.items || [], [jumpHostsState.data]);
 
-  const go = (key, extra = {}) =>
+  const openTab = (key, extra = {}) =>
     setParams({ tab: key === 'devices' ? null : key, policy: null, ...extra }, { push: true });
   const tabs = TABS.map((t) => ({
     ...t,
-    count: t.key === 'policies' ? (policiesState.data ? policies.length : null) : t.key === 'jump-hosts' ? (jhState.data ? jumpHosts.length : null) : null,
+    count: t.key === 'policies' ? (policiesState.data ? policies.length : null) : t.key === 'jump-hosts' ? (jumpHostsState.data ? jumpHosts.length : null) : null,
   }));
 
   const newButton =
     tab === 'policies' ? (
       <AdminOnly>
-        <Button variant="primary" size="sm" onClick={() => setCreateReq((r) => ({ ...r, policies: r.policies + 1 }))}>
+        <Button variant="primary" size="sm" onClick={() => setCreateRequests((r) => ({ ...r, policies: r.policies + 1 }))}>
           <Icon icon="lucide:plus" width={14} /> New route policy
         </Button>
       </AdminOnly>
     ) : tab === 'jump-hosts' ? (
       <AdminOnly>
-        <Button variant="primary" size="sm" onClick={() => setCreateReq((r) => ({ ...r, 'jump-hosts': r['jump-hosts'] + 1 }))}>
+        <Button variant="primary" size="sm" onClick={() => setCreateRequests((r) => ({ ...r, 'jump-hosts': r['jump-hosts'] + 1 }))}>
           <Icon icon="lucide:plus" width={14} /> New jump host
         </Button>
       </AdminOnly>
@@ -1055,7 +1055,7 @@ const Routing = () => {
       icon="lucide:route"
       description="How NCM reaches each device over SSH: directly, or through jump hosts. Only the connection path changes; nothing is changed on the devices."
       actions={newButton}
-      tabs={<PageTabs tabs={tabs} value={tab} onChange={go} />}
+      tabs={<PageTabs tabs={tabs} value={tab} onChange={openTab} />}
       footer={footer}
     >
       {tab === 'devices' && <DevicesTab policies={policies} ask={ask} setFooter={setFooter} initialPolicy={params.policy} />}
@@ -1065,16 +1065,16 @@ const Routing = () => {
           jumpHosts={jumpHosts}
           ask={ask}
           setFooter={setFooter}
-          createRequest={createReq.policies}
-          openDevices={(id) => go('devices', { policy: id })}
+          createRequest={createRequests.policies}
+          openDevices={(id) => openTab('devices', { policy: id })}
         />
       )}
       {tab === 'jump-hosts' && (
         <JumpHostsTab
-          jhState={jhState}
+          jumpHostsState={jumpHostsState}
           ask={ask}
           setFooter={setFooter}
-          createRequest={createReq['jump-hosts']}
+          createRequest={createRequests['jump-hosts']}
           onChanged={() => policiesState.reload(true)}
         />
       )}

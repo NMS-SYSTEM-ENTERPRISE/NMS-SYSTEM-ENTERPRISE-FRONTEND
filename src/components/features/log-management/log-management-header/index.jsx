@@ -6,7 +6,7 @@ import sharedStyles from '@/components/features/log-management/shared/styles.mod
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useLogManagement } from '@/hooks/log-management';
-import { hasLogFilters, logsToCsv, sourceNames } from '@/utils/constants/log-management';
+import { hasLogFilters, logsToCsv, getSourceNames } from '@/utils/constants/log-management';
 import { ROUTE_PATHS } from '@/utils/constants/route-paths';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
@@ -41,7 +41,7 @@ export const LogManagementHeader = () => {
         toast.error('No logs match the filters');
         return;
       }
-      const url = URL.createObjectURL(new Blob([logsToCsv(logs, sourceNames(sources))], { type: 'text/csv' }));
+      const url = URL.createObjectURL(new Blob([logsToCsv(logs, getSourceNames(sources))], { type: 'text/csv' }));
       const link = document.createElement('a');
       link.href = url;
       link.download = 'logs-export.csv';

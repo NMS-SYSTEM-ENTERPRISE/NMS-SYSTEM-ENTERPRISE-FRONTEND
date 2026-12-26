@@ -4,6 +4,7 @@ import { AdminNotice, isAdminArea } from '@/components/layout/admin-notice';
 import { Header } from '@/components/layout/header';
 import { LicenseBanner } from '@/components/layout/license-banner';
 import { ModuleNotLicensed } from '@/components/layout/module-not-licensed';
+import { useAuthContext } from '@/hooks/useauth';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
 import SettingsSidebar from '@/components/layout/settings-sidebar';
 import { Sidebar } from '@/components/layout/sidebar';
@@ -14,6 +15,7 @@ export default function ClientLayout({ children }) {
   const pathname = usePathname();
   const router = useRouter();
   const { isPathAllowed, status, refresh } = useDeploymentMode();
+  const { userData } = useAuthContext();
   const isSetup = pathname === '/setup';
   // A client server without a usable license (first run, expired or wrong key) opens the setup wizard
   const setupRequired = status?.deployment_mode === 'client' && status?.active === false;
@@ -58,7 +60,8 @@ export default function ClientLayout({ children }) {
       {isSettings && <SettingsSidebar />}
       <div className="standardMainWrapper">
         {!isCustomDashboard && <Header />}
-        <LicenseBanner />
+        {/* The key writes its dates again when the user chooses another format */}
+        <LicenseBanner key={userData?.date_format} />
         <main
           className={isCustomDashboard ? 'fullContent' : 'standardContent'}
           style={pathname === '/log-management' ? { overflow: 'hidden' } : {}}

@@ -5,16 +5,16 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@iconify/react';
 import { useTrapExplorer } from '@/hooks/trap-explorer';
 import { useTrapQuery } from '@/hooks/trap-explorer/useTrapQuery';
-import { severityOf } from '@/utils/constants/trap-explorer';
-import { trapSender } from '@/utils/network-monitoring/trap-format';
+import { getTrapSeverity } from '@/utils/constants/trap-explorer';
+import { getTrapSourceName } from '@/utils/network-monitoring/trap-format';
 import styles from './styles.module.css';
 import { formatTime } from '@/utils/time';
 
-const LATEST = { limit: 50 };
+const LATEST_QUERY = { limit: 50 };
 
 export const TrapLiveStream = () => {
   const { refresh, refreshKey, isLive, handleAcknowledge } = useTrapExplorer();
-  const { items, summary, isRefreshing } = useTrapQuery(LATEST, refreshKey);
+  const { items, summary, isRefreshing } = useTrapQuery(LATEST_QUERY, refreshKey);
 
   return (
     <div className={styles.liveViewer}>
@@ -72,7 +72,7 @@ export const TrapLiveStream = () => {
         ) : (
           items.map((trap) => (
               <div key={trap.id} className={styles.trapItem}>
-                <div className={styles.trapSeverityBar} style={{ background: severityOf(trap).color }} />
+                <div className={styles.trapSeverityBar} style={{ background: getTrapSeverity(trap).color }} />
                 <div className={styles.trapContent}>
                   <div className={styles.trapHeader}>
                     <div className={styles.trapTime}>
@@ -81,7 +81,7 @@ export const TrapLiveStream = () => {
                     </div>
                     <div className={styles.trapSource}>
                       <Icon icon="mdi:server" width={12} />
-                      {trapSender(trap)}
+                      {getTrapSourceName(trap)}
                     </div>
                   </div>
                   <div className={styles.trapName}>{trap.name}</div>

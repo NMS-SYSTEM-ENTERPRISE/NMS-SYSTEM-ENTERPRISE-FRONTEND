@@ -1,18 +1,20 @@
 'use client';
 
-import { createContext, useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_LOG_FILTERS,
-  LOG_EXPORT_PAGE,
-  logFilterParams,
+  LOG_EXPORT_PAGE_SIZE,
+  buildLogFilterParams,
 } from '@/utils/constants/log-management';
+import { useDateRange } from '@/contexts/date-range';
 import { fetchLogSourcesApi, fetchSyslogsApi } from '@/networking/network-monitoring/log-management-apis';
 import { toast } from 'sonner';
+import { dayKey } from '@/utils/time';
 
 export const LogManagementContext = createContext(null);
 
-const TYPING_PAUSE = 300; // ms without a key press before the server is asked
-const REFRESH_EVERY = 30 * 1000;
+const SEARCH_DEBOUNCE = 300; // ms without a key press before the server is asked
+const REFRESH_INTERVAL = 30 * 1000; // ms
 
 const toEvent = (log) => ({
   id: log.id,
@@ -29,7 +31,15 @@ export const LogManagementProvider = ({ children }) => {
   const [activeView, setView] = useState('all');
   const [layoutView, setLayoutView] = useState('dashboard');
   const [searchQuery, setSearch] = useState('');
-  const [filters, setFilters] = useState(DEFAULT_LOG_FILTERS);
+  const [ownFilters, setOwnFilters] = useState(DEFAULT_LOG_FILTERS);
+  const { hasDateRange, from, to, startTime, endTime, setDays, clearDateRange } = useDateRange();
+  // The date range of the top bar is the time range "Choose Dates"; without it the chosen time range applies
+  const filters = useMemo(
+    () => (hasDateRange
+      ? { ...ownFilters, timeRange: 'dates', dateFrom: from, dateTo: to, startTime, endTime }
+      : ownFilters),
+    [ownFilters, hasDateRange, from, to, startTime, endTime]
+  );
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [showFilterSidebar, setShowFilterSidebar] = useState(false);
   const [expandedSections, setExpandedSections] = useState(() => new Set(['stats', 'trends', 'distribution']));
@@ -46,8 +56,8 @@ export const LogManagementProvider = ({ children }) => {
   // What the logs on the screen belong to; different from the chosen filters or page = still loading
   const [loaded, setLoaded] = useState({ filters: null, page: null });
   const lastRequest = useRef(0);
-  const typingPause = useRef(0);
-  const newestLog = useRef(null); // the time of the first log of page 1
+  const fetchDelay = useRef(0); // ms
+  const newestTimestamp = useRef(null); // of the first log of page 1
 
   const filterKey = JSON.stringify([filters, searchQuery, activeView]);
   const pageKey = `${page}/${pageSize}`;
@@ -58,16 +68,16 @@ export const LogManagementProvider = ({ children }) => {
     const request = ++lastRequest.current; // an older, slower answer must not replace a newer one
     setIsRefreshing(true);
     try {
-      const params = logFilterParams(filters, searchQuery, activeView);
+      const params = buildLogFilterParams(filters, searchQuery, activeView);
       // Newer logs would move the rows to the next pages: these end where page 1 began
-      if (page > 1 && newestLog.current) params.timestamp_to = newestLog.current;
+      if (page > 1 && newestTimestamp.current) params.timestamp_to = newestTimestamp.current;
       const result = await fetchSyslogsApi({ ...params, page, size: pageSize });
       if (request !== lastRequest.current) return true;
       if (page > 1 && result.data.length === 0) {
         setPage(1); // the page no longer exists
         return true;
       }
-      if (page === 1) newestLog.current = result.data[0]?.timestamp;
+      if (page === 1) newestTimestamp.current = result.data[0]?.timestamp;
       setEvents(result.data.map(toEvent));
       // Unchanged numbers keep the same object, so the charts are not drawn again at every refresh
       setSummary((prev) => (JSON.stringify(prev) === JSON.stringify(result.summary) ? prev : result.summary));
@@ -88,14 +98,18 @@ export const LogManagementProvider = ({ children }) => {
   }, [filters, searchQuery, activeView, filterKey, page, pageSize, pageKey]);
 
   useEffect(() => {
-    const first = setTimeout(fetchLogs, typingPause.current);
-    typingPause.current = 0;
-    const refresh = setInterval(fetchLogs, REFRESH_EVERY);
+    const first = setTimeout(fetchLogs, fetchDelay.current);
+    fetchDelay.current = 0;
+    const refresh = setInterval(fetchLogs, REFRESH_INTERVAL);
     return () => {
       clearTimeout(first);
       clearInterval(refresh);
     };
   }, [fetchLogs]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [startTime, endTime]);
 
   // Other logs start at page 1 again
   const setActiveView = useCallback((view) => {
@@ -104,7 +118,7 @@ export const LogManagementProvider = ({ children }) => {
   }, []);
 
   const setSearchQuery = useCallback((text) => {
-    typingPause.current = TYPING_PAUSE;
+    fetchDelay.current = SEARCH_DEBOUNCE;
     setSearch(text);
     setPage(1);
   }, []);
@@ -126,19 +140,19 @@ export const LogManagementProvider = ({ children }) => {
   const fetchAllLogs = useCallback(async () => {
     // A fixed end: a log that arrives meanwhile would move the pages
     const params = { timestamp_to: new Date().toISOString() };
-    Object.entries(logFilterParams(filters, searchQuery, activeView)).forEach(([key, value]) => {
+    Object.entries(buildLogFilterParams(filters, searchQuery, activeView)).forEach(([key, value]) => {
       if (value) params[key] = value;
     });
-    const found = [];
+    const logs = [];
     let page = 1;
-    let pages = 1;
+    let totalPages = 1;
     do {
-      const result = await fetchSyslogsApi({ ...params, page, size: LOG_EXPORT_PAGE });
-      found.push(...result.data.map(toEvent));
-      pages = result.total_pages;
+      const result = await fetchSyslogsApi({ ...params, page, size: LOG_EXPORT_PAGE_SIZE });
+      logs.push(...result.data.map(toEvent));
+      totalPages = result.total_pages;
       page += 1;
-    } while (page <= pages);
-    return found;
+    } while (page <= totalPages);
+    return logs;
   }, [filters, searchQuery, activeView]);
 
   const toggleSection = useCallback((sectionId) => {
@@ -151,15 +165,24 @@ export const LogManagementProvider = ({ children }) => {
   }, []);
 
   const handleFilterChange = useCallback((key, value) => {
-    setFilters((prev) => ({ ...prev, [key]: value }));
+    if (key === 'dateFrom') setDays(value, to);
+    else if (key === 'dateTo') setDays(from, value);
+    else if (key === 'timeRange' && value === 'dates') {
+      const today = dayKey(Date.now());
+      setDays(today, today);
+    } else {
+      if (key === 'timeRange') clearDateRange();
+      setOwnFilters((prev) => ({ ...prev, [key]: value }));
+    }
     setPage(1);
-  }, []);
+  }, [from, to, setDays, clearDateRange]);
 
   const handleResetFilters = useCallback(() => {
-    setFilters(DEFAULT_LOG_FILTERS);
+    setOwnFilters(DEFAULT_LOG_FILTERS);
+    clearDateRange();
     setSearch('');
     setPage(1);
-  }, []);
+  }, [clearDateRange]);
 
   const value = {
     activeView,
@@ -169,6 +192,7 @@ export const LogManagementProvider = ({ children }) => {
     searchQuery,
     setSearchQuery,
     filters,
+    hasDateRange,
     handleFilterChange,
     handleResetFilters,
     isSidebarOpen,

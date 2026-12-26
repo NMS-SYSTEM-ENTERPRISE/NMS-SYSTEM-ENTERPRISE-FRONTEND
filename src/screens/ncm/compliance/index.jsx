@@ -17,6 +17,7 @@ import {
   updatePolicyApi,
   updateRuleApi,
 } from '@/networking/ncm/ncm-apis';
+import { useDateRange } from '@/contexts/date-range';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -46,7 +47,7 @@ import {
   mergeOptions,
   splitIps,
   TargetPreview,
-  targetProblem,
+  getTargetProblem,
 } from '../schedules';
 
 /** Who a policy checks: every enrolled device, one device, or devices matching filters. */
@@ -69,7 +70,7 @@ const policyToForm = (p) => ({
   device_id: p.target_device_id || null,
   ...filtersToForm(p.target_filters),
 });
-/** The policy form in the shape TargetPreview / targetProblem expect (schedule targets). */
+/** The policy form in the shape TargetPreview / getTargetProblem expect (schedule targets). */
 const previewForm = (f) => ({
   ...f,
   schedule_scope: TARGET_MODES.find((m) => m.value === f.target_mode)?.scope,
@@ -102,7 +103,7 @@ const RULE_TYPES = [
     hint: 'First capture group of the pattern must equal the expected value',
   },
 ];
-const ruleTypeLabel = (t) => RULE_TYPES.find((x) => x.value === t)?.label || t;
+const getRuleTypeLabel = (t) => RULE_TYPES.find((x) => x.value === t)?.label || t;
 
 /** One-click examples for the rule form (fill the fields; nothing is saved until Save). */
 const RULE_EXAMPLES = [
@@ -190,12 +191,25 @@ const Compliance = () => {
 
   // Latest-state totals (per policy / rule / status): one small request shared by both tabs.
   // Its single item is the newest result (ordered by evaluated_at desc) = "last evaluated".
+  // The Results tab follows the range in the top bar, the policies are always the current ones.
+  const { hasDateRange, startTime, endTime } = useDateRange({
+    enabled: tab === 'results',
+  });
+  const timeParams = useMemo(
+    () => (startTime ? { start_time: startTime, end_time: endTime } : {}),
+    [startTime, endTime]
+  );
   const summaryState = useLoader(
-    () => listComplianceResultsApi({ latest_only: true, page_size: 1 }),
-    []
+    () =>
+      listComplianceResultsApi({
+        latest_only: true,
+        page_size: 1,
+        ...timeParams,
+      }),
+    [timeParams]
   );
   const summary = summaryState.data?.summary || {};
-  const by = summary.by_status || {};
+  const statusCounts = summary.by_status || {};
   const lastEvaluated = summaryState.data?.items?.[0]?.evaluated_at;
   const refreshAll = () => {
     summaryState.reload(true);
@@ -258,7 +272,11 @@ const Compliance = () => {
         <FooterStat
           value={summary.devices_evaluated ?? 0}
           label="checked"
-          hint="Enrolled devices with a result for the active rules (latest check). Click to list all results."
+          hint={
+            hasDateRange
+              ? 'Devices with a result in the selected period. Click to list all results.'
+              : 'Enrolled devices with a result for the active rules (latest check). Click to list all results.'
+          }
           onClick={() => openResults({ status: '' })}
         />
         <FooterStat
@@ -269,31 +287,35 @@ const Compliance = () => {
           onClick={() => openResults({ status: 'NON_COMPLIANT' })}
         />
         <FooterStat
-          value={by.NON_COMPLIANT || 0}
+          value={statusCounts.NON_COMPLIANT || 0}
           label="failing checks"
-          tone={by.NON_COMPLIANT ? 'bad' : undefined}
-          hint={`Device × rule checks: ${by.NON_COMPLIANT || 0} failing, ${by.COMPLIANT || 0} passing${by.ERROR ? `, ${by.ERROR} errored` : ''}`}
+          tone={statusCounts.NON_COMPLIANT ? 'bad' : undefined}
+          hint={`Device × rule checks: ${statusCounts.NON_COMPLIANT || 0} failing, ${statusCounts.COMPLIANT || 0} passing${statusCounts.ERROR ? `, ${statusCounts.ERROR} errored` : ''}`}
         />
-        {by.ERROR ? (
+        {statusCounts.ERROR ? (
           <FooterStat
-            value={by.ERROR}
+            value={statusCounts.ERROR}
             label="errors"
             tone="warn"
             hint="Checks that could not be evaluated (e.g. invalid pattern). Click to list them."
             onClick={() => openResults({ status: 'ERROR' })}
           />
         ) : null}
-        <span
-          title={
-            lastEvaluated
-              ? `Newest result: ${formatDateTime(lastEvaluated)}. Compliance also runs automatically after every backup that finds a change.`
-              : 'No device has been evaluated yet'
-          }
-        >
-          {lastEvaluated
-            ? `last evaluated ${timeAgo(lastEvaluated)}`
-            : 'never evaluated'}
-        </span>
+        {hasDateRange ? (
+          <span>in the selected period</span>
+        ) : (
+          <span
+            title={
+              lastEvaluated
+                ? `Newest result: ${formatDateTime(lastEvaluated)}. Compliance also runs automatically after every backup that finds a change.`
+                : 'No device has been evaluated yet'
+            }
+          >
+            {lastEvaluated
+              ? `last evaluated ${timeAgo(lastEvaluated)}`
+              : 'never evaluated'}
+          </span>
+        )}
       </>
     ),
     evaluateAll: (
@@ -334,6 +356,7 @@ const Compliance = () => {
           initial={resultsFilter}
           refreshTick={refreshTick}
           onEvaluated={() => summaryState.reload(true)}
+          timeParams={timeParams}
         />
       )}
       <ConfirmDialog
@@ -387,18 +410,18 @@ const PolicyCount = ({ c, onClick }) => {
         —
       </span>
     );
-  const fail = c.devices_failing || 0;
+  const failCount = c.devices_failing || 0;
   return (
     <button
       type="button"
-      className={clsx(styles.pill, fail ? styles.pillBad : styles.pillOk)}
-      title={`${fail} of ${c.devices_evaluated} devices fail this policy${fail ? '. Click to see them in Results.' : ''}`}
+      className={clsx(styles.pill, failCount ? styles.pillBad : styles.pillOk)}
+      title={`${failCount} of ${c.devices_evaluated} devices fail this policy${failCount ? '. Click to see them in Results.' : ''}`}
       onClick={(e) => {
         e.stopPropagation();
-        if (fail) onClick();
+        if (failCount) onClick();
       }}
     >
-      {fail ? `✕ ${fail} / ${c.devices_evaluated}` : `✓ ${c.devices_evaluated}`}
+      {failCount ? `✕ ${failCount} / ${c.devices_evaluated}` : `✓ ${c.devices_evaluated}`}
     </button>
   );
 };
@@ -470,7 +493,7 @@ const PoliciesTab = ({
     () => getDeviceFilterOptionsApi(),
     []
   );
-  const setPF = (k, v) => setPolicyForm((f) => ({ ...f, [k]: v }));
+  const setPolicyField = (k, v) => setPolicyForm((f) => ({ ...f, [k]: v }));
   // "New policy" in the page header (may arrive from the Results tab)
   useEffect(() => {
     if (!newPolicyRequest) return;
@@ -483,7 +506,7 @@ const PoliciesTab = ({
     if (!policyForm.name.trim()) return toast.error('Policy name is required');
     const problem =
       policyForm.target_mode !== 'ALL' &&
-      targetProblem(previewForm(policyForm));
+      getTargetProblem(previewForm(policyForm));
     if (problem) return toast.error(problem);
     setSaving(true);
     const mode = policyForm.target_mode;
@@ -560,7 +583,7 @@ const PoliciesTab = ({
     }
   };
 
-  const doDisable = async () => {
+  const disableItem = async () => {
     try {
       if (disable.rule)
         await disableRuleApi(disable.policy.id, disable.rule.id);
@@ -772,9 +795,9 @@ const PoliciesTab = ({
                     return (
                       <span
                         className={styles.cellSub}
-                        title={`${ruleTypeLabel(r.rule_type)}: ${r.pattern}${r.expected_value ? `\nExpected: ${r.expected_value}` : ''}`}
+                        title={`${getRuleTypeLabel(r.rule_type)}: ${r.pattern}${r.expected_value ? `\nExpected: ${r.expected_value}` : ''}`}
                       >
-                        {ruleTypeLabel(r.rule_type)}{' '}
+                        {getRuleTypeLabel(r.rule_type)}{' '}
                         <code className={styles.mono}>
                           {r.pattern.length > 40
                             ? `${r.pattern.slice(0, 40)}…`
@@ -787,8 +810,8 @@ const PoliciesTab = ({
                     return <StatusBadge status={r.severity} dot={false} />;
                   if (c.key === 'devices') {
                     const n = summary.by_rule?.[r.id] || {};
-                    const fail = n.NON_COMPLIANT || 0;
-                    const total = (n.COMPLIANT || 0) + fail + (n.ERROR || 0);
+                    const failCount = n.NON_COMPLIANT || 0;
+                    const total = (n.COMPLIANT || 0) + failCount + (n.ERROR || 0);
                     if (!total)
                       return (
                         <span
@@ -803,19 +826,19 @@ const PoliciesTab = ({
                         type="button"
                         className={clsx(
                           styles.linkButton,
-                          fail ? styles.bad : styles.ok
+                          failCount ? styles.bad : styles.ok
                         )}
-                        title={`${fail} of ${total} devices fail this rule. Click to see them in Results.`}
+                        title={`${failCount} of ${total} devices fail this rule. Click to see them in Results.`}
                         onClick={() =>
                           openResults({
                             policy_id: selected.id,
                             rule_id: r.id,
                             rule_name: r.name,
-                            status: fail ? 'NON_COMPLIANT' : '',
+                            status: failCount ? 'NON_COMPLIANT' : '',
                           })
                         }
                       >
-                        {fail ? `✕ ${fail} failing` : `✓ all ${total} pass`}
+                        {failCount ? `✕ ${failCount} failing` : `✓ all ${total} pass`}
                       </button>
                     );
                   }
@@ -871,14 +894,14 @@ const PoliciesTab = ({
                   className={styles.input}
                   value={policyForm.name}
                   placeholder="e.g. SNMP security"
-                  onChange={(e) => setPF('name', e.target.value)}
+                  onChange={(e) => setPolicyField('name', e.target.value)}
                 />
               </FormRow>
               <FormRow label="Severity">
                 <select
                   className={styles.nativeSelect}
                   value={policyForm.severity}
-                  onChange={(e) => setPF('severity', e.target.value)}
+                  onChange={(e) => setPolicyField('severity', e.target.value)}
                 >
                   {SEVERITY_OPTIONS.map((o) => (
                     <option key={o.value} value={o.value}>
@@ -892,7 +915,7 @@ const PoliciesTab = ({
                   className={styles.input}
                   value={policyForm.description || ''}
                   placeholder="What this policy is for (optional)"
-                  onChange={(e) => setPF('description', e.target.value)}
+                  onChange={(e) => setPolicyField('description', e.target.value)}
                 />
               </FormRow>
               <FormRow label="Applies to" full>
@@ -906,7 +929,7 @@ const PoliciesTab = ({
                         policyForm.target_mode === m.value &&
                           styles.segmentActive
                       )}
-                      onClick={() => setPF('target_mode', m.value)}
+                      onClick={() => setPolicyField('target_mode', m.value)}
                     >
                       {m.label}
                     </button>
@@ -917,7 +940,7 @@ const PoliciesTab = ({
                 <FormRow label="Device" required full>
                   <DevicePicker
                     value={policyForm.device_id}
-                    onChange={(v) => setPF('device_id', v)}
+                    onChange={(v) => setPolicyField('device_id', v)}
                     activeOnly
                   />
                 </FormRow>
@@ -942,7 +965,7 @@ const PoliciesTab = ({
                       )}
                       value={policyForm[key]}
                       placeholder={ph}
-                      onChange={(e) => setPF(key, e.target.value)}
+                      onChange={(e) => setPolicyField(key, e.target.value)}
                       menuPortalTarget={
                         typeof document !== 'undefined' ? document.body : null
                       }
@@ -954,7 +977,7 @@ const PoliciesTab = ({
                   <input
                     className={clsx(styles.input, styles.mono)}
                     value={policyForm.filter_ips}
-                    onChange={(e) => setPF('filter_ips', e.target.value)}
+                    onChange={(e) => setPolicyField('filter_ips', e.target.value)}
                     placeholder="Any IP, or e.g. 192.168.100.0/24"
                   />
                 </FormRow>
@@ -964,7 +987,7 @@ const PoliciesTab = ({
               {policyForm.target_mode === 'ALL' ? (
                 <TargetPreview form={previewForm(policyForm)} />
               ) : policyForm.target_mode === 'FILTER' &&
-                targetProblem(previewForm(policyForm)) ? (
+                getTargetProblem(previewForm(policyForm)) ? (
                 <span>
                   Pick at least one vendor, type, group or IP. A device must
                   match every field you fill (any of the values within a field).
@@ -1148,7 +1171,7 @@ const PoliciesTab = ({
         }
         confirmLabel="Disable"
         danger
-        onConfirm={doDisable}
+        onConfirm={disableItem}
         onClose={() => setDisable(null)}
       />
     </CompliancePage>
@@ -1179,7 +1202,7 @@ const STATUS_PILL = {
 const MAX_GROUP_PAGES = 10; // "By device" loads up to 10 × 500 checks
 
 /** Short, readable outcome of one check (the full message / pattern is in the hover). */
-const resultDetail = (r) => {
+const getResultDetail = (r) => {
   const found =
     r.actual_value && r.actual_value !== 'Not found' ? r.actual_value : null;
   if (r.status === 'ERROR') return 'Could not evaluate (see hover)';
@@ -1197,8 +1220,8 @@ const resultDetail = (r) => {
     ? `Found: ${found || 'forbidden line'}`
     : 'Required line is missing';
 };
-const resultHover = (r) =>
-  `${r.rule_name || `Rule #${r.rule_id}`} · ${(r.severity || '?').toLowerCase()} severity · policy ${r.policy_name || `#${r.policy_id}`}\n${resultDetail(r)}${r.message ? `\n${r.message}` : ''}`;
+const getResultHint = (r) =>
+  `${r.rule_name || `Rule #${r.rule_id}`} · ${(r.severity || '?').toLowerCase()} severity · policy ${r.policy_name || `#${r.policy_id}`}\n${getResultDetail(r)}${r.message ? `\n${r.message}` : ''}`;
 
 /** Results of the current filters grouped per device, worst first. */
 const groupByDevice = (items) => {
@@ -1215,6 +1238,7 @@ const groupByDevice = (items) => {
         pass: 0,
         err: 0,
         last: r.evaluated_at,
+        since: r.created_at,
       };
       map.set(r.device_id, g);
     }
@@ -1223,6 +1247,7 @@ const groupByDevice = (items) => {
     else if (r.status === 'COMPLIANT') g.pass += 1;
     else g.err += 1;
     if (r.evaluated_at > g.last) g.last = r.evaluated_at;
+    if (r.created_at > g.since) g.since = r.created_at;
   });
   const rank = { NON_COMPLIANT: 0, ERROR: 1, COMPLIANT: 2 };
   return [...map.values()]
@@ -1291,7 +1316,14 @@ const FooterPager = ({ page, pageSize, total, onPage, onPageSize }) => {
   );
 };
 
-const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
+const ResultsTab = ({
+  page: frame,
+  initial,
+  refreshTick,
+  onEvaluated,
+  timeParams,
+}) => {
+  const hasDateRange = Boolean(timeParams.start_time);
   const router = useRouter();
   const [filters, setFilters] = useState({
     device_id: initial?.device_id || null,
@@ -1310,10 +1342,12 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
   );
   const policies = policyList?.items || [];
 
-  // Current state only (latest result per device and rule); totals come with the response.
+  useEffect(() => setPage(1), [timeParams]);
+
+  // The latest result per device and rule, now or in the period; totals come with the response.
   // "By device" needs every matching check to group them, so it loads all pages (≤ 5000).
   const { data, loading, error, reload } = useLoader(async () => {
-    const query = { ...filters, latest_only: true };
+    const query = { ...filters, ...timeParams, latest_only: true };
     if (view === 'checks')
       return listComplianceResultsApi({ ...query, page, page_size: pageSize });
     const first = await listComplianceResultsApi({
@@ -1332,7 +1366,7 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
       items = items.concat(next.items);
     }
     return { ...first, items };
-  }, [filters, view, page, pageSize]);
+  }, [filters, timeParams, view, page, pageSize]);
   // Evaluate all (footer) finished in the background: refresh quietly
   useEffect(() => {
     if (refreshTick) reload(true);
@@ -1341,8 +1375,8 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
 
   const items = data?.items || [];
   const total = data?.total || 0;
-  const by = data?.summary?.by_status || {};
-  const checksInScope = Object.values(by).reduce((a, b) => a + b, 0);
+  const statusCounts = data?.summary?.by_status || {};
+  const checksInScope = Object.values(statusCounts).reduce((a, b) => a + b, 0);
   const groups = useMemo(
     () => (view === 'device' ? groupByDevice(items) : []),
     [items, view]
@@ -1351,7 +1385,7 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
     setFilters((f) => ({ ...f, [k]: v }));
     setPage(1);
   };
-  const ruleName =
+  const getRuleName =
     (initial?.rule_id === filters.rule_id && initial?.rule_name) ||
     items.find((r) => String(r.rule_id) === String(filters.rule_id))?.rule_name;
   const showDevice = (id) => {
@@ -1364,9 +1398,9 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
     setRunningDevice(id);
     try {
       const res = await runComplianceApi(id);
-      const errs = res.errors ? `, ${res.errors} errored` : '';
+      const errorText = res.errors ? `, ${res.errors} errored` : '';
       toast[res.non_compliant || res.errors ? 'warning' : 'success'](
-        `${res.compliant} passing, ${res.non_compliant} failing${errs} of ${res.total_rules_evaluated} rules`
+        `${res.compliant} passing, ${res.non_compliant} failing${errorText} of ${res.total_rules_evaluated} rules`
       );
       reload(true);
       onEvaluated?.();
@@ -1383,7 +1417,9 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
     : !policies.length
       ? 'No active policy yet: create one (New policy) and add rules.'
       : !checksInScope
-        ? 'Nothing evaluated for these filters yet: click Evaluate all (bottom right).'
+        ? hasDateRange
+          ? 'Nothing was evaluated for these filters in the selected period.'
+          : 'Nothing evaluated for these filters yet: click Evaluate all (bottom right).'
         : filters.status === 'NON_COMPLIANT'
           ? '✓ Nothing failing for these filters.'
           : 'No result matches these filters.';
@@ -1416,7 +1452,7 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
       </div>
       <div className={styles.chipRow}>
         {RESULT_CHIPS.filter(
-          (c) => c.key !== 'ERROR' || by.ERROR || filters.status === 'ERROR'
+          (c) => c.key !== 'ERROR' || statusCounts.ERROR || filters.status === 'ERROR'
         ).map((c) => (
           <button
             key={c.key || 'all'}
@@ -1424,12 +1460,12 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
             className={clsx(
               styles.chip,
               filters.status === c.key && styles.chipActive,
-              c.key === 'NON_COMPLIANT' && by.NON_COMPLIANT && styles.chipWarn
+              c.key === 'NON_COMPLIANT' && statusCounts.NON_COMPLIANT && styles.chipWarn
             )}
             title="Device × rule checks with this result (current filters)"
             onClick={() => set('status', c.key)}
           >
-            {c.label} {c.key ? (by[c.key] ?? 0) : checksInScope}
+            {c.label} {c.key ? (statusCounts[c.key] ?? 0) : checksInScope}
           </button>
         ))}
       </div>
@@ -1440,7 +1476,7 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
           title="Showing one rule only. Click to show all rules."
           onClick={() => set('rule_id', '')}
         >
-          Rule: {ruleName || `#${filters.rule_id}`} ✕
+          Rule: {getRuleName || `#${filters.rule_id}`} ✕
         </button>
       )}
       {policies.length > 1 && (
@@ -1542,7 +1578,7 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
               { key: 'device', label: 'Device' },
               { key: 'result', label: 'Result' },
               { key: 'rules', label: 'Rules' },
-              { key: 'checked', label: 'Checked' },
+              { key: 'checked', label: hasDateRange ? 'Since' : 'Checked' },
               { key: 'actions', label: '', align: 'right' },
             ]}
             data={groups}
@@ -1579,7 +1615,7 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
                             STATUS_PILL[r.status],
                             local.rulePill
                           )}
-                          title={resultHover(r)}
+                          title={getResultHint(r)}
                         >
                           {r.rule_name || `Rule #${r.rule_id}`}
                         </span>
@@ -1589,7 +1625,7 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
                           className={styles.pill}
                           title={g.rows
                             .slice(5)
-                            .map((r) => `${r.rule_name}: ${resultDetail(r)}`)
+                            .map((r) => `${r.rule_name}: ${getResultDetail(r)}`)
                             .join('\n')}
                         >
                           +{g.rows.length - 5}
@@ -1603,7 +1639,7 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
                       className={clsx(styles.cellSub, styles.noWrap)}
                       title={`Last checked ${formatDateTime(g.last)}`}
                     >
-                      {timeAgo(g.last)}
+                      {hasDateRange ? formatDateTime(g.since) : timeAgo(g.last)}
                     </span>
                   );
                 default:
@@ -1619,7 +1655,7 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
               { key: 'rule', label: 'Rule' },
               { key: 'status', label: 'Result' },
               { key: 'message', label: 'Details' },
-              { key: 'evaluated_at', label: 'Checked' },
+              { key: 'evaluated_at', label: hasDateRange ? 'Since' : 'Checked' },
               { key: 'actions', label: '', align: 'right' },
             ]}
             data={items}
@@ -1663,7 +1699,7 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
                       style={{ display: 'block', maxWidth: 420 }}
                       title={r.message || ''}
                     >
-                      {resultDetail(r)}
+                      {getResultDetail(r)}
                     </span>
                   );
                 case 'evaluated_at':
@@ -1672,7 +1708,9 @@ const ResultsTab = ({ page: frame, initial, refreshTick, onEvaluated }) => {
                       className={clsx(styles.cellSub, styles.noWrap)}
                       title={`Last checked ${formatDateTime(r.evaluated_at)}\nThis result since ${formatDateTime(r.created_at)}`}
                     >
-                      {timeAgo(r.evaluated_at)}
+                      {hasDateRange
+                        ? formatDateTime(r.created_at)
+                        : timeAgo(r.evaluated_at)}
                     </span>
                   );
                 default:

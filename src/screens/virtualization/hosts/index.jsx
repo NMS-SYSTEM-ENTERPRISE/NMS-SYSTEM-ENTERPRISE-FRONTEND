@@ -5,8 +5,8 @@ import { useLoader, usePolling } from '@/screens/ncm/shared/hooks';
 import { FooterStat, SearchBox } from '@/screens/ncm/shared/primitives';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { hostHref } from '../shared/columns';
-import { CONNECTION, formatBytes, formatMhz, formatUptime, HEALTH, percentOf, REFRESH_MS } from '../shared/format';
+import { getHostPath } from '../shared/columns';
+import { calculatePercent, CONNECTION, formatBytes, formatMhz, formatUptime, HEALTH, REFRESH_MS } from '../shared/format';
 import { Page } from '../shared/frame';
 import { Badge, List, Meter } from '../shared/parts';
 import { useVCenters } from '../shared/vcenters';
@@ -17,18 +17,18 @@ const COLUMNS = [
   { key: 'connection_state', label: 'Connection', width: '130px',
     render: (h) => (
       <span className={styles.badges}>
-        <Badge of={CONNECTION} value={h.connection_state} />
-        {h.in_maintenance && <Badge of={{ yes: { label: 'Maintenance', tone: 'medium' } }} value="yes" />}
+        <Badge states={CONNECTION} value={h.connection_state} />
+        {h.in_maintenance && <Badge states={{ yes: { label: 'Maintenance', tone: 'medium' } }} value="yes" />}
       </span>
     ) },
-  { key: 'status', label: 'Status', render: (h) => <Badge of={HEALTH} value={h.status} /> },
+  { key: 'status', label: 'Status', render: (h) => <Badge states={HEALTH} value={h.status} /> },
   { key: 'cluster', label: 'Cluster', sortBy: (h) => h.cluster },
   { key: 'model', label: 'Model', sortBy: (h) => h.model,
     render: (h) => [h.vendor, h.model].filter(Boolean).join(' ') || '—' },
   { key: 'esxi_version', label: 'ESXi', sortBy: (h) => h.esxi_version },
-  { key: 'cpu', label: 'CPU', sortBy: (h) => percentOf(h.cpu_used_mhz, h.cpu_total_mhz),
+  { key: 'cpu', label: 'CPU', sortBy: (h) => calculatePercent(h.cpu_used_mhz, h.cpu_total_mhz),
     render: (h) => <Meter used={h.cpu_used_mhz} total={h.cpu_total_mhz} format={formatMhz} /> },
-  { key: 'memory', label: 'Memory', sortBy: (h) => percentOf(h.memory_used_bytes, h.memory_total_bytes),
+  { key: 'memory', label: 'Memory', sortBy: (h) => calculatePercent(h.memory_used_bytes, h.memory_total_bytes),
     render: (h) => <Meter used={h.memory_used_bytes} total={h.memory_total_bytes} format={formatBytes} /> },
   { key: 'vm_count', label: 'VMs', sortBy: (h) => h.vm_count,
     render: (h) => `${h.vm_count} (${h.vms_powered_on} on)` },
@@ -62,7 +62,7 @@ const Hosts = () => {
         rows={rows}
         defaultSort={{ key: 'name', dir: 'asc' }}
         isLoading={loader.loading && !loader.data}
-        onRowClick={(h) => router.push(hostHref(h))}
+        onRowClick={(h) => router.push(getHostPath(h))}
         emptyMessage="No host matches."
       />
     </Page>

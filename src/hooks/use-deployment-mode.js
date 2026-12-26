@@ -11,36 +11,36 @@ import { moduleForPath } from '@/utils/constants/license-modules';
  *   Clients, projects and licenses are managed in the SNR License Portal, not here.
  * One request per page load, shared by every component; refresh() reloads it.
  */
-let cache = null; // { data, at }
-let inflight = null;
+let statusCache = null; // { data, at }
+let pendingRequest = null;
 const listeners = new Set();
-const TTL_MS = 60_000;
+const CACHE_TTL_MS = 60_000;
 
-const load = (force = false) => {
-  if (!force && cache && Date.now() - cache.at < TTL_MS) return Promise.resolve(cache.data);
-  if (!force && inflight) return inflight;
-  inflight = licenseInfoApiService
+const loadStatus = (force = false) => {
+  if (!force && statusCache && Date.now() - statusCache.at < CACHE_TTL_MS) return Promise.resolve(statusCache.data);
+  if (!force && pendingRequest) return pendingRequest;
+  pendingRequest = licenseInfoApiService
     .getStatus(force)
     .then((data) => {
-      cache = { data, at: Date.now() };
+      statusCache = { data, at: Date.now() };
       listeners.forEach((fn) => fn(data));
       return data;
     })
-    .catch(() => cache?.data || null)
+    .catch(() => statusCache?.data || null)
     .finally(() => {
-      inflight = null;
+      pendingRequest = null;
     });
-  return inflight;
+  return pendingRequest;
 };
 
-const refreshStatus = () => load(true); // stable: safe in effect dependency lists
+const refreshStatus = () => loadStatus(true); // stable: safe in effect dependency lists
 
 export const useDeploymentMode = () => {
-  const [status, setStatus] = useState(cache?.data || null);
+  const [status, setStatus] = useState(statusCache?.data || null);
 
   useEffect(() => {
     listeners.add(setStatus);
-    load().then((d) => d && setStatus(d));
+    loadStatus().then((d) => d && setStatus(d));
     return () => listeners.delete(setStatus);
   }, []);
 

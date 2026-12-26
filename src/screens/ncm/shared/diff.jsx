@@ -4,7 +4,7 @@ import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { bpAtLeast, useHotkeys, useLocalStorage, useNcmLayout } from './hooks';
-import { saveText, sectionOf } from './ncm-utils';
+import { saveText, getSectionLine } from './ncm-utils';
 import styles from './ncm.module.css';
 
 const splitLines = (t) => {
@@ -118,31 +118,31 @@ const buildModel = (ops) => {
     else items.push({ change: bk });
   });
   const hunks = [];
-  let cur = null;
+  let currentHunk = null;
   const flush = () => {
-    if (cur && cur.rows.length) hunks.push(cur);
-    cur = null;
+    if (currentHunk && currentHunk.rows.length) hunks.push(currentHunk);
+    currentHunk = null;
   };
   items.forEach((it, idx) => {
     if (it.change) {
-      if (!cur) cur = { rows: [], changed: true, firstB: null };
-      cur.changed = true;
+      if (!currentHunk) currentHunk = { rows: [], changed: true, firstB: null };
+      currentHunk.changed = true;
       const { dels, adds } = it.change;
       const pairs = Math.min(dels.length, adds.length);
       const firstB = adds[0]?.b ?? dels[0]?.a;
-      if (cur.firstB == null) cur.firstB = firstB;
+      if (currentHunk.firstB == null) currentHunk.firstB = firstB;
       for (let k = 0; k < Math.max(dels.length, adds.length); k++) {
         const d = dels[k];
         const ad = adds[k];
         if (k < pairs)
-          cur.rows.push({
+          currentHunk.rows.push({
             kind: 'mod',
             del: d,
             add: ad,
             range: wordRange(d.text, ad.text),
           });
-        else if (d) cur.rows.push({ kind: 'del', del: d });
-        else cur.rows.push({ kind: 'add', add: ad });
+        else if (d) currentHunk.rows.push({ kind: 'del', del: d });
+        else currentHunk.rows.push({ kind: 'add', add: ad });
       }
     } else if (it.gap) {
       flush();
@@ -159,9 +159,9 @@ const buildModel = (ops) => {
         ? eq.slice(Math.max(head.length, eq.length - context))
         : [];
       const middle = eq.slice(head.length, eq.length - tail.length);
-      if (cur) head.forEach((o) => cur.rows.push({ kind: 'eq', op: o }));
+      if (currentHunk) head.forEach((o) => currentHunk.rows.push({ kind: 'eq', op: o }));
       else if (head.length) {
-        cur = {
+        currentHunk = {
           rows: head.map((o) => ({ kind: 'eq', op: o })),
           changed: false,
         };
@@ -173,15 +173,15 @@ const buildModel = (ops) => {
           changed: false,
         });
       } else if (middle.length) {
-        if (!cur) cur = { rows: [], changed: false };
-        middle.forEach((o) => cur.rows.push({ kind: 'eq', op: o }));
+        if (!currentHunk) currentHunk = { rows: [], changed: false };
+        middle.forEach((o) => currentHunk.rows.push({ kind: 'eq', op: o }));
       }
       if (tail.length) {
-        if (!cur || middle.length > 6) {
+        if (!currentHunk || middle.length > 6) {
           flush();
-          cur = { rows: [], changed: false };
+          currentHunk = { rows: [], changed: false };
         }
-        tail.forEach((o) => cur.rows.push({ kind: 'eq', op: o }));
+        tail.forEach((o) => currentHunk.rows.push({ kind: 'eq', op: o }));
       }
     }
   });
@@ -202,7 +202,7 @@ const buildModel = (ops) => {
   merged.forEach((h) => {
     if (h.changed) {
       const idx = Math.max(0, (h.firstB || 1) - 1);
-      h.section = sectionOf(bLines, idx);
+      h.section = getSectionLine(bLines, idx);
     }
   });
   return { hunks: merged, added, removed, modified };
@@ -234,7 +234,7 @@ export const DiffView = ({ diff = '', emptyText = 'No differences.' }) => {
   const mode = modePref || (bpAtLeast('m', bp) ? 'split' : 'unified');
   const [changesOnly, setChangesOnly] = useState(false);
   const [opened, setOpened] = useState(() => new Set());
-  const [cur, setCur] = useState(0);
+  const [currentHunk, setCurrentHunk] = useState(0);
   const bodyRef = useRef(null);
 
   const model = useMemo(() => buildModel(parseUnified(diff)), [diff]);
@@ -243,24 +243,24 @@ export const DiffView = ({ diff = '', emptyText = 'No differences.' }) => {
     .map((h, i) => (h.changed ? i : -1))
     .filter((i) => i >= 0);
   const nHunks = changeHunks.length;
-  useEffect(() => setCur(0), [model]);
-  const go = (delta) => {
+  useEffect(() => setCurrentHunk(0), [model]);
+  const goToChange = (delta) => {
     if (!nHunks) return;
-    const next = (cur + delta + nHunks) % nHunks;
-    setCur(next);
+    const next = (currentHunk + delta + nHunks) % nHunks;
+    setCurrentHunk(next);
     const el = bodyRef.current?.querySelector(
       `[data-hunk="${changeHunks[next]}"]`
     );
     el?.scrollIntoView?.({ block: 'center' });
   };
-  useHotkeys({ n: () => go(1), p: () => go(-1) });
+  useHotkeys({ n: () => goToChange(1), p: () => goToChange(-1) });
 
   const sections = [
     ...new Set(model.hunks.filter((h) => h.section).map((h) => h.section)),
   ];
   const glyph = (k) =>
     k === 'add' ? '+' : k === 'del' ? '−' : k === 'mod' ? '~' : ' ';
-  const cls = (k) =>
+  const getRowClass = (k) =>
     k === 'add'
       ? styles.dAdd
       : k === 'del'
@@ -343,7 +343,7 @@ export const DiffView = ({ diff = '', emptyText = 'No differences.' }) => {
             <td
               className={clsx(
                 styles.dGlyph,
-                cls(lk),
+                getRowClass(lk),
                 lk === 'empty' && styles.dEmpty
               )}
             >
@@ -352,7 +352,7 @@ export const DiffView = ({ diff = '', emptyText = 'No differences.' }) => {
             <td
               className={clsx(
                 styles.dText,
-                cls(lk),
+                getRowClass(lk),
                 lk === 'empty' && styles.dEmpty
               )}
             >
@@ -366,7 +366,7 @@ export const DiffView = ({ diff = '', emptyText = 'No differences.' }) => {
             <td
               className={clsx(
                 styles.dGlyph,
-                cls(rk),
+                getRowClass(rk),
                 rk === 'empty' && styles.dEmpty
               )}
             >
@@ -375,7 +375,7 @@ export const DiffView = ({ diff = '', emptyText = 'No differences.' }) => {
             <td
               className={clsx(
                 styles.dText,
-                cls(rk),
+                getRowClass(rk),
                 rk === 'empty' && styles.dEmpty
               )}
             >
@@ -411,7 +411,7 @@ export const DiffView = ({ diff = '', emptyText = 'No differences.' }) => {
         );
       const o = r.kind === 'eq' ? r.op : r.kind === 'del' ? r.del : r.add;
       return (
-        <tr key={key} className={cls(r.kind)}>
+        <tr key={key} className={getRowClass(r.kind)}>
           <td className={styles.dNo}>{o.a}</td>
           <td className={styles.dNo}>{o.b}</td>
           <td className={styles.dGlyph}>{glyph(r.kind)}</td>
@@ -468,19 +468,19 @@ export const DiffView = ({ diff = '', emptyText = 'No differences.' }) => {
             <button
               type="button"
               className={clsx(styles.toolBtn, styles.toolBtnSm)}
-              onClick={() => go(-1)}
+              onClick={() => goToChange(-1)}
               disabled={!nHunks}
               title="Previous change (p)"
             >
               ‹
             </button>
             <span className={styles.updatedAge}>
-              {nHunks ? cur + 1 : 0}/{nHunks}
+              {nHunks ? currentHunk + 1 : 0}/{nHunks}
             </span>
             <button
               type="button"
               className={clsx(styles.toolBtn, styles.toolBtnSm)}
-              onClick={() => go(1)}
+              onClick={() => goToChange(1)}
               disabled={!nHunks}
               title="Next change (n)"
             >
@@ -536,7 +536,7 @@ export const DiffView = ({ diff = '', emptyText = 'No differences.' }) => {
                 key={hi}
                 data-hunk={hi}
                 className={clsx(
-                  h.changed && changeHunks[cur] === hi && styles.dHunkCurrent
+                  h.changed && changeHunks[currentHunk] === hi && styles.dHunkCurrent
                 )}
               >
                 {h.changed && h.section && (

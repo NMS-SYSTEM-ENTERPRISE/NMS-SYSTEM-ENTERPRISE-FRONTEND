@@ -6,62 +6,62 @@ import { IconButton } from '@/screens/ncm/shared/primitives';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import Link from 'next/link';
-import { hostHref, vmHref } from '../shared/columns';
+import { getHostPath, getVmPath } from '../shared/columns';
 import {
-  CONNECTION, formatBytes, formatMhz, formatSpeed, HEALTH, plural, POWER, VCENTER_STATUS, yesNo,
+  CONNECTION, formatBytes, formatCount, formatMhz, formatSpeed, formatYesNo, HEALTH, POWER, VCENTER_STATUS,
 } from '../shared/format';
 import { Badge, Facts, Meter, TextLink } from '../shared/parts';
-import { Mark } from './board';
-import { alarmsOf, KIND_ICON, lookOf, VIEWS } from './look';
+import { StatusMark } from './board';
+import { getItemAlarms, getItemStatus, KIND_ICONS, VIEWS } from './status';
 import styles from './topology.module.css';
 
-const names = (items, ids) => items.filter((i) => ids.includes(i.id)).map((i) => i.name).join(', ');
-const load = (item, memory) => [
+const formatNames = (items, ids) => items.filter((i) => ids.includes(i.id)).map((i) => i.name).join(', ');
+const buildLoadFacts = (item, memory) => [
   ['CPU', <Meter key="cpu" used={item.cpu_used_mhz} total={item.cpu_total_mhz} format={formatMhz} />],
   ['Memory', <Meter key="memory" used={item[memory]} total={item.memory_total_bytes} format={formatBytes} />],
 ];
-const traffic = (item) => [
+const buildTrafficFacts = (item) => [
   ['Network in', formatSpeed(item.network_in_bps)], ['Network out', formatSpeed(item.network_out_bps)],
   ['Disk traffic', item.disk_bps == null ? '—' : `${formatSpeed(item.disk_bps)} (${formatClock(item.disk_measured_at)})`],
 ];
-const vmsText = (item) => `${item.vm_count} (${item.vms_powered_on} on)`;
+const formatVmCount = (item) => `${item.vm_count} (${item.vms_powered_on} on)`;
 
 /** What the panel shows: name of the kind, facts and the page with everything about the object */
-const KINDS = {
+const DETAILS_BY_KIND = {
   vcenter: (v) => ['vCenter', [
-    ['Status', <Badge key="s" of={VCENTER_STATUS} value={v.status} />],
+    ['Status', <Badge key="s" states={VCENTER_STATUS} value={v.status} />],
     ['Address', v.host], ['Version', v.version], ['Hosts', v.host_count], ['Virtual machines', v.vm_count],
   ], '/virtualization/vcenters'],
   datacenter: (d, data) => {
-    const inside = (list) => list.filter((i) => i.datacenter_id === d.id).length;
+    const countInside = (list) => list.filter((i) => i.datacenter_id === d.id).length;
     return ['Datacenter', [
-      ['Clusters', inside(data.clusters)], ['Hosts', inside(data.hosts)], ['Virtual machines', inside(data.vms)],
+      ['Clusters', countInside(data.clusters)], ['Hosts', countInside(data.hosts)], ['Virtual machines', countInside(data.vms)],
     ]];
   },
   cluster: (c) => ['Cluster', [
-    ['Status', <Badge key="s" of={HEALTH} value={c.status} />],
-    ['Hosts', `${c.hosts_available ?? '—'} of ${c.host_count} available`], ['Virtual machines', vmsText(c)],
-    ...load(c, 'memory_used_bytes'),
-    ['DRS', yesNo(c.drs_enabled)], ['HA', yesNo(c.ha_enabled)], ['vSAN', yesNo(c.vsan_enabled)],
+    ['Status', <Badge key="s" states={HEALTH} value={c.status} />],
+    ['Hosts', `${c.hosts_available ?? '—'} of ${c.host_count} available`], ['Virtual machines', formatVmCount(c)],
+    ...buildLoadFacts(c, 'memory_used_bytes'),
+    ['DRS', formatYesNo(c.drs_enabled)], ['HA', formatYesNo(c.ha_enabled)], ['vSAN', formatYesNo(c.vsan_enabled)],
   ], '/virtualization'],
   host: (h, data) => ['Host', [
-    ['Connection', <Badge key="c" of={CONNECTION} value={h.connection_state} />],
-    ['Status', <Badge key="s" of={HEALTH} value={h.status} />],
-    ['Maintenance', yesNo(h.in_maintenance)],
+    ['Connection', <Badge key="c" states={CONNECTION} value={h.connection_state} />],
+    ['Status', <Badge key="s" states={HEALTH} value={h.status} />],
+    ['Maintenance', formatYesNo(h.in_maintenance)],
     ['Model', [h.vendor, h.model].filter(Boolean).join(' ')], ['ESXi', h.esxi_version],
-    ['Virtual machines', vmsText(h)], ...load(h, 'memory_used_bytes'), ...traffic(h),
-    ['Datastores', names(data.datastores, h.datastore_ids)], ['Networks', names(data.networks, h.network_ids)],
-  ], hostHref(h)],
+    ['Virtual machines', formatVmCount(h)], ...buildLoadFacts(h, 'memory_used_bytes'), ...buildTrafficFacts(h),
+    ['Datastores', formatNames(data.datastores, h.datastore_ids)], ['Networks', formatNames(data.networks, h.network_ids)],
+  ], getHostPath(h)],
   vm: (vm, data) => ['Virtual machine', [
-    ['State', <Badge key="p" of={POWER} value={vm.power_state} />],
-    ['Status', <Badge key="s" of={HEALTH} value={vm.status} />],
+    ['State', <Badge key="p" states={POWER} value={vm.power_state} />],
+    ['Status', <Badge key="s" states={HEALTH} value={vm.status} />],
     ['Host', data.hosts.find((h) => h.id === vm.host_id)?.name],
     ['IP address', vm.ip_address], ['System', vm.guest_os], ['Processors', vm.cpu_count],
-    ...load(vm, 'memory_active_bytes'), ...traffic(vm), ['Storage', formatBytes(vm.storage_used_bytes)],
-    ['Datastore', names(data.datastores, vm.datastore_ids)], ['Network', names(data.networks, vm.network_ids)],
-  ], vmHref(vm)],
+    ...buildLoadFacts(vm, 'memory_active_bytes'), ...buildTrafficFacts(vm), ['Storage', formatBytes(vm.storage_used_bytes)],
+    ['Datastore', formatNames(data.datastores, vm.datastore_ids)], ['Network', formatNames(data.networks, vm.network_ids)],
+  ], getVmPath(vm)],
   datastore: (d) => ['Datastore', [
-    ['Status', <Badge key="s" of={HEALTH} value={d.status} />], ['Type', d.datastore_type === 'vsan' ? 'vSAN' : d.datastore_type],
+    ['Status', <Badge key="s" states={HEALTH} value={d.status} />], ['Type', d.datastore_type === 'vsan' ? 'vSAN' : d.datastore_type],
     ['Used', <Meter key="u" used={d.capacity_bytes - d.free_bytes} total={d.capacity_bytes} format={formatBytes} />],
     ['Capacity', formatBytes(d.capacity_bytes)], ['Free', formatBytes(d.free_bytes)],
     ['Hosts', d.host_count], ['Virtual machines', d.vm_count],
@@ -72,15 +72,15 @@ const KINDS = {
   ], `/virtualization/vms?network=${n.id}`, 'Show its machines'],
 };
 
-const Alarms = ({ node, alarms }) => {
-  const own = alarmsOf(node.kind, node.item, alarms);
-  if (!own.length) return null;
+const OpenAlarms = ({ node, alarms }) => {
+  const openAlarms = getItemAlarms(node.kind, node.item, alarms);
+  if (!openAlarms.length) return null;
   return (
     <div className={styles.alarms}>
       <strong>Open alarms</strong>
-      {own.map((alarm) => (
+      {openAlarms.map((alarm) => (
         <div key={alarm.id}>
-          <Badge of={HEALTH} value={alarm.severity} />
+          <Badge states={HEALTH} value={alarm.severity} />
           <span>{alarm.name}{alarm.acknowledged && ' (acknowledged)'}</span>
         </div>
       ))}
@@ -89,19 +89,19 @@ const Alarms = ({ node, alarms }) => {
   );
 };
 
-/** The machines on a datastore or network, host by host; only of one host when its crossing was clicked. */
-const Machines = ({ node: { kind, item, data, host } }) => {
+/** The machines on a datastore or network, host by host; only of one host when its link was clicked. */
+const VmGroups = ({ node: { kind, item, data, host } }) => {
   const { ids } = VIEWS.find((v) => v.kind === kind);
-  const users = data.vms.filter((vm) => vm[ids].includes(item.id));
+  const connectedVms = data.vms.filter((vm) => vm[ids].includes(item.id));
   const groups = (host ? [host] : [...data.hosts, null])
-    .map((h) => [h, users.filter((vm) => (h ? vm.host_id === h.id : !data.hosts.some((x) => x.id === vm.host_id)))])
+    .map((h) => [h, connectedVms.filter((vm) => (h ? vm.host_id === h.id : !data.hosts.some((x) => x.id === vm.host_id)))])
     .filter(([, vms]) => vms.length > 0);
   return groups.map(([h, vms]) => (
     <div key={h?.id ?? 'none'} className={styles.group}>
-      <h4>{h ? `${plural(vms.length, 'VM')} on ${h.name}` : 'On no host'}</h4>
+      <h4>{h ? `${formatCount(vms.length, 'VM')} on ${h.name}` : 'On no host'}</h4>
       {vms.map((vm) => (
-        <Link key={vm.id} href={vmHref(vm)}>
-          <Mark look={lookOf('vm', vm)} />
+        <Link key={vm.id} href={getVmPath(vm)}>
+          <StatusMark status={getItemStatus('vm', vm)} />
           {vm.name}
           <span className={styles.sub}>{vm.power_state === 'poweredOn' ? vm.ip_address || 'No IP address' : 'Switched off'}</span>
         </Link>
@@ -111,11 +111,11 @@ const Machines = ({ node: { kind, item, data, host } }) => {
 };
 
 export const Details = ({ node, onClose }) => {
-  const [kind, facts, href, linkText = 'Open'] = KINDS[node.kind](node.item, node.data);
+  const [kind, facts, href, linkText = 'Open'] = DETAILS_BY_KIND[node.kind](node.item, node.data);
   return (
     <aside className={styles.details}>
       <div className={styles.detailsHead}>
-        <Icon icon={KIND_ICON[node.kind]} width={18} />
+        <Icon icon={KIND_ICONS[node.kind]} width={18} />
         <div>
           <strong>{node.item.name}</strong>
           <span>{kind}</span>
@@ -123,8 +123,8 @@ export const Details = ({ node, onClose }) => {
         <IconButton small icon="lucide:x" title="Close" onClick={onClose} />
       </div>
       {!node.host && <Facts facts={facts} />}
-      {VIEWS.some((v) => v.ids && v.kind === node.kind) && <Machines node={node} />}
-      <Alarms node={node} alarms={node.data.alarms} />
+      {VIEWS.some((v) => v.ids && v.kind === node.kind) && <VmGroups node={node} />}
+      <OpenAlarms node={node} alarms={node.data.alarms} />
       {href && !node.host && <Link href={href} className={clsx(ncm.toolBtn, styles.open)}>{linkText}</Link>}
     </aside>
   );

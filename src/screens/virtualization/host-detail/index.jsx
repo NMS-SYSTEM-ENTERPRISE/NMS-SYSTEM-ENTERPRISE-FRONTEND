@@ -7,10 +7,10 @@ import { PageTabs } from '@/screens/ncm/shared/frame';
 import { useParams, useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { DATASTORE_COLUMNS } from '../shared/columns';
-import { CONNECTION, formatBytes, formatMhz, formatSpeed, formatUptime, HEALTH, REFRESH_MS, yesNo } from '../shared/format';
+import { CONNECTION, formatBytes, formatMhz, formatSpeed, formatUptime, formatYesNo, HEALTH, REFRESH_MS } from '../shared/format';
 import { Page } from '../shared/frame';
 import { EventList, VmList } from '../shared/paged-lists';
-import { Badge, Facts, List, Meter, Panel } from '../shared/parts';
+import { Badge, DateRangeNote, Facts, List, Meter, Panel } from '../shared/parts';
 import { UsageCharts } from '../shared/usage-chart';
 import styles from '../shared/virtualization.module.css';
 
@@ -18,7 +18,7 @@ const SENSOR_COLUMNS = [
   { key: 'name', label: 'Sensor', sortBy: (s) => s.name },
   { key: 'sensor_type', label: 'Type', sortBy: (s) => s.sensor_type,
     render: (s) => s.sensor_type?.replace('systemBoard', 'system board') || '—' },
-  { key: 'status', label: 'Status', sortBy: (s) => s.status, render: (s) => <Badge of={HEALTH} value={s.status} /> },
+  { key: 'status', label: 'Status', sortBy: (s) => s.status, render: (s) => <Badge states={HEALTH} value={s.status} /> },
   { key: 'reading', label: 'Value',
     render: (s) => (s.reading == null ? '—' : `${s.reading} ${(s.unit || '').replace('degrees C', '°C')}`) },
 ];
@@ -40,6 +40,7 @@ const NIC_COLUMNS = [
 
 const Summary = ({ host }) => (
   <>
+    <DateRangeNote>The usage charts show the selected period.</DateRangeNote>
     <div className={styles.columns}>
       <Panel title="Hardware" icon="lucide:server">
         <Facts
@@ -67,7 +68,7 @@ const Summary = ({ host }) => (
             ['ESXi version', host.esxi_version && `${host.esxi_version}, build ${host.esxi_build}`],
             ['Started', formatDateTime(host.boot_time)],
             ['Uptime', formatUptime(host.boot_time)],
-            ['In Device Monitoring', yesNo(host.monitored)],
+            ['In Device Monitoring', formatYesNo(host.monitored)],
           ]}
         />
       </Panel>
@@ -94,9 +95,9 @@ const HostDetail = () => {
       loader={loader}
       badges={host && (
         <>
-          <Badge of={CONNECTION} value={host.connection_state} />
-          <Badge of={HEALTH} value={host.status} />
-          {host.in_maintenance && <Badge of={{ yes: { label: 'Maintenance', tone: 'medium' } }} value="yes" />}
+          <Badge states={CONNECTION} value={host.connection_state} />
+          <Badge states={HEALTH} value={host.status} />
+          {host.in_maintenance && <Badge states={{ yes: { label: 'Maintenance', tone: 'medium' } }} value="yes" />}
         </>
       )}
       tabs={host && (

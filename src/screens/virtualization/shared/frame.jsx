@@ -69,9 +69,9 @@ export const Page = ({ title, icon, badges, actions, back, tabs, filters, status
   const router = useRouter();
   const { vcenters, vcenterId, setVcenterId, loading, error, reload } = useVCenters();
   const active = [...NAV].reverse().find((n) => pathname === n.path || pathname.startsWith(`${n.path}/`));
-  const chosen = vcenters.filter((v) => !vcenterId || v.id === vcenterId);
+  const selectedVCenters = vcenters.filter((v) => !vcenterId || v.id === vcenterId);
   const showVCenterFilter = needsVCenter && !back && vcenters.length > 1;
-  const none = needsVCenter && !loading && !error && vcenters.length === 0;
+  const hasNoVCenter = needsVCenter && !loading && !error && vcenters.length === 0;
 
   const refresh = () => {
     reload(true);
@@ -127,7 +127,7 @@ export const Page = ({ title, icon, badges, actions, back, tabs, filters, status
           )}
         </header>
         {tabs && <div className={ncm.tabsRow}>{tabs}</div>}
-        {!none && (filters || showVCenterFilter) && (
+        {!hasNoVCenter && (filters || showVCenterFilter) && (
           <div className={ncm.pageSubheader}>
             {showVCenterFilter && (
               <FilterSelect
@@ -143,11 +143,11 @@ export const Page = ({ title, icon, badges, actions, back, tabs, filters, status
         <div className={ncm.pageBody}>
           {error && !vcenters.length && <LoadError message="The vCenters could not be loaded. Press Refresh." />}
           {loader?.error && <LoadError message="The data could not be loaded. Press Refresh." />}
-          {needsVCenter && <OldDataNotice vcenters={chosen} />}
-          {none ? <NoVCenter /> : children}
+          {needsVCenter && <OldDataNotice vcenters={selectedVCenters} />}
+          {hasNoVCenter ? <NoVCenter /> : children}
         </div>
         <footer className={ncm.pageFooter}>
-          <div className={ncm.pageFooterStatus}>{!none && status}</div>
+          <div className={ncm.pageFooterStatus}>{!hasNoVCenter && status}</div>
           <div className={ncm.pageFooterActions}>
             <RefreshButton loading={loader?.loading || loader?.refreshing} onClick={refresh} />
           </div>

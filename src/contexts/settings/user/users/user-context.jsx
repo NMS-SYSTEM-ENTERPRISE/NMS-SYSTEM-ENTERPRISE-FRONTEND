@@ -3,7 +3,7 @@
 import { createContext, useCallback, useMemo, useState } from 'react';
 import { useToast } from '@/hooks/useToast';
 import {
-  allUsersApi,
+  getUsersApi,
   createUserApi,
   deleteUserApi,
   editUserApi,
@@ -19,7 +19,7 @@ export const UserProvider = ({ children }) => {
     async (params = {}) => {
       setIsLoading(true);
       try {
-        const response = await allUsersApi(params);
+        const response = await getUsersApi(params);
         const { status, data } = response;
         if (status === 200 || status === 201) {
           return data;

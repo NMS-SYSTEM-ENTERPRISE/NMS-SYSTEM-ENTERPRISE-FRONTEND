@@ -60,16 +60,16 @@ const columns = [
   { key: 'actions', label: '', align: 'right' },
 ];
 
-const protoKey = (t) => (String(t).toUpperCase() === 'SSH' ? 'SSH' : 'Telnet');
+const getProtocolKey = (t) => (String(t).toUpperCase() === 'SSH' ? 'SSH' : 'Telnet');
 
 /** Filter chips: protocol and status, counted over all profiles. */
 const CHIPS = [
   { key: '', label: 'All' },
-  { key: 'SSH', label: 'SSH', test: (p) => protoKey(p.type) === 'SSH' },
+  { key: 'SSH', label: 'SSH', test: (p) => getProtocolKey(p.type) === 'SSH' },
   {
     key: 'Telnet',
     label: 'Telnet',
-    test: (p) => protoKey(p.type) === 'Telnet',
+    test: (p) => getProtocolKey(p.type) === 'Telnet',
   },
   {
     key: 'inactive',
@@ -284,43 +284,43 @@ const CredentialProfiles = () => {
 
     if (isEdit) {
       // List exactly what the edit changes, and which devices it affects
-      const orig = profiles.find((p) => p.profile_id === form.profile_id) || {};
-      const n = orig.device_count || 0;
-      const used = n ? `${n} active device${n > 1 ? 's' : ''}` : null;
-      const connChanged =
-        String(orig.type).toUpperCase() !== body.type.toUpperCase() ||
-        Number(orig.port) !== port;
+      const savedProfile = profiles.find((p) => p.profile_id === form.profile_id) || {};
+      const n = savedProfile.device_count || 0;
+      const usedByText = n ? `${n} active device${n > 1 ? 's' : ''}` : null;
+      const isConnectionChanged =
+        String(savedProfile.type).toUpperCase() !== body.type.toUpperCase() ||
+        Number(savedProfile.port) !== port;
       const changes = [
-        orig.name !== body.name && `Name: ${orig.name} → ${body.name}`,
-        connChanged &&
-          `Connection: ${orig.type}:${orig.port} → ${body.type}:${port}${used ? ` (the ${used} using it will connect this way from now on)` : ''}`,
-        (orig.username || '') !== body.username &&
-          `Username: ${orig.username || '—'} → ${body.username}`,
+        savedProfile.name !== body.name && `Name: ${savedProfile.name} → ${body.name}`,
+        isConnectionChanged &&
+          `Connection: ${savedProfile.type}:${savedProfile.port} → ${body.type}:${port}${usedByText ? ` (the ${usedByText} using it will connect this way from now on)` : ''}`,
+        (savedProfile.username || '') !== body.username &&
+          `Username: ${savedProfile.username || '—'} → ${body.username}`,
         body.password &&
-          `Password replaced${used ? ` (used by ${used} for backups, deployments and rollbacks)` : ''}`,
+          `Password replaced${usedByText ? ` (used by ${usedByText} for backups, deployments and rollbacks)` : ''}`,
         body.secret && 'Enable secret replaced',
-        (orig.description || null) !== body.description &&
-          `Description: ${orig.description || '—'} → ${body.description || '—'}`,
-        orig.is_active !== body.is_active &&
+        (savedProfile.description || null) !== body.description &&
+          `Description: ${savedProfile.description || '—'} → ${body.description || '—'}`,
+        savedProfile.is_active !== body.is_active &&
           (body.is_active
             ? 'Status: inactive → active'
-            : `Status: active → inactive${used ? ` — the ${used} using it can no longer be backed up, deployed to or rolled back until it is reactivated` : ''}`),
+            : `Status: active → inactive${usedByText ? ` — the ${usedByText} using it can no longer be backed up, deployed to or rolled back until it is reactivated` : ''}`),
       ].filter(Boolean);
       if (!changes.length) return toast.info('Nothing changed');
       return ask({
-        title: `Update credential profile "${orig.name}"`,
-        warning: used
-          ? `This profile is used by ${used}. The change applies to all of them.`
+        title: `Update credential profile "${savedProfile.name}"`,
+        warning: usedByText
+          ? `This profile is used by ${usedByText}. The change applies to all of them.`
           : 'This profile is not used by any active device.',
         changes: [...changes, 'Nothing is changed on any device'],
         confirmLabel: 'Save changes',
-        onConfirm: () => persist(isEdit, body),
+        onConfirm: () => saveProfile(isEdit, body),
       });
     }
-    return persist(isEdit, body);
+    return saveProfile(isEdit, body);
   };
 
-  const persist = async (isEdit, body) => {
+  const saveProfile = async (isEdit, body) => {
     setSaving(true);
     try {
       if (isEdit) {
@@ -436,7 +436,7 @@ const CredentialProfiles = () => {
       case 'type':
         return (
           <span className={styles.mono}>
-            {protoKey(p.type)} : {p.port}
+            {getProtocolKey(p.type)} : {p.port}
           </span>
         );
       case 'username':
@@ -536,7 +536,7 @@ const CredentialProfiles = () => {
     }
   };
 
-  const filtered = Boolean(search || chip);
+  const hasFilters = Boolean(search || chip);
   const deviceRows = (devicesFor?.devices || []).filter((d) => {
     const q = deviceQuery.toLowerCase();
     return (
@@ -611,7 +611,7 @@ const CredentialProfiles = () => {
                 onClick={() => setChip('inactive')}
               />
             )}
-            {filtered && (
+            {hasFilters && (
               <span>
                 Showing {rows.length} of {profiles.length}
               </span>

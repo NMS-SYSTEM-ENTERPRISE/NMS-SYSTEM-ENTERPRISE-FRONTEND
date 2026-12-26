@@ -8,8 +8,9 @@ import sharedStyles from '@/components/features/ticketing/shared/styles.module.c
 import {
   buildPerDayOption,
   buildStatusPieOption,
-  buildTechWorkloadOption,
+  buildWorkloadOption,
 } from '@/hooks/ticketing/ticketing-chart-options';
+import { isHourly } from '@/components/features/alerts/alert-chart/options';
 import { TICKET_STATUSES } from '@/utils/constants/ticketing';
 import { useTicketing } from '@/hooks/ticketing';
 
@@ -21,18 +22,21 @@ const Card = ({ title, empty, children }) => (
 );
 
 export const TicketingCharts = () => {
-  const { summary, statusCounts, tickets, handleOpenSidebar } = useTicketing();
+  const { summary, statusCounts, tickets, handleOpenSidebar, hasDateRange } = useTicketing();
   const total = summary?.total_tickets || 0;
   const workload = summary?.workload;
   const timeline = summary?.timeline;
 
+  const noTickets = hasDateRange ? 'No ticket was created in the selected period.' : 'There are no tickets yet.';
+  const step = isHourly((timeline || []).map(({ day }) => day)) ? 'Hour' : 'Day';
+
   const pieOption = useMemo(() => buildStatusPieOption(statusCounts, total), [statusCounts, total]);
   const perDayOption = useMemo(() => buildPerDayOption(timeline || []), [timeline]);
-  const workloadOption = useMemo(() => buildTechWorkloadOption(workload || []), [workload]);
+  const workloadOption = useMemo(() => buildWorkloadOption(workload || []), [workload]);
 
   return (
     <div className={sharedStyles.distributionGrid}>
-      <Card title="Ticket Distribution" empty={total === 0 && 'There are no tickets yet.'}>
+      <Card title="Ticket Distribution" empty={total === 0 && noTickets}>
         <div className={sharedStyles.chartFlex}>
           <TicketingChart option={pieOption} size="pie" />
           <div className={sharedStyles.legendList}>
@@ -47,7 +51,7 @@ export const TicketingCharts = () => {
         </div>
       </Card>
 
-      <Card title="Tickets Per Day (Last 14 Days)">
+      <Card title={hasDateRange ? `Tickets Per ${step} (Selected Period)` : 'Tickets Per Day (Last 14 Days)'}>
         <TicketingChart option={perDayOption} size="bar" />
       </Card>
 
@@ -55,7 +59,7 @@ export const TicketingCharts = () => {
         <TicketingChart option={workloadOption} size="bar" />
       </Card>
 
-      <Card title="Latest Tickets" empty={tickets.length === 0 && 'There are no tickets yet.'}>
+      <Card title="Latest Tickets" empty={tickets.length === 0 && noTickets}>
         <div>
           {tickets.map((ticket) => (
             <button

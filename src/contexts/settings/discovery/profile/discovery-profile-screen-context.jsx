@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { useDiscoveryProfile } from '@/hooks/discovery-settings/discovery-profile/profile/useDiscoveryProfile';
+import { dayEnd, dayStart } from '@/utils/time';
 
 export const DiscoveryProfileScreenContext = createContext(null);
 
@@ -167,9 +168,6 @@ export const DiscoveryProfileScreenProvider = ({ children }) => {
     async (scheduleData) => {
       if (!selectedProfile) return;
 
-      // Dates are local (IST) days: start at 00:00, end at 23:59:59
-      const localDate = (day, time) => (day ? new Date(`${day}T${time}`).toISOString() : null);
-
       let payload = {
         id: selectedProfile.id,
         schedule_type: 'Once',
@@ -192,8 +190,8 @@ export const DiscoveryProfileScreenProvider = ({ children }) => {
           schedule_time: freq === 'hourly' ? null : scheduleData.time || '00:00',
           schedule_day_of_week: freq === 'weekly' ? parseInt(scheduleData.dayOfWeek, 10) : null,
           schedule_day_of_month: freq === 'monthly' ? parseInt(scheduleData.dayOfMonth, 10) : null,
-          start_date: localDate(scheduleData.startDate, '00:00:00'),
-          end_date: localDate(scheduleData.endDate, '23:59:59'),
+          start_date: scheduleData.startDate ? dayStart(scheduleData.startDate) : null,
+          end_date: scheduleData.endDate ? dayEnd(scheduleData.endDate) : null,
         };
       }
 

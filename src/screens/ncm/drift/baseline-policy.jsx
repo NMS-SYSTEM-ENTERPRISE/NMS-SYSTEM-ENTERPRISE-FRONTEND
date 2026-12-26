@@ -14,7 +14,7 @@ import { toast } from 'sonner';
 import { ConfirmDialog, useNcmAdmin } from '../shared/components';
 import { errorMessage, formatDateTime } from '../shared/ncm-utils';
 import styles from '../shared/ncm.module.css';
-import bp from './baseline-policy.module.css';
+import policyStyles from './baseline-policy.module.css';
 
 export const POLICY_TEXT = {
   KEEP_FIRST: {
@@ -67,9 +67,9 @@ export const BaselinePolicyDialog = ({ isOpen, onClose, info, onChanged }) => {
         isOpen={isOpen && !target}
         onClose={onClose}
         title="Baseline policy"
-        className={bp.modal}
+        className={policyStyles.modal}
       >
-        <div className={bp.body}>
+        <div className={policyStyles.body}>
           <p className={styles.muted}>
             Which backup counts as a device&apos;s known-good configuration.
             Changes on this page are compared against it. Applies to all devices.
@@ -80,7 +80,7 @@ export const BaselinePolicyDialog = ({ isOpen, onClose, info, onChanged }) => {
           {!info ? (
             <span className={styles.muted}>Loading…</span>
           ) : (
-            <div className={bp.options}>
+            <div className={policyStyles.options}>
               {(info.options || []).map((o) => {
                 const t = POLICY_TEXT[o.value] || { title: o.label };
                 const isCurrent = o.value === current;
@@ -88,16 +88,16 @@ export const BaselinePolicyDialog = ({ isOpen, onClose, info, onChanged }) => {
                   <button
                     key={o.value}
                     type="button"
-                    className={clsx(bp.option, isCurrent && bp.optionActive)}
+                    className={clsx(policyStyles.option, isCurrent && policyStyles.optionActive)}
                     disabled={
                       !isAdmin || isCurrent || !info.storage_available || busy
                     }
                     onClick={() => setTarget(o.value)}
                   >
-                    <span className={bp.radio} aria-hidden>
+                    <span className={policyStyles.radio} aria-hidden>
                       {isCurrent && <span />}
                     </span>
-                    <span className={bp.optionBody}>
+                    <span className={policyStyles.optionBody}>
                       <strong>
                         {t.title}
                         {isCurrent && (
@@ -116,7 +116,7 @@ export const BaselinePolicyDialog = ({ isOpen, onClose, info, onChanged }) => {
               })}
             </div>
           )}
-          <div className={bp.foot}>
+          <div className={policyStyles.foot}>
             <span className={styles.muted}>
               {info?.updated_at
                 ? `Last changed ${formatDateTime(info.updated_at)}${info.updated_by ? ` by ${info.updated_by}` : ''}`

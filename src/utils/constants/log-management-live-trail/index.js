@@ -12,7 +12,7 @@ export const LIVE_TRAIL_SOURCE_GROUPS = [
 ];
 
 /** The chosen source as parameters of the API. */
-export const liveTrailSourceParams = (source) => {
+export const getLiveTrailSourceParams = (source) => {
   if (source === 'all') return {};
   return source === 'network' || source === 'system' ? { kind: source } : { source_ip: source };
 };

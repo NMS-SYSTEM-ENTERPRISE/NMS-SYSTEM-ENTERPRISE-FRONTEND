@@ -13,9 +13,9 @@ import {
   useLocalStorage,
 } from './hooks';
 import { RunningBackup } from './jobs';
-import { activeNavPath, NCM_NAV } from './nav';
+import { getActiveNavPath, NCM_NAV } from './nav';
 import { NcmCommandPalette } from './palette';
-import { countText } from './ncm-utils';
+import { formatCount } from './ncm-utils';
 import styles from './ncm.module.css';
 import { CountBadge, GlossaryPopover } from './primitives';
 
@@ -55,24 +55,24 @@ export const NcmPage = ({
       }
     }
     if (typeof ResizeObserver === 'undefined') return undefined;
-    const ro = new ResizeObserver(([entry]) => {
+    const resizeObserver = new ResizeObserver(([entry]) => {
       const w = entry.contentRect.width;
       if (!w) return;
       lastWidth = w;
       setWidth(w);
     });
-    ro.observe(el);
-    return () => ro.disconnect();
+    resizeObserver.observe(el);
+    return () => resizeObserver.disconnect();
   }, []);
 
   const bp = breakpointOf(width);
   const navCollapsed =
     navPref === 'collapsed' || (navPref !== 'expanded' && !bpAtLeast('m', bp));
-  const ctx = useMemo(() => ({ bp }), [bp]);
-  const active = activeNavPath(pathname);
+  const layoutContext = useMemo(() => ({ bp }), [bp]);
+  const active = getActiveNavPath(pathname);
 
   return (
-    <NcmLayoutContext.Provider value={ctx}>
+    <NcmLayoutContext.Provider value={layoutContext}>
       <div
         ref={shellRef}
         className={clsx(styles.shell, navCollapsed && styles.shellCompact)}
@@ -205,7 +205,7 @@ export const PageTabs = ({ tabs, value, onChange }) => {
               (t.tone ? (
                 <CountBadge n={t.count} tone={t.tone} />
               ) : (
-                <span className={styles.subTabCount}>{countText(t.count)}</span>
+                <span className={styles.subTabCount}>{formatCount(t.count)}</span>
               ))}
           </>
         );

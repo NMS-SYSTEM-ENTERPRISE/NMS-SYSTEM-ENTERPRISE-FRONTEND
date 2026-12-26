@@ -7,7 +7,7 @@ import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import sharedStyles from '@/components/features/log-management/live-trail/shared/styles.module.css';
 import { useLogManagementLiveTrail } from '@/hooks/log-management-live-trail';
-import { sourceOptions } from '@/utils/constants/log-management';
+import { getSourceOptions } from '@/utils/constants/log-management';
 import {
   LIVE_TRAIL_SEARCH_MODE_OPTIONS,
   LIVE_TRAIL_SOURCE_GROUPS,
@@ -34,16 +34,16 @@ export const LiveTrailControls = () => {
   } = useLogManagementLiveTrail();
 
   const buttons = [
-    { title: 'Start', icon: 'mdi:play', look: sharedStyles.playBtn, onClick: handleStart, disabled: isStreaming },
+    { title: 'Start', icon: 'mdi:play', className: sharedStyles.playBtn, onClick: handleStart, disabled: isStreaming },
     {
       title: isPaused ? 'Resume' : 'Pause',
       icon: isPaused ? 'mdi:play-pause' : 'mdi:pause',
-      look: sharedStyles.pauseBtn,
+      className: sharedStyles.pauseBtn,
       onClick: handlePause,
       disabled: !isStreaming,
     },
-    { title: 'Stop', icon: 'mdi:stop', look: sharedStyles.stopBtn, onClick: handleStop, disabled: !isStreaming },
-    { title: 'Clear', icon: 'mdi:delete', look: sharedStyles.clearBtn, onClick: handleClear, disabled: !logs.length },
+    { title: 'Stop', icon: 'mdi:stop', className: sharedStyles.stopBtn, onClick: handleStop, disabled: !isStreaming },
+    { title: 'Clear', icon: 'mdi:delete', className: sharedStyles.clearBtn, onClick: handleClear, disabled: !logs.length },
   ];
 
   return (
@@ -55,7 +55,7 @@ export const LiveTrailControls = () => {
             inputId="trail-source"
             value={selectedSource}
             onChange={(e) => changeSource(e.target.value)}
-            options={[...LIVE_TRAIL_SOURCE_GROUPS, ...sourceOptions(sources)]}
+            options={[...LIVE_TRAIL_SOURCE_GROUPS, ...getSourceOptions(sources)]}
             isClearable={false}
           />
         </div>
@@ -95,10 +95,10 @@ export const LiveTrailControls = () => {
         </div>
 
         <div className={sharedStyles.actionButtons}>
-          {buttons.map(({ title, icon, look, onClick, disabled }) => (
+          {buttons.map(({ title, icon, className, onClick, disabled }) => (
             <Button
               key={title}
-              className={clsx(sharedStyles.actionBtn, look)}
+              className={clsx(sharedStyles.actionBtn, className)}
               onClick={onClick}
               disabled={disabled}
               title={title}

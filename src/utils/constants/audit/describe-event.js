@@ -1,4 +1,4 @@
-const REASONS = {
+const FAILURE_REASONS = {
   400: 'not accepted',
   401: 'not signed in',
   403: 'not allowed',
@@ -8,11 +8,11 @@ const REASONS = {
 };
 
 /** "Ncm" is stored for the Network Config module. */
-export const moduleLabel = (name) => (name === 'Ncm' ? 'NCM' : name);
+export const formatModuleName = (name) => (name === 'Ncm' ? 'NCM' : name);
 
 const ACRONYMS = /\b(sla|slo|snmp|ncm|mac|sms|ldap|ip)\b/gi;
 
-const words = (part) => {
+const formatPathPart = (part) => {
   const text = part.replace(/[-_]+/g, ' ');
   return (text.charAt(0).toUpperCase() + text.slice(1)).replace(ACRONYMS, (word) => word.toUpperCase());
 };
@@ -30,8 +30,8 @@ export const describeEvent = ({ url, action, module, status_code: code }) => {
   const isLogin = action === 'Login';
   const path = (url || '').replace(/^https?:\/\/[^/]+/, '').split('?')[0];
   const parts = path.split('/').filter(Boolean).slice(3).map(decodePart); // after /api/v1/<module>
-  const subject = isLogin || action === 'Logout' ? action : parts.map(words).join(' › ') || moduleLabel(module);
+  const subject = isLogin || action === 'Logout' ? action : parts.map(formatPathPart).join(' › ') || formatModuleName(module);
   if (!(code >= 400)) return subject;
-  const reason = isLogin && [400, 401].includes(code) ? 'refused, check the username and password' : REASONS[code];
+  const reason = isLogin && [400, 401].includes(code) ? 'refused, check the username and password' : FAILURE_REASONS[code];
   return `${subject}: ${reason || (code >= 500 ? 'server error' : 'refused')} (${code})`;
 };

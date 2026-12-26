@@ -209,6 +209,24 @@
   white-space: nowrap;
 }
 
+.dateRange {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-xs);
+}
+
+.dateTimeButtonActive {
+  border-color: var(--color-accent-cyan) !important;
+}
+
+.dateTimeButtonActive .dateTimeText {
+  color: var(--color-text-primary);
+}
+
+.dateRangeClear {
+  padding: var(--padding-xs) !important;
+}
+
 /* Date Picker Overlay */
 .datePickerOverlay {
   position: fixed;

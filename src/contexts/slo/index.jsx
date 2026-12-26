@@ -6,7 +6,7 @@ import { PAGE_SIZE_OPTIONS } from '@/utils/constants/service-level';
 import { DEFAULT_SLO_FILTERS } from '@/utils/constants/slo';
 
 /** The device types with their groups, as the SLOs have them. */
-const typesOf = (slos) => {
+const getDeviceTypes = (slos) => {
   const available = slos.filter((slo) => slo.sloType === 'Availability' && slo.deviceType && !slo.deviceIp);
   return available
     .filter((slo) => !slo.deviceGroup)
@@ -51,7 +51,7 @@ export const SloProvider = ({ children }) => {
   }, [refresh]);
 
   const slos = useMemo(() => data?.items || [], [data]);
-  const types = useMemo(() => typesOf(slos), [slos]);
+  const types = useMemo(() => getDeviceTypes(slos), [slos]);
   const filteredSlos = useMemo(() => {
     const query = search.trim().toLowerCase();
     return slos.filter(

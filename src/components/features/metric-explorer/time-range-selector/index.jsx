@@ -3,7 +3,7 @@ import { Popup } from '@/components/ui/popup';
 import { Button } from '@/components/ui/button';
 import styles from './styles.module.css';
 
-const TIME_RANGES = [
+export const TIME_RANGES = [
   { value: '30m', label: 'Last 30 Mins', shortLabel: '30m' },
   { value: '1h', label: 'Last 1 Hour', shortLabel: '1h' },
   { value: '6h', label: 'Last 6 Hours', shortLabel: '6h' },
@@ -13,6 +13,7 @@ const TIME_RANGES = [
   { value: '30d', label: 'Last 30 Days', shortLabel: '30d' },
 ];
 
+/** value: null while the range of the top bar is shown */
 export const TimeRangeSelector = ({ value, onChange }) => {
   const selectedRange = TIME_RANGES.find((range) => range.value === value);
 
@@ -23,7 +24,7 @@ export const TimeRangeSelector = ({ value, onChange }) => {
         trigger={
           <Button variant="ghost" className={styles.trigger}>
             <span className={styles.triggerLabel}>
-              {selectedRange?.shortLabel || '6h'}
+              {value === null ? 'Period' : selectedRange?.shortLabel || '6h'}
             </span>
             <Icon icon="mdi:chevron-down" width={14} height={14} />
           </Button>

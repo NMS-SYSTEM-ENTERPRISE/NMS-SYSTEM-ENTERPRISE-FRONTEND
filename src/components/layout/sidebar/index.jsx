@@ -180,8 +180,8 @@ export const Sidebar = () => {
   const [ticketCount, setTicketCount] = useState(0);
   // Client servers: show only the modules included in the license
   const { modules, isModuleEnabled, isPathAllowed } = useDeploymentMode();
-  const alertsOn = isModuleEnabled('alerts');
-  const ticketingOn = isModuleEnabled('ticketing');
+  const isAlertsEnabled = isModuleEnabled('alerts');
+  const isTicketingEnabled = isModuleEnabled('ticketing');
 
   useEffect(() => {
     let isMounted = true;
@@ -191,8 +191,8 @@ export const Sidebar = () => {
         .then((total) => isMounted && setCount(total ?? 0))
         .catch((error) => console.error('Error fetching sidebar badges:', error));
 
-      if (alertsOn) count(getAlerts({ active: true, limit: 1 }).then((res) => res?.total_alerts), setAlertCount);
-      if (ticketingOn) count(fetchTicketsApi({ limit: 1 }).then((res) => res?.data?.summary?.open_tickets), setTicketCount);
+      if (isAlertsEnabled) count(getAlerts({ active: true, limit: 1 }).then((res) => res?.total_alerts), setAlertCount);
+      if (isTicketingEnabled) count(fetchTicketsApi({ limit: 1 }).then((res) => res?.data?.summary?.open_tickets), setTicketCount);
     };
 
     fetchCounts();
@@ -201,15 +201,15 @@ export const Sidebar = () => {
       isMounted = false;
       clearInterval(interval);
     };
-  }, [alertsOn, ticketingOn]);
+  }, [isAlertsEnabled, isTicketingEnabled]);
 
   const getDynamicMenuGroups = () => {
-    const licensed = modules
+    const licensedGroups = modules
       ? menuGroups
           .map((group) => ({ ...group, items: group.items.filter((item) => isPathAllowed(item.path)) }))
           .filter((group) => group.items.length > 0)
       : menuGroups;
-    return licensed.map((group) => {
+    return licensedGroups.map((group) => {
       if (group.id !== 'management') return group;
 
       return {

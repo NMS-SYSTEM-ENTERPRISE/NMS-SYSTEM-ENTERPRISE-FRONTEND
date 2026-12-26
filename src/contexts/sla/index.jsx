@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDateRange, useDateRangeContext } from '@/contexts/date-range';
 import { getSlaOptions, getSlaReport } from '@/networking/network-monitoring/network-monitoring-apis';
 import { PAGE_SIZE_OPTIONS } from '@/utils/constants/service-level';
 import { CUSTOM_PERIOD, DEFAULT_SLA_FILTERS } from '@/utils/constants/sla';
@@ -10,14 +11,23 @@ export const SlaContext = createContext(null);
 const FIRST_PAGE = { page: 1, limit: PAGE_SIZE_OPTIONS[0], search: '', filters: DEFAULT_SLA_FILTERS };
 
 /** The parameters of the API: only what is set, and either a named period or dates. */
-export const reportParams = ({ search, filters }) => {
+export const buildReportParams = ({ search, filters }) => {
   const { quick_select, start_date, end_date, start_time, end_time, ...others } = filters;
   const period = quick_select === CUSTOM_PERIOD ? { start_date, end_date, start_time, end_time } : { quick_select };
   return Object.fromEntries(Object.entries({ search, ...others, ...period }).filter(([, value]) => value));
 };
 
 export const SlaProvider = ({ children }) => {
-  const [query, setQuery] = useState(FIRST_PAGE);
+  useDateRange(); // shows the date button of the top bar
+  const { dateRange, setDateRange } = useDateRangeContext();
+  const [baseQuery, setBaseQuery] = useState(FIRST_PAGE);
+  // The custom dates are those of the top bar
+  const query = useMemo(() => {
+    if (!dateRange) return baseQuery;
+    const { from, to, startTime, endTime } = dateRange;
+    const period = { quick_select: CUSTOM_PERIOD, start_date: from, end_date: to, start_time: startTime, end_time: endTime };
+    return { ...baseQuery, filters: { ...baseQuery.filters, ...period } };
+  }, [baseQuery, dateRange]);
   const [report, setReport] = useState(null);
   const [options, setOptions] = useState({ types: [], devices: [] });
   const [isLoading, setIsLoading] = useState(true);
@@ -32,7 +42,7 @@ export const SlaProvider = ({ children }) => {
     const request = lastRequest.current;
     setIsLoading(true);
     try {
-      const result = await getSlaReport({ ...reportParams(query), page: query.page, limit: query.limit }, { fresh });
+      const result = await getSlaReport({ ...buildReportParams(query), page: query.page, limit: query.limit }, { fresh });
       if (request !== lastRequest.current) return;
       setReport(result);
       setErrorMessage('');
@@ -54,9 +64,25 @@ export const SlaProvider = ({ children }) => {
   }, []);
 
   // Any other question starts at the first page
-  const setSearch = useCallback((search) => setQuery((prev) => ({ ...prev, search, page: 1 })), []);
-  const setFilters = useCallback((filters) => setQuery((prev) => ({ ...prev, filters, page: 1 })), []);
-  const resetFilters = useCallback(() => setQuery((prev) => ({ ...FIRST_PAGE, limit: prev.limit })), []);
+  useEffect(() => {
+    setBaseQuery((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+  }, [dateRange]);
+
+  const setSearch = useCallback((search) => setBaseQuery((prev) => ({ ...prev, search, page: 1 })), []);
+  const setFilters = useCallback((filters) => {
+    const { quick_select, start_date, end_date, start_time, end_time, ...others } = filters;
+    const isCustom = quick_select === CUSTOM_PERIOD;
+    setDateRange(isCustom ? { from: start_date, to: end_date || start_date, startTime: start_time, endTime: end_time } : null);
+    setBaseQuery((prev) => ({
+      ...prev,
+      filters: { ...prev.filters, ...others, ...(isCustom ? {} : { quick_select }) },
+      page: 1,
+    }));
+  }, [setDateRange]);
+  const resetFilters = useCallback(() => {
+    setDateRange(null);
+    setBaseQuery((prev) => ({ ...FIRST_PAGE, limit: prev.limit }));
+  }, [setDateRange]);
 
   const value = {
     report,
@@ -68,8 +94,8 @@ export const SlaProvider = ({ children }) => {
     resetFilters,
     hasFilters:
       Boolean(query.search) || Object.keys(DEFAULT_SLA_FILTERS).some((key) => query.filters[key] !== DEFAULT_SLA_FILTERS[key]),
-    setPage: (page) => setQuery((prev) => ({ ...prev, page })),
-    setPageSize: (limit) => setQuery((prev) => ({ ...prev, limit, page: 1 })),
+    setPage: (page) => setBaseQuery((prev) => ({ ...prev, page })),
+    setPageSize: (limit) => setBaseQuery((prev) => ({ ...prev, limit, page: 1 })),
     isFirstLoad: isLoading && !report,
     isLoading,
     errorMessage,

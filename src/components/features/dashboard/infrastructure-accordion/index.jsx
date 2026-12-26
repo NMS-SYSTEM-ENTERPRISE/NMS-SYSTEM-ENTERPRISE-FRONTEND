@@ -12,6 +12,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import CountUp from 'react-countup';
+import { formatDayTime } from '@/utils/time';
 import styles from './styles.module.css';
 
 const CircularGauge = ({
@@ -282,16 +283,20 @@ const DeviceTable = ({ devices, category, onRowClick }) => {
                     <LatencyBar ping={device.ping} />
                   </td>
                   <td style={{ textAlign: 'center' }}>
-                    <span
-                      className={`${styles.statusIndicator} ${isUp ? styles.statusUp : styles.statusDown}`}
-                      title={isUp ? 'Online' : 'Offline'}
-                    >
-                      {isUp ? (
-                        <CheckCircle2 size={18} />
-                      ) : (
-                        <XCircle size={18} />
-                      )}
-                    </span>
+                    {device.status === 'UNKNOWN' ? (
+                      <span style={{ color: 'var(--color-text-muted)' }} title="No ping in this period">—</span>
+                    ) : (
+                      <span
+                        className={`${styles.statusIndicator} ${isUp ? styles.statusUp : styles.statusDown}`}
+                        title={isUp ? 'Online' : 'Offline'}
+                      >
+                        {isUp ? (
+                          <CheckCircle2 size={18} />
+                        ) : (
+                          <XCircle size={18} />
+                        )}
+                      </span>
+                    )}
                   </td>
                 </tr>
               );
@@ -324,7 +329,8 @@ const DeviceTable = ({ devices, category, onRowClick }) => {
   );
 };
 
-export const InfrastructureAccordion = ({ statistics }) => {
+// statusTime: the end of the selected period, when it is over; the devices are shown as they were then
+export const InfrastructureAccordion = ({ statistics, statusTime }) => {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(true);
   const [activeTab, setActiveTab] = useState('total');
@@ -391,7 +397,9 @@ export const InfrastructureAccordion = ({ statistics }) => {
             >
               <ServerIcon size={20} />
             </div>
-            <span className={styles.headerTitle}>Infrastructure Summary</span>
+            <span className={styles.headerTitle}>
+              Infrastructure Summary{statusTime && ` at ${formatDayTime(statusTime)}`}
+            </span>
           </div>
           <div className={styles.headerRight}>
             <span

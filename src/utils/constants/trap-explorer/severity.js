@@ -6,4 +6,4 @@ export const TRAP_SEVERITY = {
   info: { label: 'Info', icon: 'mdi:information', color: 'var(--color-accent-blue)' },
 };
 
-export const severityOf = (trap) => TRAP_SEVERITY[trap.severity] || TRAP_SEVERITY.info;
+export const getTrapSeverity = (trap) => TRAP_SEVERITY[trap.severity] || TRAP_SEVERITY.info;

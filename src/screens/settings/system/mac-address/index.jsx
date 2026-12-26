@@ -23,16 +23,16 @@ const MACAddressList = () => {
   const { showError } = useToast();
 
   useEffect(() => {
-    let current = true; // an older answer must not replace a newer one
+    let isCurrent = true; // an older answer must not replace a newer one
     getMacAddressesApi(query)
-      .then((answer) => current && setData(answer.data))
+      .then((response) => isCurrent && setData(response.data))
       .catch((error) => {
-        if (!current) return;
+        if (!isCurrent) return;
         setData((last) => last || { items: [], total: 0 });
         showError(error?.detail || 'The MAC addresses could not be loaded.');
       });
     return () => {
-      current = false;
+      isCurrent = false;
     };
   }, [query, showError]);
 

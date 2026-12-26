@@ -1,7 +1,7 @@
 import { authApi } from '@/services/axios';
 import { LDAP_ENDPOINTS } from './ldap-endpoints';
 
-export const allLdapApi = async (params = {}) =>
+export const getLdapServersApi = async (params = {}) =>
   authApi.get(LDAP_ENDPOINTS.GET_ALL_LDAP, { params });
 
 export const createLdapApi = async (data) =>

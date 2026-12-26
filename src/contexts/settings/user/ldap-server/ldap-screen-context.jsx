@@ -5,7 +5,7 @@ import { useLdap } from '@/hooks/settings/user/ldap-server/useLdap';
 import { EMPTY_LDAP_SERVER } from '@/utils/constants/settings/users/ldap-server';
 
 // The API never sends the password back
-const toForm = (server) => ({
+const mapServerToForm = (server) => ({
   ...server,
   secondary_host: server.secondary_host || '',
   ldap_groups: server.ldap_groups || '',
@@ -35,10 +35,10 @@ export const LdapScreenProvider = ({ children }) => {
       limit: pageSize,
       search: searchTags.join(' ') || undefined,
     };
-    const res = await getAllLdaps(params);
-    if (res) {
-      setLdapServers(res.items || []);
-      setTotalRecords(res.total_records || 0);
+    const result = await getAllLdaps(params);
+    if (result) {
+      setLdapServers(result.items || []);
+      setTotalRecords(result.total_records || 0);
     }
     setIsLoading(false);
   }, [currentPage, pageSize, searchTags, getAllLdaps]);
@@ -60,7 +60,7 @@ export const LdapScreenProvider = ({ children }) => {
 
   const handleEdit = useCallback((server) => {
     setEditingItem(server);
-    setNewServer(toForm(server));
+    setNewServer(mapServerToForm(server));
     setShowAddModal(true);
   }, []);
 
@@ -76,25 +76,25 @@ export const LdapScreenProvider = ({ children }) => {
 
   const confirmDelete = useCallback(async () => {
     if (!itemToDelete) return;
-    const res = await deleteLdap(itemToDelete.id);
-    if (res) fetchLdaps();
+    const result = await deleteLdap(itemToDelete.id);
+    if (result) fetchLdaps();
     closeDeleteModal();
   }, [itemToDelete, deleteLdap, fetchLdaps, closeDeleteModal]);
 
   const handleApply = useCallback(async () => {
     const payload = { ...newServer, port: Number(newServer.port) };
-    const res = editingItem ? await editLdap(editingItem.id, payload) : await createLdap(payload);
-    if (res) {
+    const result = editingItem ? await editLdap(editingItem.id, payload) : await createLdap(payload);
+    if (result) {
       closeModal();
       setNewServer(EMPTY_LDAP_SERVER);
       fetchLdaps();
     }
-    return !!res;
+    return !!result;
   }, [editingItem, newServer, editLdap, createLdap, closeModal, fetchLdaps]);
 
   const handleReset = useCallback(() => {
     setNewServer(
-      editingItem ? toForm(editingItem) : EMPTY_LDAP_SERVER
+      editingItem ? mapServerToForm(editingItem) : EMPTY_LDAP_SERVER
     );
   }, [editingItem]);
 

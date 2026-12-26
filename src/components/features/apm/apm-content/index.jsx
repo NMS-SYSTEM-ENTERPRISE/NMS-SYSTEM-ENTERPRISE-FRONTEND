@@ -13,10 +13,10 @@ import { useApm } from '@/hooks/apm';
 import { getServiceStatusColor } from '@/utils/constants/apm/status-colors';
 import {
   ANALYTICS_DISTRIBUTION_DATA,
-  ANALYTICS_PERFORMANCE_DATA,
   ANALYTICS_TOP_SERVICES,
   SIDEBAR_ITEMS,
 } from '@/utils/dummy-data/apm';
+import { formatDayTime } from '@/utils/time';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { useRouter } from 'next/navigation';
@@ -34,7 +34,8 @@ export const ApmContent = () => {
     isSidebarOpen,
     setIsSidebarOpen,
     filters,
-    setFilters,
+    handleFilterChange,
+    hasDateRange,
     filteredServices,
     filteredTraces,
     analyticsData,
@@ -42,6 +43,7 @@ export const ApmContent = () => {
     pagination,
     setPagination,
     isLoading,
+    loadData,
     handleResetFilters,
   } = useApm();
 
@@ -124,7 +126,7 @@ export const ApmContent = () => {
         ['Trace ID', 'Timestamp', 'Service', 'Endpoint', 'Duration (ms)', 'Spans', 'Status'],
         ...filteredTraces.map((t) => [
           t.trace_id || '',
-          t.timestamp || '',
+          formatDayTime(t.timestamp, { seconds: true }),
           t.service || '',
           t.endpoint || '',
           t.duration_ms ?? 0,
@@ -137,7 +139,7 @@ export const ApmContent = () => {
       rows = [
         ['Timestamp', 'Requests', 'Avg Latency (ms)', 'Error Rate (%)'],
         ...hist.map((h) => [
-          h.timestamp || h.date || '',
+          formatDayTime(h.timestamp, { seconds: true }),
           h.requests ?? 0,
           h.avg_latency_ms ?? 0,
           h.error_rate ?? 0,
@@ -266,6 +268,7 @@ export const ApmContent = () => {
                 variant="ghost"
                 className={sharedStyles.actionBtn}
                 title="Refresh"
+                onClick={loadData}
               >
                 <Icon icon="mdi:refresh" width={20} height={20} />
               </Button>
@@ -333,14 +336,16 @@ export const ApmContent = () => {
                   <ExplorerAccordion
                     traceMetrics={(() => {
                       const hist = analyticsData?.history || [];
+                      const overview = analyticsData?.overview;
                       const toLine = (vals, fallback) =>
                         vals.length === 1 ? [vals[0], vals[0]] : vals.length > 1 ? vals : fallback;
                       return {
-                        count: analyticsData?.overview?.total_requests ?? 0,
+                        count: overview?.total_requests ?? 0,
                         countTrend: toLine(hist.map((h) => h.requests), [0, 0]),
-                        avgDuration: analyticsData?.overview?.p95_latency_ms ?? 0,
+                        avgDuration: (hasDateRange ? analyticsData?.averages?.avg_latency_ms : undefined) ?? overview?.p95_latency_ms ?? 0,
                         durationTrend: toLine(hist.map((h) => h.avg_latency_ms), [0, 0]),
-                        errors: Math.round((analyticsData?.overview?.total_requests || 0) * (hist[hist.length - 1]?.error_rate || 0) / 100),
+                        errors: overview?.total_errors
+                          ?? Math.round((overview?.total_requests || 0) * (hist[hist.length - 1]?.error_rate || 0) / 100),
                         errorTrend: toLine(hist.map((h) => h.error_rate), [0, 0]),
                       };
                     })()}
@@ -360,6 +365,7 @@ export const ApmContent = () => {
                             : 'warning',
                     }))}
                     onTraceClick={handleTraceClick}
+                    hasDateRange={hasDateRange}
                   />
                   <div style={{ padding: '16px 24px' }}>
                     <Pagination
@@ -385,9 +391,11 @@ export const ApmContent = () => {
                       errorRate: toLine(hist.map((h) => h.error_rate ?? 0)),
                     };
                   })()}
+                  averages={analyticsData?.averages}
+                  hasDateRange={hasDateRange}
                   distributionData={
                     analyticsData?.distributionData ||
-                    ANALYTICS_DISTRIBUTION_DATA
+                    (hasDateRange ? null : ANALYTICS_DISTRIBUTION_DATA)
                   }
                   topServices={
                     analyticsData?.top_endpoints ? analyticsData.top_endpoints.map(ep => ({
@@ -397,7 +405,7 @@ export const ApmContent = () => {
                       avgLatency: ep.avg_latency,
                       errorRate: ep.error_rate ?? 0,
                       throughput: ep.throughput ?? 0,
-                    })) : ANALYTICS_TOP_SERVICES
+                    })) : hasDateRange ? [] : ANALYTICS_TOP_SERVICES
                   }
                 />
               )}
@@ -412,9 +420,7 @@ export const ApmContent = () => {
         title="APM Filters"
         filters={dynamicFilters}
         filterValues={filters}
-        onFilterChange={(key, value) => {
-          setFilters((prev) => ({ ...prev, [key]: value }));
-        }}
+        onFilterChange={handleFilterChange}
         onApply={(appliedFilters) => {
           setSearchQuery(appliedFilters.search || '');
         }}

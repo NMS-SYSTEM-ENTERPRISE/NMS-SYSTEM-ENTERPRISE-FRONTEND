@@ -1,7 +1,7 @@
 import { authApi } from '@/services/axios';
 import { USER_PROFILE_ENDPOINTS } from './user-profile-endpoints';
 
-export const allUserProfilesApi = async (params = {}) =>
+export const getUserProfilesApi = async (params = {}) =>
   authApi.get(USER_PROFILE_ENDPOINTS.GET_ALL_USER_PROFILES, { params });
 
 export const createUserProfileApi = async (data) =>

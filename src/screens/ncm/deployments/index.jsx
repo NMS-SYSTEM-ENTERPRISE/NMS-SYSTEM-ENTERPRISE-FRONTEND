@@ -17,6 +17,7 @@ import {
   listTemplatesApi,
   previewTemplateApi,
 } from '@/networking/ncm/ncm-apis';
+import { useDateRange } from '@/contexts/date-range';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import Link from 'next/link';
@@ -51,12 +52,12 @@ import {
   errorMessage,
   formatClock,
   formatDateTime,
-  prettyStatus,
+  formatStatus,
   timeAgo,
 } from '../shared/ncm-utils';
 import styles from '../shared/ncm.module.css';
-import { VariableInputs, compactVars } from '../templates';
-import js from './jobs.module.css';
+import { VariableInputs, removeEmptyValues } from '../templates';
+import jobStyles from './jobs.module.css';
 
 /* ════════════════════════════════════════════════════════════════════════════
  * Job helpers shared by Deployments and Rollbacks (both run the same
@@ -136,13 +137,13 @@ export const STATUS_CHIPS = [
 ];
 
 /** Jobs per chip, from the status counts the job list returns. */
-const chipCounts = (byStatus) => {
+const countByChip = (byStatus) => {
   if (!byStatus) return null;
-  const sum = (statuses) =>
+  const countStatuses = (statuses) =>
     statuses.reduce((n, status) => n + (byStatus[status] || 0), 0);
-  const counts = { all: sum(Object.keys(byStatus)) };
+  const counts = { all: countStatuses(Object.keys(byStatus)) };
   STATUS_CHIPS.forEach((c) => {
-    if (c.key) counts[c.key] = sum(c.statuses);
+    if (c.key) counts[c.key] = countStatuses(c.statuses);
   });
   return counts;
 };
@@ -151,33 +152,37 @@ const chipCounts = (byStatus) => {
 export const useJobHistory = (listApi, filters, chip) => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const { hasDateRange, timeParams } = useDateRange();
+  useEffect(() => setPage(1), [timeParams]);
   const list = useLoader(
     () =>
       listApi({
         ...filters,
+        ...timeParams,
         status: STATUS_CHIPS.find((c) => c.key === chip)?.statuses?.join(','),
         page,
         page_size: pageSize,
       }),
-    [filters, chip, page, pageSize]
+    [filters, timeParams, chip, page, pageSize]
   );
   const counts = useMemo(
-    () => chipCounts(list.data?.status_counts),
+    () => countByChip(list.data?.status_counts),
     [list.data]
   );
   const jobs = list.data?.items || [];
-  const live =
+  const hasRunningJobs =
     jobs.some((j) => !JOB_TERMINAL.includes(j.status)) || counts?.RUNNING > 0;
   const refresh = list.reload;
-  usePolling(() => refresh(true), 4000, live);
+  usePolling(() => refresh(true), 4000, hasRunningJobs);
   return {
     jobs,
     total: list.data?.total || 0,
     loading: list.loading,
     error: list.error,
     counts,
-    live,
+    live: hasRunningJobs,
     updatedAt: list.updatedAt,
+    inPeriod: hasDateRange,
     refresh,
     page,
     setPage,
@@ -200,7 +205,7 @@ export const StatusChips = ({ value, onChange, counts }) => (
         onClick={() => onChange(c.key)}
       >
         {c.key === 'RUNNING' && counts?.RUNNING > 0 && (
-          <span className={js.chipRunning} />
+          <span className={jobStyles.chipRunning} />
         )}
         {c.label} {counts?.[c.key || 'all'] ?? ''}
       </button>
@@ -209,7 +214,7 @@ export const StatusChips = ({ value, onChange, counts }) => (
 );
 
 /** Footer: running / failed / completed (click = filter) + last refresh + Refresh. */
-export const jobFooter = ({ history, chip, setChip, noun }) => {
+export const buildJobFooter = ({ history, chip, setChip, noun }) => {
   const c = history.counts;
   return {
     status: (
@@ -267,7 +272,7 @@ export const jobFooter = ({ history, chip, setChip, noun }) => {
 };
 
 /** "1 min 05 s" between two timestamps (running jobs: until now). */
-export const fmtDuration = (start, end) => {
+export const formatDuration = (start, end) => {
   if (!start) return '—';
   const s = Math.max(
     0,
@@ -289,7 +294,7 @@ export const DurationCell = ({ job }) => (
     className={styles.cellSub}
     title={`Started ${formatDateTime(job.started_at)} · finished ${formatDateTime(job.completed_at)}`}
   >
-    {fmtDuration(
+    {formatDuration(
       job.started_at,
       JOB_TERMINAL.includes(job.status) ? job.completed_at : null
     )}
@@ -337,7 +342,7 @@ export const JobStatusCell = ({ job }) => {
       )}
       {!running && job.error_code && job.status !== 'NO_CHANGE' && (
         <div className={clsx(styles.cellSub, styles.ellipsis)}>
-          {prettyStatus(job.error_code)}
+          {formatStatus(job.error_code)}
         </div>
       )}
       {!running && !job.error_code && verify && (
@@ -352,25 +357,25 @@ export const JobStatusCell = ({ job }) => {
 /** Pipeline stepper: ✓ done, current stage, ✕ the stage a job failed in. */
 export const StageProgress = ({ status, errorCode }) => {
   const terminal = JOB_TERMINAL.includes(status);
-  const failAt =
+  const failedStageIndex =
     ['FAILED', 'TIMEOUT'].includes(status) && FAIL_STAGE[errorCode]
       ? STAGES.indexOf(FAIL_STAGE[errorCode])
       : -1;
   const idx = STAGES.indexOf(status);
-  const stateOf = (i) => {
+  const getStageState = (i) => {
     if (status === 'COMPLETED') return 'done';
     if (status === 'NO_CHANGE') return i <= 1 ? 'done' : 'skip';
-    if (failAt >= 0)
-      return i < failAt ? 'done' : i === failAt ? 'fail' : 'skip';
+    if (failedStageIndex >= 0)
+      return i < failedStageIndex ? 'done' : i === failedStageIndex ? 'fail' : 'skip';
     if (terminal) return 'skip'; // cancelled / failed at an unknown stage
     if (i < idx) return 'done';
     return i === idx ? 'now' : 'todo';
   };
-  const cls = {
-    done: js.stepDone,
-    now: js.stepNow,
-    fail: js.stepFail,
-    skip: js.stepSkip,
+  const stateClasses = {
+    done: jobStyles.stepDone,
+    now: jobStyles.stepNow,
+    fail: jobStyles.stepFail,
+    skip: jobStyles.stepSkip,
   };
   const icon = {
     done: 'lucide:check',
@@ -378,13 +383,13 @@ export const StageProgress = ({ status, errorCode }) => {
     fail: 'lucide:x',
   };
   return (
-    <div className={js.steps}>
+    <div className={jobStyles.steps}>
       {STAGES.map((s, i) => {
-        const st = stateOf(i);
+        const st = getStageState(i);
         return (
-          <div key={s} className={clsx(js.step, cls[st])} title={STEP_HINT[s]}>
-            <div className={js.stepBar} />
-            <span className={js.stepLabel}>
+          <div key={s} className={clsx(jobStyles.step, stateClasses[st])} title={STEP_HINT[s]}>
+            <div className={jobStyles.stepBar} />
+            <span className={jobStyles.stepLabel}>
               {icon[st] && (
                 <Icon
                   icon={icon[st]}
@@ -404,15 +409,15 @@ export const StageProgress = ({ status, errorCode }) => {
 /** version id → { version_number, collected_at, source, … } for the given devices (cached). */
 export const useConfigVersionMap = (deviceIds) => {
   const [map, setMap] = useState({});
-  const [bump, setBump] = useState(0);
-  const asked = useRef(new Set());
+  const [refreshCount, setRefreshCount] = useState(0);
+  const requestedIds = useRef(new Set());
   const key = [...new Set((deviceIds || []).filter(Boolean))].sort().join(',');
   useEffect(() => {
     const missing = (key ? key.split(',') : []).filter(
-      (id) => !asked.current.has(id)
+      (id) => !requestedIds.current.has(id)
     );
     if (!missing.length) return;
-    missing.forEach((id) => asked.current.add(id));
+    missing.forEach((id) => requestedIds.current.add(id));
     Promise.all(
       missing.map((id) => listConfigVersionsApi(Number(id)).catch(() => []))
     ).then((lists) =>
@@ -424,13 +429,13 @@ export const useConfigVersionMap = (deviceIds) => {
         return next;
       })
     );
-  }, [key, bump]);
+  }, [key, refreshCount]);
   // Re-read a device's versions (e.g. a job just created new backups)
-  const forget = (deviceId) => {
-    asked.current.delete(String(deviceId));
-    setBump((b) => b + 1);
+  const reloadVersions = (deviceId) => {
+    requestedIds.current.delete(String(deviceId));
+    setRefreshCount((b) => b + 1);
   };
-  return [map, forget];
+  return [map, reloadVersions];
 };
 
 /** "v12" for a config version id (falls back to "#id" until the version list loads). */
@@ -465,10 +470,10 @@ export const AppliedDiff = ({ deviceId, fromId, toId }) => {
     [open, deviceId, fromId, toId]
   );
   if (!fromId || !toId) return null;
-  const sum = data?.diff_summary;
+  const diffSummary = data?.diff_summary;
   return (
     <div className={styles.form}>
-      <div className={js.sectionTitle}>
+      <div className={jobStyles.sectionTitle}>
         Applied change
         <button
           type="button"
@@ -490,8 +495,8 @@ export const AppliedDiff = ({ deviceId, fromId, toId }) => {
             <span>
               v{data.v1?.version_number} → v{data.v2?.version_number}
             </span>
-            <span className={styles.ok}>+{sum?.lines_added ?? 0}</span>
-            <span className={styles.bad}>−{sum?.lines_removed ?? 0}</span>
+            <span className={styles.ok}>+{diffSummary?.lines_added ?? 0}</span>
+            <span className={styles.bad}>−{diffSummary?.lines_removed ?? 0}</span>
           </div>
           <DiffView
             diff={data.unified_diff}
@@ -505,15 +510,15 @@ export const AppliedDiff = ({ deviceId, fromId, toId }) => {
 
 export const ErrorBox = ({ job }) =>
   job.error_message && job.status !== 'NO_CHANGE' ? (
-    <div className={js.errorBox}>
-      {job.error_code && <strong>{prettyStatus(job.error_code)}</strong>}
+    <div className={jobStyles.errorBox}>
+      {job.error_code && <strong>{formatStatus(job.error_code)}</strong>}
       {job.error_message}
     </div>
   ) : null;
 
 /** Guided-flow step indicator: [{label, done}] */
 export const WizardSteps = ({ steps, active, onPick }) => (
-  <div className={js.wizardSteps}>
+  <div className={jobStyles.wizardSteps}>
     {steps.map((s, i) => (
       <button
         key={s.label}
@@ -521,12 +526,12 @@ export const WizardSteps = ({ steps, active, onPick }) => (
         disabled={!onPick || !s.reachable}
         onClick={() => onPick?.(i)}
         className={clsx(
-          js.wizardStep,
-          i === active && js.wizardStepActive,
-          s.done && i !== active && js.wizardStepDone
+          jobStyles.wizardStep,
+          i === active && jobStyles.wizardStepActive,
+          s.done && i !== active && jobStyles.wizardStepDone
         )}
       >
-        <span className={js.wizardStepNum}>
+        <span className={jobStyles.wizardStepNum}>
           {s.done && i !== active ? (
             <Icon icon="lucide:check" width={12} />
           ) : (
@@ -540,10 +545,10 @@ export const WizardSteps = ({ steps, active, onPick }) => (
 );
 
 /** "v3" of the template a job deployed */
-const templateVersion = (job) =>
+const formatTemplateVersion = (job) =>
   job.template_version_number ? `v${job.template_version_number}` : '';
 
-export const deviceText = (id, names) => {
+export const getDeviceLabel = (id, names) => {
   const d = names?.[id];
   return d ? `${d.name} (${d.ip})` : `Device #${id}`;
 };
@@ -557,16 +562,16 @@ const MAX_DEVICES = 25;
 const Deployments = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const urlNum = (k) =>
+  const getUrlNumber = (k) =>
     searchParams.get(k) && !Number.isNaN(Number(searchParams.get(k)))
       ? Number(searchParams.get(k))
       : null;
-  const presetTemplate = urlNum('template');
-  const presetJob = urlNum('job');
+  const presetTemplate = getUrlNumber('template');
+  const presetJob = getUrlNumber('job');
 
   const [filters, setFilters] = useState({
     search: '',
-    device_id: urlNum('device'),
+    device_id: getUrlNumber('device'),
     template_id: '',
   });
   const [chip, setChipState] = useState('');
@@ -581,17 +586,17 @@ const Deployments = () => {
   const [ask, confirmDialog] = useConfirm();
 
   const deviceNames = useDeviceNames();
-  const { data: tplData } = useLoader(
+  const { data: templatesData } = useLoader(
     () => listTemplatesApi({ page_size: 500 }),
     []
   );
-  const templates = useMemo(() => tplData?.items || [], [tplData]);
+  const templates = useMemo(() => templatesData?.items || [], [templatesData]);
   const templateName = (id) =>
     templates.find((t) => t.id === id)?.name || `Template #${id}`;
 
   const history = useJobHistory(listDeploymentsApi, filters, chip);
   const { jobs } = history;
-  const [configVersions, forgetVersions] = useConfigVersionMap(
+  const [configVersions, reloadVersions] = useConfigVersionMap(
     detail ? [detail.device_id] : []
   );
 
@@ -615,10 +620,10 @@ const Deployments = () => {
   usePolling(
     async () => {
       try {
-        const fresh = await getDeploymentApi(detail.job_id);
-        setDetail(fresh);
-        if (JOB_TERMINAL.includes(fresh.status)) {
-          forgetVersions(fresh.device_id); // new pre/post backups exist now
+        const updatedJob = await getDeploymentApi(detail.job_id);
+        setDetail(updatedJob);
+        if (JOB_TERMINAL.includes(updatedJob.status)) {
+          reloadVersions(updatedJob.device_id); // new pre/post backups exist now
           history.refresh(true);
         }
       } catch {
@@ -634,10 +639,10 @@ const Deployments = () => {
     if (presetJob) router.replace('/ncm/jobs');
   };
 
-  const askCancel = (job) =>
+  const confirmCancel = (job) =>
     ask({
       title: `Cancel deployment #${job.job_id}`,
-      message: `Stop the deployment of ${templateName(job.template_id)} to ${deviceText(job.device_id, deviceNames)}.`,
+      message: `Stop the deployment of ${templateName(job.template_id)} to ${getDeviceLabel(job.device_id, deviceNames)}.`,
       changes: [
         `The job is marked CANCELLED before any configuration is applied (now: ${STEP_LABEL[job.status] || job.status})`,
         'The device configuration is not changed',
@@ -658,7 +663,7 @@ const Deployments = () => {
       },
     });
 
-  const askDelete = (job) =>
+  const confirmDelete = (job) =>
     ask({
       title: `Delete deployment record #${job.job_id}`,
       message: 'Remove this job from the deployment history.',
@@ -727,7 +732,7 @@ const Deployments = () => {
             >
               {templateName(j.template_id)}
             </div>
-            <div className={styles.cellSub}>{templateVersion(j)}</div>
+            <div className={styles.cellSub}>{formatTemplateVersion(j)}</div>
           </div>
         );
       case 'status':
@@ -747,7 +752,7 @@ const Deployments = () => {
                   icon="lucide:square"
                   title="Cancel job (before it applies)"
                   danger
-                  onClick={() => askCancel(j)}
+                  onClick={() => confirmCancel(j)}
                 />
               </AdminOnly>
             )}
@@ -772,7 +777,7 @@ const Deployments = () => {
     }
   };
 
-  const filtered =
+  const hasFilters =
     chip || filters.search || filters.device_id || filters.template_id;
 
   return (
@@ -802,7 +807,7 @@ const Deployments = () => {
               onChange={(v) => setFilter('search', v)}
               placeholder="Search description / reason…"
             />
-            <div className={js.subFilter}>
+            <div className={jobStyles.subFilter}>
               <FilterSelect
                 value={filters.template_id}
                 onChange={(v) => setFilter('template_id', v)}
@@ -813,7 +818,7 @@ const Deployments = () => {
                 placeholder="Any template"
               />
             </div>
-            <div className={js.subFilter}>
+            <div className={jobStyles.subFilter}>
               <DevicePicker
                 value={filters.device_id}
                 onChange={(v) => setFilter('device_id', v)}
@@ -823,9 +828,9 @@ const Deployments = () => {
           </div>
         </>
       }
-      footer={jobFooter({ history, chip, setChip, noun: 'deployments' })}
+      footer={buildJobFooter({ history, chip, setChip, noun: 'deployments' })}
     >
-      <div className={clsx(styles.panel, styles.fillPanel, js.tableArea)}>
+      <div className={clsx(styles.panel, styles.fillPanel, jobStyles.tableArea)}>
         <DataTable
           className={styles.fillTable}
           columns={columns}
@@ -837,19 +842,21 @@ const Deployments = () => {
           emptyTitle={
             history.error
               ? 'Could not load deployments'
-              : filtered
+              : hasFilters
                 ? 'No matching deployments'
-                : 'No deployments yet'
+                : history.inPeriod
+                  ? 'No deployments in the selected period'
+                  : 'No deployments yet'
           }
           emptyMessage={
             history.error
               ? errorMessage(history.error)
-              : filtered
+              : hasFilters
                 ? 'Clear the status chip or filters to see all jobs.'
                 : 'A deployment pushes a template to one or more devices.'
           }
         />
-        <div className={js.tableFoot}>
+        <div className={jobStyles.tableFoot}>
           <Pagination
             currentPage={history.page}
             totalItems={history.total}
@@ -896,8 +903,8 @@ const Deployments = () => {
             templateName={templateName}
             configVersions={configVersions}
             deviceNames={deviceNames}
-            onCancel={() => askCancel(detail)}
-            onDelete={() => askDelete(detail)}
+            onCancel={() => confirmCancel(detail)}
+            onDelete={() => confirmDelete(detail)}
             rollbackHref={canRollback(detail) ? rollbackHref(detail) : null}
             onRetry={() => {
               const values = Object.fromEntries(
@@ -939,7 +946,7 @@ const DeploymentDetail = ({
   const verify = VERIFY_TEXT[job.verification_status];
   return (
     <div className={styles.form}>
-      <div className={js.detailHead}>
+      <div className={jobStyles.detailHead}>
         <StatusBadge status={job.status} />
         {verify && (
           <span
@@ -953,10 +960,10 @@ const DeploymentDetail = ({
           </span>
         )}
         <span className={styles.muted}>
-          {templateName(job.template_id)} {templateVersion(job)} →{' '}
-          {deviceText(job.device_id, deviceNames)}
+          {templateName(job.template_id)} {formatTemplateVersion(job)} →{' '}
+          {getDeviceLabel(job.device_id, deviceNames)}
         </span>
-        <div className={js.detailHeadEnd}>
+        <div className={jobStyles.detailHeadEnd}>
           {CANCELLABLE.includes(job.status) && (
             <AdminOnly>
               <Button variant="danger" size="sm" onClick={onCancel}>
@@ -997,7 +1004,7 @@ const DeploymentDetail = ({
         <dt>Template</dt>
         <dd>
           {templateName(job.template_id)}{' '}
-          <span className={styles.muted}>{templateVersion(job)}</span>
+          <span className={styles.muted}>{formatTemplateVersion(job)}</span>
         </dd>
         <dt>Change</dt>
         <dd>{job.change_summary || <ChangeCell job={job} />}</dd>
@@ -1009,7 +1016,7 @@ const DeploymentDetail = ({
         <dd>
           {formatDateTime(job.started_at)} → {formatDateTime(job.completed_at)}{' '}
           <span className={styles.muted}>
-            ({fmtDuration(job.started_at, terminal ? job.completed_at : null)})
+            ({formatDuration(job.started_at, terminal ? job.completed_at : null)})
           </span>
         </dd>
         {job.description && (
@@ -1064,7 +1071,7 @@ const DeploymentDetail = ({
         <dt>Variables</dt>
         <dd>
           {vars.length ? (
-            <div className={js.varTable}>
+            <div className={jobStyles.varTable}>
               {vars.flatMap(([k, v]) => [
                 <span key={`k-${k}`}>{k}</span>,
                 <span key={`v-${k}`}>{String(v)}</span>,
@@ -1103,7 +1110,7 @@ const DeploymentDetail = ({
 
 /* ── New deployment: template → devices → values → preview → confirm ────────── */
 
-const WIZ_STEPS = ['Template', 'Devices', 'Values', 'Preview & deploy'];
+const WIZARD_STEPS = ['Template', 'Devices', 'Values', 'Preview & deploy'];
 
 const DeploymentWizard = ({
   initial,
@@ -1185,7 +1192,7 @@ const DeploymentWizard = ({
   const failedPreviews = deviceIds.filter(
     (id) => previews?.[id]?.state === 'error'
   );
-  const allOk =
+  const allPreviewsReady =
     previews &&
     deviceIds.length > 0 &&
     deviceIds.every((id) => previews[id]?.state === 'ok');
@@ -1193,7 +1200,7 @@ const DeploymentWizard = ({
   const runPreviews = async () => {
     if (!activeVersion) return;
     const seq = ++previewSeq.current;
-    const vars = compactVars(values);
+    const vars = removeEmptyValues(values);
     setPreviews(
       Object.fromEntries(deviceIds.map((id) => [id, { state: 'loading' }]))
     );
@@ -1231,7 +1238,7 @@ const DeploymentWizard = ({
 
   const deploy = async () => {
     setBusy(true);
-    const vars = compactVars(values);
+    const vars = removeEmptyValues(values);
     const created = [];
     const failed = [];
     // One job per device, one after the other (each device is locked by its own job)
@@ -1248,7 +1255,7 @@ const DeploymentWizard = ({
         });
         created.push(job);
       } catch (e) {
-        failed.push(`${deviceText(id, deviceNames)}: ${errorMessage(e)}`);
+        failed.push(`${getDeviceLabel(id, deviceNames)}: ${errorMessage(e)}`);
       }
     }
     setBusy(false);
@@ -1264,20 +1271,20 @@ const DeploymentWizard = ({
   };
 
   const steps = [
-    { label: WIZ_STEPS[0], done: !templateProblem, reachable: true },
+    { label: WIZARD_STEPS[0], done: !templateProblem, reachable: true },
     {
-      label: `${WIZ_STEPS[1]}${deviceIds.length ? ` (${deviceIds.length})` : ''}`,
+      label: `${WIZARD_STEPS[1]}${deviceIds.length ? ` (${deviceIds.length})` : ''}`,
       done: !templateProblem && !deviceProblem,
       reachable: !templateProblem,
     },
     {
-      label: WIZ_STEPS[2],
+      label: WIZARD_STEPS[2],
       done: !templateProblem && !deviceProblem && !valuesProblem && step > 2,
       reachable: !templateProblem && !deviceProblem,
     },
     {
-      label: WIZ_STEPS[3],
-      done: Boolean(allOk),
+      label: WIZARD_STEPS[3],
+      done: Boolean(allPreviewsReady),
       reachable: !templateProblem && !deviceProblem && !valuesProblem,
     },
   ];
@@ -1286,7 +1293,7 @@ const DeploymentWizard = ({
     .slice(0, step + 1)
     .find(Boolean);
 
-  const changeLine = (id) => {
+  const getChangeText = (id) => {
     const d = previews?.[id]?.data?.diff;
     if (!d) return 'rendered (no device diff)';
     if (d.template_type === 'PARTIAL')
@@ -1297,7 +1304,7 @@ const DeploymentWizard = ({
   };
 
   const focused = focus != null ? previews?.[focus] : null;
-  const fDiff = focused?.data?.diff;
+  const focusedDiff = focused?.data?.diff;
 
   return (
     <Modal
@@ -1309,7 +1316,7 @@ const DeploymentWizard = ({
       <div className={styles.form}>
         <WizardSteps steps={steps} active={step} onPick={goto} />
 
-        <div className={js.wizardBody}>
+        <div className={jobStyles.wizardBody}>
           {step === 0 && (
             <>
               <FormRow
@@ -1335,7 +1342,7 @@ const DeploymentWizard = ({
                 />
               </FormRow>
               {template && (
-                <div className={js.factRow}>
+                <div className={jobStyles.factRow}>
                   {activeVersion ? (
                     <span
                       className={clsx(styles.pill, styles.pillOk)}
@@ -1459,8 +1466,8 @@ const DeploymentWizard = ({
           )}
 
           {step === 3 && (
-            <div className={js.previewSplit}>
-              <div className={js.previewList}>
+            <div className={jobStyles.previewSplit}>
+              <div className={jobStyles.previewList}>
                 {deviceIds.map((id) => {
                   const r = previews?.[id];
                   return (
@@ -1469,7 +1476,7 @@ const DeploymentWizard = ({
                       type="button"
                       className={clsx(
                         styles.listItem,
-                        js.pickItem,
+                        jobStyles.pickItem,
                         focus === id && styles.listItemActive
                       )}
                       onClick={() => setFocus(id)}
@@ -1486,7 +1493,7 @@ const DeploymentWizard = ({
                             ? 'rendering…'
                             : r.state === 'error'
                               ? r.error
-                              : changeLine(id)}
+                              : getChangeText(id)}
                         </div>
                       </div>
                       <span
@@ -1512,41 +1519,41 @@ const DeploymentWizard = ({
                   );
                 })}
               </div>
-              <div className={js.previewDetail}>
+              <div className={jobStyles.previewDetail}>
                 {!focused || focused.state === 'loading' ? (
                   <span className={styles.muted}>Rendering preview…</span>
                 ) : focused.state === 'error' ? (
-                  <div className={js.errorBox}>
+                  <div className={jobStyles.errorBox}>
                     <strong>Cannot deploy to this device</strong>
                     {focused.error}
                   </div>
                 ) : (
                   <>
-                    {fDiff?.unified_diff !== undefined && (
+                    {focusedDiff?.unified_diff !== undefined && (
                       <>
-                        <div className={js.sectionTitle}>
+                        <div className={jobStyles.sectionTitle}>
                           Change vs latest backup
                           <span className={styles.inlineStats}>
                             <span className={styles.ok}>
-                              +{fDiff.lines_added}
+                              +{focusedDiff.lines_added}
                             </span>
                             <span className={styles.bad}>
-                              −{fDiff.lines_removed}
+                              −{focusedDiff.lines_removed}
                             </span>
                           </span>
                         </div>
                         <DiffView
-                          diff={fDiff.unified_diff}
+                          diff={focusedDiff.unified_diff}
                           emptyText="Identical to the latest backup — the job will end as “No change”."
                         />
                       </>
                     )}
-                    {fDiff?.info && (
+                    {focusedDiff?.info && (
                       <div className={clsx(styles.notice, styles.noticeInfo)}>
-                        {fDiff.info}
+                        {focusedDiff.info}
                       </div>
                     )}
-                    <div className={js.sectionTitle}>
+                    <div className={jobStyles.sectionTitle}>
                       Rendered configuration
                       <span className={styles.muted}>
                         {
@@ -1565,8 +1572,8 @@ const DeploymentWizard = ({
           )}
         </div>
 
-        <div className={js.wizardFoot}>
-          <span className={clsx(js.wizardFootNote, stepProblem && styles.warn)}>
+        <div className={jobStyles.wizardFoot}>
+          <span className={clsx(jobStyles.wizardFootNote, stepProblem && styles.warn)}>
             {step < 3
               ? stepProblem ||
                 (step === 2
@@ -1576,7 +1583,7 @@ const DeploymentWizard = ({
                 ? 'Rendering previews (read-only, the devices are not contacted)…'
                 : failedPreviews.length
                   ? `${failedPreviews.length} device(s) cannot be deployed — go back and remove them or fix the values.`
-                  : allOk
+                  : allPreviewsReady
                     ? `Ready: ${deviceIds.length} device(s) · a backup is taken on each before the change.`
                     : ''}
           </span>
@@ -1620,7 +1627,7 @@ const DeploymentWizard = ({
               <Button
                 variant="primary"
                 onClick={() => setConfirming(true)}
-                disabled={busy || !allOk}
+                disabled={busy || !allPreviewsReady}
               >
                 <Icon icon="lucide:rocket" width={14} /> Deploy to{' '}
                 {deviceIds.length} device{deviceIds.length === 1 ? '' : 's'}…
@@ -1646,10 +1653,10 @@ const DeploymentWizard = ({
         onConfirm={deploy}
         onClose={() => setConfirming(false)}
       >
-        <ul className={js.reviewList}>
+        <ul className={jobStyles.reviewList}>
           {deviceIds.map((id) => (
             <li key={id}>
-              {deviceText(id, deviceNames)} <span>— {changeLine(id)}</span>
+              {getDeviceLabel(id, deviceNames)} <span>— {getChangeText(id)}</span>
             </li>
           ))}
         </ul>

@@ -60,7 +60,7 @@ export const TONE_ICON = {
   unknown: 'lucide:circle-help',
 };
 
-const S = (tone, label, hint, icon) => ({
+const createStatus = (tone, label, hint, icon) => ({
   tone,
   label,
   hint,
@@ -70,138 +70,138 @@ const S = (tone, label, hint, icon) => ({
 /** { [backendValue]: { tone, icon, label, hint } } — generic meaning of each value. */
 export const NCM_STATUS = {
   // NCM status (enrollment)
-  ACTIVE: S('ok', 'Managed', 'Enrolled: NCM logs in and backs up this device.'),
-  ERROR: S('critical', 'Error', 'The last attempt failed.'),
-  BACKUP_FAILED: S(
+  ACTIVE: createStatus('ok', 'Managed', 'Enrolled: NCM logs in and backs up this device.'),
+  ERROR: createStatus('critical', 'Error', 'The last attempt failed.'),
+  BACKUP_FAILED: createStatus(
     'critical',
     'Backup failed',
     'Login worked but the last backup did not complete.'
   ),
-  NOT_CONFIGURED: S(
+  NOT_CONFIGURED: createStatus(
     'neutral',
     'Not managed',
     'Not enrolled in NCM. Enroll it to take backups.'
   ),
-  INACTIVE: S('neutral', 'Inactive', 'Switched off; not used.'),
+  INACTIVE: createStatus('neutral', 'Inactive', 'Switched off; not used.'),
   // Backup health (FE derived)
-  NO_BACKUP: S('neutral', 'Never backed up', 'No configuration stored yet.'),
-  STALE: S(
+  NO_BACKUP: createStatus('neutral', 'Never backed up', 'No configuration stored yet.'),
+  STALE: createStatus(
     'medium',
     'Stale',
     `The latest backup is older than ${NCM_STALE_HOURS} h (one missed nightly run).`,
     'lucide:clock-alert'
   ),
   // Drift
-  DRIFT: S(
+  DRIFT: createStatus(
     'medium',
     'Changed',
     'Latest version differs from the Baseline.',
     'lucide:git-compare'
   ),
-  DRIFT_DETECTED: S(
+  DRIFT_DETECTED: createStatus(
     'medium',
     'Changed',
     'Latest version differs from the Baseline.',
     'lucide:git-compare'
   ),
-  IN_SYNC: S('ok', 'In sync', 'Latest version matches the Baseline.'),
-  NO_DRIFT: S('ok', 'In sync', 'Latest version matches the Baseline.'),
-  NO_BASELINE: S('neutral', 'No baseline', 'No trusted version chosen yet.'),
+  IN_SYNC: createStatus('ok', 'In sync', 'Latest version matches the Baseline.'),
+  NO_DRIFT: createStatus('ok', 'In sync', 'Latest version matches the Baseline.'),
+  NO_BASELINE: createStatus('neutral', 'No baseline', 'No trusted version chosen yet.'),
   // Jobs (deployments / restores / bulk)
-  PENDING: S('active', 'Pending', 'Queued; starts shortly.'),
-  QUEUED: S('active', 'Queued', 'Waiting to start.'),
-  RUNNING: S('active', 'Running', 'In progress.'),
-  running: S('active', 'Running', 'In progress.'),
-  VALIDATING: S('active', 'Running · Validating', 'Checking the request.'),
-  PRE_BACKUP: S(
+  PENDING: createStatus('active', 'Pending', 'Queued; starts shortly.'),
+  QUEUED: createStatus('active', 'Queued', 'Waiting to start.'),
+  RUNNING: createStatus('active', 'Running', 'In progress.'),
+  running: createStatus('active', 'Running', 'In progress.'),
+  VALIDATING: createStatus('active', 'Running · Validating', 'Checking the request.'),
+  PRE_BACKUP: createStatus(
     'active',
     'Running · Backing up',
     'Backing up the running config first.'
   ),
-  LOCKING: S('active', 'Running · Locking', 'Locking the device.'),
-  APPLYING: S(
+  LOCKING: createStatus('active', 'Running · Locking', 'Locking the device.'),
+  APPLYING: createStatus(
     'active',
     'Running · Applying',
     'Sending commands to the device.'
   ),
-  VERIFYING: S('active', 'Running · Verifying', 'Checking the result.'),
-  POST_DEPLOYMENT: S(
+  VERIFYING: createStatus('active', 'Running · Verifying', 'Checking the result.'),
+  POST_DEPLOYMENT: createStatus(
     'active',
     'Running · Backing up after',
     'Backing up the result.'
   ),
-  POST_ROLLBACK: S(
+  POST_ROLLBACK: createStatus(
     'active',
     'Running · Backing up after',
     'Backing up the result.'
   ),
-  COMPLETED: S('ok', 'Completed', 'Finished successfully.'),
-  SUCCESS: S('ok', 'Succeeded', 'Finished successfully.'),
-  enrolled: S('ok', 'Enrolled', 'Enrolled.'),
-  already_active: S('info', 'Already managed', 'Was already enrolled.'),
-  FAILED: S('critical', 'Failed', 'Did not complete. Open for the reason.'),
-  failed: S('critical', 'Failed', 'Did not complete.'),
-  TIMEOUT: S('critical', 'Timed out', 'The device did not answer in time.'),
-  PARTIAL: S('critical', 'Partly failed', 'Some devices failed.'),
-  NO_CHANGE: S(
+  COMPLETED: createStatus('ok', 'Completed', 'Finished successfully.'),
+  SUCCESS: createStatus('ok', 'Succeeded', 'Finished successfully.'),
+  enrolled: createStatus('ok', 'Enrolled', 'Enrolled.'),
+  already_active: createStatus('info', 'Already managed', 'Was already enrolled.'),
+  FAILED: createStatus('critical', 'Failed', 'Did not complete. Open for the reason.'),
+  failed: createStatus('critical', 'Failed', 'Did not complete.'),
+  TIMEOUT: createStatus('critical', 'Timed out', 'The device did not answer in time.'),
+  PARTIAL: createStatus('critical', 'Partly failed', 'Some devices failed.'),
+  NO_CHANGE: createStatus(
     'neutral',
     'No change',
     'Nothing to apply: the device already had this config.'
   ),
-  CANCELLED: S('neutral', 'Cancelled', 'Stopped before it ran.'),
-  SKIPPED: S('neutral', 'Skipped', 'Not run for this device.'),
-  INTERRUPTED: S(
+  CANCELLED: createStatus('neutral', 'Cancelled', 'Stopped before it ran.'),
+  SKIPPED: createStatus('neutral', 'Skipped', 'Not run for this device.'),
+  INTERRUPTED: createStatus(
     'unknown',
     'Interrupted',
     'The server restarted while this job ran; its result is unknown.'
   ),
   // Verification
-  VERIFIED: S('ok', 'Verified', 'The device matches the intended config.'),
-  NOT_VERIFIED: S(
+  VERIFIED: createStatus('ok', 'Verified', 'The device matches the intended config.'),
+  NOT_VERIFIED: createStatus(
     'medium',
     'Not verified',
     'Could not confirm the device matches.'
   ),
   // Compliance check
-  COMPLIANT: S('ok', 'Pass', 'The rule passed.'),
-  PASS: S('ok', 'Pass', 'The rule passed.'),
-  NON_COMPLIANT: S('critical', 'Fail', 'The rule failed.'),
-  FAIL: S('critical', 'Fail', 'The rule failed.'),
-  NOT_EVALUATED: S(
+  COMPLIANT: createStatus('ok', 'Pass', 'The rule passed.'),
+  PASS: createStatus('ok', 'Pass', 'The rule passed.'),
+  NON_COMPLIANT: createStatus('critical', 'Fail', 'The rule failed.'),
+  FAIL: createStatus('critical', 'Fail', 'The rule failed.'),
+  NOT_EVALUATED: createStatus(
     'unknown',
     'Not evaluated',
     'No result yet. Run Evaluate Compliance.'
   ),
   // Severity
-  CRITICAL: S('critical', 'Critical', 'Highest severity.'),
-  HIGH: S('high', 'High', 'High severity.', 'lucide:circle-alert'),
-  MEDIUM: S('medium', 'Medium', 'Medium severity.'),
-  LOW: S('info', 'Low', 'Low severity.'),
+  CRITICAL: createStatus('critical', 'Critical', 'Highest severity.'),
+  HIGH: createStatus('high', 'High', 'High severity.', 'lucide:circle-alert'),
+  MEDIUM: createStatus('medium', 'Medium', 'Medium severity.'),
+  LOW: createStatus('info', 'Low', 'Low severity.'),
   // Capability / login test
-  CAPABLE: S('ok', 'Login OK', 'Test Login succeeded.'),
-  UNMANAGEABLE: S('critical', 'Login failed', 'Test Login failed.'),
-  UNTESTED: S('neutral', 'Untested', 'Test Login has not run.'),
+  CAPABLE: createStatus('ok', 'Login OK', 'Test Login succeeded.'),
+  UNMANAGEABLE: createStatus('critical', 'Login failed', 'Test Login failed.'),
+  UNTESTED: createStatus('neutral', 'Untested', 'Test Login has not run.'),
   // Change origin
-  PLANNED: S(
+  PLANNED: createStatus(
     'info',
     'Planned',
     'Made by an NCM deployment or restore.',
     'lucide:calendar-check'
   ),
-  UNPLANNED: S(
+  UNPLANNED: createStatus(
     'high',
     'Unplanned',
     'Made outside NCM (CLI, another tool).',
     'lucide:triangle-alert'
   ),
   // Templates / schedules
-  DRAFT: S('neutral', 'Draft', 'Not yet usable for deployments.'),
-  ARCHIVED: S('neutral', 'Archived', 'Kept for history.'),
-  PAUSED: S('neutral', 'Paused', 'Does not run until resumed.'),
-  SCHEDULED: S('info', 'Scheduled', 'Runs on its schedule.'),
+  DRAFT: createStatus('neutral', 'Draft', 'Not yet usable for deployments.'),
+  ARCHIVED: createStatus('neutral', 'Archived', 'Kept for history.'),
+  PAUSED: createStatus('neutral', 'Paused', 'Does not run until resumed.'),
+  SCHEDULED: createStatus('info', 'Scheduled', 'Runs on its schedule.'),
 };
 
-export const prettyStatus = (status) =>
+export const formatStatus = (status) =>
   status
     ? String(status)
         .replace(/_/g, ' ')
@@ -210,10 +210,10 @@ export const prettyStatus = (status) =>
     : '—';
 
 /** { tone, icon, label, hint } of a backend status (unknown ones: neutral). */
-export const statusInfo = (status) => {
+export const getStatusInfo = (status) => {
   if (status == null || status === '') return null;
   const base = NCM_STATUS[String(status).toUpperCase()];
-  return base || S('neutral', prettyStatus(status), String(status));
+  return base || createStatus('neutral', formatStatus(status), String(status));
 };
 
 export const JOB_TERMINAL = [
@@ -324,7 +324,7 @@ export const NCM_GLOSSARY = {
 /* ── Versions / changes ────────────────────────────────────────────── */
 
 /** Nearest preceding top-level (non-indented, non-comment) line for a line index. */
-export const sectionOf = (lines, idx) => {
+export const getSectionLine = (lines, idx) => {
   for (let i = Math.min(idx, lines.length - 1); i >= 0; i--) {
     const l = lines[i];
     if (!l || /^\s/.test(l)) continue;
@@ -363,7 +363,7 @@ export const saveText = (text, filename, type = 'text/plain') =>
 
 /** Count badge text (max "99+"). */
 // Real counts (309, 1,250); only very large ones are shortened (12k)
-export const countText = (n) =>
+export const formatCount = (n) =>
   n == null
     ? ''
     : n >= 10000

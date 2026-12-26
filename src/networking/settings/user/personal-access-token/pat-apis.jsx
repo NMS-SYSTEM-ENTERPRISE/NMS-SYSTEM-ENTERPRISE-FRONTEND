@@ -1,7 +1,7 @@
 import { authApi } from '@/services/axios';
 import { PAT_ENDPOINTS } from './pat-endpoints';
 
-export const allPatsApi = async (params = {}) =>
+export const getPatsApi = async (params = {}) =>
   authApi.get(PAT_ENDPOINTS.GET_ALL_PATS, { params });
 
 export const generatePatApi = async () =>

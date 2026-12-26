@@ -30,7 +30,9 @@ export const ReportDetailMetadata = () => {
           Time Period
         </span>
         <span className={sharedStyles.metaCapsule}>
-          {report.timePeriod}
+          {report.isSelectedPeriod
+            ? `${formatDayTime(report.period_start)} - ${formatDayTime(report.period_end)}`
+            : report.timePeriod}
         </span>
       </div>
       <div className={sharedStyles.metadataRow}>

@@ -8,9 +8,9 @@ import { useToast } from '@/hooks/useToast';
 import { removeLogoApi, uploadLogoApi } from '@/networking/settings/system/system-apis';
 import clsx from 'clsx';
 import styles from '../../shared-settings-styles.module.css';
-import own from './styles.module.css';
+import localStyles from './styles.module.css';
 
-const PLACES = [
+const LOGO_PLACES = [
   {
     place: 'login',
     title: 'Login page',
@@ -33,18 +33,18 @@ const Rebranding = () => {
 
   if (!logos) return null;
 
-  const upload = async (place, file) => {
+  const handleUpload = async (place, file) => {
     if (!file) return;
-    const changed = await run(place, () => uploadLogoApi(place, file));
-    if (!changed) return;
-    setLogos(changed);
+    const updatedLogos = await run(place, () => uploadLogoApi(place, file));
+    if (!updatedLogos) return;
+    setLogos(updatedLogos);
     showSuccess('Logo saved.');
   };
 
-  const remove = async (place) => {
-    const changed = await run(place, () => removeLogoApi(place));
-    if (!changed) return;
-    setLogos(changed);
+  const handleRemove = async (place) => {
+    const updatedLogos = await run(place, () => removeLogoApi(place));
+    if (!updatedLogos) return;
+    setLogos(updatedLogos);
     showSuccess('The product logo is back.');
   };
 
@@ -62,11 +62,11 @@ const Rebranding = () => {
         </div>
 
         <div className={styles.settingsFormPanel}>
-          {PLACES.map(({ place, title, description, product }) => (
+          {LOGO_PLACES.map(({ place, title, description, product }) => (
             <div key={place} className={styles.settingsSection}>
               <h3 className={styles.sectionTitle}>{title}</h3>
-              <div className={own.row}>
-                <div className={clsx(own.preview, own[place])}>
+              <div className={localStyles.row}>
+                <div className={clsx(localStyles.preview, localStyles[place])}>
                   <img src={logos[place] || product} alt={`Logo of the ${title.toLowerCase()}`} />
                 </div>
                 <div>
@@ -74,14 +74,14 @@ const Rebranding = () => {
                     {description} {logos[place] ? 'Your own logo is used.' : 'The product logo is used.'}
                   </p>
                   {isAdmin && (
-                    <div className={own.actions}>
+                    <div className={localStyles.actions}>
                       <input
                         id={`logo-${place}`}
                         type="file"
                         accept=".svg,.png,.jpg,.jpeg"
                         hidden
                         onChange={(e) => {
-                          upload(place, e.target.files[0]);
+                          handleUpload(place, e.target.files[0]);
                           e.target.value = ''; // the same file can be selected again
                         }}
                       />
@@ -93,7 +93,7 @@ const Rebranding = () => {
                         {busy === place ? 'Saving…' : 'Browse Logo'}
                       </Button>
                       {logos[place] && (
-                        <Button variant="secondary" disabled={!!busy} onClick={() => remove(place)}>
+                        <Button variant="secondary" disabled={!!busy} onClick={() => handleRemove(place)}>
                           Use the product logo
                         </Button>
                       )}

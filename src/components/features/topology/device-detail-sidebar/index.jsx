@@ -1,4 +1,4 @@
-import { deviceKindName, getDeviceDashboardPath, getDeviceIconName } from '@/utils/network-topology/utils';
+import { getDeviceKindName, getDeviceDashboardPath, getDeviceIconName } from '@/utils/network-topology/utils';
 import { LIST_URL_KEY } from '@/utils/constants/network-monitoring';
 import { Button } from '@/components/ui/button';
 import { getTopologyDevice } from '@/networking/network-monitoring/network-monitoring-apis';
@@ -54,7 +54,7 @@ export const DeviceDetailSidebar = ({
   if (!isOpen || !device) return null;
 
   const own = details?.ip === device.ip ? details : null; // not those of the device before
-  const emptyText = (text) => (own ? (own.failed ? 'Could not be loaded' : text) : 'Loading...');
+  const getEmptyText = (text) => (own ? (own.failed ? 'Could not be loaded' : text) : 'Loading...');
 
   const dashboardPath = getDeviceDashboardPath(device);
 
@@ -213,7 +213,7 @@ export const DeviceDetailSidebar = ({
                 </div>
                 <div className={styles.infoItem}>
                   <span className={styles.label}>Device Group</span>
-                  <span className={styles.value}>{deviceKindName(device)}</span>
+                  <span className={styles.value}>{getDeviceKindName(device)}</span>
                 </div>
                 <div className={styles.infoItem}>
                   <span className={styles.label}>Vendor</span>
@@ -314,7 +314,7 @@ export const DeviceDetailSidebar = ({
                 ) : (
                   <div className={styles.emptyState}>
                     <Icon icon="mdi:ethernet-off" width={48} height={48} />
-                    <p>{emptyText('No interfaces found')}</p>
+                    <p>{getEmptyText('No interfaces found')}</p>
                   </div>
                 )}
               </div>
@@ -410,7 +410,7 @@ export const DeviceDetailSidebar = ({
               ) : (
                 <div className={styles.chartPlaceholder}>
                   <Icon icon="mdi:chart-line" width={48} height={48} />
-                  <p>{emptyText('No metric history found')}</p>
+                  <p>{getEmptyText('No metric history found')}</p>
                 </div>
               )}
             </div>
@@ -460,7 +460,7 @@ export const DeviceDetailSidebar = ({
                       width={48}
                       height={48}
                     />
-                    <p>{emptyText('No recent events found')}</p>
+                    <p>{getEmptyText('No recent events found')}</p>
                   </div>
                 )}
               </div>

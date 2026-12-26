@@ -1,31 +1,32 @@
 'use client';
 
 import { Table } from '@/components/ui/table';
+import { useDateRange } from '@/contexts/date-range';
 import { StatusBadge } from '@/screens/ncm/shared/primitives';
 import ncm from '@/screens/ncm/shared/ncm.module.css';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { formatPercent, percentOf } from './format';
+import { calculatePercent, formatPercent } from './format';
 import styles from './virtualization.module.css';
 
-/** <Badge of={POWER} value="poweredOn" /> — word and colour come from the list in format.js */
-export const Badge = ({ of, value, hint }) =>
-  value ? <StatusBadge {...(of[value] || { label: value, tone: 'neutral' })} hint={hint} /> : '—';
+/** <Badge states={POWER} value="poweredOn" /> — word and colour come from the list in format.js */
+export const Badge = ({ states, value, hint }) =>
+  value ? <StatusBadge {...(states[value] || { label: value, tone: 'neutral' })} hint={hint} /> : '—';
 
-const HIGH = 80;
-const FULL = 90;
+const HIGH_PERCENT = 80;
+const FULL_PERCENT = 90;
 
 /** Used / total as a bar; yellow from 80%, red from 90%. */
 export const Meter = ({ used, total, format, wide }) => {
-  const percent = percentOf(used, total);
+  const percent = calculatePercent(used, total);
   if (percent == null) return <span className={ncm.muted}>—</span>;
   return (
     <div className={clsx(styles.meter, wide && styles.meterWide)} title={`${format(used)} of ${format(total)}`}>
       <div className={styles.meterTrack}>
         <div
-          className={clsx(styles.meterFill, percent >= FULL ? styles.full : percent >= HIGH && styles.high)}
+          className={clsx(styles.meterFill, percent >= FULL_PERCENT ? styles.full : percent >= HIGH_PERCENT && styles.high)}
           style={{ width: `${Math.min(100, percent)}%` }}
         />
       </div>
@@ -41,11 +42,11 @@ export const Meter = ({ used, total, format, wide }) => {
 export const List = ({ columns, rows, defaultSort, onSort, className, ...props }) => {
   const [sort, setSort] = useState(defaultSort || { key: null, dir: 'asc' });
   const sorted = useMemo(() => {
-    const by = !onSort && columns.find((c) => c.key === sort.key)?.sortBy;
-    if (!by) return rows || [];
+    const getSortValue = !onSort && columns.find((c) => c.key === sort.key)?.sortBy;
+    if (!getSortValue) return rows || [];
     const sign = sort.dir === 'asc' ? 1 : -1;
     return [...(rows || [])].sort((a, b) => {
-      const [x, y] = [by(a), by(b)];
+      const [x, y] = [getSortValue(a), getSortValue(b)];
       if (x == null || y == null) return (x == null) - (y == null); // no value: always last
       return sign * (typeof x === 'string' ? x.localeCompare(y, undefined, { numeric: true }) : x - y);
     });
@@ -98,6 +99,13 @@ export const TextLink = ({ href, children }) => (
     {children}
   </Link>
 );
+
+/** For pages where only a part follows the date range of the top bar. children: that part */
+export const DateRangeNote = ({ children }) => {
+  const { hasDateRange } = useDateRange();
+  if (!hasDateRange) return null;
+  return <p className={ncm.adminNote}>{children} Everything else on this page is the current state.</p>;
+};
 
 export const LoadError = ({ message }) => (
   <div className={ncm.notice} role="alert">

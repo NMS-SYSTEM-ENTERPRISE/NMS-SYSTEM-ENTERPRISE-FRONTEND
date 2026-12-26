@@ -5,8 +5,9 @@ import { DatePickerInput } from '@/components/ui/date-picker-input';
 import { SelectComponent } from '@/components/ui/select';
 import { TimePickerInput } from '@/components/ui/time-picker-input';
 import { useSla } from '@/hooks/sla';
-import { STATUS_OPTIONS, groupsOf, optionsOf } from '@/utils/constants/service-level';
+import { STATUS_OPTIONS, buildOptions, groupsOf } from '@/utils/constants/service-level';
 import { CUSTOM_PERIOD, PERIOD_OPTIONS } from '@/utils/constants/sla';
+import { dayStart } from '@/utils/time';
 import { Icon } from '@iconify/react';
 import { useState } from 'react';
 import styles from './styles.module.css';
@@ -24,10 +25,15 @@ const FilterPanel = ({ onClose }) => {
   const [draft, setDraft] = useState(query.filters);
 
   const setValue = (key) => (value) => setDraft((prev) => ({ ...prev, [key]: value }));
-  const set = (key) => (e) => setValue(key)(e.target.value);
+  const handleChange = (key) => (e) => setValue(key)(e.target.value);
   const isCustom = draft.quick_select === CUSTOM_PERIOD;
-  const typeOptions = optionsOf('All device types', options.types.map(({ name }) => name));
-  const groupOptions = optionsOf('All groups', groupsOf(options.types, draft.device_type));
+  const isPeriodValid =
+    !isCustom ||
+    (draft.start_date &&
+      new Date(dayStart(draft.start_date, draft.start_time)) < new Date() &&
+      `${draft.start_date} ${draft.start_time}` <= `${draft.end_date || draft.start_date} ${draft.end_time}`);
+  const typeOptions = buildOptions('All device types', options.types.map(({ name }) => name));
+  const groupOptions = buildOptions('All groups', groupsOf(options.types, draft.device_type));
 
   return (
     <>
@@ -49,7 +55,7 @@ const FilterPanel = ({ onClose }) => {
             <FilterField label="Period">
               <SelectComponent
                 value={draft.quick_select}
-                onChange={set('quick_select')}
+                onChange={handleChange('quick_select')}
                 options={PERIOD_OPTIONS}
                 isClearable={false}
               />
@@ -84,7 +90,7 @@ const FilterPanel = ({ onClose }) => {
             <FilterField label="Device Group">
               <SelectComponent
                 value={draft.device_group}
-                onChange={set('device_group')}
+                onChange={handleChange('device_group')}
                 options={groupOptions}
                 placeholder={groupOptions[0].label}
               />
@@ -93,7 +99,7 @@ const FilterPanel = ({ onClose }) => {
             <FilterField label="Status">
               <SelectComponent
                 value={draft.status}
-                onChange={set('status')}
+                onChange={handleChange('status')}
                 options={STATUS_OPTIONS}
                 placeholder={STATUS_OPTIONS[0].label}
               />
@@ -116,7 +122,7 @@ const FilterPanel = ({ onClose }) => {
           <Button
             variant="cyan"
             className={styles.applyBtn}
-            disabled={isCustom && !draft.start_date}
+            disabled={!isPeriodValid}
             onClick={() => {
               setFilters(draft);
               onClose();

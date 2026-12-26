@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Icon } from '@iconify/react';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
+import { formatTimesInText } from '@/utils/time';
 
 /**
  * Client servers only:
@@ -16,19 +17,19 @@ export const LicenseBanner = () => {
   const { isClient, status } = useDeploymentMode();
   if (!isClient || !status) return null;
 
-  const st = status.status;
-  const invalid = status.active === false;
-  const danger = invalid || st === 'GRACE' || st === 'READ_ONLY';
-  if (!danger && !status.warning) return null;
+  const licenseStatus = status.status;
+  const isInvalid = status.active === false;
+  const isDanger = isInvalid || licenseStatus === 'GRACE' || licenseStatus === 'READ_ONLY';
+  if (!isDanger && !status.warning) return null;
 
-  let text = status.message;
-  if (!text && st === 'TRIAL') text = `Free trial: ${status.trial?.days_remaining} day(s) left.`;
-  if (!text && invalid) text = 'The license of this server is not valid.';
-  const action = st === 'TRIAL' || invalid || st === 'GRACE' || st === 'READ_ONLY' ? 'Activate / import license' : 'License details';
+  let text = formatTimesInText(status.message);
+  if (!text && licenseStatus === 'TRIAL') text = `Free trial: ${status.trial?.days_remaining} day(s) left.`;
+  if (!text && isInvalid) text = 'The license of this server is not valid.';
+  const action = licenseStatus === 'TRIAL' || isInvalid || licenseStatus === 'GRACE' || licenseStatus === 'READ_ONLY' ? 'Activate / import license' : 'License details';
   const href = action === 'License details' ? '/settings/license-info' : '/setup';
 
-  const color = danger ? 'var(--color-danger)' : 'var(--color-warning)';
-  const icon = st === 'TRIAL' ? 'mdi:timer-sand' : st === 'READ_ONLY' ? 'mdi:lock-outline' : danger ? 'mdi:shield-alert' : 'mdi:calendar-alert';
+  const color = isDanger ? 'var(--color-danger)' : 'var(--color-warning)';
+  const icon = licenseStatus === 'TRIAL' ? 'mdi:timer-sand' : licenseStatus === 'READ_ONLY' ? 'mdi:lock-outline' : isDanger ? 'mdi:shield-alert' : 'mdi:calendar-alert';
   return (
     <div
       role="alert"
@@ -39,7 +40,7 @@ export const LicenseBanner = () => {
         padding: '6px 16px',
         fontSize: 'var(--font-sm)',
         color,
-        background: danger ? 'rgba(239, 68, 68, 0.12)' : 'rgba(234, 179, 8, 0.12)',
+        background: isDanger ? 'rgba(239, 68, 68, 0.12)' : 'rgba(234, 179, 8, 0.12)',
         borderBottom: `1px solid ${color}`,
         flexShrink: 0,
       }}

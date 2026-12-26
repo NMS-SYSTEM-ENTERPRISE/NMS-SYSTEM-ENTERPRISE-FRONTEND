@@ -396,12 +396,12 @@ export const MANUAL_FEATURES = [
   },
   {
     id: 'system-settings',
-    title: 'System Settings',
+    title: 'Settings',
     icon: 'mdi:cog-outline',
     color: '#64748b',
     category: 'configuration',
     description: 'Configure discovery profiles, credential profiles, user management, and system-wide settings.',
-    overview: `System Settings is the administration center for the NMS platform. It controls how devices are discovered and added, how authentication credentials are managed, who has access to the system, and how the platform behaves. Proper configuration here is the foundation for all monitoring capabilities.`,
+    overview: `Settings is the administration center for the NMS platform. It controls how devices are discovered and added, how authentication credentials are managed, who has access to the system, and how the platform behaves. Proper configuration here is the foundation for all monitoring capabilities.`,
     sections: [
       {
         title: 'Settings Overview',

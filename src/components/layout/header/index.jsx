@@ -31,7 +31,7 @@ const pageMap = {
   '/log-management': { label: 'Log Explorer', icon: 'lucide:file-stack' },
   '/log-management/live-trail': { label: 'Live Trail', icon: 'lucide:file-stack' },
   '/reports': { label: 'Report Builder', icon: 'lucide:bar-chart-3' },
-  '/settings': { label: 'System Settings', icon: 'lucide:settings' },
+  '/settings': { label: 'Settings', icon: 'lucide:settings' },
   '/settings/service-level': { label: 'Service Level Settings', icon: 'lucide:target' },
   '/settings/my-account': { label: 'My Account', icon: 'mdi:account-circle' },
   '/ncm': { label: 'Network Config (NCM)', icon: 'lucide:file-cog' },

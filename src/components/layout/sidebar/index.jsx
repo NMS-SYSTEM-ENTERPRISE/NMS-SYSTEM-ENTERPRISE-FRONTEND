@@ -148,7 +148,7 @@ const menuGroups = [
     items: [
       {
         icon: 'lucide:settings',
-        label: 'System Settings',
+        label: 'Settings',
         path: '/settings',
       },
     ],

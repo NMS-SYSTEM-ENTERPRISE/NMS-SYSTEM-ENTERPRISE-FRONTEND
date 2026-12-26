@@ -95,6 +95,37 @@
   align-items: center;
 }
 
+.menuGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 14px;
+}
+
+/* The same heading as in the main menu */
+.groupLabel {
+  margin: 0;
+  padding: 6px 0;
+  font-size: 11px;
+  font-weight: 800;
+  color: #22d3ee;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+}
+
+/* Only icons: a line between the groups */
+.sidebarCollapsed .menuGroup {
+  align-items: center;
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+.sidebarCollapsed .menuGroup:not(:last-child) {
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
 .menuItem {
   display: flex;
   flex-direction: column;
@@ -117,6 +148,7 @@
   border: none;
   border-radius: 6px;
   color: #94a3b8;
+  font-family: inherit; /* buttons and links look the same */
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;

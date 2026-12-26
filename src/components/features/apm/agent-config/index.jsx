@@ -11,10 +11,7 @@ const AgentConfig = () => {
   const [selectedLanguage, setSelectedLanguage] = useState('java');
   const [deploymentType, setDeploymentType] = useState('Host/VM');
   const [serviceName, setServiceName] = useState('');
-  const [applicationPath, setApplicationPath] = useState(
-    '/home/user/app/application.jar'
-  );
-  const [showSuccess, setShowSuccess] = useState(false);
+  const [applicationPath, setApplicationPath] = useState('');
 
   const languages = [
     { value: 'java', label: 'Java', icon: 'mdi:language-java' },
@@ -22,24 +19,6 @@ const AgentConfig = () => {
     { value: 'php', label: 'PHP', icon: 'mdi:language-php' },
     { value: 'nodejs', label: 'Node.js', icon: 'mdi:nodejs' },
   ];
-
-  const handleApplyConfiguration = () => {
-    setShowSuccess(true);
-    setTimeout(() => setShowSuccess(false), 3000);
-  };
-
-  const getInstrumentationCommand = () => {
-    if (selectedLanguage === 'java') {
-      return `java -javaagent:/snr-edatas/snr-edatas/instrumentation/agents/java/snr-edatas-javaagent.jar \\
--Datel.javaagent.configuration-file=/snr-edatas/snr-edatas/config/Java_Demo.properties \\
--jar ${applicationPath}`;
-    }
-    return 'Configuration command for ' + selectedLanguage;
-  };
-
-  const handleCopyCommand = () => {
-    navigator.clipboard.writeText(getInstrumentationCommand());
-  };
 
   return (
     <div className={styles.agentConfig}>
@@ -55,7 +34,7 @@ const AgentConfig = () => {
           <div className={styles.configIcon}>
             <Icon icon="mdi:cog" width={24} height={24} />
           </div>
-          <h1 className={styles.title}>Agent Configuration - aiops1350</h1>
+          <h1 className={styles.title}>Agent Configuration</h1>
         </div>
       </div>
 
@@ -72,8 +51,7 @@ const AgentConfig = () => {
         <div className={styles.statusSection}>
           <div className={styles.statusLabel}>APM Agent Status</div>
           <div className={styles.statusBadge}>
-            <div className={styles.statusDot} />
-            <span>ON</span>
+            <span>Not available</span>
           </div>
         </div>
 
@@ -177,38 +155,16 @@ const AgentConfig = () => {
 
           {/* Apply Configuration Button */}
           <div className={styles.formActions}>
-            <Button onClick={handleApplyConfiguration}>
+            <Button disabled title="Not available: this version of the NMS has no APM agent">
               Apply Configuration
             </Button>
           </div>
-
-          {/* Success Message */}
-          {showSuccess && (
-            <div className={styles.successMessage}>
-              <Icon icon="mdi:check-circle" width={20} height={20} />
-              <span>APM Configuration Applied Successfully</span>
-            </div>
-          )}
         </div>
 
         {/* Instrumentation Command */}
         <div className={styles.commandSection}>
-          <h3 className={styles.commandTitle}>
-            To instrument your Java application, add the following argument to
-            your java -jar command.
-          </h3>
-          <p className={styles.commandSubtitle}>
-            Start collecting Traces by restarting your service.
-          </p>
-
-          <div className={styles.commandBox}>
-            <button className={styles.copyBtn} onClick={handleCopyCommand}>
-              <Icon icon="mdi:content-copy" width={18} height={18} />
-            </button>
-            <pre className={styles.commandCode}>
-              {getInstrumentationCommand()}
-            </pre>
-          </div>
+          <h3 className={styles.commandTitle}>Instrumentation command</h3>
+          <p className={styles.commandSubtitle}>No data: this version of the NMS has no APM agent to install.</p>
         </div>
       </div>
     </div>

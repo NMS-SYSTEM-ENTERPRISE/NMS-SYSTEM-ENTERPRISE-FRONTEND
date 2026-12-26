@@ -51,6 +51,7 @@ export const MultiDateTimePicker = ({ value, onClose, onApply }) => {
   const [endTime, setEndTime] = useState(value?.endTime || DAY_END);
 
   const today = parseISO(dayKey(Date.now())); // the day at the NMS, not at the browser
+  const [month, setMonth] = useState(days.to || today);
   const from = days.from && toDayKey(days.from);
   const to = days.from && toDayKey(days.to || days.from);
   const isEndBeforeStart = Boolean(from) && dayEnd(to, endTime) <= dayStart(from, startTime);
@@ -75,9 +76,13 @@ export const MultiDateTimePicker = ({ value, onClose, onApply }) => {
     if (id === 'single') setDays({ from: days.from, to: days.from });
   };
 
+  // Whole days, and the calendar shows them
   const handleQuickSelect = ([first, last]) => {
     setMode(toDayKey(first) === toDayKey(last) ? 'single' : 'range');
     setDays({ from: first, to: last });
+    setMonth(last);
+    setStartTime(DAY_START);
+    setEndTime(DAY_END);
   };
 
   // A click after a complete range starts a new one; the second click completes it
@@ -114,7 +119,8 @@ export const MultiDateTimePicker = ({ value, onClose, onApply }) => {
     numberOfMonths: 1,
     className: styles.calendar,
     showOutsideDays: true,
-    defaultMonth: days.to || days.from || today,
+    month,
+    onMonthChange: setMonth,
     today,
     disabled: { after: today },
   };
@@ -180,6 +186,7 @@ export const MultiDateTimePicker = ({ value, onClose, onApply }) => {
             ) : (
               <DayPicker
                 mode="single"
+                required
                 selected={days.from}
                 onSelect={(date) => setDays({ from: date, to: date })}
                 {...calendarProps}

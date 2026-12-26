@@ -11,7 +11,7 @@ import { SelectComponent } from '@/components/ui/select';
 import { getDeviceSettings, updateDeviceSettings } from '@/networking/network-monitoring/network-monitoring-apis';
 
 const getErrorText = (err) => {
-  const detail = err?.response?.data?.detail;
+  const detail = err?.detail;
   if (Array.isArray(detail)) return detail.map((d) => d.msg).join('; ');
   return detail || err?.message || 'Request failed';
 };

@@ -1,5 +1,6 @@
 import { DatePickerInput } from '@/components/ui/date-picker-input';
 import { SelectComponent } from '@/components/ui/select';
+import { dayKey } from '@/utils/time';
 import { Icon } from '@iconify/react';
 import styles from './styles.module.css';
 
@@ -126,10 +127,13 @@ export const FilterSidebar = ({
                   />
                 )}
 
+                {/* From and To of the date range in the top bar: old data, so up to today */}
                 {filter.type === 'input' && filter.inputType === 'date' && (
                   <DatePickerInput
                     value={filterValues[filter.key] || ''}
                     onChange={(day) => handleFilterChange(filter.key, day)}
+                    isClearable={false}
+                    maxDay={dayKey(Date.now())}
                   />
                 )}
                 {filter.type === 'input' && filter.inputType !== 'date' && (

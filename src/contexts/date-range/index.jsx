@@ -5,6 +5,8 @@ import { dayEnd, dayKey, dayStart } from '@/utils/time';
 
 const DateRangeContext = createContext(null);
 
+const WHOLE_DAYS = { startTime: '00:00', endTime: '23:59' };
+
 /**
  * The date range chosen in the top bar. It stays while the user moves between the screens;
  * without one, every screen shows its normal live data.
@@ -32,7 +34,8 @@ export const useDateRangeContext = () => {
  * For a screen that follows the top bar. The top bar shows its date button while such a screen is open.
  * startTime, endTime: the range for the API (ISO), undefined without a range
  * timeParams: the same as { start_time, end_time }, or {} without a range; the object only changes with the range
- * setDays(from, to): for the From and To boxes of a screen, so that they always agree with the top bar
+ * setDays(from, to): for the From and To boxes of a screen, so that they always agree with the top bar.
+ *   The chosen times stay when they still give a period that has started; otherwise whole days
  */
 export const useDateRange = ({ enabled = true } = {}) => {
   const { dateRange, setDateRange, setScreenCount } = useDateRangeContext();
@@ -61,7 +64,11 @@ export const useDateRange = ({ enabled = true } = {}) => {
         const first = from || to;
         const last = to || (first > today ? first : today);
         const [start, end] = first <= last ? [first, last] : [last, first];
-        return setDateRange({ from: start, to: end, startTime: '00:00', endTime: '23:59' });
+        const { startTime: fromTime, endTime: toTime } = dateRange || WHOLE_DAYS;
+        const periodStart = dayStart(start, fromTime);
+        const isValid = periodStart < dayEnd(end, toTime) && periodStart < new Date().toISOString();
+        const times = isValid ? { startTime: fromTime, endTime: toTime } : WHOLE_DAYS;
+        return setDateRange({ from: start, to: end, ...times });
       },
     };
   }, [enabled, dateRange, setDateRange]);

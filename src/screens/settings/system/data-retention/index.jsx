@@ -24,7 +24,7 @@ const SECTIONS = [
     title: 'Monitoring',
     fields: [
       { key: 'metric_raw_days', label: 'SNMP readings (ports, storage, UPS values)', min: 2 },
-      { key: 'metric_aggregated_days', label: 'Ping, CPU, memory and vCenter usage', min: 62 },
+      { key: 'metric_aggregated_days', label: 'Ping, CPU, memory, vCenter usage and hourly traffic totals', min: 62 },
       { key: 'flow_raw_days', label: 'Traffic flow records', min: 1 },
       { key: 'netroute_days', label: 'Traceroutes', min: 1 },
     ],
@@ -35,7 +35,7 @@ const SECTIONS = [
       { key: 'log_raw_days', label: 'Device logs (syslog)', min: 1 },
       { key: 'trap_raw_days', label: 'SNMP traps', min: 1 },
       { key: 'alert_policy_days', label: 'Closed alerts and vCenter events', min: 1 },
-      { key: 'audit_days', label: 'Activity logs', min: 1 },
+      { key: 'audit_days', label: 'Activity logs and API request times', min: 1 },
     ],
   },
 ];

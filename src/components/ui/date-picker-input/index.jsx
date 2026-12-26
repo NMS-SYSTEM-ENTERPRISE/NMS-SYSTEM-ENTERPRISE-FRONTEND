@@ -6,9 +6,14 @@ import { Icon } from '@iconify/react';
 import { Popup } from '@/components/ui/popup';
 import { Input } from '@/components/ui/input';
 import styles from './styles.module.css';
-import { getDayFormat, formatDay } from '@/utils/time';
+import { dayKey, getDayFormat, formatDay } from '@/utils/time';
 
-export const DatePickerInput = ({ value, onChange, required = false }) => {
+/**
+ * value, maxDay: a day as '2026-12-24'
+ * isClearable: a click on the selected day empties the box; otherwise the day stays
+ * maxDay: the last day that can be chosen
+ */
+export const DatePickerInput = ({ value, onChange, required = false, isClearable = !required, maxDay }) => {
   const selectedDate = value ? (isValid(parseISO(value)) ? parseISO(value) : null) : null;
 
   const triggerRef = useRef(null);
@@ -55,7 +60,9 @@ export const DatePickerInput = ({ value, onChange, required = false }) => {
         mode="single"
         selected={selectedDate}
         defaultMonth={selectedDate || undefined}
-        required={required}
+        required={!isClearable}
+        today={parseISO(dayKey(Date.now()))}
+        disabled={maxDay ? { after: parseISO(maxDay) } : undefined}
         autoFocus
         onSelect={handleSelect}
         showOutsideDays

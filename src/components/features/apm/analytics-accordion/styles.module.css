@@ -908,14 +908,6 @@
   font-weight: 500;
 }
 
-.analyticsWidgetTrend {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 700;
-}
-
 .analyticsWidgetValue {
   font-size: 36px;
   font-weight: 700;

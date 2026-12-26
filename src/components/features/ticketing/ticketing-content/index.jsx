@@ -8,11 +8,12 @@ import { TicketingHeader } from '@/components/features/ticketing/ticketing-heade
 import { TicketingRequestsTable } from '@/components/features/ticketing/ticketing-requests-table';
 import { TicketingSidebar } from '@/components/features/ticketing/ticketing-sidebar';
 import { TicketingStatsAccordion } from '@/components/features/ticketing/ticketing-stats-accordion';
+import { NoDataFound } from '@/components/ui/no-data-found';
 import { TicketingSkeleton } from '@/components/ui/skeleton-loaders/ticketing-skeleton';
 import { useTicketing } from '@/hooks/ticketing';
 
 export const TicketingContent = () => {
-  const { isLoading, activeCategory } = useTicketing();
+  const { isLoading, loadError, activeCategory } = useTicketing();
 
   return (
     <div className={sharedStyles.ticketingPage}>
@@ -24,6 +25,10 @@ export const TicketingContent = () => {
         <div className={sharedStyles.contentArea}>
           {isLoading ? (
             <TicketingSkeleton />
+          ) : loadError ? (
+            <div className={sharedStyles.emptyState}>
+              <NoDataFound title="Tickets Not Loaded" description={loadError} icon="mdi:database-off-outline" />
+            </div>
           ) : (
             <div
               className={

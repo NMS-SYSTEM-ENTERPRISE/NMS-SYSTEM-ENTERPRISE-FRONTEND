@@ -1,8 +1,10 @@
 import { Icon } from '@iconify/react';
-import { useEffect, useId, useState } from 'react';
+import { useId, useSyncExternalStore } from 'react';
 import Select, { components } from 'react-select';
 import CreatableSelect from 'react-select/creatable';
 import styles from './styles.module.css';
+
+const subscribe = () => () => {};
 
 /**
  * Common Select component built on react-select
@@ -46,7 +48,7 @@ export const SelectComponent = ({
 
     // Handle both string and number comparisons
     return (
-      options.find((opt) => {
+      options.flatMap((opt) => opt.options || [opt]).find((opt) => {
         // Use loose equality to handle string/number mismatches
         return opt.value == value || String(opt.value) === String(value);
       }) || null
@@ -199,12 +201,9 @@ export const SelectComponent = ({
     }),
   };
 
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
+  // False on the server and while React takes over its HTML. Only then the ids of the server and
+  // the browser can differ, so the box starts with a fixed id and is drawn again with its own
+  const isHydrated = useSyncExternalStore(subscribe, () => true, () => false);
   const instanceId = useId();
 
   const Component = isCreatable ? CreatableSelect : Select;
@@ -308,10 +307,17 @@ export const SelectComponent = ({
 
   // Custom Group to add individual scrollbars per category
   const CustomGroup = (props) => {
-    const { Heading, headingProps, label, children, innerProps, getStyles } = props;
+    const { Heading, headingProps, label, children, innerProps, getStyles, getClassNames, cx, theme, selectProps } = props;
     return (
       <div {...innerProps} style={getStyles ? getStyles('group', props) : {}}>
-        <Heading {...props} {...headingProps}>
+        <Heading
+          {...headingProps}
+          selectProps={selectProps}
+          theme={theme}
+          getStyles={getStyles}
+          getClassNames={getClassNames}
+          cx={cx}
+        >
           {label}
         </Heading>
         <div
@@ -369,7 +375,8 @@ export const SelectComponent = ({
   return (
     <div className={`${styles.selectWrapper} ${className}`}>
       <Component
-        instanceId={instanceId}
+        key={String(isHydrated)}
+        instanceId={isHydrated ? instanceId : 'select'}
         options={options}
         value={getSelectValue()}
         onChange={handleChange}
@@ -398,7 +405,7 @@ export const SelectComponent = ({
             : undefined
         }
         styles={customStyles}
-        menuPortalTarget={mounted ? document.body : null} // Render menu in body to avoid z-index issues
+        menuPortalTarget={isHydrated ? document.body : null} // Render menu in body to avoid z-index issues
         menuPosition="fixed" // Fixed positioning for better z-index handling
         classNamePrefix="react-select"
         {...restProps}

@@ -3,7 +3,6 @@ import {
   BarChart3,
   ChevronDown,
   Clock,
-  TrendingDown,
   TrendingUp,
   Zap,
 } from 'lucide-react';
@@ -64,15 +63,20 @@ const AccordionItem = ({
   );
 };
 
-// Performance Trend Widget. average: of the period of the chart; without it the newest value and its change are shown
-const PerformanceTrendWidget = ({ title, data, average, color, icon: Icon }) => {
+// A point without a neighbour has no line, so it is drawn as a dot; hours without a value stay a gap
+const renderIsolatedPoint = (values, color) => {
+  const IsolatedPoint = ({ cx, cy, index }) =>
+    values[index] != null && values[index - 1] == null && values[index + 1] == null ? (
+      <circle key={index} cx={cx} cy={cy} r={2.5} fill={color} />
+    ) : (
+      <g key={index} />
+    );
+  return IsolatedPoint;
+};
+
+// Performance Trend Widget. average: of the period of the chart, null when nothing was measured
+const PerformanceTrendWidget = ({ title, data, average, unit, color, icon: Icon }) => {
   const chartData = data.map((val, i) => ({ time: i, value: val }));
-  const currentValue = data[data.length - 1];
-  const previousValue = data[data.length - 2];
-  const change = previousValue
-    ? (((currentValue - previousValue) / previousValue) * 100).toFixed(1)
-    : '0.0';
-  const isPositive = change > 0;
 
   return (
     <div className={styles.analyticsWidget}>
@@ -87,27 +91,15 @@ const PerformanceTrendWidget = ({ title, data, average, color, icon: Icon }) => 
           </div>
           <div className={styles.analyticsWidgetInfo}>
             <span className={styles.analyticsWidgetTitle}>{title}</span>
-            {average === undefined ? (
-              <div
-                className={styles.analyticsWidgetTrend}
-                style={{ color: isPositive ? 'var(--color-success)' : 'var(--color-danger)' }}
-              >
-                {isPositive ? (
-                  <TrendingUp size={14} />
-                ) : (
-                  <TrendingDown size={14} />
-                )}
-                <span>{Math.abs(change)}%</span>
-              </div>
-            ) : (
-              <span className={styles.analyticsWidgetSubtitle}>Average</span>
-            )}
+            <span className={styles.analyticsWidgetSubtitle}>Average</span>
           </div>
         </div>
 
         {/* Large value display */}
         <div className={styles.analyticsWidgetValue}>
-          <span style={{ color }}>{(average ?? currentValue).toLocaleString()}</span>
+          <span style={{ color }}>
+            {average == null ? 'No data' : `${average.toLocaleString()} ${unit}`}
+          </span>
         </div>
 
         {/* Chart area */}
@@ -132,7 +124,7 @@ const PerformanceTrendWidget = ({ title, data, average, color, icon: Icon }) => 
                 stroke={color}
                 strokeWidth={2.5}
                 fill={`url(#gradient-analytics-${title})`}
-                dot={false}
+                dot={renderIsolatedPoint(data, color)}
                 isAnimationActive={true}
                 animationDuration={1000}
               />
@@ -226,6 +218,11 @@ const TopServicesTable = ({ services }) => {
           </tr>
         </thead>
         <tbody>
+          {services.length === 0 && (
+            <tr>
+              <td colSpan={5}>No data</td>
+            </tr>
+          )}
           {services.map((service, idx) => (
             <tr key={idx} className={styles.traceRow}>
               <td>
@@ -317,6 +314,7 @@ export const AnalyticsAccordion = ({
               title="Request Rate"
               data={performanceData.requestRate}
               average={averages?.requests_per_minute}
+              unit="/min"
               color="var(--color-chart-blue, #3b82f6)"
               icon={Activity}
             />
@@ -324,6 +322,7 @@ export const AnalyticsAccordion = ({
               title="Response Time"
               data={performanceData.responseTime}
               average={averages?.avg_latency_ms}
+              unit="ms"
               color="var(--color-chart-purple, #8b5cf6)"
               icon={Clock}
             />
@@ -331,6 +330,7 @@ export const AnalyticsAccordion = ({
               title="Error Rate"
               data={performanceData.errorRate}
               average={averages?.error_rate}
+              unit="%"
               color="var(--color-danger)"
               icon={Zap}
             />
@@ -345,7 +345,7 @@ export const AnalyticsAccordion = ({
         color={themes.distribution}
         isOpen={openSections.distribution}
         onToggle={() => toggle('distribution')}
-        badge="Overview"
+        badge={hasDateRange ? 'Selected period' : 'Last 24h'}
         badgeColor="#8b5cf6"
       >
         <div className={styles.fullLayout}>
@@ -368,7 +368,7 @@ export const AnalyticsAccordion = ({
               />
             </div>
           ) : (
-            <p className={styles.analyticsWidgetSubtitle} style={{ padding: 16 }}>No distribution data is recorded for a selected period.</p>
+            <p className={styles.analyticsWidgetSubtitle} style={{ padding: 16 }}>No data</p>
           )}
         </div>
       </AccordionItem>

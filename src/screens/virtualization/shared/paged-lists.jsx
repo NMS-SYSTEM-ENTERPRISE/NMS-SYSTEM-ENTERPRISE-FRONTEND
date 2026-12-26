@@ -15,8 +15,15 @@ const usePagedList = (load, filters) => {
   const key = JSON.stringify(filters);
   const [page, setPage] = useState({ number: 1, size: 25 });
   useEffect(() => setPage((p) => (p.number === 1 ? p : { ...p, number: 1 })), [key]);
-  const loader = useLoader(() => load({ ...filters, page: page.number, limit: page.size }), [key, page]);
-  usePolling(() => loader.reload(true), REFRESH_MS, true);
+  const request = JSON.stringify([key, page]);
+  const result = useLoader(
+    () => load({ ...filters, page: page.number, limit: page.size }).then((data) => ({ ...data, request })),
+    [request]
+  );
+  usePolling(() => result.reload(true), REFRESH_MS, true);
+  // Rows of other filters or another page must not stay when the new ones could not be loaded
+  const isOldData = result.error && result.data?.request !== request;
+  const loader = isOldData ? { ...result, data: null } : result;
   const pagination = {
     currentPage: page.number,
     pageSize: page.size,
@@ -44,17 +51,19 @@ export const VmList = ({ filters, hide = [], onLoader }) => {
   return (
     <>
       {loader.error && <LoadError message="The virtual machines could not be loaded. Press Refresh." />}
-      <List
-        columns={VM_COLUMNS.filter((c) => !hide.includes(c.key))}
-        rows={loader.data?.items}
-        isLoading={loader.loading && !loader.data}
-        sortKey={sort.key}
-        sortDir={sort.dir}
-        onSort={(key) => setSort((s) => ({ key, dir: s.key === key && s.dir === 'asc' ? 'desc' : 'asc' }))}
-        onRowClick={(vm) => router.push(getVmPath(vm))}
-        emptyTitle="No virtual machines"
-        emptyMessage="No virtual machine matches."
-      />
+      {(!loader.error || loader.data) && (
+        <List
+          columns={VM_COLUMNS.filter((c) => !hide.includes(c.key))}
+          rows={loader.data?.items}
+          isLoading={loader.loading && !loader.data}
+          sortKey={sort.key}
+          sortDir={sort.dir}
+          onSort={(key) => setSort((s) => ({ key, dir: s.key === key && s.dir === 'asc' ? 'desc' : 'asc' }))}
+          onRowClick={(vm) => router.push(getVmPath(vm))}
+          emptyTitle="No virtual machines"
+          emptyMessage="No virtual machine matches."
+        />
+      )}
       <Pagination {...pagination} />
     </>
   );
@@ -68,13 +77,15 @@ export const EventList = ({ filters, hide = [], onLoader }) => {
   return (
     <>
       {loader.error && <LoadError message="The events could not be loaded. Press Refresh." />}
-      <List
-        columns={EVENT_COLUMNS.filter((c) => !hide.includes(c.key))}
-        rows={loader.data?.items}
-        isLoading={loader.loading && !loader.data}
-        emptyTitle="No events"
-        emptyMessage={hasDateRange ? 'No event in the selected period matches.' : 'No event matches.'}
-      />
+      {(!loader.error || loader.data) && (
+        <List
+          columns={EVENT_COLUMNS.filter((c) => !hide.includes(c.key))}
+          rows={loader.data?.items}
+          isLoading={loader.loading && !loader.data}
+          emptyTitle="No events"
+          emptyMessage={hasDateRange ? 'No event in the selected period matches.' : 'No event matches.'}
+        />
+      )}
       <Pagination {...pagination} />
     </>
   );

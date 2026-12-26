@@ -10,6 +10,7 @@ import styles from './styles.module.css';
 import { toast } from 'sonner';
 import { useAudit } from '@/hooks/audit';
 import { copyToClipboard } from '@/utils/copyToClipboard';
+import { formatDayTime } from '@/utils/time';
 
 const REFRESH_INTERVALS = [
   { value: '10', label: '10 seconds' },
@@ -46,7 +47,7 @@ const downloadFile = (content, type, extension) => {
 };
 
 /** The browser prints the table to PDF. Cells are set as text: a typed login name can contain HTML. */
-const printEvents = (printWindow, events) => {
+const printEvents = (printWindow, events, period) => {
   const doc = printWindow.document;
   doc.title = 'Activity Logs Export';
   const style = doc.createElement('style');
@@ -54,7 +55,7 @@ const printEvents = (printWindow, events) => {
     th, td { border: 1px solid #ddd; padding: 6px; text-align: left; } th { background: #f2f2f2; }`;
   doc.head.appendChild(style);
   const heading = doc.createElement('h2');
-  heading.textContent = `Activity Logs Report (${events.length} entries)`;
+  heading.textContent = `Activity Logs Report (${events.length} entries)${period && `, ${period}`}`;
   const table = doc.createElement('table');
   const head = table.createTHead().insertRow();
   COLUMNS.forEach((c) => {
@@ -72,7 +73,7 @@ const printEvents = (printWindow, events) => {
 };
 
 export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details' }) => {
-  const { selectedEvent, totalEvents, fetchAuditLogs, fetchAllAuditEvents } = useAudit();
+  const { selectedEvent, totalEvents, fetchAuditLogs, fetchAllAuditEvents, startTime, endTime } = useAudit();
   const [currentTab, setCurrentTab] = useState(activeTab);
   const [exportFormat, setExportFormat] = useState('csv');
   const [isExporting, setIsExporting] = useState(false);
@@ -93,6 +94,8 @@ export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details' }) =
   }, [autoRefresh, refreshInterval, fetchAuditLogs]);
 
   if (!isOpen) return null;
+
+  const period = startTime ? `${formatDayTime(startTime)} - ${formatDayTime(endTime)}` : '';
 
   const processAllEvents = async (action) => {
     setIsExporting(true);
@@ -121,7 +124,7 @@ export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details' }) =
       return;
     }
     processAllEvents((events) => {
-      if (printWindow) printEvents(printWindow, events);
+      if (printWindow) printEvents(printWindow, events, period);
       else if (exportFormat === 'json') downloadFile(JSON.stringify(events, null, 2), 'application/json', 'json');
       else downloadFile(`\uFEFF${buildCsv(events)}`, 'text/csv;charset=utf-8', 'csv');
       toast.success(`${events.length} audit logs exported as ${exportFormat.toUpperCase()}`);
@@ -271,7 +274,7 @@ export const AuditActionSidebar = ({ isOpen, onClose, activeTab = 'details' }) =
 
               <div className={styles.formGroup}>
                 <label>Data Range</label>
-                <div className={styles.infoBox}>All {totalEvents} entries that match the filters</div>
+                <div className={styles.infoBox}>All {totalEvents} entries that match the filters{period && `, ${period}`}</div>
               </div>
 
               <Button className={styles.primaryBtn} onClick={handleExport} disabled={isExporting || totalEvents === 0}>

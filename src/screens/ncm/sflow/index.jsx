@@ -567,7 +567,7 @@ const HistoryTab = ({ names, setFooter }) => {
       case 'started':
         return (
           <span className={styles.cellSub} title={formatDateTime(j.started_at || j.created_at)}>
-            {timeAgo(j.started_at || j.created_at)}
+            {hasDateRange ? formatDateTime(j.started_at || j.created_at) : timeAgo(j.started_at || j.created_at)}
           </span>
         );
       case 'dur':

@@ -337,6 +337,13 @@
   padding: 0;
 }
 
+.note {
+  margin: 0;
+  padding: var(--padding-md) var(--padding-lg) 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}
+
 .contentArea::-webkit-scrollbar {
   width: 8px;
 }

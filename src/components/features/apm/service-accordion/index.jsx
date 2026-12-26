@@ -36,14 +36,7 @@ const getSeverityColor = (value, type = 'latency') => {
     return 'var(--color-success)';
   }
 
-  // Throughput - higher is better
-  if (type === 'throughput') {
-    if (val >= 1000) return 'var(--color-success)';
-    if (val >= 500) return 'var(--color-chart-cyan)';
-    if (val >= 100) return 'var(--color-warning)';
-    return 'var(--color-danger)';
-  }
-
+  // Throughput: a quiet service is no fault
   return 'var(--color-chart-cyan)';
 };
 
@@ -136,7 +129,7 @@ const ServiceMetricsOverview = ({ data }) => {
                     className={styles.statValue}
                     style={{ color: latencyColor }}
                   >
-                    {service.latency} ms
+                    {service.latency == null ? 'No data' : `${service.latency} ms`}
                   </span>
                 </div>
                 <div className={styles.statItem}>
@@ -145,7 +138,7 @@ const ServiceMetricsOverview = ({ data }) => {
                     className={styles.statValue}
                     style={{ color: throughputColor }}
                   >
-                    {service.throughput} tpm
+                    {service.throughput == null ? 'No data' : `${service.throughput} tpm`}
                   </span>
                 </div>
                 <div className={styles.statItem}>
@@ -154,7 +147,7 @@ const ServiceMetricsOverview = ({ data }) => {
                     className={styles.statValue}
                     style={{ color: errorColor }}
                   >
-                    {service.errors}
+                    {service.errors ?? 'No data'}
                   </span>
                 </div>
               </div>
@@ -198,14 +191,14 @@ const TopServicesList = ({
         <TrendingUp size={12} /> {title}
       </div>
       <div className={styles.monitorList}>
+        {data.length === 0 && <span className={styles.monitorSub}>No data</span>}
         {data.map((item, idx) => {
           const sparklineData = (item.sparkline || []).map((val, i) => ({
             i,
             value: val,
           }));
-          const displayValue = item.value || item.latency || '0';
-          const numericValue =
-            parseFloat(displayValue.toString().replace(/[^0-9.]/g, '')) || 0;
+          const displayValue = item.value;
+          const numericValue = parseFloat(displayValue);
 
           const mainColor = getSeverityColor(numericValue, metric);
 
@@ -330,7 +323,11 @@ export const ServiceAccordion = ({
         color={themes.errors}
         isOpen={openSections.errors}
         onToggle={() => toggle('errors')}
-        badge={`${topErrorsData.reduce((sum, item) => sum + parseInt(item.value || 0), 0)} Errors`}
+        badge={
+          topErrorsData.length
+            ? `${topErrorsData.reduce((sum, item) => sum + parseInt(item.value || 0), 0)} Errors`
+            : 'No data'
+        }
         badgeColor="#ef4444"
       >
         <div className={styles.fullLayout}>

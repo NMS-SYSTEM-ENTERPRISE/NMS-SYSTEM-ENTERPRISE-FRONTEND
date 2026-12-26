@@ -1,75 +1,16 @@
 "use client";
 import { Icon } from '@iconify/react';
 import * as echarts from '@/lib/echarts';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Input } from '@/components/ui/input';
 import styles from './styles.module.css';
-import { formatDayTime, formatTimeOfDay } from '@/utils/time';
+import { useDateRange } from '@/contexts/date-range';
+import { getApmAnalytics } from '@/networking/apm/apm-apis';
+import { formatDayTime, formatShortDay, formatShortDayTime } from '@/utils/time';
 
-// Mock service data
-const SERVICE_DATA = {
-  'notification-core-service': {
-    name: 'notification-core-service',
-    type: 'service',
-    language: 'java',
-    responseTime: 37.51,
-    p99ResponseTime: 66.81,
-    totalRequests: 121,
-    throughput: 2,
-    errorCount: 39,
-    errorPercentage: 31,
-  },
-  'hibernatewithmysql': {
-    name: 'hibernateWithMySQL',
-    type: 'service',
-    language: 'java',
-    responseTime: 37.51,
-    p99ResponseTime: 66.81,
-    totalRequests: 121,
-    throughput: 2,
-    errorCount: 39,
-    errorPercentage: 31,
-  },
-};
-
-// Mock trace data
-const TRACE_DATA = [
-  {
-    id: '1',
-    rootSpan: 'GET /products',
-    traces: '2.48 K',
-    spans: '12.37 K',
-    traceDuration: '11.461 ms',
-    errorCount: 0,
-  },
-  {
-    id: '2',
-    rootSpan: 'GET /product/{name}',
-    traces: '2.48 K',
-    spans: '9.92 K',
-    traceDuration: '7.043 ms',
-    errorCount: 0,
-  },
-  {
-    id: '3',
-    rootSpan: 'DELETE /delete/{id}',
-    traces: '7.43 K',
-    spans: '29.67 K',
-    traceDuration: '16.938 ms',
-    errorCount: 14846,
-  },
-  {
-    id: '4',
-    rootSpan: 'GET /productById/{id}',
-    traces: '12.4 K',
-    spans: '61.96 K',
-    traceDuration: '10.72 ms',
-    errorCount: 0,
-  },
-];
-
-const CHART_TIMES = ['10:00', '10:05', '10:10', '10:15', '10:20', '10:25', '10:30', '10:35', '10:40', '10:45', '10:50', '10:55'];
+const HOUR_MS = 60 * 60 * 1000;
+const MAX_ENDPOINTS = 500;
 
 const Chart = ({ option, height = '300px' }) => {
   const chartRef = useRef(null);
@@ -101,286 +42,129 @@ const Chart = ({ option, height = '300px' }) => {
   return <div ref={chartRef} style={{ width: '100%', height }} />;
 };
 
+// series: [{ name, color, data, type }]; null = not measured, shown as a gap
+const buildChartOption = (history, series) => {
+  const isHourly = history.length < 2 || history[1].timestamp - history[0].timestamp <= HOUR_MS;
+  const hasLegend = series.length > 1;
+  return {
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: 'rgba(17, 24, 39, 0.9)',
+      borderColor: '#374151',
+      textStyle: { color: '#f3f4f6' },
+    },
+    ...(hasLegend && {
+      legend: { data: series.map(({ name }) => name), textStyle: { color: '#9ca3af' }, bottom: 0 },
+    }),
+    grid: { left: 10, right: 10, top: 10, bottom: hasLegend ? 30 : 20, containLabel: true },
+    xAxis: {
+      type: 'category',
+      data: history.map(({ timestamp }) => (isHourly ? formatShortDayTime(timestamp) : formatShortDay(timestamp))),
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { color: '#6b7280' },
+    },
+    yAxis: {
+      type: 'value',
+      splitLine: { lineStyle: { type: 'dashed', color: '#374151' } },
+      axisLabel: { color: '#6b7280' },
+    },
+    series: series.map(({ name, color, data, type = 'line' }) => ({
+      name,
+      type,
+      data,
+      itemStyle: { color },
+      ...(type === 'line' && {
+        symbolSize: 4,
+        lineStyle: { color, width: 2 },
+        areaStyle: { color, opacity: 0.1 },
+      }),
+    })),
+  };
+};
+
 const ServiceDetail = () => {
   const router = useRouter();
   const { serviceId } = useParams();
+  const serviceName = decodeURIComponent(serviceId);
   const [activeTab, setActiveTab] = useState('overview');
-  const [timeRange, setTimeRange] = useState('1h');
-  const [openedAt, setOpenedAt] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [analytics, setAnalytics] = useState(null);
+  const [loadState, setLoadState] = useState('loading'); // 'loading', 'done' or 'failed'
+  const [loadedAt, setLoadedAt] = useState(null);
+  const { hasDateRange, timeParams } = useDateRange();
 
-  // Not while rendering: the server does not know the format of the user
-  useEffect(() => setOpenedAt(new Date()), []);
+  useEffect(() => {
+    let isCurrent = true; // an older, slower answer must not replace a newer one
+    setLoadState('loading');
+    getApmAnalytics({ ...timeParams, service: serviceName, limit: MAX_ENDPOINTS })
+      .then((data) => {
+        if (!isCurrent) return;
+        setAnalytics(data);
+        setLoadedAt(new Date());
+        setLoadState('done');
+      })
+      .catch((error) => {
+        if (!isCurrent) return;
+        console.error('Failed to load the service:', error);
+        setAnalytics(null);
+        setLoadState('failed');
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [serviceName, timeParams]);
 
-  const service = SERVICE_DATA[serviceId] || SERVICE_DATA['hibernatewithmysql'];
+  const { overview, averages } = analytics || {};
+  const hasData = overview?.total_requests > 0;
+  const emptyText = { loading: 'Loading...', failed: 'The data could not be loaded' }[loadState] || 'No data';
+
+  const charts = useMemo(() => {
+    const history = analytics?.history || [];
+    const getValues = (key) => history.map((step) => step[key] ?? null);
+    const stepMinutes = history.length > 1 ? (history[1].timestamp - history[0].timestamp) / 60000 : 60;
+    return {
+      responseTime: buildChartOption(history, [
+        { name: 'Avg response time (ms)', color: '#06b6d4', data: getValues('avg_latency_ms') },
+      ]),
+      throughput: buildChartOption(history, [
+        {
+          name: `Requests per ${stepMinutes > 60 ? 'day' : 'hour'}`,
+          color: '#eab308',
+          data: getValues('requests'),
+        },
+      ]),
+      requestsErrors: buildChartOption(history, [
+        { name: 'Requests', color: '#3b82f6', data: getValues('requests'), type: 'bar' },
+        { name: 'Errors', color: '#ef4444', data: getValues('errors'), type: 'bar' },
+      ]),
+      latency: buildChartOption(history, [
+        { name: '95th percentile (ms)', color: '#8b5cf6', data: getValues('p95_latency_ms') },
+      ]),
+      errorCount: buildChartOption(history, [{ name: 'Errors', color: '#ef4444', data: getValues('errors') }]),
+    };
+  }, [analytics]);
+
+  const endpoints = (analytics?.top_endpoints || []).filter(({ endpoint }) =>
+    endpoint.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   const handleBack = () => {
     router.push('/apm');
   };
 
-  // Chart Options
-  const chartTimes = CHART_TIMES.map(formatTimeOfDay);
-  const responseTimeOption = {
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: 'rgba(17, 24, 39, 0.9)',
-      borderColor: '#374151',
-      textStyle: { color: '#f3f4f6' },
-    },
-    grid: { left: 10, right: 10, top: 10, bottom: 20, containLabel: true },
-    xAxis: {
-      type: 'category',
-      data: chartTimes,
-      axisLine: { show: false },
-      axisTick: { show: false },
-      axisLabel: { color: '#6b7280' },
-    },
-    yAxis: {
-      type: 'value',
-      splitLine: { lineStyle: { type: 'dashed', color: '#374151' } },
-      axisLabel: { color: '#6b7280' },
-    },
-    series: [
-      {
-        name: 'Avg Response Time',
-        type: 'line',
-        smooth: true,
-        showSymbol: false,
-        data: [35, 38, 36, 42, 40, 45, 37, 39, 41, 38, 36, 37],
-        lineStyle: { color: '#06b6d4', width: 2 },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(6, 182, 212, 0.2)' },
-            { offset: 1, color: 'rgba(6, 182, 212, 0)' },
-          ]),
-        },
-      },
-    ],
-  };
+  const renderChart = (option) =>
+    hasData ? <Chart option={option} /> : <div className={styles.chartEmpty}>{emptyText}</div>;
 
-  const throughputOption = {
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: 'rgba(17, 24, 39, 0.9)',
-      borderColor: '#374151',
-      textStyle: { color: '#f3f4f6' },
-    },
-    grid: { left: 10, right: 10, top: 10, bottom: 20, containLabel: true },
-    xAxis: {
-      type: 'category',
-      data: chartTimes,
-      axisLine: { show: false },
-      axisTick: { show: false },
-      axisLabel: { color: '#6b7280' },
-    },
-    yAxis: {
-      type: 'value',
-      splitLine: { lineStyle: { type: 'dashed', color: '#374151' } },
-      axisLabel: { color: '#6b7280' },
-    },
-    series: [
-      {
-        name: 'Throughput',
-        type: 'line',
-        smooth: true,
-        showSymbol: false,
-        data: [100, 120, 115, 130, 125, 140, 135, 120, 110, 115, 125, 130],
-        lineStyle: { color: '#eab308', width: 2 },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(234, 179, 8, 0.2)' },
-            { offset: 1, color: 'rgba(234, 179, 8, 0)' },
-          ]),
-        },
-      },
-    ],
-  };
-
-  const requestsErrorsOption = {
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: 'rgba(17, 24, 39, 0.9)',
-      borderColor: '#374151',
-      textStyle: { color: '#f3f4f6' },
-    },
-    legend: {
-      data: ['Requests', 'Errors'],
-      textStyle: { color: '#9ca3af' },
-      bottom: 0,
-    },
-    grid: { left: 10, right: 10, top: 10, bottom: 30, containLabel: true },
-    xAxis: {
-      type: 'category',
-      data: chartTimes,
-      axisLine: { show: false },
-      axisTick: { show: false },
-      axisLabel: { color: '#6b7280' },
-    },
-    yAxis: {
-      type: 'value',
-      splitLine: { lineStyle: { type: 'dashed', color: '#374151' } },
-      axisLabel: { color: '#6b7280' },
-    },
-    series: [
-      {
-        name: 'Requests',
-        type: 'bar',
-        stack: 'total',
-        data: [120, 132, 101, 134, 90, 230, 210, 120, 132, 101, 134, 90],
-        itemStyle: { color: '#3b82f6' },
-      },
-      {
-        name: 'Errors',
-        type: 'bar',
-        stack: 'total',
-        data: [2, 5, 1, 4, 2, 10, 5, 2, 5, 1, 4, 2],
-        itemStyle: { color: '#ef4444' },
-      },
-    ],
-  };
-
-  const serviceMapOption = {
-    tooltip: {},
-    series: [
-      {
-        type: 'graph',
-        layout: 'force',
-        symbolSize: 50,
-        roam: true,
-        label: {
-          show: true,
-          color: '#fff',
-        },
-        edgeSymbol: ['circle', 'arrow'],
-        edgeSymbolSize: [4, 10],
-        edgeLabel: {
-          fontSize: 12,
-        },
-        data: [
-          {
-            name: service.name,
-            symbolSize: 60,
-            itemStyle: { color: '#06b6d4' },
-          },
-          {
-            name: 'PostgreSQL',
-            symbolSize: 45,
-            itemStyle: { color: '#8b5cf6' },
-          },
-          {
-            name: 'Redis',
-            symbolSize: 40,
-            itemStyle: { color: '#ef4444' },
-          },
-          {
-            name: 'User Service',
-            symbolSize: 45,
-            itemStyle: { color: '#10b981' },
-          },
-        ],
-        links: [
-          {
-            source: 'User Service',
-            target: service.name,
-          },
-          {
-            source: service.name,
-            target: 'PostgreSQL',
-          },
-          {
-            source: service.name,
-            target: 'Redis',
-          },
-        ],
-        lineStyle: {
-          opacity: 0.9,
-          width: 2,
-          curveness: 0,
-          color: '#6b7280',
-        },
-        force: {
-          repulsion: 200,
-          edgeLength: 120,
-        },
-      },
-    ],
-  };
-
-  const latencyOption = {
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: 'rgba(17, 24, 39, 0.9)',
-      borderColor: '#374151',
-      textStyle: { color: '#f3f4f6' },
-    },
-    grid: { left: 10, right: 10, top: 10, bottom: 20, containLabel: true },
-    xAxis: {
-      type: 'category',
-      boundaryGap: false,
-      data: chartTimes,
-      axisLine: { show: false },
-      axisTick: { show: false },
-      axisLabel: { color: '#6b7280' },
-    },
-    yAxis: {
-      type: 'value',
-      splitLine: { lineStyle: { type: 'dashed', color: '#374151' } },
-      axisLabel: { color: '#6b7280' },
-    },
-    series: [
-      {
-        name: 'Latency',
-        type: 'line',
-        smooth: true,
-        showSymbol: false,
-        data: [20, 22, 21, 25, 24, 28, 26, 23, 22, 24, 25, 23],
-        lineStyle: { color: '#8b5cf6', width: 2 },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(139, 92, 246, 0.2)' },
-            { offset: 1, color: 'rgba(139, 92, 246, 0)' },
-          ]),
-        },
-      },
-    ],
-  };
-
-  const errorCountOption = {
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: 'rgba(17, 24, 39, 0.9)',
-      borderColor: '#374151',
-      textStyle: { color: '#f3f4f6' },
-    },
-    grid: { left: 10, right: 10, top: 10, bottom: 20, containLabel: true },
-    xAxis: {
-      type: 'category',
-      data: chartTimes,
-      axisLine: { show: false },
-      axisTick: { show: false },
-      axisLabel: { color: '#6b7280' },
-    },
-    yAxis: {
-      type: 'value',
-      splitLine: { lineStyle: { type: 'dashed', color: '#374151' } },
-      axisLabel: { color: '#6b7280' },
-    },
-    series: [
-      {
-        name: 'Errors',
-        type: 'line',
-        smooth: true,
-        showSymbol: false,
-        data: [2, 5, 1, 4, 2, 10, 5, 2, 5, 1, 4, 2],
-        lineStyle: { color: '#ef4444', width: 2 },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(239, 68, 68, 0.2)' },
-            { offset: 1, color: 'rgba(239, 68, 68, 0)' },
-          ]),
-        },
-      },
-    ],
-  };
+  const renderKpi = (label, value, unit, color) => (
+    <div className={styles.kpiCard}>
+      <div className={styles.kpiLabel}>{label}</div>
+      <div className={styles.kpiValue} style={{ color }}>
+        {hasData && value != null ? value.toLocaleString() : '-'}
+        {hasData && value != null && unit && <span className={styles.kpiUnit}>{unit}</span>}
+      </div>
+    </div>
+  );
 
   return (
     <div className={styles.serviceDetail}>
@@ -393,23 +177,21 @@ const ServiceDetail = () => {
           <div className={styles.serviceIcon}>
             <Icon icon="mdi:web" width={20} height={20} />
           </div>
-          <h1 className={styles.title}>{service.name}</h1>
+          <h1 className={styles.title}>{serviceName}</h1>
           <div className={styles.languageBadge}>
-            <Icon icon="mdi:language-java" width={16} height={16} />
+            Python
           </div>
         </div>
 
         <div className={styles.headerRight}>
           <div className={styles.timeRangeSelector}>
-            <button className={styles.timeRangeBtn}>
+            <span className={styles.timeRangeBtn}>
               <Icon icon="mdi:clock-outline" width={16} height={16} />
-              {timeRange === '1h' && 'Last 1 Hour'}
-              {timeRange === '24h' && 'Last 24 Hours'}
-              {timeRange === '48h' && 'Last 48 Hours'}
-            </button>
+              {hasDateRange ? 'Selected period' : 'Last 24 Hours'}
+            </span>
           </div>
           <span className={styles.timestamp}>
-            {formatDayTime(openedAt)}
+            {formatDayTime(loadedAt)}
           </span>
         </div>
       </div>
@@ -454,49 +236,12 @@ const ServiceDetail = () => {
           <>
             {/* KPI Cards */}
             <div className={styles.kpiRow}>
-              <div className={styles.kpiCard}>
-                <div className={styles.kpiLabel}>Response Time</div>
-                <div className={styles.kpiValue}>
-                  {service.responseTime}
-                  <span className={styles.kpiUnit}>ms</span>
-                </div>
-              </div>
-
-              <div className={styles.kpiCard}>
-                <div className={styles.kpiLabel}>P99 Response Time</div>
-                <div className={styles.kpiValue}>
-                  {service.p99ResponseTime}
-                  <span className={styles.kpiUnit}>ms</span>
-                </div>
-              </div>
-
-              <div className={styles.kpiCard}>
-                <div className={styles.kpiLabel}>Total Requests</div>
-                <div className={styles.kpiValue}>{service.totalRequests}</div>
-              </div>
-
-              <div className={styles.kpiCard}>
-                <div className={styles.kpiLabel}>Request Throughput</div>
-                <div className={styles.kpiValue}>
-                  {service.throughput}
-                  <span className={styles.kpiUnit}>tpm</span>
-                </div>
-              </div>
-
-              <div className={styles.kpiCard}>
-                <div className={styles.kpiLabel}>Error Count</div>
-                <div className={styles.kpiValue} style={{ color: 'var(--color-danger)' }}>
-                  {service.errorCount}
-                </div>
-              </div>
-
-              <div className={styles.kpiCard}>
-                <div className={styles.kpiLabel}>Error Percentage</div>
-                <div className={styles.kpiValue} style={{ color: 'var(--color-danger)' }}>
-                  {service.errorPercentage}
-                  <span className={styles.kpiUnit}>%</span>
-                </div>
-              </div>
+              {renderKpi('Response Time', averages?.avg_latency_ms, 'ms')}
+              {renderKpi('P99 Response Time', overview?.p99_latency_ms, 'ms')}
+              {renderKpi('Total Requests', overview?.total_requests)}
+              {renderKpi('Request Throughput', averages?.requests_per_minute, 'tpm')}
+              {renderKpi('Error Count', overview?.total_errors, '', 'var(--color-danger)')}
+              {renderKpi('Error Percentage', averages?.error_rate, '%', 'var(--color-danger)')}
             </div>
 
             {/* Charts Row */}
@@ -504,14 +249,14 @@ const ServiceDetail = () => {
               <div className={styles.chartCard}>
                 <h3 className={styles.chartTitle}>Response Time</h3>
                 <div className={styles.chartContainer}>
-                  <Chart option={responseTimeOption} />
+                  {renderChart(charts.responseTime)}
                 </div>
               </div>
 
               <div className={styles.chartCard}>
                 <h3 className={styles.chartTitle}>Request Throughput</h3>
                 <div className={styles.chartContainer}>
-                  <Chart option={throughputOption} />
+                  {renderChart(charts.throughput)}
                 </div>
               </div>
             </div>
@@ -521,23 +266,23 @@ const ServiceDetail = () => {
               <div className={styles.chartCard}>
                 <h3 className={styles.chartTitle}>Requests & Errors</h3>
                 <div className={styles.chartContainer}>
-                  <Chart option={requestsErrorsOption} />
+                  {renderChart(charts.requestsErrors)}
                 </div>
               </div>
 
               <div className={styles.chartCard}>
                 <h3 className={styles.chartTitle}>Service Map</h3>
                 <div className={styles.chartContainer}>
-                  <Chart option={serviceMapOption} />
+                  <div className={styles.chartEmpty}>No data: the connections between services are not measured</div>
                 </div>
               </div>
             </div>
 
             {/* Latency Chart */}
             <div className={styles.fullWidthChartCard}>
-              <h3 className={styles.chartTitle}>Latency</h3>
+              <h3 className={styles.chartTitle}>Latency (95th percentile)</h3>
               <div className={styles.chartContainer}>
-                <Chart option={latencyOption} />
+                {renderChart(charts.latency)}
               </div>
             </div>
 
@@ -545,7 +290,7 @@ const ServiceDetail = () => {
             <div className={styles.fullWidthChartCard}>
               <h3 className={styles.chartTitle}>Error Count</h3>
               <div className={styles.chartContainer}>
-                <Chart option={errorCountOption} />
+                {renderChart(charts.errorCount)}
               </div>
             </div>
           </>
@@ -555,7 +300,11 @@ const ServiceDetail = () => {
           <>
             <div className={styles.searchBar}>
               <Icon icon="mdi:magnify" width={18} height={18} className={styles.searchIcon} />
-              <Input placeholder="Search traces..." />
+              <Input
+                placeholder="Search traces..."
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+              />
             </div>
 
             <div className={styles.tableContainer}>
@@ -570,18 +319,21 @@ const ServiceDetail = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {TRACE_DATA.map((trace) => (
-                    <tr key={trace.id}>
+                  {endpoints.length === 0 && (
+                    <tr>
+                      <td colSpan={5}>{emptyText}</td>
+                    </tr>
+                  )}
+                  {endpoints.map(({ endpoint, count, avg_latency: averageMs, errors }) => (
+                    <tr key={endpoint}>
                       <td className={styles.rootSpanCell}>
                         <Icon icon="mdi:chevron-right" width={16} height={16} />
-                        {trace.rootSpan}
+                        {endpoint}
                       </td>
-                      <td>{trace.traces}</td>
-                      <td>{trace.spans}</td>
-                      <td>{trace.traceDuration}</td>
-                      <td style={{ color: trace.errorCount > 0 ? 'var(--color-danger)' : undefined }}>
-                        {trace.errorCount}
-                      </td>
+                      <td>{count.toLocaleString()}</td>
+                      <td>Not measured</td>
+                      <td>{averageMs} ms</td>
+                      <td style={{ color: errors > 0 ? 'var(--color-danger)' : undefined }}>{errors}</td>
                     </tr>
                   ))}
                 </tbody>

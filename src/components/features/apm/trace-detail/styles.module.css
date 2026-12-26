@@ -484,7 +484,3 @@
   line-height: 1.5;
 }
 
-.logTimestamp {
-  color: var(--color-chart-purple, #8b5cf6);
-  margin-right: var(--gap-sm);
-}

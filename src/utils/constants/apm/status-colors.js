@@ -1,5 +1,5 @@
 export const getServiceStatusColor = (status) => {
-  switch (status) {
+  switch (status?.toLowerCase()) {
     case 'healthy':
       return 'var(--color-success)';
     case 'warning':

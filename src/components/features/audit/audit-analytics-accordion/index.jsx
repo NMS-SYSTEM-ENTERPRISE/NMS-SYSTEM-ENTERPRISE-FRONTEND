@@ -62,7 +62,7 @@ export const AuditAnalyticsAccordion = () => {
         <div className={sharedStyles.accordionContent}>
           {totalEvents === 0 ? (
             <div style={{ padding: '40px', display: 'flex', justifyContent: 'center' }}>
-              <NoDataFound title={error || 'No Activity'} description="No activity logs match your filters or search." icon="mdi:chart-arc" />
+              <NoDataFound title={error || 'No Activity'} description={error ? 'Please try again with the refresh button.' : `No activity logs match your filters or search${hasDateRange ? ' in the selected period' : ''}.`} icon="mdi:chart-arc" />
             </div>
           ) : (
             <div className={sharedStyles.distributionGrid}>

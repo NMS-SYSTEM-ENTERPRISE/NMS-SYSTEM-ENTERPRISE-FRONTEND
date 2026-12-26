@@ -13,7 +13,8 @@ import { SlaPdfTemplate } from '../sla-pdf-template';
 import watermarkSrc from '@/assets/images/snr-edatas-favicon.png';
 import { getSlaReport } from '@/networking/network-monitoring/network-monitoring-apis';
 import styles from './styles.module.css';
-import { formatDayTime } from '@/utils/time';
+import { formatSlaPeriod } from '@/utils/constants/sla';
+import { toast } from 'sonner';
 
 const loadImageDataUrl = (src) =>
   new Promise((resolve) => {
@@ -58,7 +59,10 @@ export const SlaHeader = () => {
       for (let page = 2; page <= first.total_pages; page++) {
         items.push(...(await getSlaReport({ ...params, page })).items);
       }
-      if (items.length === 0) return;
+      if (items.length === 0) {
+        toast.info('There are no devices to export');
+        return;
+      }
 
       // 2. Render them into the PDF template
       setExportData({ ...first, items });
@@ -102,6 +106,7 @@ export const SlaHeader = () => {
       pdf.save(`SNR_Enterprise_SLA_Report_${format(new Date(), 'yyyyMMdd')}.pdf`);
     } catch (err) {
       console.error('PDF generation failed', err);
+      toast.error(typeof err?.detail === 'string' ? err.detail : 'The PDF could not be created');
     } finally {
       setExportData(null);
       setIsExporting(false);
@@ -126,7 +131,7 @@ export const SlaHeader = () => {
             <h1 className={styles.headerTitle}>SLA Report</h1>
             {report && (
               <div className={styles.headerPeriod}>
-                <Icon icon="ph:calendar-blank-bold" /> {formatDayTime(report.window_start)} - {formatDayTime(report.window_end)}
+                <Icon icon="ph:calendar-blank-bold" /> {formatSlaPeriod(report)}
                 <span className={styles.headerTotal}>
                   <span className={styles.headerPeriodDivider}>|</span>
                   <Icon icon="ph:clock-bold" /> {report.total_time}

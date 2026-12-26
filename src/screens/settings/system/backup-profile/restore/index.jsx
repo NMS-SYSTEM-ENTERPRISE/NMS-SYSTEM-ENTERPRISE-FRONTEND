@@ -82,7 +82,7 @@ const RestoreBackup = () => {
         <div className={styles.header}>
           <div className={styles.headerLeft}>
             <button
-              onClick={() => router.push(-1)}
+              onClick={() => router.push('/settings/system/backup-profile')}
               style={{
                 background: 'none',
                 border: 'none',

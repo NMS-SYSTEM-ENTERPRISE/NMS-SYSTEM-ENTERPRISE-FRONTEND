@@ -39,7 +39,10 @@ const AlarmsAndEvents = () => {
   const { hasDateRange, timeParams } = useDateRange();
   const [url, setUrl] = useUrlParams();
   const [eventLoader, setEventLoader] = useState(null);
-  const alarmLoader = useLoader(() => getVCenterAlarms({ ...params, ...timeParams }), [vcenterId, timeParams]);
+  const alarmLoader = useLoader(
+    () => getVCenterAlarms({ ...params, ...timeParams }).then((rows) => ({ rows, vcenterId, timeParams })),
+    [vcenterId, timeParams]
+  );
   usePolling(() => alarmLoader.reload(true), REFRESH_MS, true);
   const isEventsTab = url.tab === 'events';
   const filters = useMemo(
@@ -50,7 +53,10 @@ const AlarmsAndEvents = () => {
     }),
     [vcenterId, url.search, url.severity]
   );
-  const alarms = alarmLoader.data;
+  // Alarms of another period must not stay when the new ones could not be loaded
+  const { data, error } = alarmLoader;
+  const isOtherSelection = data?.vcenterId !== vcenterId || data?.timeParams !== timeParams;
+  const alarms = error && isOtherSelection ? null : data?.rows;
 
   return (
     <Page
@@ -86,12 +92,14 @@ const AlarmsAndEvents = () => {
           {hasDateRange && (
             <p className={ncm.adminNote}>Alarms that were raised in the selected period and are still open.</p>
           )}
-          <List columns={ALARM_COLUMNS} rows={alarms} isLoading={alarmLoader.loading && !alarms}
-            emptyTitle="No open alarms"
-            emptyMessage={hasDateRange
-              ? 'No alarm of the selected period is still open.'
-              : 'The vCenter reports no problem.'}
-            emptyIcon="lucide:circle-check" />
+          {(!error || alarms) && (
+            <List columns={ALARM_COLUMNS} rows={alarms} isLoading={alarmLoader.loading && !alarms}
+              emptyTitle="No open alarms"
+              emptyMessage={hasDateRange
+                ? 'No alarm of the selected period is still open.'
+                : 'The vCenter reports no problem.'}
+              emptyIcon="lucide:circle-check" />
+          )}
         </>
       )}
     </Page>

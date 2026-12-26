@@ -45,7 +45,7 @@ export const ReportDetailHeader = () => {
             className={sharedStyles.actionBtn}
             title="Download as CSV"
             onClick={handleDownload}
-            disabled={isDownloading}
+            disabled={isDownloading || loading}
           >
             <Icon icon={isDownloading ? 'mdi:loading' : 'mdi:download'} width={18} />
           </Button>

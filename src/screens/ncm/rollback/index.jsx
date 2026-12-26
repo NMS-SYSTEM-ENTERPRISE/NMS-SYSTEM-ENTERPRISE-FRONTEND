@@ -249,7 +249,7 @@ const RollbackRecovery = () => {
       case 'change':
         return <ChangeCell job={j} />;
       case 'requested':
-        return <RequestedCell job={j} />;
+        return <RequestedCell job={j} inPeriod={history.inPeriod} />;
       case 'duration':
         return <DurationCell job={j} />;
       default: {

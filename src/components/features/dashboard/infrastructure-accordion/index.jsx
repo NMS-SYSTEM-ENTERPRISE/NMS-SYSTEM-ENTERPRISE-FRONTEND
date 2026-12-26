@@ -106,16 +106,22 @@ const LatencyBar = ({ ping }) => {
           fontVariantNumeric: 'tabular-nums',
         }}
       >
-        <CountUp end={ms} duration={2} separator="," /> ms
+        {ping.startsWith('<') ? ping : <><CountUp end={ms} duration={2} separator="," /> ms</>}
       </div>
     </div>
   );
 };
 
+const DAYS_PER_UNIT = { d: 1, h: 1 / 24, m: 1 / 1440, s: 1 / 86400 };
+
+/** '3d 12h' -> 3.5, '6h 30m' -> 0.27 */
+const parseUptimeDays = (uptime) =>
+  [...uptime.matchAll(/(\d+)\s*([dhms])/g)].reduce((days, [, count, unit]) => days + count * DAYS_PER_UNIT[unit], 0);
+
 const UptimeVisual = ({ uptime }) => {
   if (!uptime)
     return <span style={{ color: 'var(--color-text-muted)' }}>—</span>;
-  const days = parseFloat(uptime) || 0;
+  const days = parseUptimeDays(uptime);
 
   let color = '#b91c1c'; // Softer Red
   if (days >= 20)
@@ -140,7 +146,7 @@ const UptimeVisual = ({ uptime }) => {
           fontVariantNumeric: 'tabular-nums',
         }}
       >
-        <CountUp end={days} decimals={1} duration={2} /> days
+        {days < 1 ? uptime : <><CountUp end={days} decimals={1} duration={2} /> days</>}
       </div>
     </div>
   );

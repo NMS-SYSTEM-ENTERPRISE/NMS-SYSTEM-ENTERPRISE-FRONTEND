@@ -8,6 +8,7 @@ export const Popup = ({
   content,
   placement = 'bottom',
   className,
+  closeOnClick = false, // for menus: a click on an entry closes the menu
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [referenceElement, setReferenceElement] = useState(null);
@@ -53,6 +54,10 @@ export const Popup = ({
             style={popperStyles.popper}
             {...attributes.popper}
             className={clsx(styles.popupContent, className)}
+            onClick={closeOnClick ? (e) => {
+              e.stopPropagation();
+              setIsOpen(false);
+            } : undefined}
           >
             {content}
           </div>

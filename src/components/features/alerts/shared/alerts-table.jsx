@@ -10,14 +10,14 @@ import sharedStyles from './styles.module.css';
 
 /** The frame of the alert lists: loading, empty and failed states, header, rows and pages. */
 export const AlertsTable = ({ total, header, children }) => {
-  const { activeTab, isFlap, filters, list, hasFailed, currentPage, setCurrentPage, itemsPerPage, setItemsPerPage,
+  const { activeTab, isFlap, filters, list, errorMessage, currentPage, setCurrentPage, itemsPerPage, setItemsPerPage,
     listKey, listScroll, hasDateRange, defaultStatus } = useAlerts();
 
   const restoreScroll = useCallback((body) => {
     if (body && listScroll.current.key === listKey) body.scrollTop = listScroll.current.top;
   }, [listKey, listScroll]);
 
-  if (!list && !hasFailed) return <AlertsListSkeleton />;
+  if (!list && !errorMessage) return <AlertsListSkeleton />;
 
   if (!total) {
     const isFiltered = filters.search || filters.severity || filters.status !== defaultStatus;
@@ -31,8 +31,8 @@ export const AlertsTable = ({ total, header, children }) => {
     }
     return (
       <div className={sharedStyles.emptyState}>
-        {hasFailed ? (
-          <NoDataFound title="Alerts Not Loaded" description="The server did not answer. The screen tries again by itself."
+        {errorMessage ? (
+          <NoDataFound title="Alerts Not Loaded" description={errorMessage}
             icon="mdi:database-off-outline" />
         ) : (
           <NoDataFound title="No Alerts" description={description} icon="mdi:bell-off-outline" />

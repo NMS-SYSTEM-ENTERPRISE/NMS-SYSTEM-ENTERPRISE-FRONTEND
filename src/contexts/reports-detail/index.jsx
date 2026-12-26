@@ -4,6 +4,7 @@ import { createContext, useCallback, useEffect, useMemo, useRef, useState } from
 import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { useDateRange } from '@/contexts/date-range';
+import { formatDayTime } from '@/utils/time';
 import { downloadReport, getReportDetail } from '@/networking/network-monitoring/network-monitoring-apis';
 
 export const ReportsDetailContext = createContext(null);
@@ -65,19 +66,24 @@ export const ReportsDetailProvider = ({ children }) => {
     setCurrentPage(1);
   }, []);
 
+  const periodText = report?.isSelectedPeriod
+    ? `${formatDayTime(report.period_start)} - ${formatDayTime(report.period_end)}`
+    : report?.timePeriod;
+
   const handleDownload = useCallback(async () => {
     setIsDownloading(true);
     try {
-      await downloadReport(reportId, report.title, period);
+      await downloadReport(reportId, period ? `${report.title} ${periodText}` : report.title, period);
     } catch (err) {
       console.error('Failed to download the report:', err);
       toast.error('The report could not be downloaded');
     }
     setIsDownloading(false);
-  }, [reportId, report, period]);
+  }, [reportId, report, period, periodText]);
 
   const value = {
     report,
+    periodText,
     loading,
     error,
     loadReport,

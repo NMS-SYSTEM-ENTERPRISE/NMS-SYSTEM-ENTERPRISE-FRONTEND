@@ -494,7 +494,7 @@ const ConfigBackups = () => {
             className={clsx(styles.cellSub, styles.noWrap)}
             title={formatDateTime(v.collected_at)}
           >
-            {timeAgo(v.collected_at)}
+            {hasDateRange ? formatDateTime(v.collected_at) : timeAgo(v.collected_at)}
           </span>
         );
       case 'source':

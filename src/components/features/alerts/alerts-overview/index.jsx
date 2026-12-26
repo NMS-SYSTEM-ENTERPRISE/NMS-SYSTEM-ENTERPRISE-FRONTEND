@@ -74,13 +74,13 @@ const Charts = ({ overview, hasDateRange }) => {
 };
 
 export const AlertsOverview = () => {
-  const { activeTab, overview, hasFailed, hasDateRange } = useAlerts();
+  const { activeTab, overview, errorMessage, hasDateRange } = useAlerts();
 
   if (!overview) {
-    if (!hasFailed) return <AlertsOverviewSkeleton />;
+    if (!errorMessage) return <AlertsOverviewSkeleton />;
     return (
       <div className={sharedStyles.emptyState}>
-        <NoDataFound title="Alerts Not Loaded" description="The server did not answer. The screen tries again by itself."
+        <NoDataFound title="Alerts Not Loaded" description={errorMessage}
           icon="mdi:database-off-outline" />
       </div>
     );

@@ -12,6 +12,7 @@ export const AuditEventsTable = () => {
     auditEvents: paginatedEvents,
     totalEvents,
     error,
+    hasDateRange,
     currentPage,
     setCurrentPage,
     itemsPerPage,
@@ -102,7 +103,7 @@ export const AuditEventsTable = () => {
           <div className={sharedStyles.emptyState}>
             <NoDataFound
               title={error || 'No Events Found'}
-              description={error ? 'Please try again with the refresh button.' : 'No events match your current filters or search.'}
+              description={error ? 'Please try again with the refresh button.' : `No events match your current filters or search${hasDateRange ? ' in the selected period' : ''}.`}
               icon="mdi:text-box-search-outline"
             />
           </div>

@@ -79,6 +79,17 @@ const AccordionItem = ({
   );
 };
 
+// A point without a neighbour has no line, so it is drawn as a dot; hours without a value stay a gap
+const renderIsolatedPoint = (values, color) => {
+  const IsolatedPoint = ({ cx, cy, index }) =>
+    values[index] != null && values[index - 1] == null && values[index + 1] == null ? (
+      <circle key={index} cx={cx} cy={cy} r={2.5} fill={color} />
+    ) : (
+      <g key={index} />
+    );
+  return IsolatedPoint;
+};
+
 // Trace Metrics Widget Component
 const TraceMetricsWidget = ({
   title,
@@ -123,7 +134,7 @@ const TraceMetricsWidget = ({
               stroke={color}
               strokeWidth={3}
               fill={`url(#gradient-${title})`}
-              dot={false}
+              dot={renderIsolatedPoint(trend, color)}
               isAnimationActive={true}
               animationDuration={800}
             />
@@ -133,8 +144,8 @@ const TraceMetricsWidget = ({
         {/* Value Overlay */}
         <div className={styles.widgetValueOverlay}>
           <span className={styles.widgetValue} style={{ color }}>
-            {value.toLocaleString()}
-            {unit && <span className={styles.widgetUnit}>{unit}</span>}
+            {value == null ? 'No data' : value.toLocaleString()}
+            {value != null && unit && <span className={styles.widgetUnit}>{unit}</span>}
           </span>
         </div>
       </div>
@@ -164,6 +175,11 @@ const TraceTable = ({ traces, onTraceClick }) => {
           </tr>
         </thead>
         <tbody>
+          {traces.length === 0 && (
+            <tr>
+              <td colSpan={6}>No data</td>
+            </tr>
+          )}
           {traces.map((trace, idx) => {
             const durationColor = getSeverityColor(trace.duration, 'duration');
 
@@ -193,7 +209,7 @@ const TraceTable = ({ traces, onTraceClick }) => {
                     className={styles.durationValue}
                     style={{ color: durationColor }}
                   >
-                    {trace.duration} ms
+                    {trace.duration == null ? 'Not measured' : `${trace.duration} ms`}
                   </span>
                 </td>
                 <td className={styles.spansCell}>
@@ -244,7 +260,7 @@ export const ExplorerAccordion = ({ traceMetrics, traces, onTraceClick, hasDateR
         color={themes.metrics}
         isOpen={openSections.metrics}
         onToggle={() => toggle('metrics')}
-        badge={hasDateRange ? 'Selected period' : 'Real-time'}
+        badge={hasDateRange ? 'Selected period' : 'All traces'}
         badgeColor="#10b981"
       >
         <div className={styles.fullLayout}>

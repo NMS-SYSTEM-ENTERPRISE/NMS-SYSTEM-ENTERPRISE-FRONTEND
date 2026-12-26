@@ -141,7 +141,7 @@ const CreateSNMPDeviceCatalog = () => {
     <div className={styles.createPage}>
       {/* Header */}
       <div className={styles.header}>
-        <button className={styles.backBtn} onClick={() => router.push(-1)}>
+        <button className={styles.backBtn} onClick={() => router.push('/settings/monitor/snmp-catalog')}>
           <Icon icon="mdi:chevron-left" width={20} height={20} />
           <span>Create SNMP Device Catalog</span>
         </button>

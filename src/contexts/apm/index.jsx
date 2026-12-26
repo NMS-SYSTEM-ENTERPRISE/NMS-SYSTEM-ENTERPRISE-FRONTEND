@@ -20,10 +20,11 @@ export const ApmProvider = ({ children }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   // The From and To boxes of the filters are the range of the top bar
-  const { hasDateRange, from, to, timeParams, setDays, clearDateRange } = useDateRange();
+  const { hasDateRange, from, to, startTime, timeParams, setDays, clearDateRange } = useDateRange();
 
   const [servicesData, setServicesData] = useState([]);
   const [tracesData, setTracesData] = useState([]);
+  const [traceSummary, setTraceSummary] = useState(null);
   const [analyticsData, setAnalyticsData] = useState(null);
   const [filterOptions, setFilterOptions] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -79,7 +80,10 @@ export const ApmProvider = ({ children }) => {
       if (hasDateRange) {
         // Data of another period must not stay under this one when a request failed
         if (results[0].status === 'rejected') setServicesData([]);
-        if (results[1].status === 'rejected') setTracesData([]);
+        if (results[1].status === 'rejected') {
+          setTracesData([]);
+          setTraceSummary(null);
+        }
         if (results[2].status === 'rejected') setAnalyticsData(null);
       }
 
@@ -96,6 +100,7 @@ export const ApmProvider = ({ children }) => {
 
       if (results[1].status === 'fulfilled') {
         setTracesData(getArray(results[1].value, 'traces'));
+        setTraceSummary(results[1].value?.summary || null);
         if (results[1].value?.pagination) {
           setPagination((prev) => ({
             ...prev,
@@ -165,8 +170,10 @@ export const ApmProvider = ({ children }) => {
     filters: { ...filters, start_date: from, end_date: to },
     handleFilterChange,
     hasDateRange,
+    startTime,
     filteredServices,
     filteredTraces,
+    traceSummary,
     analyticsData,
     filterOptions,
     pagination,

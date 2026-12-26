@@ -18,6 +18,7 @@ export const TicketingContext = createContext(null);
 
 const SEARCH_DELAY = 300; // ms without a key press before the server is asked
 const LATEST_TICKETS_LIMIT = 5; // on the dashboard
+const NO_ANSWER_MESSAGE = 'The server did not answer. The screen tries again by itself.';
 const REFRESH_INTERVAL = 30000; // ms; alerts open and resolve tickets by themselves
 
 const formatDate = (value) => (value ? formatDayTime(value) : '');
@@ -86,6 +87,7 @@ export const TicketingProvider = ({ children, initialCategory = DEFAULT_TICKETIN
   const [summary, setSummary] = useState(null);
   const [totalTickets, setTotalTickets] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [assignees, setAssignees] = useState([]);
 
   const lastRequest = useRef(0);
@@ -108,6 +110,7 @@ export const TicketingProvider = ({ children, initialCategory = DEFAULT_TICKETIN
 
       const loaded = data.tickets.map(mapTicket);
       setTickets(loaded);
+      setLoadError(null);
       // Unchanged numbers keep the same object, so the charts are not drawn again at every refresh
       setSummary((prev) => (JSON.stringify(prev) === JSON.stringify(data.summary) ? prev : data.summary));
       setTotalTickets(data.total_tickets);
@@ -120,7 +123,13 @@ export const TicketingProvider = ({ children, initialCategory = DEFAULT_TICKETIN
     } catch (error) {
       if (request !== lastRequest.current) return;
       console.error('Error fetching tickets:', error);
-      if (!quiet) toast.error(`Tickets could not be loaded: ${getErrorMessage(error)}`);
+      if (!quiet) {
+        // The tickets on the screen can belong to another period or filter
+        setTickets([]);
+        setSummary(null);
+        setTotalTickets(0);
+        setLoadError(error?.detail ? getErrorMessage(error) : NO_ANSWER_MESSAGE);
+      }
     } finally {
       if (request === lastRequest.current) setIsLoading(false);
     }
@@ -245,6 +254,7 @@ export const TicketingProvider = ({ children, initialCategory = DEFAULT_TICKETIN
     assignees,
     hasDateRange,
     isLoading,
+    loadError,
     tickets,
     summary,
     statusCounts,

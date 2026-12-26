@@ -56,7 +56,7 @@ export const AuditSummaryAccordion = () => {
         <div className={sharedStyles.accordionContent}>
           {totalEvents === 0 ? (
             <div style={{ padding: '40px', display: 'flex', justifyContent: 'center' }}>
-              <NoDataFound title={error || 'No Analytics Data'} description={hasDateRange ? 'No events in the selected period.' : 'No audit logs available for real-time analysis.'} icon="mdi:pulse" />
+              <NoDataFound title={error || 'No Analytics Data'} description={error ? 'Please try again with the refresh button.' : hasDateRange ? 'No events in the selected period.' : 'No audit logs available for real-time analysis.'} icon="mdi:pulse" />
             </div>
           ) : (
             <div className={sharedStyles.realtimeGrid}>

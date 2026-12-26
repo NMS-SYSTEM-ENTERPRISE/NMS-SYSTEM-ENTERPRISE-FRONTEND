@@ -1,5 +1,6 @@
 import { STATUS_LABEL, formatPercent, groupLabel } from '@/utils/constants/service-level';
 import snrLogo from '@/assets/images/snr-logo-xl.svg';
+import { formatSlaPeriod } from '@/utils/constants/sla';
 import { formatDayTime } from '@/utils/time';
 
 // ─── Columns ──────────────────────────────────────────────────────────────────
@@ -196,7 +197,7 @@ export const SlaPdfTemplate = ({ report, pageRefs }) => {
             marginBottom: '16px',
           }}
         >
-          <PageHeader exportDate={exportDate} evaluationWindow={`${formatDayTime(report.window_start)} - ${formatDayTime(report.window_end)}`} totalTime={`${report.total_time} | General target ${report.availability_target}%`} />
+          <PageHeader exportDate={exportDate} evaluationWindow={formatSlaPeriod(report)} totalTime={`${report.total_time} | General target ${report.availability_target}%`} />
           <div style={{ flex: 1, overflow: 'hidden', minHeight: 0 }}>
             <DataTable rows={rows} />
           </div>

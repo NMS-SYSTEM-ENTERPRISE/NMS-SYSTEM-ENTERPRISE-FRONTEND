@@ -8,6 +8,8 @@ import { useEffect, useState } from 'react';
 import styles from './styles.module.css';
 import { formatDayTime } from '@/utils/time';
 
+const formatPercent = (value) => (value == null ? '-' : `${value}%`);
+
 const MetricCard = ({ icon, label, value, color }) => (
   <div className={styles.metricCard}>
     <div className={styles.metricHeader}>
@@ -15,7 +17,7 @@ const MetricCard = ({ icon, label, value, color }) => (
       <span>{label}</span>
     </div>
     <div className={styles.metricValue} style={{ color: value == null ? 'var(--color-text-muted)' : color }}>
-      {value == null ? '-' : `${value}%`}
+      {formatPercent(value)}
     </div>
     {value != null && (
       <div className={styles.metricBar}>
@@ -396,8 +398,7 @@ export const DeviceDetailSidebar = ({
                       </div>
                       <div>
                         <div className={styles.eventTitle}>
-                          CPU {metric.cpu ?? '-'}% / Memory{' '}
-                          {metric.memory ?? '-'}%
+                          CPU {formatPercent(metric.cpu)} / Memory {formatPercent(metric.memory)}
                         </div>
                         <div className={styles.eventTime}>
                           {formatDayTime(metric.time)}

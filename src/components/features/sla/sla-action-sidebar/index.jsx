@@ -7,7 +7,7 @@ import { TimePickerInput } from '@/components/ui/time-picker-input';
 import { useSla } from '@/hooks/sla';
 import { STATUS_OPTIONS, buildOptions, groupsOf } from '@/utils/constants/service-level';
 import { CUSTOM_PERIOD, PERIOD_OPTIONS } from '@/utils/constants/sla';
-import { dayStart } from '@/utils/time';
+import { dayKey, dayStart } from '@/utils/time';
 import { Icon } from '@iconify/react';
 import { useState } from 'react';
 import styles from './styles.module.css';
@@ -31,7 +31,8 @@ const FilterPanel = ({ onClose }) => {
     !isCustom ||
     (draft.start_date &&
       new Date(dayStart(draft.start_date, draft.start_time)) < new Date() &&
-      `${draft.start_date} ${draft.start_time}` <= `${draft.end_date || draft.start_date} ${draft.end_time}`);
+      `${draft.start_date} ${draft.start_time}` < `${draft.end_date || draft.start_date} ${draft.end_time}`);
+  const today = dayKey(Date.now());
   const typeOptions = buildOptions('All device types', options.types.map(({ name }) => name));
   const groupOptions = buildOptions('All groups', groupsOf(options.types, draft.device_type));
 
@@ -65,13 +66,23 @@ const FilterPanel = ({ onClose }) => {
               <>
                 <FilterField label="Start">
                   <div className={styles.rangeGroup}>
-                    <DatePickerInput value={draft.start_date} onChange={setValue('start_date')} />
+                    <DatePickerInput
+                      value={draft.start_date}
+                      onChange={setValue('start_date')}
+                      isClearable={false}
+                      maxDay={today}
+                    />
                     <TimePickerInput value={draft.start_time} onChange={setValue('start_time')} />
                   </div>
                 </FilterField>
                 <FilterField label="End">
                   <div className={styles.rangeGroup}>
-                    <DatePickerInput value={draft.end_date} onChange={setValue('end_date')} />
+                    <DatePickerInput
+                      value={draft.end_date}
+                      onChange={setValue('end_date')}
+                      isClearable={false}
+                      maxDay={today}
+                    />
                     <TimePickerInput value={draft.end_time} onChange={setValue('end_time')} />
                   </div>
                 </FilterField>

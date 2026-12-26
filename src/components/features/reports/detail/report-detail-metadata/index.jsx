@@ -6,7 +6,7 @@ import { useReportsDetail } from '@/hooks/reports-detail';
 import { formatDayTime } from '@/utils/time';
 
 export const ReportDetailMetadata = () => {
-  const { report } = useReportsDetail();
+  const { report, periodText } = useReportsDetail();
 
   return (
     <div className={sharedStyles.metadataContainer}>
@@ -30,9 +30,7 @@ export const ReportDetailMetadata = () => {
           Time Period
         </span>
         <span className={sharedStyles.metaCapsule}>
-          {report.isSelectedPeriod
-            ? `${formatDayTime(report.period_start)} - ${formatDayTime(report.period_end)}`
-            : report.timePeriod}
+          {periodText}
         </span>
       </div>
       <div className={sharedStyles.metadataRow}>

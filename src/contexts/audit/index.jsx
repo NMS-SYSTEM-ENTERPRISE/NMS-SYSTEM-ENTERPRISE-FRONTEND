@@ -46,7 +46,7 @@ export const AuditProvider = ({ children }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [filters, setFilters] = useState(DEFAULT_AUDIT_FILTERS);
   const dateRange = useDateRange();
-  const { hasDateRange, from, to, setDays, clearDateRange } = dateRange;
+  const { hasDateRange, from, to, startTime, endTime, setDays, clearDateRange } = dateRange;
 
   const [auditEvents, setAuditEvents] = useState([]);
   const [analyticsData, setAnalyticsData] = useState(null);
@@ -69,26 +69,19 @@ export const AuditProvider = ({ children }) => {
     const request = ++lastRequest.current; // an older, slower answer must not replace a newer one
     try {
       if (!quiet) setLoading(true);
-      setError(null);
       const apiParams = {
         page: currentPage,
         limit: itemsPerPage,
         ...filterParams,
       };
 
-      const data = await getAuditLogsApi(apiParams);
+      const [data, analytics] = await Promise.all([getAuditLogsApi(apiParams), getAuditAnalyticsApi(filterParams)]);
       if (request !== lastRequest.current) return;
       setAuditEvents((data.items || []).map(mapLogToEvent));
       setTotalEvents(data.total_logs || 0);
-
-      try {
-        const analytics = await getAuditAnalyticsApi(filterParams);
-        if (request !== lastRequest.current) return;
-        // Unchanged numbers keep the same object, so the charts are not drawn again at every refresh
-        setAnalyticsData((prev) => (JSON.stringify(prev) === JSON.stringify(analytics) ? prev : analytics));
-      } catch (analyticsErr) {
-        console.error('Failed to load audit analytics', analyticsErr);
-      }
+      // Unchanged numbers keep the same object, so the charts are not drawn again at every refresh
+      setAnalyticsData((prev) => (JSON.stringify(prev) === JSON.stringify(analytics) ? prev : analytics));
+      setError(null);
       return true;
     } catch (err) {
       if (request !== lastRequest.current) return;
@@ -184,6 +177,8 @@ export const AuditProvider = ({ children }) => {
     filters: { ...filters, startDate: from, endDate: to },
     hasFilters,
     hasDateRange,
+    startTime,
+    endTime,
     handleResetFilters,
     handleFilterChange,
     showEvents,

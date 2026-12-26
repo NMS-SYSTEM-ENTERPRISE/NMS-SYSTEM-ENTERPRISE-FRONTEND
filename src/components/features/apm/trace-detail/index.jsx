@@ -7,6 +7,8 @@ import { LineChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip } from 'rec
 import styles from './styles.module.css';
 import { formatDayTime } from '@/utils/time';
 
+const TIMELINE_STEPS = 5;
+
 const TraceDetail = () => {
   const router = useRouter();
   const { traceId } = useParams();
@@ -33,20 +35,20 @@ const TraceDetail = () => {
   }, [traceId]);
 
   if (loading || !trace) {
+    const message = loading ? 'Loading Trace...' : 'The trace could not be loaded';
     return (
       <div className={styles.traceDetailOverlay}>
         <div className={styles.traceDetail} style={{ padding: '24px' }}>
-          <h2 style={{ color: '#fff' }}>Loading Trace...</h2>
+          <h2 style={{ color: '#fff' }}>{message}</h2>
         </div>
       </div>
     );
   }
 
   const spansList = Array.isArray(trace?.spans_data) ? trace.spans_data : [];
-  const maxDuration = Math.max(
-    1,
-    ...spansList.map((s) => (s.startTime || 0) + (s.duration || 0))
-  );
+  // The end of the time scale; 0 when the trace was not measured
+  const maxDuration = Math.max(0, ...spansList.map((s) => (s.startTime || 0) + (s.duration || 0)));
+  const hasError = trace.status_code >= 400;
 
   const getSpanColor = (type) => {
     switch (type) {
@@ -97,7 +99,7 @@ const TraceDetail = () => {
             <div className={styles.metricLabel}>Response Time</div>
             <div className={styles.metricValue}>
               <Icon icon="mdi:clock-outline" width={16} height={16} />
-              {trace.responseTime ?? trace.duration_ms ?? trace.duration ?? 0} ms
+              {trace.duration_ms == null ? 'Not measured' : `${trace.duration_ms} ms`}
             </div>
           </div>
 
@@ -112,7 +114,10 @@ const TraceDetail = () => {
           <div className={styles.metric}>
             <div className={styles.metricLabel}>Status</div>
             <div className={styles.metricValue}>
-              <span className={styles.statusBadge} style={{ color: 'var(--color-success)' }}>
+              <span
+                className={styles.statusBadge}
+                style={{ color: hasError ? 'var(--color-danger)' : 'var(--color-success)' }}
+              >
                 {trace.status}
               </span>
             </div>
@@ -129,26 +134,18 @@ const TraceDetail = () => {
         {/* Timeline Header */}
         <div className={styles.timelineHeader}>
           <div className={styles.timelineLabels}>
-            <span>0 ms</span>
-            <span>0.50 ms</span>
-            <span>1.00 ms</span>
-            <span>1.50 ms</span>
-            <span>2.00 ms</span>
-            <span>2.50 ms</span>
-            <span>3.00 ms</span>
-            <span>3.50 ms</span>
-            <span>4.00 ms</span>
-            <span>4.50 ms</span>
-            <span>5.00 ms</span>
-            <span>5.50 ms</span>
+            {maxDuration > 0 &&
+              Array.from({ length: TIMELINE_STEPS + 1 }, (_, i) => (
+                <span key={i}>{((maxDuration * i) / TIMELINE_STEPS).toFixed(2)} ms</span>
+              ))}
           </div>
         </div>
 
         {/* Waterfall Chart */}
         <div className={styles.waterfall}>
           {spansList.map((span, index) => {
-            const leftPercent = (span.startTime / maxDuration) * 100;
-            const widthPercent = (span.duration / maxDuration) * 100;
+            const leftPercent = maxDuration ? (span.startTime / maxDuration) * 100 : 0;
+            const widthPercent = maxDuration ? (span.duration / maxDuration) * 100 : 0;
 
             return (
               <div
@@ -175,7 +172,7 @@ const TraceDetail = () => {
                     }}
                   >
                     <span className={styles.spanDuration}>
-                      {span.duration} ms
+                      {span.duration == null ? 'Not measured' : `${span.duration} ms`}
                     </span>
                   </div>
                 </div>
@@ -197,7 +194,7 @@ const TraceDetail = () => {
             onClick={() => setActiveTab('error')}
           >
             Error
-            <span className={styles.errorBadge}>0</span>
+            <span className={styles.errorBadge}>{hasError ? 1 : 0}</span>
           </button>
           <button
             className={`${styles.tab} ${activeTab === 'host' ? styles.tabActive : ''}`}
@@ -296,18 +293,28 @@ const TraceDetail = () => {
               <pre className={styles.logContainer}>
                 {trace.logs.map((log, i) => (
                   <div key={i} className={styles.logLine}>
-                    <span className={styles.logTimestamp}>[{formatDayTime(new Date(), { seconds: true })}]</span> {log}
+                    {log}
                   </div>
                 ))}
               </pre>
             </div>
           )}
 
+          {((activeTab === 'host' && !trace.hostMetrics) ||
+            (activeTab === 'metric' && !trace.databaseMetrics) ||
+            (activeTab === 'logs' && !trace.logs)) && <p>No data</p>}
+
           {activeTab === 'error' && (
             <div className={styles.errorContent}>
               <div className={styles.noErrors}>
-                <Icon icon="mdi:check-circle" width={48} height={48} />
-                <p>No errors found in this trace</p>
+                {hasError ? (
+                  <p>The request was answered with status code {trace.status_code}</p>
+                ) : (
+                  <>
+                    <Icon icon="mdi:check-circle" width={48} height={48} />
+                    <p>No errors found in this trace</p>
+                  </>
+                )}
               </div>
             </div>
           )}

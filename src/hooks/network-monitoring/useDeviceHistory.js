@@ -27,7 +27,7 @@ export const useDeviceHistory = (data) => {
       .catch((error) => {
         console.error(error);
         if (!isCurrent) return;
-        const message = error?.response?.data?.detail;
+        const message = error?.detail;
         // Without a range the history on the screen stays
         setResult((previous) =>
           !range && !previous.range

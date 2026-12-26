@@ -10,17 +10,28 @@ import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
 import { ApmSkeleton } from '@/components/ui/skeleton-loaders/apm-skeleton';
 import { useApm } from '@/hooks/apm';
+import { SIDEBAR_ITEMS } from '@/utils/constants/apm/sidebar-items';
 import { getServiceStatusColor } from '@/utils/constants/apm/status-colors';
-import {
-  ANALYTICS_DISTRIBUTION_DATA,
-  ANALYTICS_TOP_SERVICES,
-  SIDEBAR_ITEMS,
-} from '@/utils/dummy-data/apm';
 import { formatDayTime } from '@/utils/time';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { useRouter } from 'next/navigation';
 import { useMemo } from 'react';
+
+const TOP_COUNT = 5;
+const LIVE_PERIOD_MS = 24 * 60 * 60 * 1000;
+
+// The services with the highest value; one without measured requests has none
+const getTopServices = (services, key, formatValue) =>
+  services
+    .filter((service) => service[key] != null && service.latency_ms != null)
+    .sort((a, b) => b[key] - a[key])
+    .slice(0, TOP_COUNT)
+    .map((service) => ({
+      name: service.name,
+      endpoint: service.framework,
+      value: formatValue(service[key]),
+    }));
 
 export const ApmContent = () => {
   const router = useRouter();
@@ -36,8 +47,10 @@ export const ApmContent = () => {
     filters,
     handleFilterChange,
     hasDateRange,
+    startTime,
     filteredServices,
     filteredTraces,
+    traceSummary,
     analyticsData,
     filterOptions,
     pagination,
@@ -46,6 +59,20 @@ export const ApmContent = () => {
     loadData,
     handleResetFilters,
   } = useApm();
+
+  const traceHistory = traceSummary?.history || [];
+  const analyticsHistory = analyticsData?.history || [];
+
+  const getNote = () => {
+    if (activeView === 'explorer') return 'Requests that create, change or delete something, from the activity logs.';
+    const measuredSince = analyticsData?.measured_since;
+    if (measuredSince === null) return 'No API requests have been measured yet.';
+    const periodStart = startTime ? new Date(startTime) : new Date(Date.now() - LIVE_PERIOD_MS);
+    return measuredSince && new Date(measuredSince) > periodStart
+      ? `API requests are measured since ${formatDayTime(measuredSince)}. There is no data from before.`
+      : null;
+  };
+  const note = getNote();
 
   const handleTraceClick = (trace) => {
     router.push(`/apm/trace/${trace.id}`);
@@ -113,12 +140,12 @@ export const ApmContent = () => {
         ['Service', 'Framework', 'Status', 'Latency (ms)', 'Throughput (tpm)', 'Errors', 'Error Rate (%)'],
         ...filteredServices.map((s) => [
           s.name || '',
-          s.type || s.framework || '',
-          s.status || '',
-          s.responseTime ?? s.latency_ms ?? 0,
-          s.throughput ?? s.throughput_tpm ?? 0,
-          s.errorCount ?? s.error_count ?? 0,
-          s.error_rate ?? 0,
+          s.framework || '',
+          s.status || 'No data',
+          s.latency_ms ?? '',
+          s.throughput_tpm ?? '',
+          s.error_count ?? '',
+          s.error_rate ?? '',
         ]),
       ];
     } else if (activeView === 'explorer') {
@@ -129,20 +156,19 @@ export const ApmContent = () => {
           formatDayTime(t.timestamp, { seconds: true }),
           t.service || '',
           t.endpoint || '',
-          t.duration_ms ?? 0,
-          t.spans_count ?? 1,
-          t.status || '',
+          t.duration_ms ?? 'Not measured',
+          1, // a request is measured as a whole
+          t.status_code ?? '',
         ]),
       ];
     } else {
-      const hist = analyticsData?.history || [];
       rows = [
         ['Timestamp', 'Requests', 'Avg Latency (ms)', 'Error Rate (%)'],
-        ...hist.map((h) => [
+        ...analyticsHistory.map((h) => [
           formatDayTime(h.timestamp, { seconds: true }),
-          h.requests ?? 0,
-          h.avg_latency_ms ?? 0,
-          h.error_rate ?? 0,
+          h.requests ?? '',
+          h.avg_latency_ms ?? '',
+          h.error_rate ?? '',
         ]),
       ];
     }
@@ -290,65 +316,34 @@ export const ApmContent = () => {
             <ApmSkeleton />
           ) : (
             <>
+              {note && <p className={sharedStyles.note}>{note}</p>}
               {activeView === 'services' && (
                 <ServiceAccordion
                   servicesData={filteredServices.map((service) => ({
                     name: service.name,
-                    type: service.type || service.framework || 'Service',
-                    latency: service.responseTime ?? service.latency_ms ?? 0,
-                    throughput: service.throughput ?? service.throughput_tpm ?? 0,
-                    errors: service.errorCount ?? service.error_count ?? 0,
-                    trend: service.responseTimeTrend,
+                    type: service.framework,
+                    latency: service.latency_ms,
+                    throughput: service.throughput_tpm,
+                    errors: service.error_count,
                     color: getServiceStatusColor(service.status),
                   }))}
-                  topLatencyData={[...filteredServices]
-                    .sort((a, b) => (b.responseTime ?? b.latency_ms ?? 0) - (a.responseTime ?? a.latency_ms ?? 0))
-                    .slice(0, 5)
-                    .map((service) => ({
-                      name: service.name,
-                      endpoint: service.type || service.framework || 'Service',
-                      value: `${Number(service.responseTime ?? service.latency_ms ?? 0).toFixed(2)} ms`,
-                      sparkline: service.responseTimeTrend,
-                    }))}
-                  topThroughputData={[...filteredServices]
-                    .sort((a, b) => (b.throughput ?? b.throughput_tpm ?? 0) - (a.throughput ?? a.throughput_tpm ?? 0))
-                    .slice(0, 5)
-                    .map((service) => ({
-                      name: service.name,
-                      endpoint: service.type || service.framework || 'Service',
-                      value: `${service.throughput ?? service.throughput_tpm ?? 0} tpm`,
-                      sparkline: service.throughputTrend,
-                    }))}
-                  topErrorsData={[...filteredServices]
-                    .sort((a, b) => (b.errorCount ?? b.error_count ?? 0) - (a.errorCount ?? a.error_count ?? 0))
-                    .slice(0, 5)
-                    .map((service) => ({
-                      name: service.name,
-                      endpoint: service.type || service.framework || 'Service',
-                      value: String(service.errorCount ?? service.error_count ?? 0),
-                      sparkline: service.errorTrend,
-                    }))}
+                  topLatencyData={getTopServices(filteredServices, 'latency_ms', (value) => `${value} ms`)}
+                  topThroughputData={getTopServices(filteredServices, 'throughput_tpm', (value) => `${value} tpm`)}
+                  topErrorsData={getTopServices(filteredServices, 'error_count', String)}
                 />
               )}
 
               {activeView === 'explorer' && (
                 <>
                   <ExplorerAccordion
-                    traceMetrics={(() => {
-                      const hist = analyticsData?.history || [];
-                      const overview = analyticsData?.overview;
-                      const toLine = (vals, fallback) =>
-                        vals.length === 1 ? [vals[0], vals[0]] : vals.length > 1 ? vals : fallback;
-                      return {
-                        count: overview?.total_requests ?? 0,
-                        countTrend: toLine(hist.map((h) => h.requests), [0, 0]),
-                        avgDuration: (hasDateRange ? analyticsData?.averages?.avg_latency_ms : undefined) ?? overview?.p95_latency_ms ?? 0,
-                        durationTrend: toLine(hist.map((h) => h.avg_latency_ms), [0, 0]),
-                        errors: overview?.total_errors
-                          ?? Math.round((overview?.total_requests || 0) * (hist[hist.length - 1]?.error_rate || 0) / 100),
-                        errorTrend: toLine(hist.map((h) => h.error_rate), [0, 0]),
-                      };
-                    })()}
+                    traceMetrics={{
+                      count: traceSummary?.requests,
+                      countTrend: traceHistory.map((step) => step.requests),
+                      avgDuration: traceSummary?.avg_latency_ms,
+                      durationTrend: traceHistory.map((step) => step.avg_latency_ms),
+                      errors: traceSummary?.errors,
+                      errorTrend: traceHistory.map((step) => step.errors),
+                    }}
                     traces={filteredTraces.map((trace) => ({
                       id: trace.trace_id,
                       timestamp: trace.timestamp,
@@ -356,7 +351,7 @@ export const ApmContent = () => {
                       serviceType: 'service',
                       resource: trace.endpoint,
                       duration: trace.duration_ms,
-                      spans: 1, // backend doesn't provide spans count
+                      spans: 1, // a request is measured as a whole
                       status:
                         trace.status_code >= 200 && trace.status_code < 300
                           ? 'success'
@@ -381,32 +376,22 @@ export const ApmContent = () => {
 
               {activeView === 'analytics' && (
                 <AnalyticsAccordion
-                  performanceData={(() => {
-                    const hist = analyticsData?.history || [];
-                    const toLine = (vals) =>
-                      vals.length === 1 ? [vals[0], vals[0]] : vals.length > 1 ? vals : [0, 0];
-                    return {
-                      requestRate: toLine(hist.map((h) => h.requests ?? 0)),
-                      responseTime: toLine(hist.map((h) => h.avg_latency_ms ?? 0)),
-                      errorRate: toLine(hist.map((h) => h.error_rate ?? 0)),
-                    };
-                  })()}
+                  performanceData={{
+                    requestRate: analyticsHistory.map((step) => step.requests),
+                    responseTime: analyticsHistory.map((step) => step.avg_latency_ms),
+                    errorRate: analyticsHistory.map((step) => step.error_rate),
+                  }}
                   averages={analyticsData?.averages}
                   hasDateRange={hasDateRange}
-                  distributionData={
-                    analyticsData?.distributionData ||
-                    (hasDateRange ? null : ANALYTICS_DISTRIBUTION_DATA)
-                  }
-                  topServices={
-                    analyticsData?.top_endpoints ? analyticsData.top_endpoints.map(ep => ({
-                      name: ep.endpoint,
-                      type: 'endpoint',
-                      requests: ep.count,
-                      avgLatency: ep.avg_latency,
-                      errorRate: ep.error_rate ?? 0,
-                      throughput: ep.throughput ?? 0,
-                    })) : hasDateRange ? [] : ANALYTICS_TOP_SERVICES
-                  }
+                  distributionData={analyticsData?.distributionData}
+                  topServices={(analyticsData?.top_endpoints || []).map((endpoint) => ({
+                    name: endpoint.endpoint,
+                    type: 'endpoint',
+                    requests: endpoint.count,
+                    avgLatency: endpoint.avg_latency,
+                    errorRate: endpoint.error_rate,
+                    throughput: endpoint.throughput,
+                  }))}
                 />
               )}
             </>

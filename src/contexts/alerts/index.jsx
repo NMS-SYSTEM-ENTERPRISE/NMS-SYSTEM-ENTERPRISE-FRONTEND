@@ -15,6 +15,7 @@ import { DEFAULT_ALERT_OVERVIEW_SECTIONS, FLAP_TAB } from '@/utils/constants/ale
 export const AlertsContext = createContext(null);
 
 const REFRESH_INTERVAL = 30000; // the alert engine checks the devices this often
+const NO_ANSWER_MESSAGE = 'The server did not answer. The screen tries again by itself.';
 const NO_FILTERS = { search: '', severity: null, status: null }; // status null: the default one
 
 export const AlertsProvider = ({ children }) => {
@@ -36,7 +37,7 @@ export const AlertsProvider = ({ children }) => {
   const [showFilterSidebar, setShowFilterSidebar] = useState(false);
   const [openSections, setOpenSections] = useState(DEFAULT_ALERT_OVERVIEW_SECTIONS);
   // What was loaded, and for which request: data of another tab or page is never shown
-  const [loaded, setLoaded] = useState({ key: null, overviewKey: null, overview: null, list: null, failed: false });
+  const [loaded, setLoaded] = useState({ key: null, overviewKey: null, overview: null, list: null, errorMessage: null });
 
   // Another date range starts at page 1
   const [pageTimeParams, setPageTimeParams] = useState(timeParams);
@@ -69,14 +70,15 @@ export const AlertsProvider = ({ children }) => {
               }),
             ]
       );
-      if (latestKey.current === key) setLoaded({ key, overviewKey, overview, list, failed: false });
+      if (latestKey.current === key) setLoaded({ key, overviewKey, overview, list, errorMessage: null });
     } catch (error) {
       console.error('Failed to load the alerts:', error);
       // A failed refresh keeps what is on the screen
       if (latestKey.current === key) {
+        const errorMessage = typeof error?.detail === 'string' ? error.detail : NO_ANSWER_MESSAGE;
         setLoaded((prev) => (prev.key === key && prev.list
           ? prev
-          : { key, overviewKey, overview: null, list: null, failed: true }));
+          : { key, overviewKey, overview: null, list: null, errorMessage }));
       }
     }
   }, [key, overviewKey, activeTab, timeParams, isFlap, search, severity, status, currentPage, itemsPerPage]);
@@ -146,7 +148,7 @@ export const AlertsProvider = ({ children }) => {
       // The numbers of the tab stay while another page or filter of it loads
       overview: loaded.overviewKey === overviewKey ? loaded.overview : null,
       list: loaded.key === key ? loaded.list : null,
-      hasFailed: loaded.key === key && loaded.failed,
+      errorMessage: loaded.key === key ? loaded.errorMessage : null,
       listKey: key, listScroll,
       refresh, handleAcknowledge,
     }),

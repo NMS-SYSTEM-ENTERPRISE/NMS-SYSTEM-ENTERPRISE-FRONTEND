@@ -302,9 +302,12 @@ export const DurationCell = ({ job }) => (
   </span>
 );
 
-export const RequestedCell = ({ job }) => (
+/** inPeriod: a date range is set, so the exact time instead of the age */
+export const RequestedCell = ({ job, inPeriod }) => (
   <div title={formatDateTime(job.created_at)}>
-    <div className={styles.cellMain}>{timeAgo(job.created_at)}</div>
+    <div className={styles.cellMain}>
+      {inPeriod ? formatDateTime(job.created_at) : timeAgo(job.created_at)}
+    </div>
     <div className={styles.cellSub}>by {job.requested_by || '—'}</div>
   </div>
 );
@@ -740,7 +743,7 @@ const Deployments = () => {
       case 'change':
         return <ChangeCell job={j} />;
       case 'requested':
-        return <RequestedCell job={j} />;
+        return <RequestedCell job={j} inPeriod={history.inPeriod} />;
       case 'duration':
         return <DurationCell job={j} />;
       case 'actions':

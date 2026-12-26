@@ -111,6 +111,7 @@ export const MetricExplorerContent = () => {
               >
                 <span>{tab.name}</span>
                 <Popup
+                  closeOnClick
                   placement="bottom-end"
                   trigger={
                     <Button type="button" variant="icon" className={sharedStyles.tabActionBtn}>
@@ -123,10 +124,7 @@ export const MetricExplorerContent = () => {
                         type="button"
                         variant="ghost"
                         className={sharedStyles.menuItem}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleRenameClick(tab);
-                        }}
+                        onClick={() => handleRenameClick(tab)}
                       >
                         <Icon icon="mdi:pencil" width={14} />
                         Rename
@@ -135,10 +133,7 @@ export const MetricExplorerContent = () => {
                         type="button"
                         variant="ghost"
                         className={clsx(sharedStyles.menuItem, sharedStyles.menuItemDanger)}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteClick(tab);
-                        }}
+                        onClick={() => handleDeleteClick(tab)}
                       >
                         <Icon icon="mdi:delete" width={14} />
                         Delete

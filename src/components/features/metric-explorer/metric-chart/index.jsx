@@ -169,7 +169,7 @@ export const MetricChart = ({
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
     link.setAttribute('href', url);
-    link.setAttribute('download', `${displayTitle.replace(/\\s+/g, '_')}_export.csv`);
+    link.setAttribute('download', `${displayTitle.replace(/\s+/g, '_')}_export.csv`);
     link.style.visibility = 'hidden';
     document.body.appendChild(link);
     link.click();
@@ -196,6 +196,7 @@ export const MetricChart = ({
           </Button>
 
           <Popup
+            closeOnClick
             placement="bottom-end"
             trigger={
               <Button variant="ghost" className={styles.actionBtn}>

@@ -221,23 +221,15 @@ export const MetricExplorerProvider = ({ children }) => {
   }, [metricTabs.length, showSuccess, showError]);
 
   const handleUpdateTab = useCallback((tabId, updates) => {
-    let nextSelectedMetrics = null;
+    const currentTab = latestTabs.current.find((tab) => tab.id === tabId);
+    const monitorChanged = Object.prototype.hasOwnProperty.call(updates, 'monitor')
+      && updates.monitor !== currentTab?.monitor;
     setMetricTabs((prev) =>
-      prev.map((tab) => {
-        if (tab.id !== tabId) return tab;
-        const monitorChanged = Object.prototype.hasOwnProperty.call(updates, 'monitor')
-          && updates.monitor !== tab.monitor;
-        nextSelectedMetrics = monitorChanged ? [] : updates.selectedMetrics ?? tab.selectedMetrics;
-        return {
-          ...tab,
-          ...updates,
-          selectedMetrics: nextSelectedMetrics,
-        };
-      })
+      prev.map((tab) =>
+        tab.id === tabId ? { ...tab, ...updates, ...(monitorChanged && { selectedMetrics: [] }) } : tab
+      )
     );
-    if (Object.prototype.hasOwnProperty.call(updates, 'monitor')) {
-      persistWorkspace(tabId, { selected_metrics: serializeWorkspaceMetrics(nextSelectedMetrics || []) });
-    }
+    if (monitorChanged) persistWorkspace(tabId, { selected_metrics: [] });
   }, [persistWorkspace]);
 
   const handleAddMetric = useCallback(

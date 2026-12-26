@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   AdminOnly,
+  WriterOnly,
   ConfirmDialog,
   DataTable,
   DiffView,
@@ -536,13 +537,15 @@ const DriftDetection = () => {
                   </div>
                 </div>
                 <div className={driftStyles.detailActions}>
-                  <IconButton
-                    icon="lucide:refresh-cw"
-                    title="Re-check now (compares the latest stored backup with the baseline; does not log in to the device)"
-                    spinning={running === selected.device_id}
-                    disabled={Boolean(running)}
-                    onClick={() => runForDevice(selected)}
-                  />
+                  <WriterOnly>
+                    <IconButton
+                      icon="lucide:refresh-cw"
+                      title="Re-check now (compares the latest stored backup with the baseline; does not log in to the device)"
+                      spinning={running === selected.device_id}
+                      disabled={Boolean(running)}
+                      onClick={() => runForDevice(selected)}
+                    />
+                  </WriterOnly>
                   <Button
                     variant="secondary"
                     size="sm"

@@ -648,16 +648,16 @@ const BackupSchedules = () => {
       case 'actions':
         return (
           <div className={clsx(styles.rowActions, styles.noWrap)}>
-            <IconButton
-              icon="lucide:play-circle"
-              title={
-                s.is_active ? 'Run now…' : 'Activate the schedule to run it'
-              }
-              spinning={running === s.id}
-              disabled={Boolean(running) || !s.is_active}
-              onClick={() => setConfirmRun(s)}
-            />
             <AdminOnly>
+              <IconButton
+                icon="lucide:play-circle"
+                title={
+                  s.is_active ? 'Run now…' : 'Activate the schedule to run it'
+                }
+                spinning={running === s.id}
+                disabled={Boolean(running) || !s.is_active}
+                onClick={() => setConfirmRun(s)}
+              />
               <IconButton
                 icon="lucide:pencil"
                 title="Edit"
@@ -768,27 +768,27 @@ const BackupSchedules = () => {
   return (
     <NcmPage
       title="Backup Schedules"
-      adminNote="Only administrators can add, change, pause or delete schedules. You can run them now."
+      adminNote="Only administrators can add, change, run, pause or delete schedules."
       icon="lucide:calendar-clock"
       description="Automatic backups of enrolled devices: all, one device, a group, or by type / vendor / group / IP. Times in IST."
       actions={
         <>
-          <Button
-            variant="secondary"
-            onClick={() => setConfirmRun('all')}
-            disabled={Boolean(running) || !statusCounts.active}
-            title="Run every active schedule now"
-          >
-            <Icon
-              icon={
-                running === 'all' ? 'lucide:loader-2' : 'lucide:play-circle'
-              }
-              width={15}
-              className={running === 'all' ? 'spin' : undefined}
-            />{' '}
-            Run all active
-          </Button>
           <AdminOnly>
+            <Button
+              variant="secondary"
+              onClick={() => setConfirmRun('all')}
+              disabled={Boolean(running) || !statusCounts.active}
+              title="Run every active schedule now"
+            >
+              <Icon
+                icon={
+                  running === 'all' ? 'lucide:loader-2' : 'lucide:play-circle'
+                }
+                width={15}
+                className={running === 'all' ? 'spin' : undefined}
+              />{' '}
+              Run all active
+            </Button>
             <Button variant="primary" onClick={() => setForm({ ...EMPTY_FORM })}>
               <Icon icon="lucide:plus" width={16} /> New schedule
             </Button>

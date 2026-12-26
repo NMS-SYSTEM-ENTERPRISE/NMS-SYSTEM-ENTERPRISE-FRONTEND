@@ -24,6 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   AdminOnly,
+  WriterOnly,
   ChangeWarn,
   DataTable,
   FilterSelect,
@@ -430,28 +431,32 @@ const DeviceEnrollment = () => {
       case 'actions':
         return (
           <div className={styles.rowActions}>
-            <IconButton
-              icon="lucide:plug-zap"
-              title="Test connection"
-              spinning={action === 'test'}
-              disabled={Boolean(action)}
-              onClick={() =>
-                setEnrollModal({
-                  deviceIds: [d.device_id],
-                  mode: 'test',
-                  label: getDeviceLabel(d),
-                })
-              }
-            />
+            <WriterOnly>
+              <IconButton
+                icon="lucide:plug-zap"
+                title="Test connection"
+                spinning={action === 'test'}
+                disabled={Boolean(action)}
+                onClick={() =>
+                  setEnrollModal({
+                    deviceIds: [d.device_id],
+                    mode: 'test',
+                    label: getDeviceLabel(d),
+                  })
+                }
+              />
+            </WriterOnly>
             {enrolled ? (
               <>
-                <IconButton
-                  icon="lucide:download-cloud"
-                  title="Back up now"
-                  spinning={action === 'backup'}
-                  disabled={Boolean(action)}
-                  onClick={() => backupNow(d)}
-                />
+                <WriterOnly>
+                  <IconButton
+                    icon="lucide:download-cloud"
+                    title="Back up now"
+                    spinning={action === 'backup'}
+                    disabled={Boolean(action)}
+                    onClick={() => backupNow(d)}
+                  />
+                </WriterOnly>
                 <AdminOnly>
                   <IconButton
                     icon="lucide:unplug"
@@ -533,7 +538,7 @@ const DeviceEnrollment = () => {
   return (
     <NcmPage
       title="Devices"
-      adminNote="Only administrators can add devices to NCM or remove them. You can view, test and back up devices."
+      adminNote="Only administrators can add devices to NCM or remove them."
       icon="lucide:server"
       description="Bring inventory devices under configuration management: test access, enroll with credentials, or auto-enroll by trying credential profiles in order."
       actions={
@@ -626,13 +631,15 @@ const DeviceEnrollment = () => {
               <strong title="Selection is kept across pages and filters">
                 {selected.length} selected
               </strong>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => openBulk('test')}
-              >
-                <Icon icon="lucide:plug-zap" width={14} /> Test
-              </Button>
+              <WriterOnly>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => openBulk('test')}
+                >
+                  <Icon icon="lucide:plug-zap" width={14} /> Test
+                </Button>
+              </WriterOnly>
               <AdminOnly>
                 <Button
                   size="sm"

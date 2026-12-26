@@ -20,6 +20,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   AdminOnly,
+  WriterOnly,
   DataTable,
   FooterStat,
   FormRow,
@@ -426,7 +427,9 @@ const DevicesTab = ({ state, ask, setFooter }) => {
       case 'actions':
         return (
           <div className={clsx(styles.rowActions, styles.noWrap)}>
-            <IconButton icon="lucide:scan-search" title='Check: read "show sflow" (no change)' disabled={checking[d.device_id] === true} onClick={() => check([d])} />
+            <WriterOnly>
+              <IconButton icon="lucide:scan-search" title='Check: read "show sflow" (no change)' disabled={checking[d.device_id] === true} onClick={() => check([d])} />
+            </WriterOnly>
             <AdminOnly>
               <IconButton icon="lucide:settings-2" title="Configure sFlow…" onClick={() => setConfiguring([d])} />
             </AdminOnly>
@@ -456,9 +459,11 @@ const DevicesTab = ({ state, ask, setFooter }) => {
           <button type="button" className={styles.linkButton} onClick={() => setSelected([])}>
             Clear
           </button>
-          <Button variant="secondary" size="sm" disabled={isChecking} onClick={() => check(selectedRows)}>
-            <Icon icon="lucide:scan-search" width={14} /> Check {selected.length}
-          </Button>
+          <WriterOnly>
+            <Button variant="secondary" size="sm" disabled={isChecking} onClick={() => check(selectedRows)}>
+              <Icon icon="lucide:scan-search" width={14} /> Check {selected.length}
+            </Button>
+          </WriterOnly>
           <AdminOnly>
             <Button variant="primary" size="sm" onClick={() => setConfiguring(selectedRows)}>
               <Icon icon="lucide:settings-2" width={14} /> Configure {selected.length}…
@@ -682,7 +687,7 @@ const SFlow = () => {
   return (
     <NcmPage
       title="sFlow"
-      adminNote="Only administrators can configure sFlow. You can view and check the switches."
+      adminNote="Only administrators can configure sFlow. You can view the switches."
       icon="lucide:activity"
       description="sFlow export on Aruba CX switches (direct SSH). Check is read-only; Configure previews the commands first and asks before changing a switch."
       tabs={<PageTabs tabs={TABS} value={tab} onChange={(k) => setParams({ tab: k === 'devices' ? null : k }, { push: true })} />}

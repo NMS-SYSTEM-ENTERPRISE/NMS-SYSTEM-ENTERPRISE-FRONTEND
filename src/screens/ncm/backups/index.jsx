@@ -26,6 +26,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   AdminOnly,
+  WriterOnly,
   CodeView,
   ConfirmDialog,
   DataTable,
@@ -571,14 +572,16 @@ const ConfigBackups = () => {
 
   // ── Header / subheader / footer ───────────────────────────────────────────
   const actions = (
-    <Button
-      variant="primary"
-      disabled={bulkRunning || !totals.devices}
-      title="Back up every NCM-active device now (background, 5 at a time). A new version is stored only if the configuration changed."
-      onClick={() => startBulk({ all_ncm_devices: true })}
-    >
-      <Icon icon="lucide:download-cloud" width={15} /> Back up all
-    </Button>
+    <WriterOnly>
+      <Button
+        variant="primary"
+        disabled={bulkRunning || !totals.devices}
+        title="Back up every NCM-active device now (background, 5 at a time). A new version is stored only if the configuration changed."
+        onClick={() => startBulk({ all_ncm_devices: true })}
+      >
+        <Icon icon="lucide:download-cloud" width={15} /> Back up all
+      </Button>
+    </WriterOnly>
   );
 
   const subheader = (
@@ -718,18 +721,20 @@ const ConfigBackups = () => {
             <Button size="sm" variant="ghost" onClick={() => setChecked([])}>
               Clear
             </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={bulkRunning}
-              title={
-                bulkRunning ? 'Wait for the running bulk backup' : undefined
-              }
-              onClick={() => startBulk({ device_ids: checked })}
-            >
-              <Icon icon="lucide:download-cloud" width={13} /> Back up{' '}
-              {checked.length} selected
-            </Button>
+            <WriterOnly>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={bulkRunning}
+                title={
+                  bulkRunning ? 'Wait for the running bulk backup' : undefined
+                }
+                onClick={() => startBulk({ device_ids: checked })}
+              >
+                <Icon icon="lucide:download-cloud" width={13} /> Back up{' '}
+                {checked.length} selected
+              </Button>
+            </WriterOnly>
           </>
         )}
         <span
@@ -748,7 +753,7 @@ const ConfigBackups = () => {
   return (
     <NcmPage
       title="Backups"
-      adminNote="Only administrators can change baselines or restore a version. You can view, compare and start backups."
+      adminNote="Only administrators can change baselines or restore a version. You can view and compare them."
       icon="lucide:archive"
       description="A version is stored only when the configuration changes; ⚠ = latest backup differs from the baseline."
       actions={actions}
@@ -939,22 +944,24 @@ const ConfigBackups = () => {
                   <Icon icon="lucide:git-compare" width={14} /> Compare{' '}
                   {compare.length}/2
                 </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={backupNow}
-                  disabled={backingUp}
-                  title="Back up this device now (a version is stored only if the configuration changed)"
-                >
-                  <Icon
-                    icon={
-                      backingUp ? 'lucide:loader-2' : 'lucide:download-cloud'
-                    }
-                    width={14}
-                    className={backingUp ? 'spin' : undefined}
-                  />{' '}
-                  {backingUp ? 'Backing up…' : 'Back up now'}
-                </Button>
+                <WriterOnly>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={backupNow}
+                    disabled={backingUp}
+                    title="Back up this device now (a version is stored only if the configuration changed)"
+                  >
+                    <Icon
+                      icon={
+                        backingUp ? 'lucide:loader-2' : 'lucide:download-cloud'
+                      }
+                      width={14}
+                      className={backingUp ? 'spin' : undefined}
+                    />{' '}
+                    {backingUp ? 'Backing up…' : 'Back up now'}
+                  </Button>
+                </WriterOnly>
               </span>
             )}
           </div>
@@ -1143,14 +1150,16 @@ const ConfigBackups = () => {
               <span className={styles.muted}>{bulkJob.skipped} skipped</span>
               <span className={local.jobSummaryEnd}>
                 {!bulkRunning && failedIds.length > 0 && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => startBulk({ device_ids: failedIds })}
-                  >
-                    <Icon icon="lucide:rotate-cw" width={13} /> Retry{' '}
-                    {failedIds.length} failed
-                  </Button>
+                  <WriterOnly>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => startBulk({ device_ids: failedIds })}
+                    >
+                      <Icon icon="lucide:rotate-cw" width={13} /> Retry{' '}
+                      {failedIds.length} failed
+                    </Button>
+                  </WriterOnly>
                 )}
                 {!bulkRunning && (
                   <Button

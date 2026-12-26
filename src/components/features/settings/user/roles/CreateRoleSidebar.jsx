@@ -89,7 +89,8 @@ export const CreateRoleSidebar = ({
         <>
           <p className={roleStyles.permissionsNote}>
             Users with this role see only the modules ticked here. Where there is only a Read box, changes are for
-            administrators. My Account is open to everyone, Activity Logs only to administrators.
+            administrators. Read & Write for NCM means starting backups, checks and connection tests; other NCM changes
+            are for administrators. My Account is open to everyone, Activity Logs only to administrators.
           </p>
 
           <div className={roleStyles.permissionsHeader}>

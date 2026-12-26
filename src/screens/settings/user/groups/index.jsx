@@ -16,9 +16,10 @@ const GROUP_LIST = {
     id: group.id,
     name: group.name,
     description: group.description || '',
+    deviceGroups: group.device_groups,
     userCount: group.user_count,
   }),
-  buildPayload: ({ name, description }) => ({ name, description }),
+  buildPayload: ({ name, description, deviceGroups }) => ({ name, description, device_groups: deviceGroups }),
 };
 
 const LABELS = {
@@ -32,6 +33,8 @@ const renderCell = (group, col) => {
   switch (col.key) {
     case 'name':
       return <span className={styles.table_name}>{group.name}</span>;
+    case 'deviceGroups':
+      return group.deviceGroups.join(', ') || '—';
     case 'userCount':
       return <Badge variant="info">{group.userCount}</Badge>;
     default:

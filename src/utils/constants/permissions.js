@@ -57,7 +57,7 @@ export const PERMISSION_GROUPS = [
       { key: 'tickets', label: 'Support Desk', paths: ['/ticketing'], levels: READ_WRITE },
       { key: 'logs', label: 'Log Explorer', paths: ['/log-management'], levels: READ },
       { key: 'reports', label: 'Report Builder', paths: ['/reports'], levels: ALL_LEVELS },
-      { key: 'ncm', label: 'Network Config (NCM)', paths: ['/ncm'], levels: READ },
+      { key: 'ncm', label: 'Network Config (NCM)', paths: ['/ncm'], levels: READ_WRITE },
     ],
   },
   {

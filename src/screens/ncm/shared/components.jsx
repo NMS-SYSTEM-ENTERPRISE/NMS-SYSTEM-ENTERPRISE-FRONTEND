@@ -2,7 +2,7 @@
 
 /** Everything the NCM screens share, in one import. */
 
-export { AdminOnly, useNcmAdmin } from './admin';
+export { AdminOnly, WriterOnly, useNcmAdmin } from './admin';
 export { NcmPage, PageTabs } from './frame';
 export {
   ChangeWarn,

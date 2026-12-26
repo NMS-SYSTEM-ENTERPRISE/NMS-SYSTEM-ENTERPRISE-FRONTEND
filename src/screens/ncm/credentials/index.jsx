@@ -17,6 +17,7 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   AdminOnly,
+  WriterOnly,
   DataTable,
   DevicePicker,
   FooterStat,
@@ -501,16 +502,18 @@ const CredentialProfiles = () => {
       case 'actions':
         return (
           <div className={clsx(styles.rowActions, styles.noWrap)}>
-            <IconButton
-              icon="lucide:plug"
-              title={
-                p.is_active
-                  ? 'Test login on a device (read-only)'
-                  : 'Activate the profile to test it'
-              }
-              disabled={!p.is_active}
-              onClick={() => setTesting(p)}
-            />
+            <WriterOnly>
+              <IconButton
+                icon="lucide:plug"
+                title={
+                  p.is_active
+                    ? 'Test login on a device (read-only)'
+                    : 'Activate the profile to test it'
+                }
+                disabled={!p.is_active}
+                onClick={() => setTesting(p)}
+              />
+            </WriterOnly>
             <AdminOnly>
               <IconButton
                 icon="lucide:pencil"

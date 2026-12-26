@@ -1,6 +1,6 @@
-import { redirect } from 'next/navigation';
+import { ForwardPage } from '@/components/layout/forward-page';
 
 // The only NCM setting (baseline policy) lives on the Changes screen
 export default function Page() {
-  redirect('/ncm/changes?baseline_policy=1');
+  return <ForwardPage to="/ncm/changes?baseline_policy=1" />;
 }

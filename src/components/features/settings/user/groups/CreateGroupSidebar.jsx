@@ -1,9 +1,13 @@
+import { Checkbox } from '@/components/ui/checkbox';
 import { FilterSidebar } from '@/components/ui/filter-sidebar';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { useFormValidation, required } from '@/hooks/useFormValidation';
+import { useToast } from '@/hooks/useToast';
+import { getDeviceGroupsApi } from '@/networking/settings/user/groups/group-apis';
 import mainStyles from '@/screens/settings/shared-settings-styles.module.css';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import styles from './styles.module.css';
 
 export const CreateGroupSidebar = ({
   isOpen,
@@ -33,6 +37,27 @@ export const CreateGroupSidebar = ({
     onChange(field, value);
     revalidateField(field);
   };
+
+  const [deviceGroups, setDeviceGroups] = useState([]);
+  const { showError } = useToast();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    getDeviceGroupsApi()
+      .then(({ data }) => setDeviceGroups(data))
+      .catch((error) => showError(error?.detail || error?.message));
+  }, [isOpen, showError]);
+
+  // A chosen group without devices any more stays in the list, so it can be unticked
+  const options = [...new Set([...deviceGroups, ...group.deviceGroups])].sort();
+
+  const toggleDeviceGroup = (name) =>
+    updateField(
+      'deviceGroups',
+      group.deviceGroups.includes(name)
+        ? group.deviceGroups.filter((item) => item !== name)
+        : [...group.deviceGroups, name]
+    );
 
   // false keeps the form open
   const handleSave = () => (validateAll() ? onSubmit() : false);
@@ -65,6 +90,24 @@ export const CreateGroupSidebar = ({
             />
           </FormField>
         </div>
+
+        <fieldset className={styles.deviceGroups}>
+          <legend className={styles.title}>Device Groups</legend>
+          <p className={styles.note}>
+            Users of this group see only the devices of the ticked groups, in every module.
+            Administrators always see all devices.
+          </p>
+          <div className={styles.options}>
+            {options.map((name) => (
+              <Checkbox
+                key={name}
+                label={name}
+                checked={group.deviceGroups.includes(name)}
+                onChange={() => toggleDeviceGroup(name)}
+              />
+            ))}
+          </div>
+        </fieldset>
 
         <p className={mainStyles.helpText} style={{ marginTop: 'var(--margin-lg)' }}>
           For more information:{' '}

@@ -1,6 +1,6 @@
-import { redirect } from 'next/navigation';
+import { ForwardPage } from '@/components/layout/forward-page';
 
 // Compliance Policies is the Policies tab of the single Compliance screen
 export default function Page() {
-  redirect('/ncm/compliance?tab=policies');
+  return <ForwardPage to="/ncm/compliance?tab=policies" />;
 }

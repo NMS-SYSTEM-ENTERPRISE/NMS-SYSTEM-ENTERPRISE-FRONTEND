@@ -4,6 +4,9 @@ import { GROUP_ENDPOINTS } from './group-endpoints';
 export const getGroupsApi = async (params = {}) =>
   authApi.get(GROUP_ENDPOINTS.GET_ALL_GROUPS, { params });
 
+export const getDeviceGroupsApi = async () =>
+  authApi.get(GROUP_ENDPOINTS.GET_DEVICE_GROUPS);
+
 export const createGroupApi = async (data) =>
   authApi.post(GROUP_ENDPOINTS.CREATE_GROUP, data);
 

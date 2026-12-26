@@ -25,6 +25,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   AdminOnly,
+  WriterOnly,
   ConfirmDialog,
   DataTable,
   DevicePicker,
@@ -1521,20 +1522,22 @@ const ResultsTab = ({
         </span>
       )}
       {filters.device_id && (
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={Boolean(runningDevice)}
-          title="Check the selected device against all active policies now (reads its latest backup only)"
-          onClick={() => runDevice(filters.device_id)}
-        >
-          <Icon
-            icon={runningDevice ? 'lucide:loader-2' : 'lucide:play'}
-            width={13}
-            className={runningDevice ? 'spin' : undefined}
-          />{' '}
-          Evaluate device
-        </Button>
+        <WriterOnly>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={Boolean(runningDevice)}
+            title="Check the selected device against all active policies now (reads its latest backup only)"
+            onClick={() => runDevice(filters.device_id)}
+          >
+            <Icon
+              icon={runningDevice ? 'lucide:loader-2' : 'lucide:play'}
+              width={13}
+              className={runningDevice ? 'spin' : undefined}
+            />{' '}
+            Evaluate device
+          </Button>
+        </WriterOnly>
       )}
     </>
   );
@@ -1549,13 +1552,15 @@ const ResultsTab = ({
   );
   const deviceActions = (id) => (
     <div className={clsx(styles.rowActions, styles.noWrap)}>
-      <IconButton
-        icon="lucide:play"
-        title="Evaluate this device now (reads its latest backup only)"
-        spinning={runningDevice === id}
-        disabled={Boolean(runningDevice)}
-        onClick={() => runDevice(id)}
-      />
+      <WriterOnly>
+        <IconButton
+          icon="lucide:play"
+          title="Evaluate this device now (reads its latest backup only)"
+          spinning={runningDevice === id}
+          disabled={Boolean(runningDevice)}
+          onClick={() => runDevice(id)}
+        />
+      </WriterOnly>
       <IconButton
         icon="lucide:archive"
         title="Open this device's configuration backups"

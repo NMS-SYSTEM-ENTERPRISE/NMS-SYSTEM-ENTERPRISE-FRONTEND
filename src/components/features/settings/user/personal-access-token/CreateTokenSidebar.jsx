@@ -2,14 +2,17 @@ import { FilterSidebar } from '@/components/ui/filter-sidebar';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { SelectComponent } from '@/components/ui/select';
+import { generatePatApi } from '@/networking/settings/user/personal-access-token/pat-apis';
 import { getUsersApi } from '@/networking/settings/user/users/user-apis';
-import { TOKEN_VALIDITY_OPTIONS as VALIDITY_OPTIONS } from '@/utils/constants/settings/users';
+import { TOKEN_VALIDITY_OPTIONS } from '@/utils/constants/settings/users/personal-access-token';
 import { TokenInputRow } from './TokenInputRow';
+import { useRequest } from '@/hooks/settings/useRequest';
+import { useSelectOptions } from '@/hooks/settings/useSelectOptions';
 import { useFormValidation, required, selectRequired } from '@/hooks/useFormValidation';
 import mainStyles from '@/screens/settings/shared-settings-styles.module.css';
 import localStyles from './styles.module.css';
 import classNames from 'classnames';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
 /** Create Personal Access Token slide-in sidebar */
 export const CreateTokenSidebar = ({
@@ -21,16 +24,9 @@ export const CreateTokenSidebar = ({
   onSubmit,
   onReset,
   onInfoClick,
-  onGenerate,
 }) => {
-  const [userOptions, setUserOptions] = useState([]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    getUsersApi({ limit: 500 })
-      .then(({ data }) => setUserOptions(data.items.map((u) => ({ value: u.id, label: u.username }))))
-      .catch((error) => console.error('Failed to load the users:', error));
-  }, [isOpen]);
+  const userOptions = useSelectOptions(isOpen, getUsersApi, 'username');
+  const { busy, run } = useRequest();
 
   const validationRules = useMemo(
     () => ({
@@ -51,6 +47,11 @@ export const CreateTokenSidebar = ({
   const updateField = (field, value) => {
     onChange(field, value);
     revalidateField(field);
+  };
+
+  const handleGenerate = async () => {
+    const data = await run('generate', generatePatApi);
+    if (data) updateField('token', data.token);
   };
 
   // false keeps the form open
@@ -106,7 +107,7 @@ export const CreateTokenSidebar = ({
           value={token.validity}
           onChange={(e) => updateField('validity', e.target.value)}
           onBlur={() => handleBlur('validity')}
-          options={VALIDITY_OPTIONS}
+          options={TOKEN_VALIDITY_OPTIONS}
           placeholder="Select"
           error={getFieldError('validity')}
         />
@@ -115,7 +116,7 @@ export const CreateTokenSidebar = ({
       {/* Only when it is made: the NMS does not keep the token itself */}
       {!isEditing && (
         <FormField label="Personal Access Token" required>
-          <TokenInputRow value={token.token} onGenerate={onGenerate} />
+          <TokenInputRow value={token.token} onGenerate={handleGenerate} isBusy={!!busy} />
           <p className={classNames(mainStyles.helpText, localStyles.helpTextSub)}>
             {getFieldError('token') || 'Copy the token now. It cannot be shown again after saving.'}
           </p>

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@iconify/react';
 import { useTrapExplorer } from '@/hooks/trap-explorer';
 import { useTrapQuery } from '@/hooks/trap-explorer/useTrapQuery';
+import { usePermissions } from '@/hooks/usePermissions';
 import { getTrapSeverity } from '@/utils/constants/trap-explorer';
 import { getTrapSourceName } from '@/utils/network-monitoring/trap-format';
 import styles from './styles.module.css';
@@ -14,6 +15,7 @@ const LATEST_QUERY = { limit: 50 };
 
 export const TrapLiveStream = () => {
   const { refresh, refreshKey, isLive, handleAcknowledge } = useTrapExplorer();
+  const { can } = usePermissions();
   const { items, summary, isRefreshing } = useTrapQuery(LATEST_QUERY, refreshKey);
 
   return (
@@ -88,7 +90,7 @@ export const TrapLiveStream = () => {
                   <div className={styles.trapMessage}>{trap.message}</div>
                   <div className={styles.trapFooter}>
                     <SeverityBadge trap={trap} />
-                    {!trap.acknowledged ? (
+                    {!trap.acknowledged && can('traps', 'write') && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -98,7 +100,8 @@ export const TrapLiveStream = () => {
                         <Icon icon="mdi:check-circle-outline" width={13} />
                         Acknowledge
                       </Button>
-                    ) : (
+                    )}
+                    {trap.acknowledged && (
                       <span className={styles.acknowledgedBadge}>
                         <Icon icon="mdi:check-circle" width={13} />
                         Acknowledged

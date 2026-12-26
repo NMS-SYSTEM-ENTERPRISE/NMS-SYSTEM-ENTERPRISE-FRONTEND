@@ -7,10 +7,12 @@ import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import sharedStyles from '@/components/features/reports/shared/styles.module.css';
 import { useReports } from '@/hooks/reports';
+import { usePermissions } from '@/hooks/usePermissions';
 import { REPORT_KIND_OPTIONS } from '@/utils/constants/reports';
 
 export const ReportsToolbar = () => {
   const router = useRouter();
+  const { can } = usePermissions();
   const { totalReports, searchQuery, setSearchQuery, reportKind, setReportKind } = useReports();
 
   return (
@@ -35,9 +37,11 @@ export const ReportsToolbar = () => {
           placeholder="Default and Custom"
           isSearchable={false}
         />
-        <Button className={sharedStyles.createBtn} onClick={() => router.push('/reports/create-custom')}>
-          Create Custom Report
-        </Button>
+        {can('reports', 'write') && (
+          <Button className={sharedStyles.createBtn} onClick={() => router.push('/reports/create-custom')}>
+            Create Custom Report
+          </Button>
+        )}
       </div>
     </div>
   );

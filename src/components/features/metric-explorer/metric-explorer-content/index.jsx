@@ -8,10 +8,14 @@ import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { Popup } from '@/components/ui/popup';
 import { useMetricExplorer } from '@/hooks/metric-explorer';
+import { usePermissions } from '@/hooks/usePermissions';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 
 export const MetricExplorerContent = () => {
+  const { can } = usePermissions();
+  const canChange = can('metrics', 'write');
+  const canDelete = can('metrics', 'delete');
   const {
     metricTabs,
     activeTabId,
@@ -110,42 +114,50 @@ export const MetricExplorerContent = () => {
                 onKeyDown={(e) => e.key === 'Enter' && setActiveTabId(tab.id)}
               >
                 <span>{tab.name}</span>
-                <Popup
-                  closeOnClick
-                  placement="bottom-end"
-                  trigger={
-                    <Button type="button" variant="icon" className={sharedStyles.tabActionBtn}>
-                      <Icon icon="mdi:dots-vertical" width={14} />
-                    </Button>
-                  }
-                  content={
-                    <div className={sharedStyles.menuContent}>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className={sharedStyles.menuItem}
-                        onClick={() => handleRenameClick(tab)}
-                      >
-                        <Icon icon="mdi:pencil" width={14} />
-                        Rename
+                {(canChange || canDelete) && (
+                  <Popup
+                    closeOnClick
+                    placement="bottom-end"
+                    trigger={
+                      <Button type="button" variant="icon" className={sharedStyles.tabActionBtn}>
+                        <Icon icon="mdi:dots-vertical" width={14} />
                       </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className={clsx(sharedStyles.menuItem, sharedStyles.menuItemDanger)}
-                        onClick={() => handleDeleteClick(tab)}
-                      >
-                        <Icon icon="mdi:delete" width={14} />
-                        Delete
-                      </Button>
-                    </div>
-                  }
-                />
+                    }
+                    content={
+                      <div className={sharedStyles.menuContent}>
+                        {canChange && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className={sharedStyles.menuItem}
+                            onClick={() => handleRenameClick(tab)}
+                          >
+                            <Icon icon="mdi:pencil" width={14} />
+                            Rename
+                          </Button>
+                        )}
+                        {canDelete && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className={clsx(sharedStyles.menuItem, sharedStyles.menuItemDanger)}
+                            onClick={() => handleDeleteClick(tab)}
+                          >
+                            <Icon icon="mdi:delete" width={14} />
+                            Delete
+                          </Button>
+                        )}
+                      </div>
+                    }
+                  />
+                )}
               </div>
             ))}
-            <Button type="button" variant="icon" className={sharedStyles.addTabBtn} onClick={handleAddTab}>
-              <Icon icon="mdi:plus" width={16} />
-            </Button>
+            {canChange && (
+              <Button type="button" variant="icon" className={sharedStyles.addTabBtn} onClick={handleAddTab}>
+                <Icon icon="mdi:plus" width={16} />
+              </Button>
+            )}
           </div>
 
           <div className={sharedStyles.chartGrid}>

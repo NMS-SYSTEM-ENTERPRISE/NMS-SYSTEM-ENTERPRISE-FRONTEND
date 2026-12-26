@@ -6,6 +6,7 @@ import { SelectComponent } from '@/components/ui/select';
 import { getStatusClass } from '@/components/features/ticketing/shared/badges';
 import sharedStyles from '@/components/features/ticketing/shared/styles.module.css';
 import { useTicketing } from '@/hooks/ticketing';
+import { usePermissions } from '@/hooks/usePermissions';
 import { runTicketActionApi, updateTicketApi } from '@/networking/network-monitoring/ticketing-apis';
 import { TICKET_PRIORITY_OPTIONS, UNASSIGNED } from '@/utils/constants/ticketing';
 import styles from './styles.module.css';
@@ -25,6 +26,7 @@ const ALLOWED_ACTIONS = {
 
 export const TicketDetails = () => {
   const { sidebarState, assignees, saveTicket } = useTicketing();
+  const canChange = usePermissions().can('tickets', 'write');
   const ticket = sidebarState.ticketData;
   const [activeTab, setActiveTab] = useState('details');
   const [comment, setComment] = useState('');
@@ -73,7 +75,7 @@ export const TicketDetails = () => {
             onChange={(e) => e.target.value !== ticket.assignee && updateTicket({ assignee: e.target.value })}
             options={assigneeNames.map((name) => ({ value: name, label: name }))}
             isClearable={false}
-            isDisabled={isSaving}
+            isDisabled={isSaving || !canChange}
           />
         </div>
         <div className={styles.detailItem}>
@@ -83,7 +85,7 @@ export const TicketDetails = () => {
             onChange={(e) => e.target.value !== ticket.priority && updateTicket({ priority: e.target.value })}
             options={TICKET_PRIORITY_OPTIONS}
             isClearable={false}
-            isDisabled={isSaving}
+            isDisabled={isSaving || !canChange}
           />
         </div>
         {details.map(([label, value]) => (
@@ -133,39 +135,43 @@ export const TicketDetails = () => {
         </div>
       )}
 
-      <div className={styles.formGroup}>
-        <label htmlFor="ticket-comment">Note</label>
-        <textarea
-          id="ticket-comment"
-          className={styles.textarea}
-          rows={3}
-          placeholder="Optional for the buttons below, saved in the activity"
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-        />
-        <button
-          type="button"
-          className={styles.secondaryBtn}
-          disabled={isSaving || !comment.trim()}
-          onClick={() => sendComment(() => updateTicketApi(ticket.id, { notes: comment }), 'updated')}
-        >
-          Add Note
-        </button>
-      </div>
+      {canChange && (
+        <>
+          <div className={styles.formGroup}>
+            <label htmlFor="ticket-comment">Note</label>
+            <textarea
+              id="ticket-comment"
+              className={styles.textarea}
+              rows={3}
+              placeholder="Optional for the buttons below, saved in the activity"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+            />
+            <button
+              type="button"
+              className={styles.secondaryBtn}
+              disabled={isSaving || !comment.trim()}
+              onClick={() => sendComment(() => updateTicketApi(ticket.id, { notes: comment }), 'updated')}
+            >
+              Add Note
+            </button>
+          </div>
 
-      <div className={styles.footerActions}>
-        {(ALLOWED_ACTIONS[ticket.status] || []).map((action, index) => (
-          <button
-            key={action}
-            type="button"
-            className={index === 0 ? styles.primaryBtn : styles.secondaryBtn}
-            disabled={isSaving}
-            onClick={() => sendComment(() => runTicketActionApi(ticket.id, action, comment), ACTIONS[action].done)}
-          >
-            {ACTIONS[action].label}
-          </button>
-        ))}
-      </div>
+          <div className={styles.footerActions}>
+            {(ALLOWED_ACTIONS[ticket.status] || []).map((action, index) => (
+              <button
+                key={action}
+                type="button"
+                className={index === 0 ? styles.primaryBtn : styles.secondaryBtn}
+                disabled={isSaving}
+                onClick={() => sendComment(() => runTicketActionApi(ticket.id, action, comment), ACTIONS[action].done)}
+              >
+                {ACTIONS[action].label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 };

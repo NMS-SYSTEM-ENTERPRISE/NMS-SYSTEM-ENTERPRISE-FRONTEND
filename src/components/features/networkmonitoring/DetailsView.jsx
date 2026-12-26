@@ -9,6 +9,7 @@ import { formatLatency } from '@/utils/network-monitoring/format-latency';
 import { useState } from 'react';
 import { DeviceEditModal } from './DeviceEditModal';
 import { useNetworkMonitoring } from '@/hooks/network-monitoring';
+import { usePermissions } from '@/hooks/usePermissions';
 import { LIST_URL_KEY } from '@/utils/constants/network-monitoring';
 import { getBatteryColor, getLoadColor } from '@/utils/network-monitoring/ups-format';
 
@@ -417,18 +418,20 @@ const AccordionRow = ({
 
         {/* Last col: Actions (Edit + Monitor Link + Expand) */}
         <div className={styles.rowAction}>
-          <button
-            type="button"
-            className={styles.actionBtn}
-            onClick={(e) => {
-              e.stopPropagation();
-              onEdit(item.ip);
-            }}
-            title="Edit name, type, group and polling interval"
-            aria-label={`Edit device ${item.ip}`}
-          >
-            <Icon icon="mdi:pencil-outline" width={16} height={16} />
-          </button>
+          {onEdit && (
+            <button
+              type="button"
+              className={styles.actionBtn}
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit(item.ip);
+              }}
+              title="Edit name, type, group and polling interval"
+              aria-label={`Edit device ${item.ip}`}
+            >
+              <Icon icon="mdi:pencil-outline" width={16} height={16} />
+            </button>
+          )}
           <div
             className={`${styles.actionBtn} ${styles.dashboardBtn}`}
             onClick={(e) => {
@@ -625,6 +628,7 @@ export const DetailsView = ({
   // Device edit form (one at a time); after saving, the list reloads with fresh data
   const { refreshDevices } = useNetworkMonitoring();
   const [editIp, setEditIp] = useState(null);
+  const canEdit = usePermissions().can('devices', 'write');
 
   // Ensure accordions are closed by default
   const [expandedIds, setExpandedIds] = useState(() => new Set());
@@ -727,7 +731,7 @@ export const DetailsView = ({
                 onToggle={() => toggleRow(rowId)}
                 getProgressBarColor={getProgressBarColor}
                 config={config}
-                onEdit={setEditIp}
+                onEdit={canEdit ? setEditIp : undefined}
               />
             );
           })}

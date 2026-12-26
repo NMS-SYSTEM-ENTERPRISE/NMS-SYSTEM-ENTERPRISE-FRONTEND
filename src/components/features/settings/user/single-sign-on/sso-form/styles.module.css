@@ -1,22 +1,17 @@
-.certificateBlock {
-  background: var(--color-bg-secondary);
-  padding: var(--padding-lg);
-  border-radius: var(--radius-md);
-  margin-top: var(--margin-lg);
-  font-family: var(--font-geist-mono), monospace;
+.certificateField {
+  margin-top: var(--margin-xl);
+}
+
+.sectionNote {
+  margin-bottom: var(--margin-lg);
   font-size: var(--font-sm);
-  word-break: break-all;
+  color: var(--color-text-secondary);
 }
 
-.certificateBody {
-  color: var(--color-text-muted);
-  margin: var(--margin-sm) 0;
-}
-
-.infoIcon {
-  color: var(--color-chart-cyan);
-  vertical-align: middle;
-  margin-left: var(--margin-xs);
+.certificate {
+  width: 100%;
+  min-height: 130px;
+  font-family: var(--font-geist-mono), monospace;
 }
 
 .buttonGroup {

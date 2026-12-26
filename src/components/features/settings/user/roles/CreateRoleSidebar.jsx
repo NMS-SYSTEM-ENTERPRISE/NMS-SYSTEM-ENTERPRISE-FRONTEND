@@ -2,9 +2,8 @@ import { useState, useMemo } from 'react';
 import { FilterSidebar } from '@/components/ui/filter-sidebar';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
-import { PERMISSION_MODULES } from '@/utils/constants/settings/users';
-import { PermissionModule } from './PermissionModule';
-import { Checkbox } from '@/components/ui/checkbox';
+import { ALL_PERMISSIONS, PERMISSION_GROUPS, PERMISSION_MODULES } from '@/utils/constants/permissions';
+import { PermissionChecks, PermissionGroup } from './PermissionGroup';
 import { useFormValidation, required } from '@/hooks/useFormValidation';
 import mainStyles from '@/screens/settings/shared-settings-styles.module.css';
 import roleStyles from './styles.module.css';
@@ -21,11 +20,14 @@ export const CreateRoleSidebar = ({
   onReset,
   onInfoClick,
 }) => {
-  const [expandedModules, setExpandedModules] = useState({});
+  const [expandedGroups, setExpandedGroups] = useState({});
+  // A role without a list is not limited
+  const permissions = role.permissions || ALL_PERMISSIONS;
 
   const validationRules = useMemo(
     () => ({
       name: required('Role Name is required'),
+      permissions: (value) => value && !Object.keys(value).length && 'Choose at least one module the role can open',
     }),
     []
   );
@@ -41,11 +43,13 @@ export const CreateRoleSidebar = ({
     revalidateField(field);
   };
 
+  const changePermissions = (value) => updateField('permissions', value);
+
   // false keeps the form open
   const handleSubmit = () => (validateAll() ? onSubmit() : false);
 
-  const toggleModule = (name) =>
-    setExpandedModules((prev) => ({ ...prev, [name]: !prev[name] }));
+  const toggleGroup = (name) =>
+    setExpandedGroups((prev) => ({ ...prev, [name]: !prev[name] }));
 
   return (
     <FilterSidebar
@@ -79,25 +83,42 @@ export const CreateRoleSidebar = ({
         />
       </FormField>
 
-      <div className={roleStyles.permissionsHeader}>
-        <div className={roleStyles.permissionsHeaderLeft}>
-          <Checkbox label="All Module" />
-        </div>
-        <div className={roleStyles.permissionsHeaderRight}>
-          <Checkbox label="Read" />
-          <Checkbox label="Read & Write" />
-          <Checkbox label="Delete" />
-        </div>
-      </div>
+      {role.isAdminRole ? (
+        <p className={roleStyles.permissionsNote}>This role can open and change everything.</p>
+      ) : (
+        <>
+          <p className={roleStyles.permissionsNote}>
+            Users with this role see only the modules ticked here. Where there is only a Read box, changes are for
+            administrators. My Account is open to everyone, Activity Logs only to administrators.
+          </p>
 
-      {PERMISSION_MODULES.map((mod) => (
-        <PermissionModule
-          key={mod.name}
-          module={mod}
-          isExpanded={!!expandedModules[mod.name]}
-          onToggle={() => toggleModule(mod.name)}
-        />
-      ))}
+          <div className={roleStyles.permissionsHeader}>
+            <PermissionChecks
+              label="All Modules"
+              modules={PERMISSION_MODULES}
+              permissions={permissions}
+              onChange={changePermissions}
+              leftClass={roleStyles.permissionsHeaderLeft}
+              rightClass={roleStyles.permissionsHeaderRight}
+              showLevels
+            />
+          </div>
+          {getFieldError('permissions') && (
+            <p className={roleStyles.permissionsError}>{getFieldError('permissions')}</p>
+          )}
+
+          {PERMISSION_GROUPS.map((group) => (
+            <PermissionGroup
+              key={group.name}
+              group={group}
+              isExpanded={!!expandedGroups[group.name]}
+              onToggle={() => toggleGroup(group.name)}
+              permissions={permissions}
+              onChange={changePermissions}
+            />
+          ))}
+        </>
+      )}
 
       <p className={classNames(mainStyles.helpText, roleStyles.helpTextMain)}>
         For more information:{' '}

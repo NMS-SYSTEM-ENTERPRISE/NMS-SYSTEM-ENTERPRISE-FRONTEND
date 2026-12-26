@@ -1,12 +1,107 @@
 'use client';
 
-import { SsoContent } from '@/components/features/settings/user/single-sign-on/sso-content';
-import { SsoScreenProvider } from '@/contexts/settings/user/single-sign-on/sso-screen-context';
+import { SettingsStatusMessage } from '@/components/features/settings/shared/settings-status-message';
+import { SsoForm } from '@/components/features/settings/user/single-sign-on/sso-form';
+import { TimelineModal } from '@/components/ui/timeline-modal';
+import { useRequest } from '@/hooks/settings/useRequest';
+import { useToast } from '@/hooks/useToast';
+import {
+  getSsoConfigApi,
+  readSsoMetadataApi,
+  resetSsoConfigApi,
+  updateSsoConfigApi,
+} from '@/networking/settings/user/single-sign-on/sso-apis';
+import sharedStyles from '@/screens/settings/shared-settings-styles.module.css';
+import { SSO_TIMELINE_STEPS } from '@/utils/constants/settings/users/single-sign-on';
+import { Icon } from '@iconify/react';
+import { useEffect, useState } from 'react';
 
-const SingleSignOn = () => (
-  <SsoScreenProvider>
-    <SsoContent />
-  </SsoScreenProvider>
-);
+const SingleSignOn = () => {
+  const [config, setConfig] = useState(null);
+  const [error, setError] = useState('');
+  const [showTimeline, setShowTimeline] = useState(false);
+  const { busy, run } = useRequest();
+  const { showSuccess, showInfo } = useToast();
+
+  useEffect(() => {
+    getSsoConfigApi()
+      .then(({ data }) => setConfig(data))
+      .catch((err) => setError(err?.detail || err?.message));
+  }, []);
+
+  const handleSave = async () => {
+    const { is_active, idp_type, idp_entity_id, idp_login_url, idp_logout_url, nameid_format, x509_certificate } = config;
+    const saved = await run('save', () =>
+      updateSsoConfigApi({
+        is_active,
+        idp_type,
+        idp_entity_id,
+        idp_login_url,
+        idp_logout_url,
+        nameid_format,
+        x509_certificate,
+      })
+    );
+    if (!saved) return;
+    setConfig(saved);
+    showSuccess(`Saved. Single sign-on is ${saved.is_active ? 'on' : 'off'}.`);
+  };
+
+  const handleReset = async () => {
+    if (!window.confirm('Switch single sign-on off and clear the identity provider details?')) return;
+    const defaults = await run('reset', resetSsoConfigApi);
+    if (!defaults) return;
+    setConfig(defaults);
+    showSuccess('The default single sign-on settings are back.');
+  };
+
+  const handleMetadataFile = async (file) => {
+    const provider = await run('metadata', () => readSsoMetadataApi(file));
+    if (!provider) return;
+    setConfig((prev) => ({ ...prev, ...provider }));
+    showInfo('The file is read into the form. Check the values, then save.');
+  };
+
+  return (
+    <div className={sharedStyles.mainContent}>
+      <div className={`${sharedStyles.contentArea} ${sharedStyles.formPageContent}`}>
+        <div className={sharedStyles.contentHeader}>
+          <div>
+            <h2 className={sharedStyles.pageTitle}>Single Sign-On</h2>
+            <p className={sharedStyles.pageDescription}>
+              Users sign in to the NMS with their company account (SAML 2.0). A person who signs in for the first time is
+              added to Users without a role. For more information:{' '}
+              <button type="button" className={sharedStyles.linkBlue} onClick={() => setShowTimeline(true)}>
+                Single Sign-On <Icon icon="mdi:open-in-new" width={14} height={14} />
+              </button>
+            </p>
+          </div>
+        </div>
+
+        {config ? (
+          <SsoForm
+            config={config}
+            onChange={(key, value) => setConfig((prev) => ({ ...prev, [key]: value }))}
+            onMetadataFile={handleMetadataFile}
+            onSave={handleSave}
+            onReset={handleReset}
+            busy={busy}
+          />
+        ) : (
+          <SettingsStatusMessage variant={error ? 'error' : undefined}>
+            {error || 'Loading SSO Configuration...'}
+          </SettingsStatusMessage>
+        )}
+      </div>
+
+      <TimelineModal
+        isOpen={showTimeline}
+        onClose={() => setShowTimeline(false)}
+        title="Single Sign-On Setup"
+        steps={SSO_TIMELINE_STEPS}
+      />
+    </div>
+  );
+};
 
 export default SingleSignOn;

@@ -8,6 +8,7 @@ import {
 } from '@/networking/network-monitoring/network-monitoring-apis';
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDateRange } from '@/contexts/date-range';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useToast } from '@/hooks/useToast';
 
 export const MetricExplorerContext = createContext(null);
@@ -37,6 +38,7 @@ const serializeWorkspaceMetrics = (metrics = []) => metrics.map(serializeMetric)
 
 export const MetricExplorerProvider = ({ children }) => {
   const { showSuccess, showError } = useToast();
+  const canChange = usePermissions().can('metrics', 'write');
   // The range of the top bar goes before the time range of each chart; it is not saved in the workspace
   const { hasDateRange, timeParams, clearDateRange } = useDateRange();
   const [metricTabs, setMetricTabs] = useState([buildEmptyWorkspace()]);
@@ -67,14 +69,15 @@ export const MetricExplorerProvider = ({ children }) => {
   const expandedChart = activeTab?.selectedMetrics.find((metric) => metric.id === expandedChartId) || null;
 
   const persistWorkspace = useCallback(async (tabId, updates) => {
-    if (!tabId || String(tabId).startsWith('local-')) return;
+    // Without the right to change workspaces the charts can still be chosen, for this visit only
+    if (!canChange || !tabId || String(tabId).startsWith('local-')) return;
     try {
       await updateMetricExplorerWorkspace(tabId, updates);
     } catch (error) {
       console.error('Failed to save metric workspace:', error);
       setErrorMessage('Unable to save workspace changes right now.');
     }
-  }, []);
+  }, [canChange]);
 
   const loadMetricSeries = useCallback(async (tabId, metricConfig) => {
     if (!metricConfig.monitorIp || !metricConfig.name) return;

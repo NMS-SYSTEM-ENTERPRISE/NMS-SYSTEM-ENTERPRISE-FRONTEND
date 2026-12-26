@@ -9,8 +9,13 @@ import {
   verifyTfaApi,
   verifyTfaResetApi,
 } from '@/networking/auth/auth-apis';
+import {
+  getSsoLoginUrl,
+  getSsoStatusApi,
+  startSsoSessionApi,
+} from '@/networking/settings/user/single-sign-on/sso-apis';
 import { Icon } from '@iconify/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import NetworkBackground from './NetworkBackground';
 import { useLogos } from '@/hooks/settings/useLogos';
@@ -42,6 +47,25 @@ const LoginScreen = () => {
   const { userLogin, isLoading } = useAuthContext();
   const { showSuccess, showError } = useToast();
   const busy = isBusy || isLoading;
+
+  const [hasSso, setHasSso] = useState(false);
+
+  useEffect(() => {
+    getSsoStatusApi()
+      .then(({ data }) => setHasSso(data.is_active))
+      .catch((error) => console.error('Single sign-on is not known:', error));
+  }, []);
+
+  // Back from the company login, with a token for the session or a message
+  useEffect(() => {
+    const answer = new URLSearchParams(window.location.hash.slice(1));
+    const token = answer.get('sso_token');
+    const message = answer.get('sso_error');
+    if (!token && !message) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    if (message) showError(message);
+    else userLogin(() => startSsoSessionApi(token));
+  }, [showError, userLogin]);
 
   const goTo = (next) => {
     setForm((prev) => ({ ...prev, code: '', newPassword: '', confirmPassword: '' }));
@@ -299,6 +323,17 @@ const LoginScreen = () => {
             <button type="submit" className={styles.submitBtn} disabled={busy}>
               {busy ? <Icon icon="line-md:loading-twotone-loop" width={24} /> : STEPS[step].button}
             </button>
+
+            {step === 'password' && hasSso && (
+              <button
+                type="button"
+                className={styles.ssoBtn}
+                onClick={() => window.location.assign(getSsoLoginUrl())}
+                disabled={busy}
+              >
+                Sign in with your company account
+              </button>
+            )}
           </form>
 
           <div className={styles.footerText}>

@@ -6,6 +6,7 @@ import clsx from 'clsx';
 import { useRouter } from 'next/navigation';
 import { DeviceBadge } from '@/components/features/alerts/shared/device-badge';
 import sharedStyles from '@/components/features/alerts/shared/styles.module.css';
+import { usePermissions } from '@/hooks/usePermissions';
 import { getAlertSeverityClassSuffix } from '@/utils/constants/alerts';
 import { formatDayTime } from '@/utils/time';
 
@@ -18,6 +19,7 @@ const Detail = ({ label, children }) => (
 
 export const AlertsListRow = ({ alert, number, isExpanded, onToggle, onAcknowledge }) => {
   const router = useRouter();
+  const canAcknowledge = usePermissions().can('alerts', 'write');
   const severity = getAlertSeverityClassSuffix(alert.severity);
 
   return (
@@ -81,7 +83,7 @@ export const AlertsListRow = ({ alert, number, isExpanded, onToggle, onAcknowled
                 <Detail label="Ticket">{alert.incidentDetails || 'No ticket'}</Detail>
                 <Detail label="Acknowledged">{alert.acknowledged ? 'Yes' : 'No'}</Detail>
               </div>
-              {alert.isActive && (
+              {alert.isActive && canAcknowledge && (
                 <Button variant="ghost" className={sharedStyles.ackBtn}
                   onClick={() => onAcknowledge(!alert.acknowledged)}>
                   <Icon icon="mdi:check" width={16} />

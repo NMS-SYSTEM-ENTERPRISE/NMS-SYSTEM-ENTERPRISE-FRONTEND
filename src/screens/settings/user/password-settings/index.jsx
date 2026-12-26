@@ -26,7 +26,7 @@ const RULE_FIELDS = [
 // The same limits as on the server
 const createRangeValidator = (min, max) => (value) =>
   /^\d+$/.test(value) && value >= min && value <= max ? null : `A number from ${min} to ${max}`;
-const VALIDATION_RULES = { min_length: createRangeValidator(6, 64), expiry_days: createRangeValidator(1, 365) };
+const VALIDATION_RULES = { min_length: createRangeValidator(1, 64), expiry_days: createRangeValidator(1, 365) };
 
 const SettingRow = ({ label, children }) => (
   <div className={sharedStyles.settingRow}>

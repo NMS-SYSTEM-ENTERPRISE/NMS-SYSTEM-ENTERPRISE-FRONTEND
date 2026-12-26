@@ -1,11 +1,13 @@
 'use client';
 import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
+import { usePermissions } from '@/hooks/usePermissions';
 import landingStyles from './settings-landing.module.css';
 import styles from './shared-settings-styles.module.css';
 
 const SettingsLanding = () => {
   const router = useRouter();
+  const { canOpen } = usePermissions();
 
   const settingCards = [
     {
@@ -61,7 +63,7 @@ const SettingsLanding = () => {
         </div>
 
         <div className={landingStyles.cardsGrid}>
-          {settingCards.map((card, index) => (
+          {settingCards.filter((card) => canOpen(card.path) !== false).map((card, index) => (
             <div
               key={index}
               className={landingStyles.settingCard}

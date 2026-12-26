@@ -4,12 +4,13 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { SelectComponent } from '@/components/ui/select';
 import { ToggleSwitch } from '@/components/ui/toggle-switch';
-import { useFormValidation, required } from '@/hooks/useFormValidation';
+import { useSelectOptions } from '@/hooks/settings/useSelectOptions';
+import { useFormValidation, email, required } from '@/hooks/useFormValidation';
 import Link from 'next/link';
 import mainStyles from '@/screens/settings/shared-settings-styles.module.css';
 import localStyles from './styles.module.css';
 import classNames from 'classnames';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo } from 'react';
 import { getGroupsApi } from '@/networking/settings/user/groups/group-apis';
 import { getRolesApi } from '@/networking/settings/user/roles/role-apis';
 
@@ -24,35 +25,8 @@ export const CreateUserSidebar = ({
   onReset,
   onInfoClick,
 }) => {
-  const [groupOptions, setGroupOptions] = useState([]);
-  const [roleOptions, setRoleOptions] = useState([]);
-
-  useEffect(() => {
-    if (isOpen) {
-      const fetchOptions = async () => {
-        try {
-          const [groupsRes, rolesRes] = await Promise.all([
-            getGroupsApi({ limit: 100 }),
-            getRolesApi({ limit: 100 }),
-          ]);
-          if (groupsRes?.data?.items) {
-            setGroupOptions(
-              groupsRes.data.items.map((g) => ({ value: g.id, label: g.name }))
-            );
-          }
-          if (rolesRes?.data?.items) {
-            setRoleOptions(
-              rolesRes.data.items.map((r) => ({ value: r.id, label: r.name }))
-            );
-          }
-        } catch (err) {
-          console.error('Failed to load group/role options:', err);
-        }
-      };
-      fetchOptions();
-    }
-  }, [isOpen]);
-
+  const groupOptions = useSelectOptions(isOpen, getGroupsApi);
+  const roleOptions = useSelectOptions(isOpen, getRolesApi);
   const passwordRules = usePasswordRules(isOpen);
 
   // LDAP and SSO users change their password at the company account
@@ -62,7 +36,7 @@ export const CreateUserSidebar = ({
     () => ({
       firstName: required('First Name is required'),
       lastName: required('Last Name is required'),
-      email: required('Email Address is required'),
+      email: email('Email Address is required'),
       username: required('User Name is required'),
       // On a change an empty password keeps the old one
       password: (value) => {

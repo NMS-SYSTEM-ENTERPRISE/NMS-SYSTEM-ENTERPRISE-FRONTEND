@@ -5,22 +5,17 @@ import { Input } from '@/components/ui/input';
 import { Icon } from '@iconify/react';
 import { useState } from 'react';
 import { useToast } from '@/hooks/useToast';
+import { copyToClipboard } from '@/utils/copyToClipboard';
 import localStyles from './styles.module.css';
 
 /** Token field with generate / copy / reveal actions */
-export const TokenInputRow = ({ value, onGenerate }) => {
+export const TokenInputRow = ({ value, onGenerate, isBusy }) => {
   const [isVisible, setIsVisible] = useState(false);
-  const { showSuccess } = useToast();
+  const { showSuccess, showError } = useToast();
 
   const handleCopy = async () => {
-    if (value) {
-      try {
-        await navigator.clipboard.writeText(value);
-        showSuccess('Token copied to clipboard!');
-      } catch (err) {
-        console.error('Failed to copy token:', err);
-      }
-    }
+    if (await copyToClipboard(value)) showSuccess('Token copied to clipboard!');
+    else showError('The token could not be copied. Show it and copy it by hand.');
   };
 
   return (
@@ -43,11 +38,12 @@ export const TokenInputRow = ({ value, onGenerate }) => {
         variant="secondary" 
         size="sm" 
         onClick={handleCopy}
+        disabled={!value}
         title="Copy to clipboard"
       >
         <Icon icon="mdi:content-copy" width={18} />
       </Button>
-      <Button variant="cyan" size="sm" onClick={onGenerate}>
+      <Button variant="cyan" size="sm" onClick={onGenerate} disabled={isBusy}>
         Generate
       </Button>
     </div>

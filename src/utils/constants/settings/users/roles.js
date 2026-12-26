@@ -1,8 +1,8 @@
 /**
  * Constants — Settings > User Management > Roles
  *
- * Immutable config: table column definitions, permission module
- * structure, and empty-form defaults.
+ * Immutable config: table column definitions and empty-form defaults.
+ * The permissions are in utils/constants/permissions.js.
  */
 
 // ─── Table columns ────────────────────────────────────────────
@@ -13,48 +13,6 @@ export const ROLES_COLUMNS = [
   { key: 'description', label: 'Role Description' },
   { key: 'userCount', label: 'User Count' },
   { key: 'actions', label: 'Actions', align: 'right' },
-];
-
-// ─── Permission modules ───────────────────────────────────────
-
-/**
- * Module + permission definitions used in the Create Role sidebar.
- * Each module has a label, icon, and a list of permissions (read/write/delete).
- */
-export const PERMISSION_MODULES = [
-  {
-    name: 'General Settings',
-    icon: 'mdi:folder-cog',
-    permissions: [
-      { name: 'User Settings', read: true, write: true, delete: false },
-      { name: 'System Settings', read: true, write: false, delete: false },
-      { name: 'Group Settings', read: true, write: true, delete: false },
-      { name: 'My Account', read: true, write: true, delete: true },
-    ],
-  },
-  {
-    name: 'Monitoring',
-    icon: 'mdi:folder-eye',
-    permissions: [
-      { name: 'Policy Settings', read: true, write: true, delete: true },
-    ],
-  },
-  {
-    name: 'Visualization',
-    icon: 'mdi:folder-eye',
-    permissions: [
-      { name: 'Dashboard', read: true, write: false, delete: false },
-      { name: 'Template', read: false, write: false, delete: false },
-      { name: 'Widget', read: true, write: false, delete: false },
-      { name: 'Inventory', read: false, write: false, delete: false },
-      { name: 'Metric Explorer', read: false, write: false, delete: false },
-      { name: 'Log Explorer', read: false, write: false, delete: false },
-      { name: 'Flow Explorer', read: false, write: false, delete: false },
-      { name: 'NetRoute', read: false, write: false, delete: false },
-      { name: 'Trap Explorer', read: false, write: false, delete: false },
-      { name: 'Topology', read: false, write: false, delete: false },
-    ],
-  },
 ];
 
 // ─── Form defaults ────────────────────────────────────────────

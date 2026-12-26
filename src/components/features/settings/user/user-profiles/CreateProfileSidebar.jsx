@@ -1,14 +1,14 @@
-import { Button } from '@/components/ui/button';
 import { FilterSidebar } from '@/components/ui/filter-sidebar';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { SelectComponent } from '@/components/ui/select';
+import { useSelectOptions } from '@/hooks/settings/useSelectOptions';
 import { useFormValidation, required, selectRequired } from '@/hooks/useFormValidation';
 import mainStyles from '@/screens/settings/shared-settings-styles.module.css';
 import localStyles from './styles.module.css';
 import classNames from 'classnames';
 import Link from 'next/link';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo } from 'react';
 import { getGroupsApi } from '@/networking/settings/user/groups/group-apis';
 import { getRolesApi } from '@/networking/settings/user/roles/role-apis';
 import { getUsersApi } from '@/networking/settings/user/users/user-apis';
@@ -22,50 +22,18 @@ export const CreateProfileSidebar = ({
   onChange,
   onSubmit,
   onReset,
-  onPreview,
   onInfoClick,
 }) => {
-  const [groupOptions, setGroupOptions] = useState([]);
-  const [roleOptions, setRoleOptions] = useState([]);
-  const [userOptions, setUserOptions] = useState([]);
+  const groupOptions = useSelectOptions(isOpen, getGroupsApi);
+  const roleOptions = useSelectOptions(isOpen, getRolesApi);
+  const userOptions = useSelectOptions(isOpen, getUsersApi, 'username');
 
-  useEffect(() => {
-    if (isOpen) {
-      const fetchOptions = async () => {
-        try {
-          const [groupsRes, rolesRes, usersRes] = await Promise.all([
-            getGroupsApi({ limit: 100 }),
-            getRolesApi({ limit: 100 }),
-            getUsersApi({ limit: 100 }),
-          ]);
-          if (groupsRes?.data?.items) {
-            setGroupOptions(
-              groupsRes.data.items.map((g) => ({ value: g.id, label: g.name }))
-            );
-          }
-          if (rolesRes?.data?.items) {
-            setRoleOptions(
-              rolesRes.data.items.map((r) => ({ value: r.id, label: r.name }))
-            );
-          }
-          if (usersRes?.data?.items) {
-            setUserOptions(
-              usersRes.data.items.map((u) => ({ value: u.id, label: u.username }))
-            );
-          }
-        } catch (err) {
-          console.error('Failed to load profile options:', err);
-        }
-      };
-      fetchOptions();
-    }
-  }, [isOpen]);
   const validationRules = useMemo(
     () => ({
       name: required('Profile Name is required'),
       user: selectRequired('User selection is required'),
       role: selectRequired('Role selection is required'),
-      groups: selectRequired('Groups selection is required'),
+      groups: selectRequired('Group selection is required'),
     }),
     []
   );
@@ -146,7 +114,7 @@ export const CreateProfileSidebar = ({
         </Link>
       </FormField>
 
-      <FormField label="Groups" required>
+      <FormField label="Group" required>
         <SelectComponent
           className={mainStyles.formSelect}
           value={profile.groups}
@@ -162,6 +130,9 @@ export const CreateProfileSidebar = ({
       </FormField>
 
       <p className={classNames(mainStyles.helpText, localStyles.helpTextMain)}>
+        The user gets this role and group, in place of the present ones.
+      </p>
+      <p className={classNames(mainStyles.helpText, localStyles.helpTextMain)}>
         For more information:{' '}
         <a
           href="#"
@@ -171,7 +142,7 @@ export const CreateProfileSidebar = ({
           }}
           className={mainStyles.link}
         >
-          Create User Profile
+          Creating New User Profile
         </a>
       </p>
       <p className={classNames(mainStyles.helpText, localStyles.helpTextSub)}>

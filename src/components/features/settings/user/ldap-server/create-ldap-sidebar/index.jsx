@@ -4,15 +4,19 @@ import { Input } from '@/components/ui/input';
 import { SelectComponent } from '@/components/ui/select';
 import { ToggleSwitch } from '@/components/ui/toggle-switch';
 import { Button } from '@/components/ui/button';
+import { useRequest } from '@/hooks/settings/useRequest';
 import { required, useFormValidation } from '@/hooks/useFormValidation';
+import { useToast } from '@/hooks/useToast';
+import { testLdapApi } from '@/networking/settings/user/ldap-server/ldap-apis';
 import { SERVER_TYPE_OPTIONS } from '@/utils/constants/settings/users/ldap-server';
 import { Icon } from '@iconify/react';
 import mainStyles from '@/screens/settings/shared-settings-styles.module.css';
 import localStyles from './styles.module.css';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
-export const CreateLdapSidebar = ({ isOpen, onClose, server, setServer, onApply, onReset, isEditing, onTest }) => {
-  const [isTesting, setIsTesting] = useState(false);
+export const CreateLdapSidebar = ({ isOpen, onClose, server, isEditing, onChange, onSubmit, onReset }) => {
+  const { busy, run } = useRequest();
+  const { showSuccess } = useToast();
 
   const rules = useMemo(
     () => ({
@@ -27,20 +31,21 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, setServer, onApply,
   const { getFieldError, handleBlur, validateAll } = useFormValidation(server, rules, { isActive: isOpen });
 
   // false keeps the form open
-  const handleSubmit = () => (validateAll() ? onApply() : false);
+  const handleSubmit = () => (validateAll() ? onSubmit() : false);
 
   const handleTestConnection = async () => {
     if (!validateAll()) return;
-    setIsTesting(true);
-    await onTest({
-      id: server.id, // the saved password is used when none is typed
-      host: server.primary_host,
-      port: Number(server.port),
-      username: server.user_name,
-      password: server.password,
-      use_ssl: server.secure_ldap,
-    });
-    setIsTesting(false);
+    const result = await run('test', () =>
+      testLdapApi({
+        id: server.id, // the saved password is used when none is typed
+        host: server.primary_host,
+        port: Number(server.port),
+        username: server.user_name,
+        password: server.password,
+        use_ssl: server.secure_ldap,
+      })
+    );
+    if (result) showSuccess(result.message);
   };
 
   return (
@@ -60,7 +65,7 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, setServer, onApply,
             type="text"
             placeholder="e.g. 192.168.1.1 or prod.snr-edatas.com"
             value={server.primary_host}
-            onChange={(e) => setServer({ ...server, primary_host: e.target.value })}
+            onChange={(e) => onChange('primary_host', e.target.value)}
             onBlur={() => handleBlur('primary_host')}
             error={getFieldError('primary_host')}
           />
@@ -71,7 +76,7 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, setServer, onApply,
             type="text"
             placeholder="e.g. 192.168.1.1 or prod.snr-edatas.com"
             value={server.secondary_host}
-            onChange={(e) => setServer({ ...server, secondary_host: e.target.value })}
+            onChange={(e) => onChange('secondary_host', e.target.value)}
           />
         </FormField>
 
@@ -80,7 +85,7 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, setServer, onApply,
             type="text"
             placeholder="e.g. prod.snr-edatas.com"
             value={server.domain_name}
-            onChange={(e) => setServer({ ...server, domain_name: e.target.value })}
+            onChange={(e) => onChange('domain_name', e.target.value)}
             onBlur={() => handleBlur('domain_name')}
             error={getFieldError('domain_name')}
           />
@@ -89,7 +94,7 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, setServer, onApply,
         <FormField label="Server Type" required>
           <SelectComponent
             value={server.server_type}
-            onChange={(e) => setServer({ ...server, server_type: e.target.value })}
+            onChange={(e) => onChange('server_type', e.target.value)}
             options={SERVER_TYPE_OPTIONS}
             placeholder="Select"
           />
@@ -98,14 +103,11 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, setServer, onApply,
         <FormField label="Secure LDAP">
           <ToggleSwitch
             checked={server.secure_ldap}
-            onChange={(val) =>
-              setServer({
-                ...server,
-                secure_ldap: val,
-                // The usual port of the choice, unless another one was typed
-                port: ['389', '636'].includes(String(server.port)) ? (val ? '636' : '389') : server.port,
-              })
-            }
+            onChange={(val) => {
+              onChange('secure_ldap', val);
+              // The usual port of the choice, unless another one was typed
+              if (['389', '636'].includes(String(server.port))) onChange('port', val ? '636' : '389');
+            }}
           />
         </FormField>
 
@@ -113,7 +115,7 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, setServer, onApply,
           <Input
             type="text"
             value={server.port}
-            onChange={(e) => setServer({ ...server, port: e.target.value })}
+            onChange={(e) => onChange('port', e.target.value)}
             onBlur={() => handleBlur('port')}
             error={getFieldError('port')}
           />
@@ -124,7 +126,7 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, setServer, onApply,
             type="text"
             placeholder="Account that searches the users, e.g. nms@domain.com"
             value={server.user_name}
-            onChange={(e) => setServer({ ...server, user_name: e.target.value })}
+            onChange={(e) => onChange('user_name', e.target.value)}
             onBlur={() => handleBlur('user_name')}
             error={getFieldError('user_name')}
           />
@@ -136,7 +138,7 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, setServer, onApply,
               <Input
                 type="password"
                 value={server.password}
-                onChange={(e) => setServer({ ...server, password: e.target.value })}
+                onChange={(e) => onChange('password', e.target.value)}
                 onBlur={() => handleBlur('password')}
                 error={getFieldError('password')}
                 placeholder={isEditing ? 'Empty = no change' : ''}
@@ -146,10 +148,10 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, setServer, onApply,
             <Button 
               variant="secondary"
               onClick={handleTestConnection} 
-              disabled={isTesting}
+              disabled={!!busy}
               className={localStyles.testButton}
             >
-              {isTesting ? <Icon icon="eos-icons:loading" width={16} /> : 'Test'}
+              {busy ? <Icon icon="eos-icons:loading" width={16} /> : 'Test'}
             </Button>
           </div>
         </FormField>
@@ -157,7 +159,7 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, setServer, onApply,
         <FormField label="Users can sign in to the NMS">
           <ToggleSwitch
             checked={server.ldap_auth}
-            onChange={(val) => setServer({ ...server, ldap_auth: val })}
+            onChange={(val) => onChange('ldap_auth', val)}
           />
         </FormField>
 
@@ -166,7 +168,7 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, setServer, onApply,
             type="text"
             placeholder="e.g. NOC, IT Admins (empty = all users)"
             value={server.ldap_groups}
-            onChange={(e) => setServer({ ...server, ldap_groups: e.target.value })}
+            onChange={(e) => onChange('ldap_groups', e.target.value)}
           />
         </FormField>
       </div>

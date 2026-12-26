@@ -4,6 +4,7 @@ import { Icon } from '@iconify/react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
+import { usePermissions } from '@/hooks/usePermissions';
 import styles from './styles.module.css';
 
 
@@ -128,21 +129,21 @@ const SettingsSidebar = () => {
   const [expandedSections, setExpandedSections] = useState({});
   const [searchTerm, setSearchTerm] = useState('');
   const [isCollapsed, setIsCollapsed] = useState(true);
-  const { isClient, modules, isPathAllowed } = useDeploymentMode();
+  const { modules, isPathAllowed } = useDeploymentMode();
+  const { canOpen } = usePermissions();
 
   const menuItems = useMemo(() => {
-    if (!isClient) return settingsMenuItems;
+    // Hide settings of modules the license or the role does not include
+    const isShown = ({ path }) => isPathAllowed(path) && canOpen(path) !== false;
     return settingsMenuItems
       .map((item) => {
-        if (!modules) return item;
-        // Hide settings of modules the license does not include
-        if (!item.subItems) return isPathAllowed(item.path) ? item : null;
-        const subItems = item.subItems.filter((sub) => isPathAllowed(sub.path));
-        return subItems.length && isPathAllowed(item.path) ? { ...item, subItems } : null;
+        if (!item.subItems) return isShown(item) ? item : null;
+        const subItems = item.subItems.filter(isShown);
+        return subItems.length && isShown(item) ? { ...item, subItems } : null;
       })
       .filter(Boolean);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isClient, modules]);
+  }, [modules, canOpen]);
 
   const toggleSection = (path) => {
     // If sidebar is collapsed, expanding a section should open the sidebar

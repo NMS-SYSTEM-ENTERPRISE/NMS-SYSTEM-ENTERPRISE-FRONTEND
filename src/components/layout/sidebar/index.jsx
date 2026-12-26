@@ -6,6 +6,7 @@ import { Icon } from '@iconify/react';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useLogos } from '@/hooks/settings/useLogos';
 import styles from './styles.module.css';
 
@@ -116,6 +117,7 @@ const menuGroups = [
         label: 'Activity Logs',
         path: '/audit',
         badge: null,
+        adminOnly: true,
       },
 
       {
@@ -178,14 +180,15 @@ export const Sidebar = () => {
 
   const [alertCount, setAlertCount] = useState(0);
   const [ticketCount, setTicketCount] = useState(0);
-  // Client servers: show only the modules included in the license
-  const { modules, isModuleEnabled, isPathAllowed } = useDeploymentMode();
-  const isAlertsEnabled = isModuleEnabled('alerts');
-  const isTicketingEnabled = isModuleEnabled('ticketing');
+  // Only the screens the role may open and, on client servers, the license includes
+  const { isModuleEnabled, isPathAllowed } = useDeploymentMode();
+  const { isAdmin, can, canOpen } = usePermissions();
+  const isAlertsEnabled = isModuleEnabled('alerts') && !!can('alerts');
+  const isTicketingEnabled = isModuleEnabled('ticketing') && !!can('tickets');
 
   useEffect(() => {
     let isMounted = true;
-    // Skip modules the license does not include (their APIs answer 403)
+    // Skip modules the license or the role does not include (their APIs answer 403)
     const fetchCounts = () => {
       const count = (request, setCount) => request
         .then((total) => isMounted && setCount(total ?? 0))
@@ -204,12 +207,12 @@ export const Sidebar = () => {
   }, [isAlertsEnabled, isTicketingEnabled]);
 
   const getDynamicMenuGroups = () => {
-    const licensedGroups = modules
-      ? menuGroups
-          .map((group) => ({ ...group, items: group.items.filter((item) => isPathAllowed(item.path)) }))
-          .filter((group) => group.items.length > 0)
-      : menuGroups;
-    return licensedGroups.map((group) => {
+    const isShown = (item) =>
+      isPathAllowed(item.path) && canOpen(item.path) !== false && !(item.adminOnly && isAdmin === false);
+    const shownGroups = menuGroups
+      .map((group) => ({ ...group, items: group.items.filter(isShown) }))
+      .filter((group) => group.items.length > 0);
+    return shownGroups.map((group) => {
       if (group.id !== 'management') return group;
 
       return {

@@ -136,3 +136,9 @@ export const selectRequired = (message) => (value) => {
   if (Array.isArray(value) && value.length === 0) return message;
   return null;
 };
+
+/** Required e-mail address */
+export const email = (message) => (value) => {
+  if (!value?.trim()) return message;
+  return /^[^@\s]+@[^@\s]+$/.test(value.trim()) ? null : 'Enter an e-mail address like name@company.com';
+};

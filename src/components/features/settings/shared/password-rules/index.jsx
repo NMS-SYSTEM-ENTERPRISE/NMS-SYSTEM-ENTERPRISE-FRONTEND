@@ -6,7 +6,7 @@ import styles from './styles.module.css';
 /** The switched-on rules of Settings > Password Settings. The server checks them again. */
 const mapPolicyToRules = (policy) =>
   [
-    [true, `At least ${policy.min_length} characters`, (password) => password.length >= policy.min_length],
+    [true, `At least ${policy.min_length} character${policy.min_length > 1 ? 's' : ''}`, (password) => password.length >= policy.min_length],
     [policy.require_uppercase, 'A capital letter', (password) => /[A-Z]/.test(password)],
     [policy.require_lowercase, 'A small letter', (password) => /[a-z]/.test(password)],
     [policy.require_numbers, 'A number', (password) => /[0-9]/.test(password)],

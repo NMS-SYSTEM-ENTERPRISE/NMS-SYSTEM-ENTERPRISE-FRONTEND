@@ -5,10 +5,12 @@ import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import sharedStyles from '@/components/features/reports/shared/styles.module.css';
 import { useReports } from '@/hooks/reports';
+import { usePermissions } from '@/hooks/usePermissions';
 import { ReportsRowDetails } from './reports-row-details';
 
 export const ReportsTableRow = ({ report }) => {
   const router = useRouter();
+  const { can } = usePermissions();
   const {
     expandedRows,
     toggleRow,
@@ -59,6 +61,7 @@ export const ReportsTableRow = ({ report }) => {
             type="button"
             className={`${sharedStyles.starBtn} ${report.favorite ? sharedStyles.starBtnActive : ''}`}
             onClick={handleButtonClick(() => toggleFavorite(report))}
+            disabled={!can('reports', 'write')}
             title={report.favorite ? 'Remove from favorites' : 'Add to favorites'}
           >
             <Icon icon={report.favorite ? 'mdi:star' : 'mdi:star-outline'} width={18} />
@@ -99,7 +102,7 @@ export const ReportsTableRow = ({ report }) => {
                   <Icon icon="mdi:eye" width={16} />
                   <span>View Report</span>
                 </button>
-                {report.reportType === 'Custom' && (
+                {report.reportType === 'Custom' && can('reports', 'delete') && (
                   <button
                     type="button"
                     className={sharedStyles.popupItem}

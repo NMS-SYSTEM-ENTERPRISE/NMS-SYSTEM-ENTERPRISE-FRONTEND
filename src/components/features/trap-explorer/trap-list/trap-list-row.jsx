@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { toast } from 'sonner';
+import { usePermissions } from '@/hooks/usePermissions';
 import { getTrapSeverity } from '@/utils/constants/trap-explorer';
 import { copyToClipboard } from '@/utils/copyToClipboard';
 import { formatTrapCount, getTrapSourceName } from '@/utils/network-monitoring/trap-format';
@@ -21,6 +22,7 @@ const Meta = ({ label, value, accent = false }) => (
 );
 
 export const TrapListRow = ({ trap, isExpanded, onToggle, onViewHistory, onAcknowledge }) => {
+  const { can } = usePermissions();
   const { icon, color } = getTrapSeverity(trap);
 
   const handleCopy = async () => {
@@ -156,7 +158,7 @@ export const TrapListRow = ({ trap, isExpanded, onToggle, onViewHistory, onAckno
                         {trap.acknowledged ? 'Acknowledged' : 'Not acknowledged yet'}
                       </span>
                     </div>
-                    {!trap.acknowledged && (
+                    {!trap.acknowledged && can('traps', 'write') && (
                       <Button variant="ghost" size="sm" onClick={onAcknowledge}>
                         <Icon icon="mdi:check-circle-outline" width={14} />
                         Acknowledge

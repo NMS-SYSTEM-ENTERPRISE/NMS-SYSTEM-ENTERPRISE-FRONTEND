@@ -4,6 +4,7 @@ import sharedStyles from '@/components/features/ticketing/shared/styles.module.c
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTicketing } from '@/hooks/ticketing';
+import { usePermissions } from '@/hooks/usePermissions';
 import { TICKETING_SIDEBAR_ITEMS } from '@/utils/constants/ticketing';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
@@ -19,6 +20,7 @@ export const TicketingHeader = () => {
     setShowFilterSidebar,
     summary,
   } = useTicketing();
+  const { can } = usePermissions();
 
   const activeItem = TICKETING_SIDEBAR_ITEMS.find(
     (i) => i.id === activeCategory
@@ -79,16 +81,18 @@ export const TicketingHeader = () => {
           </div>
 
           <div className={sharedStyles.headerActions}>
-            <Button
-              type="button"
-              variant="cyan"
-              size="md"
-              className={sharedStyles.createBtn}
-              onClick={() => handleOpenSidebar('create')}
-            >
-              <Icon icon="mdi:plus" width={16} />
-              <span>New Ticket</span>
-            </Button>
+            {can('tickets', 'write') && (
+              <Button
+                type="button"
+                variant="cyan"
+                size="md"
+                className={sharedStyles.createBtn}
+                onClick={() => handleOpenSidebar('create')}
+              >
+                <Icon icon="mdi:plus" width={16} />
+                <span>New Ticket</span>
+              </Button>
+            )}
             <Button
               type="button"
               variant="ghost"

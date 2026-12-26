@@ -105,7 +105,7 @@
 
 .rangeGroup {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: var(--gap-sm);
 }
 

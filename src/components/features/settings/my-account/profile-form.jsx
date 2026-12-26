@@ -70,8 +70,7 @@ export const ProfileForm = ({ account, onSaved }) => {
     if (!saved) return;
     setForm(toForm(saved));
     onSaved(saved);
-    const { first_name, last_name, email, mobile_number, date_format, time_format } = saved;
-    updateUserData({ first_name, last_name, email, mobile_number, date_format, time_format });
+    updateUserData(saved);
     showSuccess('Profile saved.');
   };
 

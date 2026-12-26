@@ -22,6 +22,9 @@ const MyAccount = () => {
 
   if (!account) return null;
 
+  // The dates below are written again after a new password or a new date or time format
+  const version = `${passwordChanges} ${account.date_format} ${account.time_format}`;
+
   return (
     <div className={styles.mainContent}>
       <div className={`${styles.contentArea} ${styles.formPageContent}`}>
@@ -36,7 +39,7 @@ const MyAccount = () => {
           <ProfileForm account={account} onSaved={setAccount} />
           {account.auth_source === 'local' ? (
             <PasswordForm
-              key={`password${passwordChanges}`}
+              key={`password ${version}`}
               expiresAt={account.password_expires_at}
               onChanged={() => setPasswordChanges((n) => n + 1)}
             />
@@ -49,7 +52,7 @@ const MyAccount = () => {
             </div>
           )}
           <TwoFactorStatus account={account} onSaved={setAccount} />
-          <SignedInDevices key={`devices${passwordChanges}`} />
+          <SignedInDevices key={`devices ${version}`} />
         </div>
       </div>
     </div>

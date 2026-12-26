@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal';
 import { SelectComponent } from '@/components/ui/select';
+import { TimePickerInput } from '@/components/ui/time-picker-input';
 import { ToggleSwitch } from '@/components/ui/toggle-switch';
 import {
   createBackupScheduleApi,
@@ -871,12 +872,7 @@ const BackupSchedules = () => {
                 </FormRow>
               ) : (
                 <FormRow label="Time (IST)" required>
-                  <input
-                    className={styles.input}
-                    type="time"
-                    value={form.schedule_time || ''}
-                    onChange={(e) => set('schedule_time', e.target.value)}
-                  />
+                  <TimePickerInput value={form.schedule_time} onChange={(time) => set('schedule_time', time)} />
                 </FormRow>
               )}
               {form.schedule_type === 'WEEKLY' && (

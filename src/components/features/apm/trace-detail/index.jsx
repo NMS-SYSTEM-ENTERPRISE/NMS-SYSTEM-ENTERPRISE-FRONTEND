@@ -351,7 +351,7 @@ const TraceDetail = () => {
               <pre className={styles.logContainer}>
                 {trace.logs.map((log, i) => (
                   <div key={i} className={styles.logLine}>
-                    <span className={styles.logTimestamp}>[{new Date().toISOString()}]</span> {log}
+                    <span className={styles.logTimestamp}>[{formatDayTime(new Date(), { seconds: true })}]</span> {log}
                   </div>
                 ))}
               </pre>

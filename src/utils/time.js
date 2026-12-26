@@ -80,6 +80,9 @@ export const formatTimeOfDay = (text) => {
   return minute === undefined ? text || '' : clock({ hour: hour.padStart(2, '0'), minute });
 };
 
+/** An hour of the day, for lists: '14' stays or becomes '2 PM' */
+export const formatHour = (hour) => (userChoice().is12Hour ? `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}` : hour);
+
 const plural = (count, unit) => `${count} ${unit}${count === 1 ? '' : 's'}`;
 const andRest = (count, unit) => (count ? ` ${plural(count, unit)}` : '');
 

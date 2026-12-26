@@ -11,6 +11,7 @@ import {
   GRID_BREAKPOINTS,
   GRID_COLS,
 } from '@/utils/network-monitoring/build-responsive-layouts';
+import { formatTime } from '@/utils/time';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -210,7 +211,7 @@ const CloudDetail = () => {
         data.push({
           name: now.toString(),
           value: [
-            [now.getHours(), now.getMinutes(), now.getSeconds()].join(':'),
+            formatTime(now, { seconds: true }),
             Math.round(value)
           ]
         });
@@ -300,7 +301,7 @@ const CloudDetail = () => {
     // Real-time Simulation Interval
     const interval = setInterval(() => {
       const now = new Date();
-      const timeStr = [now.getHours(), now.getMinutes(), now.getSeconds()].join(':');
+      const timeStr = formatTime(now, { seconds: true });
 
       // Update CPU
       const lastCpu = cpuData[cpuData.length - 1].value[1];

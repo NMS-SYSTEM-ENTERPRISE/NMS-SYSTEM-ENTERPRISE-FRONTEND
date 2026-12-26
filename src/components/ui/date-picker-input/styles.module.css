@@ -14,7 +14,7 @@
 .calendarIcon {
   position: absolute;
   right: 12px;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary);
   pointer-events: none;
 }
 
@@ -32,25 +32,15 @@
   border-radius: var(--radius-md);
 }
 
-.calendarWrapper :global(.rdp) {
-  --rdp-cell-size: 32px;
-  --rdp-accent-color: var(--primary-cyan);
-  --rdp-background-color: rgba(0, 240, 255, 0.1);
-  --rdp-outline: 2px solid var(--primary-cyan);
-  --rdp-outline-selected: 2px solid var(--primary-cyan);
+.calendarWrapper :global(.rdp-root) {
+  --rdp-accent-color: var(--color-chart-cyan);
+  --rdp-day-width: 36px;
+  --rdp-day-height: 36px;
+  --rdp-day_button-width: 34px;
+  --rdp-day_button-height: 34px;
   margin: 0;
 }
 
-.calendarWrapper :global(.rdp-day_selected) {
-  background-color: var(--primary-cyan);
-  color: #000;
-  font-weight: 600;
-}
-
-.calendarWrapper :global(.rdp-day_selected:hover) {
-  background-color: var(--primary-cyan);
-}
-
-.calendarWrapper :global(.rdp-button:hover:not([disabled]):not(.rdp-day_selected)) {
-  background-color: var(--bg-hover);
+.calendarWrapper :global(.rdp-day_button:hover) {
+  background-color: var(--color-bg-hover);
 }

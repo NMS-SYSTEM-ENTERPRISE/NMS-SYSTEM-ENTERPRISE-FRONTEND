@@ -5,6 +5,7 @@ import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import React, { useState } from 'react';
 import styles from '../../../shared-settings-styles.module.css';
+import { formatDayTime } from '@/utils/time';
 const MOCK_BACKUPS = [
   {
     id: 1,
@@ -198,7 +199,7 @@ const RestoreBackup = () => {
                         {backup.location}
                       </div>
                     </td>
-                    <td>{backup.timestamp}</td>
+                    <td>{formatDayTime(backup.timestamp)}</td>
                   </tr>
                 ))}
               </tbody>

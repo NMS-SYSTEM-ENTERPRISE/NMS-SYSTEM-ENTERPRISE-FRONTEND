@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import { DatePickerInput } from '@/components/ui/date-picker-input';
 import { Input } from '@/components/ui/input';
 import { SelectComponent } from '@/components/ui/select';
+import { TimePickerInput } from '@/components/ui/time-picker-input';
 import { Icon } from '@iconify/react';
 import { useState } from 'react';
 import styles from './styles.module.css';
@@ -146,13 +147,9 @@ export const ScheduleModal = ({ profile, profileName, onClose, onSave }) => {
                     />
                     Time *
                   </label>
-                  <Input
-                    type="time"
+                  <TimePickerInput
                     value={scheduleData.time}
-                    onChange={(e) =>
-                      setScheduleData({ ...scheduleData, time: e.target.value })
-                    }
-                    required
+                    onChange={(time) => setScheduleData({ ...scheduleData, time })}
                   />
                 </div>
               )}

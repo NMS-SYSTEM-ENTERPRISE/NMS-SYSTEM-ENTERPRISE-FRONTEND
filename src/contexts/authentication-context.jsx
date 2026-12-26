@@ -1,16 +1,20 @@
 import { useToast } from '@/hooks/useToast';
 import { logoutApi } from '@/networking/auth/auth-apis';
+import { getMyAccountApi } from '@/networking/settings/user/users/my-account-apis';
 import { setAxiosSession } from '@/services/auth';
 import { getDataFromToken, isTokenExpired } from '@/services/jwt';
 import { ROUTE_PATHS } from '@/utils/constants/route-paths';
 import { useRouter } from 'next/navigation';
 import {
   createContext,
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
   useState,
 } from 'react';
+
+const readUserData = () => JSON.parse(localStorage.getItem('userData')) || {};
 
 //  Auth Context
 const AuthContext = createContext();
@@ -24,6 +28,7 @@ const AuthProvider = (props) => {
   const [isInitialized, setIsInitialized] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [userData, setUserData] = useState(null);
+  const [formatChanges, setFormatChanges] = useState(0); // a new number draws the open page again
 
   //  Logout
   const logOut = useCallback(() => {
@@ -116,15 +121,27 @@ const AuthProvider = (props) => {
     [router, showSuccess, showError]
   );
 
-  //  After a change in My Account: the top bar shows it at once, and after a reload
+  //  Takes over what My Account holds: the top bar and utils/time.js use it at once, and after a reload
   const updateUserData = useCallback(
-    (changes) => {
-      const user = { ...userData, ...changes };
+    ({ first_name, last_name, email, mobile_number, date_format, time_format }) => {
+      const user = { ...readUserData(), first_name, last_name, email, mobile_number, date_format, time_format };
       localStorage.setItem('userData', JSON.stringify(user));
       setUserData(user);
     },
-    [userData]
+    []
   );
+
+  //  The choices may have been changed on another device since this one signed in
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    getMyAccountApi()
+      .then(({ data }) => {
+        const { date_format, time_format } = readUserData();
+        updateUserData(data);
+        if (data.date_format !== date_format || data.time_format !== time_format) setFormatChanges((n) => n + 1);
+      })
+      .catch((error) => console.error('The account could not be loaded:', error));
+  }, [isLoggedIn, updateUserData]);
 
   //  Context Value
   const memoizedValue = useMemo(
@@ -150,7 +167,7 @@ const AuthProvider = (props) => {
 
   return (
     <AuthContext.Provider value={memoizedValue}>
-      {props.children}
+      <Fragment key={formatChanges}>{props.children}</Fragment>
     </AuthContext.Provider>
   );
 };

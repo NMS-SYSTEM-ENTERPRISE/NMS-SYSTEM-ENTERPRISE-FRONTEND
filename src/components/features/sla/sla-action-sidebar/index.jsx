@@ -1,8 +1,9 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DatePickerInput } from '@/components/ui/date-picker-input';
 import { SelectComponent } from '@/components/ui/select';
+import { TimePickerInput } from '@/components/ui/time-picker-input';
 import { useSla } from '@/hooks/sla';
 import { STATUS_OPTIONS, groupsOf, optionsOf } from '@/utils/constants/service-level';
 import { CUSTOM_PERIOD, PERIOD_OPTIONS } from '@/utils/constants/sla';
@@ -22,7 +23,8 @@ const FilterPanel = ({ onClose }) => {
   const { options, query, setFilters, resetFilters } = useSla();
   const [draft, setDraft] = useState(query.filters);
 
-  const set = (key) => (e) => setDraft((prev) => ({ ...prev, [key]: e.target.value }));
+  const setValue = (key) => (value) => setDraft((prev) => ({ ...prev, [key]: value }));
+  const set = (key) => (e) => setValue(key)(e.target.value);
   const isCustom = draft.quick_select === CUSTOM_PERIOD;
   const typeOptions = optionsOf('All device types', options.types.map(({ name }) => name));
   const groupOptions = optionsOf('All groups', groupsOf(options.types, draft.device_type));
@@ -57,14 +59,14 @@ const FilterPanel = ({ onClose }) => {
               <>
                 <FilterField label="Start">
                   <div className={styles.rangeGroup}>
-                    <Input type="date" value={draft.start_date} onChange={set('start_date')} />
-                    <Input type="time" value={draft.start_time} onChange={set('start_time')} />
+                    <DatePickerInput value={draft.start_date} onChange={setValue('start_date')} />
+                    <TimePickerInput value={draft.start_time} onChange={setValue('start_time')} />
                   </div>
                 </FilterField>
                 <FilterField label="End">
                   <div className={styles.rangeGroup}>
-                    <Input type="date" value={draft.end_date} onChange={set('end_date')} />
-                    <Input type="time" value={draft.end_time} onChange={set('end_time')} />
+                    <DatePickerInput value={draft.end_date} onChange={setValue('end_date')} />
+                    <TimePickerInput value={draft.end_time} onChange={setValue('end_time')} />
                   </div>
                 </FilterField>
               </>

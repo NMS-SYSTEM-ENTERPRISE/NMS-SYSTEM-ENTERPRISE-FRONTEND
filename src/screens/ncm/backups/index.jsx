@@ -338,7 +338,7 @@ const ConfigBackups = () => {
     try {
       const res = await getConfigDiffApi(deviceId, v1, v2);
       setViewer({
-        title: `${device?.device_name || ''} — v${res.v1.version_number}${res.v1.is_baseline ? ' (baseline)' : ''} → v${res.v2.version_number}`,
+        title: `${device?.device_name || ''} — v${res.v1.version_number}${res.v1.is_baseline ? ' baseline' : ''} (${formatDateTime(res.v1.collected_at)}) → v${res.v2.version_number} (${formatDateTime(res.v2.collected_at)})`,
         diff: res.unified_diff,
         summary: res.diff_summary,
         accept:

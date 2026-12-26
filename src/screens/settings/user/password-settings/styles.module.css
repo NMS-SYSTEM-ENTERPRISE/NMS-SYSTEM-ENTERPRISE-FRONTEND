@@ -9,3 +9,10 @@
   color: var(--color-text-muted);
   font-size: var(--font-sm);
 }
+
+.unsaved {
+  align-self: center;
+  margin-right: auto;
+  font-size: var(--font-sm);
+  color: var(--color-text-secondary);
+}

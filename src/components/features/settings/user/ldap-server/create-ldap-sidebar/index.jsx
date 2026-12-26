@@ -43,6 +43,8 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, isEditing, onChange
         username: server.user_name,
         password: server.password,
         use_ssl: server.secure_ldap,
+        domain_name: server.domain_name,
+        server_type: server.server_type,
       })
     );
     if (result) showSuccess(result.message);
@@ -124,7 +126,11 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, isEditing, onChange
         <FormField label="User Name" required>
           <Input
             type="text"
-            placeholder="Account that searches the users, e.g. nms@domain.com"
+            placeholder={
+              server.server_type === 'OpenLDAP'
+                ? 'e.g. cn=nms,dc=example,dc=com'
+                : 'e.g. nms@example.com'
+            }
             value={server.user_name}
             onChange={(e) => onChange('user_name', e.target.value)}
             onBlur={() => handleBlur('user_name')}
@@ -174,7 +180,11 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, isEditing, onChange
       </div>
 
       <p className={localStyles.helpTextMain}>
-        A user is added to Users at the first sign in, without a role. An administrator then gives the role.
+        User Name is the account the NMS uses to search the users. It needs read rights only.
+      </p>
+      <p className={localStyles.helpTextMain}>
+        A user is added to Users at the first sign in, without a role, and can open nothing until an
+        administrator gives the role.
       </p>
       <p className={localStyles.helpTextSub}>
         * fields are mandatory

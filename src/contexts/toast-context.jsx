@@ -37,7 +37,7 @@ const toSafeMessage = (value) => {
 };
 
 export const ToastProvider = ({ children }) => {
-  const showSuccess = (message) => toast.success(toSafeMessage(message));
+  const showSuccess = (message) => toast.success(toSafeMessage(message), { duration: 2500 });
   const showError = (message) => toast.error(toSafeMessage(message));
   const showInfo = (message) => toast.info(toSafeMessage(message));
 

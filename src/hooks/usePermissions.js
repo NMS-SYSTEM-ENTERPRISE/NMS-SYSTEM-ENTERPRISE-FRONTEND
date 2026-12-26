@@ -36,6 +36,7 @@ const subscribe = (listener) => {
 /**
  * What the signed-in user may do. Everything is null while it is not known yet.
  *   isAdmin
+ *   hasRole             - false: an administrator has not given one yet, no module can be opened
  *   can(module, level)  - e.g. can('alerts', 'write'), see utils/constants/permissions.js
  *   canOpen(path)       - may read this screen
  *   firstPath           - the first screen of the menu the user can open
@@ -52,6 +53,7 @@ export const usePermissions = () => {
       current && (!current.permissions || !!current.permissions[key]?.includes(level));
     return {
       isAdmin: current && ADMIN_ROLES.includes(current.role?.toUpperCase()),
+      hasRole: current && !!current.role,
       can,
       canOpen: (path) => {
         const owner = getModuleForPath(path);

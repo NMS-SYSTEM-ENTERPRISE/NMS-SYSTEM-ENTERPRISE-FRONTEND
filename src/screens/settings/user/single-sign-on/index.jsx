@@ -1,5 +1,6 @@
 'use client';
 
+import { ConfirmModal } from '@/components/features/settings/shared/confirm-modal';
 import { SettingsStatusMessage } from '@/components/features/settings/shared/settings-status-message';
 import { SsoForm } from '@/components/features/settings/user/single-sign-on/sso-form';
 import { TimelineModal } from '@/components/ui/timeline-modal';
@@ -20,6 +21,7 @@ const SingleSignOn = () => {
   const [config, setConfig] = useState(null);
   const [error, setError] = useState('');
   const [showTimeline, setShowTimeline] = useState(false);
+  const [isResetOpen, setIsResetOpen] = useState(false);
   const { busy, run } = useRequest();
   const { showSuccess, showInfo } = useToast();
 
@@ -48,7 +50,7 @@ const SingleSignOn = () => {
   };
 
   const handleReset = async () => {
-    if (!window.confirm('Switch single sign-on off and clear the identity provider details?')) return;
+    setIsResetOpen(false);
     const defaults = await run('reset', resetSsoConfigApi);
     if (!defaults) return;
     setConfig(defaults);
@@ -84,7 +86,7 @@ const SingleSignOn = () => {
             onChange={(key, value) => setConfig((prev) => ({ ...prev, [key]: value }))}
             onMetadataFile={handleMetadataFile}
             onSave={handleSave}
-            onReset={handleReset}
+            onReset={() => setIsResetOpen(true)}
             busy={busy}
           />
         ) : (
@@ -93,6 +95,23 @@ const SingleSignOn = () => {
           </SettingsStatusMessage>
         )}
       </div>
+
+      <ConfirmModal
+        isOpen={isResetOpen}
+        title="Reset single sign-on to default?"
+        confirmText="Reset to default"
+        danger
+        onConfirm={handleReset}
+        onClose={() => setIsResetOpen(false)}
+      >
+        <p>This is saved at once:</p>
+        <ul>
+          <li>Single sign-on is switched off, and its button leaves the sign-in page.</li>
+          <li>The identity provider&apos;s entity ID, login URL, logout URL and certificate are cleared.</li>
+          <li>Company users can no longer sign in. Their accounts stay in Users.</li>
+        </ul>
+        <p>This cannot be undone. To use it again, upload the metadata file again.</p>
+      </ConfirmModal>
 
       <TimelineModal
         isOpen={showTimeline}

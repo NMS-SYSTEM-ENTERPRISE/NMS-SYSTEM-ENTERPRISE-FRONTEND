@@ -1,5 +1,6 @@
 'use client';
 
+import { ConfirmModal } from '@/components/features/settings/shared/confirm-modal';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ToggleSwitch } from '@/components/ui/toggle-switch';
@@ -28,6 +29,26 @@ const createRangeValidator = (min, max) => (value) =>
   /^\d+$/.test(value) && value >= min && value <= max ? null : `A number from ${min} to ${max}`;
 const VALIDATION_RULES = { min_length: createRangeValidator(1, 64), expiry_days: createRangeValidator(1, 365) };
 
+const mapPolicyToForm = (policy) => ({
+  ...policy,
+  min_length: String(policy.min_length),
+  expiry_days: String(policy.expiry_days),
+});
+
+const describePolicy = (policy) => [
+  ['Password Expiry', policy.password_expiry ? `after ${policy.expiry_days} days` : 'Off'],
+  ...RULE_FIELDS.map(([key, label]) => [label, policy[key] ? 'On' : 'Off']),
+  ['Password Length', `${policy.min_length} or more`],
+];
+
+/** What a reset changes: [setting, value now, default value] */
+const getResetChanges = (policy) => {
+  const defaults = describePolicy(policy.defaults);
+  return describePolicy(policy)
+    .map(([label, value], index) => [label, value, defaults[index][1]])
+    .filter(([, value, defaultValue]) => value !== defaultValue);
+};
+
 const SettingRow = ({ label, children }) => (
   <div className={sharedStyles.settingRow}>
     <span className={sharedStyles.settingLabel}>{label}</span>
@@ -38,6 +59,7 @@ const SettingRow = ({ label, children }) => (
 const PasswordSettings = () => {
   const [savedPolicy, setSavedPolicy] = useState(null);
   const [form, setForm] = useState(null);
+  const [isResetOpen, setIsResetOpen] = useState(false);
   const isAdmin = useIsAdmin();
   const { busy, run } = useRequest();
   const { showSuccess, showError } = useToast();
@@ -45,7 +67,7 @@ const PasswordSettings = () => {
 
   const applyPolicy = useCallback((policy) => {
     setSavedPolicy(policy);
-    setForm({ ...policy, min_length: String(policy.min_length), expiry_days: String(policy.expiry_days) });
+    setForm(mapPolicyToForm(policy));
   }, []);
 
   useEffect(() => {
@@ -55,6 +77,9 @@ const PasswordSettings = () => {
   }, [applyPolicy, showError]);
 
   if (!form) return null;
+
+  const hasChanges = JSON.stringify(form) !== JSON.stringify(mapPolicyToForm(savedPolicy));
+  const resetChanges = getResetChanges(savedPolicy);
 
   const updateField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
@@ -87,7 +112,13 @@ const PasswordSettings = () => {
     showSuccess('Password settings saved.');
   };
 
+  const handleUndo = () => {
+    applyPolicy(savedPolicy);
+    showSuccess('Your changes were undone. The saved settings are shown again.');
+  };
+
   const handleReset = async () => {
+    setIsResetOpen(false);
     const policy = await run('reset', resetPasswordPolicyApi);
     if (!policy) return;
     applyPolicy(policy);
@@ -129,18 +160,44 @@ const PasswordSettings = () => {
 
         {isAdmin && (
           <div className={sharedStyles.actionButtons}>
-            <Button variant="secondary" onClick={handleReset} disabled={!!busy}>
+            {hasChanges && <span className={styles.unsaved}>You have unsaved changes.</span>}
+            <Button variant="secondary" onClick={() => setIsResetOpen(true)} disabled={!!busy}>
               Reset to default
             </Button>
-            <Button variant="secondary" onClick={() => applyPolicy(savedPolicy)} disabled={!!busy}>
+            <Button variant="secondary" onClick={handleUndo} disabled={!!busy || !hasChanges}>
               Undo changes
             </Button>
-            <Button variant="cyan" onClick={handleSave} disabled={!!busy}>
+            <Button variant="cyan" onClick={handleSave} disabled={!!busy || !hasChanges}>
               {busy === 'save' ? 'Saving…' : 'Save Password Settings'}
             </Button>
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        isOpen={isResetOpen}
+        title="Reset password settings to default?"
+        confirmText="Reset to default"
+        onConfirm={handleReset}
+        onClose={() => setIsResetOpen(false)}
+      >
+        {resetChanges.length ? (
+          <>
+            <p>These settings change at once:</p>
+            <ul>
+              {resetChanges.map(([label, value, defaultValue]) => (
+                <li key={label}>
+                  {label}: {value} now, {defaultValue} after the reset
+                </li>
+              ))}
+            </ul>
+            <p>Undo changes cannot bring the old settings back. Passwords in use keep working.</p>
+          </>
+        ) : (
+          <p>The saved settings are already the default ones, so nothing changes.</p>
+        )}
+        {hasChanges && <p>Your unsaved changes on this page are lost.</p>}
+      </ConfirmModal>
     </div>
   );
 };

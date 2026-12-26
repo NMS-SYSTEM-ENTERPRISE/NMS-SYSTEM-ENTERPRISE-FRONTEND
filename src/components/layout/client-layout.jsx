@@ -19,7 +19,7 @@ export default function ClientLayout({ children }) {
   const router = useRouter();
   const { isPathAllowed, status, refresh } = useDeploymentMode();
   const { userData } = useAuthContext();
-  const { canOpen, firstPath } = usePermissions();
+  const { canOpen, firstPath, hasRole } = usePermissions();
   const isAllowed = canOpen(pathname); // null: not known yet
   const isSetup = pathname === '/setup';
   // A client server without a usable license (first run, expired or wrong key) opens the setup wizard
@@ -38,8 +38,8 @@ export default function ClientLayout({ children }) {
   useEffect(loadPermissions, [pathname]);
   // Signing in opens the Control Center: a role without it starts on its first screen
   useEffect(() => {
-    if (isAllowed === false && pathname === '/dashboard') router.replace(firstPath);
-  }, [isAllowed, pathname, firstPath, router]);
+    if (isAllowed === false && hasRole && pathname === '/dashboard') router.replace(firstPath);
+  }, [isAllowed, hasRole, pathname, firstPath, router]);
   const isSettings = pathname?.startsWith('/settings');
   const isCustomDashboard =
     pathname?.includes('/dashboard/custom') ||
@@ -64,6 +64,14 @@ export default function ClientLayout({ children }) {
 
   const renderPage = () => {
     if (!isPathAllowed(pathname)) return <ModuleNotLicensed pathname={pathname} />;
+    if (isAllowed === false && !hasRole) {
+      return (
+        <LockedPage
+          title="Your account has no role yet"
+          text="Ask your administrator to give you a role in Settings > User Settings > Users. Then refresh this page."
+        />
+      );
+    }
     if (isAllowed === false) {
       return (
         <LockedPage

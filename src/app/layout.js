@@ -49,7 +49,8 @@ export default function RootLayout({ children }) {
           <ClientLayout>{children}</ClientLayout>
           {/* </AuthGuard> */}
         </Providers>
-        <Toaster position="top-right" richColors />
+        {/* Below the top bar: a message must not cover the profile button */}
+        <Toaster position="top-right" richColors closeButton offset={{ top: 72, right: 24 }} mobileOffset={{ top: 72 }} />
       </body>
     </html>
   );

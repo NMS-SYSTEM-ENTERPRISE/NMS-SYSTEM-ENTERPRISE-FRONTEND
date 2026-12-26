@@ -340,3 +340,24 @@ nextjs-portal,
 #next-route-announcer {
   display: none !important;
 }
+
+/* ── Messages (sonner): the close button inside, on the right ── */
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'][data-type] {
+  padding-right: 44px;
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'][data-type] [data-close-button] {
+  top: 50%;
+  right: 10px;
+  left: auto;
+  width: 24px;
+  height: 24px;
+  color: inherit;
+  background: transparent;
+  border: none;
+  transform: translateY(-50%);
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'][data-type] [data-close-button]:hover {
+  background: rgba(0, 0, 0, 0.08);
+}

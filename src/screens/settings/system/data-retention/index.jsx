@@ -55,6 +55,7 @@ const DataRetention = () => {
   const [savedSetting, setSavedSetting] = useState(null);
   const [form, setForm] = useState(null);
   const [expiredFields, setExpiredFields] = useState(null); // fields with data that would be deleted; null: the window is closed
+  const [isResetOpen, setIsResetOpen] = useState(false);
   const isAdmin = useIsAdmin();
   const { busy, run } = useRequest();
   const { showSuccess, showError } = useToast();
@@ -73,6 +74,7 @@ const DataRetention = () => {
   if (!form) return null;
 
   const isValid = FIELDS.every((field) => !validateDays(field, form[field.key]));
+  const resetFields = FIELDS.filter(({ key }) => savedSetting[key] !== savedSetting.defaults[key]);
   const hasChanges = JSON.stringify(form) !== JSON.stringify(mapSettingToForm(savedSetting));
 
   const saveSetting = async () => {
@@ -92,6 +94,7 @@ const DataRetention = () => {
   };
 
   const handleReset = async () => {
+    setIsResetOpen(false);
     const setting = await run('reset', resetDataRetentionApi);
     if (!setting) return;
     applySetting(setting);
@@ -162,7 +165,7 @@ const DataRetention = () => {
 
         {isAdmin && (
           <div className={styles.actionButtons}>
-            <Button variant="secondary" onClick={handleReset} disabled={!!busy}>
+            <Button variant="secondary" onClick={() => setIsResetOpen(true)} disabled={!!busy}>
               Reset to defaults
             </Button>
             <Button variant="cyan" onClick={handleSave} disabled={!!busy || !hasChanges || !isValid}>
@@ -171,6 +174,32 @@ const DataRetention = () => {
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        isOpen={isResetOpen}
+        title="Reset data retention to default?"
+        confirmText="Reset to default"
+        onConfirm={handleReset}
+        onClose={() => setIsResetOpen(false)}
+      >
+        {resetFields.length || savedSetting.auto_delete ? (
+          <>
+            <p>These settings change at once:</p>
+            <ul>
+              {resetFields.map(({ key, label }) => (
+                <li key={key}>
+                  {label}: {savedSetting[key]} days now, {savedSetting.defaults[key]} after the reset
+                </li>
+              ))}
+              {savedSetting.auto_delete && <li>Automatic deletion: On now, Off after the reset</li>}
+            </ul>
+            <p>No data is deleted. Logs, traps and alerts older than the new days are hidden from the screens.</p>
+          </>
+        ) : (
+          <p>The saved settings are already the default ones, so nothing changes.</p>
+        )}
+        {hasChanges && <p>Your unsaved changes on this page are lost.</p>}
+      </ConfirmModal>
 
       <ConfirmModal
         isOpen={!!expiredFields}

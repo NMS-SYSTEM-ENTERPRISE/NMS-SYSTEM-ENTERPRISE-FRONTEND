@@ -1,6 +1,7 @@
 'use client';
 
 import { ConfirmModal } from '@/components/features/settings/shared/confirm-modal';
+import { LoadError } from '@/components/features/settings/shared/load-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ToggleSwitch } from '@/components/ui/toggle-switch';
@@ -59,10 +60,11 @@ const SettingRow = ({ label, children }) => (
 const PasswordSettings = () => {
   const [savedPolicy, setSavedPolicy] = useState(null);
   const [form, setForm] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [isResetOpen, setIsResetOpen] = useState(false);
   const isAdmin = useIsAdmin();
   const { busy, run } = useRequest();
-  const { showSuccess, showError } = useToast();
+  const { showSuccess } = useToast();
   const { getFieldError, handleBlur, validateAll } = useFormValidation(form || {}, VALIDATION_RULES, { isActive: !!form });
 
   const applyPolicy = useCallback((policy) => {
@@ -73,10 +75,10 @@ const PasswordSettings = () => {
   useEffect(() => {
     getPasswordPolicyApi()
       .then(({ data }) => applyPolicy(data))
-      .catch((error) => showError(error?.detail || 'The password settings could not be loaded.'));
-  }, [applyPolicy, showError]);
+      .catch((error) => setLoadError(error?.detail || error?.message || 'Please try again.'));
+  }, [applyPolicy]);
 
-  if (!form) return null;
+  if (!form) return <LoadError text={loadError} />;
 
   const hasChanges = JSON.stringify(form) !== JSON.stringify(mapPolicyToForm(savedPolicy));
   const resetChanges = getResetChanges(savedPolicy);

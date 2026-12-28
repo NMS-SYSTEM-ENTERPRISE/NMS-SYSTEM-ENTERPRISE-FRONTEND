@@ -1,0 +1,13 @@
+.fields {
+  display: grid;
+  gap: var(--gap-lg, 20px);
+  justify-items: start;
+}
+
+.fields > * {
+  width: 100%;
+}
+
+.fields > button {
+  width: auto;
+}

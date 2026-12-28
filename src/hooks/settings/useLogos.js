@@ -18,7 +18,7 @@ const subscribe = (listener) => {
     isRequested = true;
     getLogosApi()
       .then(({ data }) => setLogos(data))
-      .catch(() => setLogos({})); // the logo of the product
+      .catch(() => setLogos({ hasFailed: true })); // the logo of the product
   }
   return () => listeners.delete(listener);
 };

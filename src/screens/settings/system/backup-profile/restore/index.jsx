@@ -107,7 +107,7 @@ const RestoreBackup = () => {
                 borderRadius: '4px',
               }}
             >
-              snr-edatas AIOps Version: 8.0.23
+              NetMonitor Version: 8.0.23
             </span>
           </div>
         </div>

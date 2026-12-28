@@ -21,6 +21,7 @@ const USER_LIST = {
     mobile: user.mobile_number || '',
     status: user.status === 'ACTIVE',
     authSource: user.auth_source,
+    hasAuthenticator: user.authenticator_connected,
     groups: user.groups.map((group) => group.name).join(', '),
     groupId: user.groups[0]?.id || '',
     role: user.role?.name || '',
@@ -62,16 +63,22 @@ const renderCell = (user, col) => {
   }
 };
 
-const Users = () => (
-  <SettingsListPage
-    list={useSettingsList(USER_LIST)}
-    columns={USERS_COLUMNS}
-    renderCell={renderCell}
-    labels={LABELS}
-    nameKey="username"
-    help={{ title: 'User Creation Process', steps: USER_TIMELINE_STEPS }}
-    renderForm={({ form, ...props }) => <CreateUserSidebar user={form} {...props} />}
-  />
-);
+const Users = () => {
+  const list = useSettingsList(USER_LIST);
+
+  return (
+    <SettingsListPage
+      list={list}
+      columns={USERS_COLUMNS}
+      renderCell={renderCell}
+      labels={LABELS}
+      nameKey="username"
+      help={{ title: 'User Creation Process', steps: USER_TIMELINE_STEPS }}
+      renderForm={({ form, ...props }) => (
+        <CreateUserSidebar user={form} {...props} onAuthenticatorReset={() => list.setPage(list.query.page)} />
+      )}
+    />
+  );
+};
 
 export default Users;

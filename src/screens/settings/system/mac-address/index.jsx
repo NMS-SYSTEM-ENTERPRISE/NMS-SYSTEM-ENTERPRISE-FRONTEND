@@ -20,15 +20,20 @@ const COLUMNS = [
 const MACAddressList = () => {
   const [query, setQuery] = useState({ search: [], page: 1, limit: 50 });
   const [data, setData] = useState(null);
+  const [hasFailed, setHasFailed] = useState(false);
   const { showError } = useToast();
 
   useEffect(() => {
     let isCurrent = true; // an older answer must not replace a newer one
     getMacAddressesApi(query)
-      .then((response) => isCurrent && setData(response.data))
+      .then((response) => {
+        if (!isCurrent) return;
+        setData(response.data);
+        setHasFailed(false);
+      })
       .catch((error) => {
         if (!isCurrent) return;
-        setData((last) => last || { items: [], total: 0 });
+        setHasFailed(true);
         showError(error?.detail || 'The MAC addresses could not be loaded.');
       });
     return () => {
@@ -53,9 +58,10 @@ const MACAddressList = () => {
             data={data?.items || []}
             keyExtractor={(row) => `${row.mac_address} ${row.device_name} ${row.interface}`}
             renderCell={(row, { key }) => row[key] || '–'}
-            isLoading={!data}
-            emptyTitle="No MAC addresses found"
+            isLoading={!data && !hasFailed}
+            emptyTitle={hasFailed ? 'The MAC addresses could not be loaded' : 'No MAC addresses found'}
             emptyMessage={
+              hasFailed ? 'Please open this page again.' :
               query.search.length ? 'Nothing matches your search.' : 'They appear here when devices are discovered.'
             }
           />

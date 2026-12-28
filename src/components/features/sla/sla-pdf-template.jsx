@@ -40,7 +40,7 @@ const ROWS_PER_PAGE = Math.floor((CONTENT_H - HDR_H - HDR_MB - TBL_HDR) / ROW_H)
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-const PageHeader = ({ exportDate, evaluationWindow, totalTime }) => (
+const PageHeader = ({ ownLogo, exportDate, evaluationWindow, totalTime }) => (
   <div style={{
     display: 'flex',
     justifyContent: 'space-between',
@@ -53,7 +53,7 @@ const PageHeader = ({ exportDate, evaluationWindow, totalTime }) => (
     flexShrink: 0,
   }}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={snrLogo.src || snrLogo} alt="SNR Logo" style={{ height: '30px', objectFit: 'contain' }} />
+    <img src={ownLogo || snrLogo.src} alt="Logo" style={{ maxHeight: '30px', maxWidth: '180px' }} />
     <div style={{ textAlign: 'right' }}>
       <p style={{ fontSize: '14px', fontWeight: 800, margin: '0 0 2px 0', color: '#0f172a', letterSpacing: '-0.2px' }}>
         SLA Compliance Report
@@ -145,7 +145,7 @@ const DataTable = ({ rows }) => (
   </table>
 );
 
-const PageFooter = ({ pageNum, totalPages }) => (
+const PageFooter = ({ ownLogo, pageNum, totalPages }) => (
   <div style={{
     marginTop: `${FTR_MT}px`,
     height: `${FOOTER_H}px`,
@@ -156,7 +156,7 @@ const PageFooter = ({ pageNum, totalPages }) => (
     flexShrink: 0,
   }}>
     <p style={{ fontSize: '8px', color: '#94a3b8', margin: 0, fontWeight: 500 }}>
-      SNR Edatas Private Limited — NetMonitor Enterprise
+      {ownLogo ? 'NetMonitor' : 'SNR Edatas Private Limited, NetMonitor'}
     </p>
     <p style={{ fontSize: '8px', color: '#94a3b8', margin: 0, fontWeight: 700 }}>
       Page {pageNum} / {totalPages}
@@ -166,7 +166,7 @@ const PageFooter = ({ pageNum, totalPages }) => (
 
 // ─── Main Export Component ────────────────────────────────────────────────────
 
-export const SlaPdfTemplate = ({ report, pageRefs }) => {
+export const SlaPdfTemplate = ({ report, pageRefs, ownLogo }) => {
   const exportDate = formatDayTime(new Date());
 
   // Pre-chunk rows — no row ever crosses a page boundary
@@ -197,11 +197,11 @@ export const SlaPdfTemplate = ({ report, pageRefs }) => {
             marginBottom: '16px',
           }}
         >
-          <PageHeader exportDate={exportDate} evaluationWindow={formatSlaPeriod(report)} totalTime={`${report.total_time} | General target ${report.availability_target}%`} />
+          <PageHeader ownLogo={ownLogo} exportDate={exportDate} evaluationWindow={formatSlaPeriod(report)} totalTime={`${report.total_time} | General target ${report.availability_target}%`} />
           <div style={{ flex: 1, overflow: 'hidden', minHeight: 0 }}>
             <DataTable rows={rows} />
           </div>
-          <PageFooter pageNum={pageIndex + 1} totalPages={totalPages} />
+          <PageFooter ownLogo={ownLogo} pageNum={pageIndex + 1} totalPages={totalPages} />
         </div>
       ))}
     </div>

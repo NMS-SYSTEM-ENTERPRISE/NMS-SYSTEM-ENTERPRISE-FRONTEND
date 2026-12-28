@@ -10,6 +10,7 @@ const ADMIN_PAGES = [
   '/credential-profile',
   '/settings/discovery/credential',
   '/settings/system/proxy-server',
+  '/settings/system/sms-server',
   '/settings/user/ldap-server',
   '/settings/user/personal-access-token',
 ];
@@ -34,7 +35,7 @@ export const AdminNotice = ({ pathname, children }) => {
           {isAdminOnly ? 'Only administrators can open this page.' : 'Only administrators can change these settings.'}
         </p>
       )}
-      {isAdmin && isUnder(pathname, NOT_CONNECTED) && (
+      {isAdmin !== null && !isAdminOnly && isUnder(pathname, NOT_CONNECTED) && (
         <p className={styles.notice}>Not connected yet: this page shows sample data and saves nothing.</p>
       )}
       {!(isAdminOnly && isAdmin === false) && children}

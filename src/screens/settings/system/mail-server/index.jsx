@@ -1,6 +1,7 @@
 'use client';
 
 import { Choice } from '@/components/features/settings/shared/choice';
+import { LoadError } from '@/components/features/settings/shared/load-error';
 import { Button } from '@/components/ui/button';
 import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
 import { FormField } from '@/components/ui/form-field';
@@ -22,6 +23,9 @@ import styles from '../../shared-settings-styles.module.css';
 const DEFAULT_PORTS = { None: '25', TLS: '587', SSL: '465' }; // the usual port of each security type
 const isEmail = (value) => /^[^@\s]+@[^@\s]+$/.test((value || '').trim());
 
+/** An empty user name: the from address signs in */
+const getLoginName = ({ user_name, from_email }) => (user_name || '').trim() || (from_email || '').trim();
+
 /** The API never sends passwords back, only whether they are saved */
 const mapServerToForm = (server) => ({
   smtp_server: server.smtp_server || '',
@@ -35,11 +39,13 @@ const mapServerToForm = (server) => ({
   oauth2_tenant_id: server.oauth2_tenant_id || '',
   oauth2_client_id: server.oauth2_client_id || '',
   oauth2_client_secret: '',
+  use_proxy_server: server.use_proxy_server,
 });
 
 const MailServerSettings = () => {
   const [savedServer, setSavedServer] = useState(null);
   const [form, setForm] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [testAddress, setTestAddress] = useState('');
   const [showRemoveModal, setShowRemoveModal] = useState(false);
   const isAdmin = useIsAdmin();
@@ -54,15 +60,16 @@ const MailServerSettings = () => {
   useEffect(() => {
     getMailServerApi()
       .then(({ data }) => applyServer(data))
-      .catch((error) => showError(error?.detail || 'The mail server settings could not be loaded.'));
-  }, [applyServer, showError]);
+      .catch((error) => setLoadError(error?.detail || error?.message || 'Please try again.'));
+  }, [applyServer]);
 
   const usesOAuth = form?.authentication_requires && form.authentication_type === 'OAuth2.0';
   const usesPassword = form?.authentication_requires && !usesOAuth;
   // A saved password belongs to the server and user it was typed for
   const isSameLogin =
     !!savedServer &&
-    ['smtp_server', 'user_name', 'oauth2_tenant_id', 'oauth2_client_id'].every(
+    getLoginName(savedServer) === getLoginName(form) &&
+    ['smtp_server', 'oauth2_tenant_id', 'oauth2_client_id'].every(
       (key) => (savedServer[key] || '') === form[key].trim()
     );
   const hasSavedPassword = isSameLogin && savedServer.has_password;
@@ -82,8 +89,9 @@ const MailServerSettings = () => {
   );
   const { getFieldError, handleBlur, validateAll } = useFormValidation(form || {}, rules, { isActive: !!form });
 
-  if (!form) return null;
+  if (!form) return <LoadError text={loadError} />;
 
+  const hasChanges = JSON.stringify(form) !== JSON.stringify(mapServerToForm(savedServer));
   const updateField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
   const renderInput = (key, props = {}) => (
@@ -93,6 +101,7 @@ const MailServerSettings = () => {
       onChange={(e) => updateField(key, e.target.value)}
       onBlur={() => handleBlur(key)}
       error={getFieldError(key)}
+      disabled={!isAdmin}
       {...props}
     />
   );
@@ -164,15 +173,32 @@ const MailServerSettings = () => {
                 {renderInput('from_email', { type: 'email', placeholder: 'e.g. nms@company.com' })}
               </FormField>
               <FormField label="Security Type" required>
-                <Choice options={['None', 'SSL', 'TLS']} value={form.security_type} onChange={handleSecurityChange} />
+                <Choice
+                  options={['None', 'SSL', 'TLS']}
+                  value={form.security_type}
+                  onChange={handleSecurityChange}
+                  disabled={!isAdmin}
+                />
               </FormField>
               <FormField label="SMTP Server Port" required>
                 {renderInput('smtp_server_port')}
+              </FormField>
+              <FormField
+                label="Use Proxy Server"
+                helpText="Only when this server reaches the mail server through a proxy. Set it up in Proxy Server Settings."
+              >
+                <ToggleSwitch
+                  checked={form.use_proxy_server}
+                  onChange={(value) => updateField('use_proxy_server', value)}
+                  disabled={!isAdmin}
+                  showInlineLabel
+                />
               </FormField>
               <FormField label="The server needs a login">
                 <ToggleSwitch
                   checked={form.authentication_requires}
                   onChange={(value) => updateField('authentication_requires', value)}
+                  disabled={!isAdmin}
                   showInlineLabel
                 />
               </FormField>
@@ -183,6 +209,7 @@ const MailServerSettings = () => {
                       options={['Basic', 'OAuth2.0']}
                       value={form.authentication_type}
                       onChange={(value) => updateField('authentication_type', value)}
+                      disabled={!isAdmin}
                     />
                   </FormField>
                   <FormField label="User Name">
@@ -250,10 +277,10 @@ const MailServerSettings = () => {
                 Remove mail server
               </Button>
             )}
-            <Button variant="secondary" onClick={() => setForm(mapServerToForm(savedServer))} disabled={!!busy}>
-              Reset
+            <Button variant="secondary" onClick={() => setForm(mapServerToForm(savedServer))} disabled={!!busy || !hasChanges}>
+              Undo changes
             </Button>
-            <Button variant="cyan" onClick={handleSave} disabled={!!busy}>
+            <Button variant="cyan" onClick={handleSave} disabled={!!busy || !hasChanges}>
               {busy === 'save' ? 'Saving…' : 'Save Mail Server Settings'}
             </Button>
           </div>

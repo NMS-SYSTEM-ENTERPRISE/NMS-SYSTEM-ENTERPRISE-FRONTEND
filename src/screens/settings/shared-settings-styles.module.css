@@ -1,11 +1,5 @@
 /* Shared styles for all settings pages */
 
-.pageContainer {
-  display: flex;
-  min-height: 100vh;
-  background-color: var(--color-bg-primary);
-}
-
 .mainContent {
   flex: 1;
   display: flex;
@@ -53,20 +47,6 @@
   border-bottom: 1px solid var(--color-border);
   background-color: var(--color-bg-secondary);
   flex-shrink: 0;
-}
-
-.breadcrumbs {
-  font-size: var(--font-sm);
-  color: var(--color-text-muted);
-  margin-bottom: var(--margin-sm);
-  display: flex;
-  align-items: center;
-  gap: var(--gap-xs);
-}
-
-.breadcrumbs span {
-  color: var(--color-chart-cyan);
-  font-weight: var(--font-weight-medium);
 }
 
 .headerActions {
@@ -379,51 +359,6 @@
   color: var(--color-text-primary);
 }
 
-.actionEditBtn {
-  color: var(--color-text-secondary);
-}
-
-.actionEditBtn:hover {
-  background-color: rgba(0, 200, 255, 0.1);
-  color: var(--color-chart-cyan);
-}
-
-.actionDuplicateBtn {
-  color: var(--color-text-secondary);
-}
-
-.actionDuplicateBtn:hover {
-  background-color: rgba(255, 255, 255, 0.1);
-  color: #fff;
-}
-
-.actionDeleteBtn {
-  color: var(--color-text-secondary);
-}
-
-.actionDeleteBtn:hover {
-  background-color: rgba(255, 71, 87, 0.1);
-  color: #ff4757;
-}
-
-.actionAssignBtn {
-  color: var(--color-text-secondary);
-}
-
-.actionAssignBtn:hover {
-  background-color: rgba(46, 213, 115, 0.1);
-  color: #2ed573;
-}
-
-.actionScheduleBtn {
-  color: var(--color-text-secondary);
-}
-
-.actionScheduleBtn:hover {
-  background-color: rgba(255, 165, 2, 0.1);
-  color: #ffa502;
-}
-
 .pagination {
   display: flex;
   align-items: center;
@@ -717,57 +652,6 @@
   box-sizing: border-box;
 }
 
-.formPageContent .formInputWrap {
-  position: relative;
-  width: 100%;
-}
-
-.formPageContent .formInputWrap .formInput {
-  padding-right: 2.75rem;
-}
-
-.formPageContent .formCopyBtn {
-  position: absolute;
-  right: var(--padding-sm);
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--padding-xs);
-  background: none;
-  border: none;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-  transition: color var(--transition-fast);
-}
-
-.formPageContent .formCopyBtn:hover {
-  color: var(--color-chart-cyan);
-}
-
-.formPageContent .certificateBlock {
-  padding: var(--padding-md);
-  background-color: var(--color-bg-tertiary);
-  border-radius: var(--radius-sm);
-  margin-top: var(--margin-md);
-}
-
-.formPageContent .certificateBlock p {
-  margin: 0 0 var(--margin-sm);
-  font-size: var(--font-xs);
-  color: var(--color-text-secondary);
-}
-
-.formPageContent .certificateBlock p:last-child {
-  margin-bottom: 0;
-}
-
-.formPageContent .certificateBlock .certificateBody {
-  word-break: break-all;
-}
-
 .formPageContent .settingRow {
   padding: var(--padding-lg) 0;
 }
@@ -802,10 +686,6 @@
   white-space: nowrap;
 }
 
-.formPageContent .requiredMark {
-  color: var(--color-danger);
-}
-
 .formPageContent .actionButtons {
   width: 100%;
   margin-top: 0;
@@ -824,11 +704,6 @@
 .tableLinkName {
   color: var(--color-chart-cyan);
   font-weight: var(--font-weight-medium);
-}
-
-.tableMuted {
-  font-size: var(--font-xs);
-  color: var(--color-text-muted);
 }
 
 .groupTags {
@@ -878,10 +753,6 @@
 
 .actionsMenu button:hover {
   background-color: var(--color-bg-hover);
-}
-
-.textDanger {
-  color: var(--color-danger);
 }
 
 .actionsMenu button.editMenuBtn {

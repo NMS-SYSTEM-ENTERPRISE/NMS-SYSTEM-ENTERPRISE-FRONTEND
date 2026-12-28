@@ -21,8 +21,9 @@
 }
 
 .login img {
-  max-width: 200px;
-  max-height: 65px;
+  width: 200px;
+  height: 65px;
+  object-fit: scale-down;
 }
 
 .menu {
@@ -30,8 +31,9 @@
 }
 
 .menu img {
-  max-width: 180px;
-  max-height: 40px;
+  width: 180px;
+  height: 40px;
+  object-fit: scale-down;
 }
 
 .actions {

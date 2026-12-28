@@ -65,7 +65,7 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, isEditing, onChange
         <FormField label="Primary IP/Host" required>
           <Input
             type="text"
-            placeholder="e.g. 192.168.1.1 or prod.snr-edatas.com"
+            placeholder="e.g. 192.168.1.1 or ldap.company.com"
             value={server.primary_host}
             onChange={(e) => onChange('primary_host', e.target.value)}
             onBlur={() => handleBlur('primary_host')}
@@ -76,7 +76,7 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, isEditing, onChange
         <FormField label="Secondary IP/Host">
           <Input
             type="text"
-            placeholder="e.g. 192.168.1.1 or prod.snr-edatas.com"
+            placeholder="e.g. 192.168.1.1 or ldap.company.com"
             value={server.secondary_host}
             onChange={(e) => onChange('secondary_host', e.target.value)}
           />
@@ -85,7 +85,7 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, isEditing, onChange
         <FormField label="Domain Name" required>
           <Input
             type="text"
-            placeholder="e.g. prod.snr-edatas.com"
+            placeholder="e.g. company.com"
             value={server.domain_name}
             onChange={(e) => onChange('domain_name', e.target.value)}
             onBlur={() => handleBlur('domain_name')}

@@ -12,7 +12,7 @@ export const MANUAL_FEATURES = [
     color: '#3b82f6',
     category: 'overview',
     description: 'Learn how to log in, navigate the dashboard, and set up your NMS environment.',
-    overview: `SNR-Edatas AIOps is a comprehensive Network Management System (NMS) designed for enterprise infrastructure monitoring. It provides real-time visibility into your network devices, services, and application performance — all from a unified, high-density dashboard.`,
+    overview: `NetMonitor is a comprehensive Network Management System (NMS) designed for enterprise infrastructure monitoring. It provides real-time visibility into your network devices, services, and application performance — all from a unified, high-density dashboard.`,
     sections: [
       {
         title: 'Logging In',

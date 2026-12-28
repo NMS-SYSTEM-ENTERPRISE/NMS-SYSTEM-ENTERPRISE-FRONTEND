@@ -14,7 +14,7 @@ export const ManualFooter = () => {
               width={20}
               className={styles.footerIcon}
             />
-            <span>SNR-Edatas AIOps</span>
+            <span>NetMonitor</span>
           </div>
           <p className={styles.footerDesc}>
             Enterprise Network Management & AIOps Platform

@@ -22,7 +22,7 @@ const manrope = Manrope({
 });
 
 export const metadata = {
-  title: 'SNR-Edatas AIOps',
+  title: 'NetMonitor',
   description: 'Network Management System',
 };
 

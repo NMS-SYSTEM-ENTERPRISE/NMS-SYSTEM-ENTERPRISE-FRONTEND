@@ -162,9 +162,11 @@
 /* The logo from Settings > Rebranding */
 .ownLogo {
   margin-left: 12px; /* in line with the text below */
-  max-width: 200px;
-  max-height: 65px;
-  object-fit: contain;
+  /* A fixed box: an SVG without a size would shrink to nothing */
+  width: 200px;
+  height: 65px;
+  object-fit: scale-down;
+  object-position: left center;
 }
 
 .logoImageWrapper:hover {

@@ -44,6 +44,7 @@ const renderCell = (service, { key }) => {
 
 const DeploymentSettings = () => {
   const [data, setData] = useState(null);
+  const [hasFailed, setHasFailed] = useState(false);
   const { showError } = useToast();
 
   useEffect(() => {
@@ -54,7 +55,11 @@ const DeploymentSettings = () => {
           isLoaded = true;
           setData(response.data);
         })
-        .catch((error) => !isLoaded && showError(error?.detail || 'The server details could not be loaded.'));
+        .catch((error) => {
+          if (isLoaded) return;
+          setHasFailed(true);
+          showError(error?.detail || 'The server details could not be loaded.');
+        });
     loadDeployment();
     const timer = setInterval(loadDeployment, REFRESH_INTERVAL_MS);
     return () => clearInterval(timer);
@@ -91,7 +96,8 @@ const DeploymentSettings = () => {
               data={data?.services || []}
               keyExtractor={(service) => service.name}
               renderCell={renderCell}
-              isLoading={!data}
+              isLoading={!data && !hasFailed}
+              emptyMessage="The server details could not be loaded. The next try is in 30 seconds."
             />
           </div>
         </div>

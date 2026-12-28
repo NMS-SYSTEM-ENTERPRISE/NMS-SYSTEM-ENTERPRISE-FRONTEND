@@ -1,6 +1,7 @@
 'use client';
 
 import { ConfirmModal } from '@/components/features/settings/shared/confirm-modal';
+import { LoadError } from '@/components/features/settings/shared/load-error';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -54,11 +55,12 @@ const validateDays = ({ min }, value) =>
 const DataRetention = () => {
   const [savedSetting, setSavedSetting] = useState(null);
   const [form, setForm] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [expiredFields, setExpiredFields] = useState(null); // fields with data that would be deleted; null: the window is closed
   const [isResetOpen, setIsResetOpen] = useState(false);
   const isAdmin = useIsAdmin();
   const { busy, run } = useRequest();
-  const { showSuccess, showError } = useToast();
+  const { showSuccess } = useToast();
 
   const applySetting = useCallback((setting) => {
     setSavedSetting(setting);
@@ -68,10 +70,10 @@ const DataRetention = () => {
   useEffect(() => {
     getDataRetentionApi()
       .then(({ data }) => applySetting(data))
-      .catch((error) => showError(error?.detail || 'The data retention settings could not be loaded.'));
-  }, [applySetting, showError]);
+      .catch((error) => setLoadError(error?.detail || error?.message || 'Please try again.'));
+  }, [applySetting]);
 
-  if (!form) return null;
+  if (!form) return <LoadError text={loadError} />;
 
   const isValid = FIELDS.every((field) => !validateDays(field, form[field.key]));
   const resetFields = FIELDS.filter(({ key }) => savedSetting[key] !== savedSetting.defaults[key]);
@@ -108,8 +110,8 @@ const DataRetention = () => {
           <div>
             <h2 className={styles.pageTitle}>Data Retention</h2>
             <p className={styles.pageDescription}>
-              How many days each kind of data is kept. Logs, traps and alerts that are older are hidden from the screens;
-              data is deleted only when automatic deletion is on.
+              How many days each kind of data is kept. Device logs, traps and closed alerts that are older are hidden from
+              the screens. Data is deleted only when automatic deletion is on.
             </p>
           </div>
         </div>
@@ -166,7 +168,10 @@ const DataRetention = () => {
         {isAdmin && (
           <div className={styles.actionButtons}>
             <Button variant="secondary" onClick={() => setIsResetOpen(true)} disabled={!!busy}>
-              Reset to defaults
+              Reset to default
+            </Button>
+            <Button variant="secondary" onClick={() => applySetting(savedSetting)} disabled={!!busy || !hasChanges}>
+              Undo changes
             </Button>
             <Button variant="cyan" onClick={handleSave} disabled={!!busy || !hasChanges || !isValid}>
               {busy === 'save' ? 'Saving…' : 'Save'}

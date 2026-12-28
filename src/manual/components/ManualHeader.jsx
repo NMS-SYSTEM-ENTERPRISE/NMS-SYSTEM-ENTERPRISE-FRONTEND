@@ -1,8 +1,8 @@
 'use client';
 
-import { snrLogo } from '@/resources/images/logo';
+import { BrandLogo } from '@/components/ui/brand-logo';
+import { useLogos } from '@/hooks/settings/useLogos';
 import { Icon } from '@iconify/react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
 import styles from '../styles/ManualHeader.module.css';
@@ -10,13 +10,14 @@ import { exportManualToPdf } from '../utils/export-manual-pdf';
 
 export const ManualHeader = () => {
   const [isExporting, setIsExporting] = useState(false);
+  const logos = useLogos();
 
   const handleDownload = async () => {
     if (isExporting) return;
 
     setIsExporting(true);
     try {
-      await exportManualToPdf();
+      await exportManualToPdf(logos?.login);
     } catch (error) {
       console.error('Manual PDF export failed:', error);
       window.alert('Unable to export the user manual. Please try again.');
@@ -31,14 +32,7 @@ export const ManualHeader = () => {
         {/* Left: Logo + Brand */}
         <div className={styles.brandSection}>
           <div className={styles.logoWrapper}>
-            <Image
-              src={snrLogo}
-              alt="SNR Edatas"
-              width={140}
-              height={46}
-              priority
-              style={{ objectFit: 'contain' }}
-            />
+            <BrandLogo width={140} height={46} />
           </div>
           <div className={styles.brandDivider} />
           <div className={styles.brandLabel}>

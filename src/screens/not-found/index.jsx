@@ -2,9 +2,8 @@
 
 import { Icon } from '@iconify/react';
 import Link from 'next/link';
-import Image from 'next/image';
 import NetworkBackground from '@/screens/login/NetworkBackground';
-import { snrLogo } from '@/resources/images/logo';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import styles from './styles.module.css';
 import { ROUTE_PATHS } from '@/utils/constants/route-paths';
 
@@ -33,14 +32,7 @@ const NotFoundScreen = () => {
         <div className={styles.cardRight}>
           <div className={styles.logoTopRight}>
             <div className={styles.logoImageWrapper}>
-              <Image 
-                src={snrLogo}
-                alt="SNR Edatas"
-                width={200}
-                height={65}
-                priority
-                style={{ objectFit: 'contain' }}
-              />
+              <BrandLogo width={200} height={65} />
             </div>
           </div>
 

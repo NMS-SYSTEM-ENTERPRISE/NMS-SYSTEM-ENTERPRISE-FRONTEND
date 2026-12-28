@@ -41,7 +41,7 @@ const ServiceMonitorSettings = () => {
         <div className={styles.pageHeader}>
           <h1 className={styles.pageTitle}>Service Monitor Settings</h1>
           <p className={styles.pageDescription}>
-            Easily monitor services with snr-edatas AIOps and discover corresponding applications seamlessly.
+            Easily monitor services with NetMonitor and discover corresponding applications seamlessly.
           </p>
         </div>
 

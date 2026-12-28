@@ -52,7 +52,7 @@ const NetRouteSettings = () => {
         <div className={styles.pageHeader}>
           <h1 className={styles.pageTitle}>NetRoute Settings</h1>
           <p className={styles.pageDescription}>
-            Effortlessly track network paths with NetRoute Analysis in snr-edatas AIOps.
+            Effortlessly track network paths with NetRoute Analysis in NetMonitor.
           </p>
         </div>
 

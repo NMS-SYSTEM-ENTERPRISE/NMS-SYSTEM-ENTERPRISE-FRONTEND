@@ -113,7 +113,7 @@ import {
  */
 export const MANUAL_IMAGE_MAP = {
   login: [
-    { src: loginScreen, caption: 'SNR-Edatas AIOps Login Screen' },
+    { src: loginScreen, caption: 'NetMonitor Login Screen' },
   ],
   dashboard: [
     { src: infrastructureSummary1, caption: 'Dashboard — Infrastructure Summary Overview' },

@@ -14,3 +14,6 @@ export const deleteUserApi = async (user_id) => {
   const endpoint = USER_ENDPOINTS.DELETE_USER.replace('{user_id}', user_id);
   return authApi.delete(endpoint);
 };
+
+export const resetAuthenticatorApi = async (user_id) =>
+  authApi.post(USER_ENDPOINTS.RESET_AUTHENTICATOR.replace('{user_id}', user_id));

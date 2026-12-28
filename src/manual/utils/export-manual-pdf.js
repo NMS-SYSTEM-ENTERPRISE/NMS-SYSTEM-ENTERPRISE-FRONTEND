@@ -25,7 +25,8 @@ const resolveImageSrc = (image) => {
   return null;
 };
 
-const loadImageAsDataUrl = (src) =>
+/** format: 'image/png' keeps a transparent background, 'image/jpeg' is much smaller */
+const loadImageAsDataUrl = (src, format = 'image/png') =>
   new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -35,8 +36,12 @@ const loadImageAsDataUrl = (src) =>
         canvas.width = img.naturalWidth || img.width;
         canvas.height = img.naturalHeight || img.height;
         const ctx = canvas.getContext('2d');
+        if (format === 'image/jpeg') {
+          ctx.fillStyle = '#ffffff'; // transparent parts would be black
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
         ctx.drawImage(img, 0, 0);
-        resolve(canvas.toDataURL('image/png'));
+        resolve(canvas.toDataURL(format, 0.85));
       } catch (error) {
         reject(error);
       }
@@ -59,26 +64,34 @@ const getWorkflowSteps = (feature) => {
   return feature.sections.slice(0, 3).map((section) => section.title);
 };
 
-export const exportManualToPdf = async () => {
+/** ownLogo: the logo of Settings > Rebranding, empty = the logo of the product */
+export const exportManualToPdf = async (ownLogo) => {
   const { jsPDF } = await import('jspdf');
-  const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4', compress: true });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const contentBottom = pageHeight - FOOTER_TOP_OFFSET - 12;
   const generatedAt = formatDayTime(new Date());
   const exportDate = new Date().toISOString().split('T')[0];
 
-  const logoSrc = resolveImageSrc(snrLogo);
+  const logoSrc = ownLogo || resolveImageSrc(snrLogo);
   const logoDataUrl = logoSrc ? await loadImageAsDataUrl(logoSrc) : null;
 
   const tocEntries = [];
   const TOC_START_PAGE = 2;
   const TOC_PAGE_COUNT = 2;
 
+  /** Not stretched, and stored once for all pages. x: its left side, or its middle with isCentered */
+  const drawLogo = (x, y, maxWidth, maxHeight, isCentered = false) => {
+    if (!logoDataUrl) return;
+    const { width, height } = pdf.getImageProperties(logoDataUrl);
+    const scale = Math.min(maxWidth / width, maxHeight / height);
+    const left = isCentered ? x - (width * scale) / 2 : x;
+    pdf.addImage(logoDataUrl, 'PNG', left, y, width * scale, height * scale, 'logo', 'FAST');
+  };
+
   const drawHeader = () => {
-    if (logoDataUrl) {
-      pdf.addImage(logoDataUrl, 'PNG', MARGIN, 16, 96, 30);
-    }
+    drawLogo(MARGIN, 16, 96, 30);
 
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(10);
@@ -107,7 +120,7 @@ export const exportManualToPdf = async () => {
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(8);
     pdf.setTextColor(100, 116, 139);
-    pdf.text('SNR Edatas Private Limited', MARGIN, footerY);
+    if (!ownLogo) pdf.text('SNR Edatas Private Limited', MARGIN, footerY);
     pdf.text(`Page ${pageNumber} of ${totalPages}`, pageWidth / 2, footerY, {
       align: 'center',
     });
@@ -188,14 +201,14 @@ export const exportManualToPdf = async () => {
     if (!src) return startY;
 
     try {
-      const dataUrl = await loadImageAsDataUrl(src);
+      const dataUrl = await loadImageAsDataUrl(src, 'image/jpeg');
       const props = pdf.getImageProperties(dataUrl);
       const maxWidth = CONTENT_WIDTH;
       const imageHeight = (props.height * maxWidth) / props.width;
       const blockHeight = imageHeight + 28;
 
       let y = ensureSpace(startY, blockHeight);
-      pdf.addImage(dataUrl, 'PNG', MARGIN, y, maxWidth, imageHeight);
+      pdf.addImage(dataUrl, 'JPEG', MARGIN, y, maxWidth, imageHeight);
       y += imageHeight + 8;
 
       pdf.setFont('helvetica', 'italic');
@@ -215,9 +228,7 @@ export const exportManualToPdf = async () => {
   };
 
   // Cover page
-  if (logoDataUrl) {
-    pdf.addImage(logoDataUrl, 'PNG', pageWidth / 2 - 110, 120, 220, 68);
-  }
+  drawLogo(pageWidth / 2, 120, 220, 68, true);
 
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(30);
@@ -253,7 +264,7 @@ export const exportManualToPdf = async () => {
   pdf.text(`Version: v1.0 Enterprise`, MARGIN + 18, 372);
   pdf.text(`Total Modules: ${MANUAL_FEATURES.length}`, MARGIN + 18, 388);
   pdf.text(`Generated: ${generatedAt}`, MARGIN + 18, 404);
-  pdf.text(`Publisher: SNR Edatas Private Limited`, MARGIN + 18, 420);
+  if (!ownLogo) pdf.text('Publisher: SNR Edatas Private Limited', MARGIN + 18, 420);
 
   pdf.setFont('helvetica', 'italic');
   pdf.setFontSize(9);
@@ -464,5 +475,5 @@ export const exportManualToPdf = async () => {
     drawFooter(pageNumber, totalPages);
   }
 
-  pdf.save(`SNR_NetMonitor_User_Manual_${exportDate}.pdf`);
+  pdf.save(`NetMonitor_User_Manual_${exportDate}.pdf`);
 };

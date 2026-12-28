@@ -1,5 +1,7 @@
 'use client';
 
+import { ConfirmModal } from '@/components/features/settings/shared/confirm-modal';
+import { LoadError } from '@/components/features/settings/shared/load-error';
 import { Button } from '@/components/ui/button';
 import { useIsAdmin } from '@/hooks/settings/useIsAdmin';
 import { setLogos, useLogos } from '@/hooks/settings/useLogos';
@@ -7,6 +9,7 @@ import { useRequest } from '@/hooks/settings/useRequest';
 import { useToast } from '@/hooks/useToast';
 import { removeLogoApi, uploadLogoApi } from '@/networking/settings/system/system-apis';
 import clsx from 'clsx';
+import { useState } from 'react';
 import styles from '../../shared-settings-styles.module.css';
 import localStyles from './styles.module.css';
 
@@ -14,7 +17,7 @@ const LOGO_PLACES = [
   {
     place: 'login',
     title: 'Login page',
-    description: 'Shown on a white background.',
+    description: 'Shown on a white background. Also in the SLA report (PDF), the user manual and on the page for a wrong address.',
     product: '/images/snr-logo-xl.svg',
   },
   {
@@ -28,10 +31,12 @@ const LOGO_PLACES = [
 const Rebranding = () => {
   const logos = useLogos();
   const isAdmin = useIsAdmin();
+  const [placeToRemove, setPlaceToRemove] = useState(null);
   const { busy, run } = useRequest();
   const { showSuccess } = useToast();
 
   if (!logos) return null;
+  if (logos.hasFailed) return <LoadError text="Please reload this page." />;
 
   const handleUpload = async (place, file) => {
     if (!file) return;
@@ -41,7 +46,9 @@ const Rebranding = () => {
     showSuccess('Logo saved.');
   };
 
-  const handleRemove = async (place) => {
+  const handleRemove = async () => {
+    const { place } = placeToRemove;
+    setPlaceToRemove(null);
     const updatedLogos = await run(place, () => removeLogoApi(place));
     if (!updatedLogos) return;
     setLogos(updatedLogos);
@@ -93,7 +100,7 @@ const Rebranding = () => {
                         {busy === place ? 'Saving…' : 'Browse Logo'}
                       </Button>
                       {logos[place] && (
-                        <Button variant="secondary" disabled={!!busy} onClick={() => handleRemove(place)}>
+                        <Button variant="secondary" disabled={!!busy} onClick={() => setPlaceToRemove({ place, title })}>
                           Use the product logo
                         </Button>
                       )}
@@ -105,6 +112,16 @@ const Rebranding = () => {
           ))}
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={!!placeToRemove}
+        title={`Remove your logo: ${placeToRemove?.title}?`}
+        confirmText="Use the product logo"
+        onConfirm={handleRemove}
+        onClose={() => setPlaceToRemove(null)}
+      >
+        <p>The product logo is shown again. To use your logo later, upload it once more.</p>
+      </ConfirmModal>
     </div>
   );
 };

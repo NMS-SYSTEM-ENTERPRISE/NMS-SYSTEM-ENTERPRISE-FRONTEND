@@ -4,6 +4,7 @@ const SYSTEM = 'system-settings/';
 
 export const getTwoFactorApi = async () => authApi.get(`${SYSTEM}tfa/`);
 export const saveTwoFactorApi = async (data) => authApi.put(`${SYSTEM}tfa/`, data);
+export const resetTwoFactorApi = async () => authApi.post(`${SYSTEM}tfa/reset`);
 
 export const getDataRetentionApi = async () => authApi.get(`${SYSTEM}data-retention/`);
 export const saveDataRetentionApi = async (data) => authApi.put(`${SYSTEM}data-retention/`, data);

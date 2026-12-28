@@ -1,6 +1,6 @@
 'use client';
 
-import { snrLogo } from '@/resources/images/logo';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import {
   ArrowLeft,
   BookOpen,
@@ -8,7 +8,6 @@ import {
   HelpCircle,
   LayoutDashboard,
 } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useContext, useState } from 'react';
 import { DeveloperDocsContext } from '../contexts/DeveloperDocsContext';
@@ -27,14 +26,7 @@ export default function DeveloperDocsHeader() {
       <div className={styles.headerInner}>
         <div className={styles.brandSection}>
           <div className={styles.logoWrapper}>
-            <Image
-              src={snrLogo}
-              alt="SNR Edatas"
-              width={140}
-              height={46}
-              priority
-              style={{ objectFit: 'contain' }}
-            />
+            <BrandLogo width={140} height={46} />
           </div>
           <div className={styles.brandDivider} />
           <div className={styles.brandLabel}>

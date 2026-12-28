@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ManageTargetsButton } from '@/components/features/service-level/manage-targets-button';
 import { Button } from '@/components/ui/button';
+import { useLogos } from '@/hooks/settings/useLogos';
 import { useSla } from '@/hooks/sla';
 import { Icon } from '@iconify/react';
 import { buildReportParams } from '@/contexts/sla';
@@ -46,6 +47,7 @@ export const SlaHeader = () => {
   } = useSla();
 
   const pageRefs = useRef([]);
+  const ownLogo = useLogos()?.login;
   const [isExporting, setIsExporting] = useState(false);
   const [exportData, setExportData] = useState(null);
 
@@ -65,11 +67,13 @@ export const SlaHeader = () => {
       }
 
       // 2. Render them into the PDF template
-      setExportData({ ...first, items });
+      // As a PNG: html2canvas cuts off an SVG without a size
+      const logo = ownLogo && (await loadImageDataUrl(ownLogo));
+      setExportData({ ...first, items, logo });
       await new Promise((r) => setTimeout(r, 500));
 
-      // 3. Pre-load watermark
-      const wmDataUrl = await loadImageDataUrl(watermarkSrc);
+      // 3. Pre-load watermark (the logo of the product, so not with an own logo)
+      const wmDataUrl = ownLogo ? null : await loadImageDataUrl(watermarkSrc);
 
       // 4. Create A4 Landscape PDF
       const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4', compress: true });
@@ -103,7 +107,7 @@ export const SlaHeader = () => {
         }
       }
 
-      pdf.save(`SNR_Enterprise_SLA_Report_${format(new Date(), 'yyyyMMdd')}.pdf`);
+      pdf.save(`SLA_Report_${format(new Date(), 'yyyyMMdd')}.pdf`);
     } catch (err) {
       console.error('PDF generation failed', err);
       toast.error(typeof err?.detail === 'string' ? err.detail : 'The PDF could not be created');
@@ -249,7 +253,7 @@ export const SlaHeader = () => {
         </div>
       </header>
       {/* Hidden PDF Template — rendered only during export with full API data */}
-      {exportData && <SlaPdfTemplate report={exportData} pageRefs={pageRefs} />}
+      {exportData && <SlaPdfTemplate report={exportData} pageRefs={pageRefs} ownLogo={exportData.logo} />}
     </div>
   );
 };

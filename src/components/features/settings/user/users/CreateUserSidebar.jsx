@@ -8,6 +8,7 @@ import { useSelectOptions } from '@/hooks/settings/useSelectOptions';
 import { useFormValidation, email, required } from '@/hooks/useFormValidation';
 import Link from 'next/link';
 import mainStyles from '@/screens/settings/shared-settings-styles.module.css';
+import { AuthenticatorReset } from './AuthenticatorReset';
 import localStyles from './styles.module.css';
 import classNames from 'classnames';
 import { useMemo } from 'react';
@@ -24,6 +25,7 @@ export const CreateUserSidebar = ({
   onSubmit,
   onReset,
   onInfoClick,
+  onAuthenticatorReset,
 }) => {
   const groupOptions = useSelectOptions(isOpen, getGroupsApi);
   const roleOptions = useSelectOptions(isOpen, getRolesApi);
@@ -155,6 +157,16 @@ export const CreateUserSidebar = ({
           />
         </FormField>
         </>
+        )}
+
+        {isEditing && user.hasAuthenticator && (
+          <AuthenticatorReset
+            user={user}
+            onReset={() => {
+              onChange('hasAuthenticator', false);
+              onAuthenticatorReset();
+            }}
+          />
         )}
 
         <FormField label="Status">

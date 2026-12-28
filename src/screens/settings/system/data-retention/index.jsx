@@ -19,24 +19,29 @@ import { formatDay, formatDayTime } from '@/utils/time';
 import { useCallback, useEffect, useState } from 'react';
 import styles from '../../shared-settings-styles.module.css';
 
-const MAX_DAYS = 3650; // as in the API
 const SECTIONS = [
   {
     title: 'Monitoring',
     fields: [
-      { key: 'metric_raw_days', label: 'SNMP readings (ports, storage, UPS values)', min: 2 },
-      { key: 'metric_aggregated_days', label: 'Ping, CPU, memory, vCenter usage and hourly traffic totals', min: 62 },
-      { key: 'flow_raw_days', label: 'Traffic flow records', min: 1 },
-      { key: 'netroute_days', label: 'Traceroutes', min: 1 },
+      { key: 'metric_raw_days', label: 'SNMP readings (ports, storage, UPS values)' },
+      { key: 'metric_aggregated_days', label: 'Ping, CPU, memory, vCenter usage and hourly traffic totals' },
+      { key: 'flow_raw_days', label: 'Traffic flow records' },
+      { key: 'netroute_days', label: 'Traceroutes' },
+      {
+        key: 'topology_days',
+        label: 'Topology Map: links not seen any more',
+        note: 'Removed after this time even when automatic deletion is off.',
+      },
     ],
   },
   {
     title: 'Events',
     fields: [
-      { key: 'log_raw_days', label: 'Device logs (syslog)', min: 1 },
-      { key: 'trap_raw_days', label: 'SNMP traps', min: 1 },
-      { key: 'alert_policy_days', label: 'Closed alerts and vCenter events', min: 1 },
-      { key: 'audit_days', label: 'Activity logs and API request times', min: 1 },
+      { key: 'log_raw_days', label: 'Device logs (syslog)' },
+      { key: 'trap_raw_days', label: 'SNMP traps' },
+      { key: 'alert_policy_days', label: 'Closed alerts and vCenter events' },
+      { key: 'ticket_days', label: 'Resolved and closed tickets' },
+      { key: 'audit_days', label: 'Activity logs and API request times' },
     ],
   },
 ];
@@ -47,10 +52,8 @@ const mapSettingToForm = (setting) => ({
   auto_delete: setting.auto_delete,
 });
 
-const validateDays = ({ min }, value) =>
-  /^\d+$/.test(value) && Number(value) >= min && Number(value) <= MAX_DAYS
-    ? null
-    : `A number from ${min} to ${MAX_DAYS}`;
+const validateDays = ({ min, max }, value) =>
+  /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max ? null : `A number from ${min} to ${max}`;
 
 const DataRetention = () => {
   const [savedSetting, setSavedSetting] = useState(null);
@@ -75,7 +78,7 @@ const DataRetention = () => {
 
   if (!form) return <LoadError text={loadError} />;
 
-  const isValid = FIELDS.every((field) => !validateDays(field, form[field.key]));
+  const isValid = FIELDS.every(({ key }) => !validateDays(savedSetting.limits[key], form[key]));
   const resetFields = FIELDS.filter(({ key }) => savedSetting[key] !== savedSetting.defaults[key]);
   const hasChanges = JSON.stringify(form) !== JSON.stringify(mapSettingToForm(savedSetting));
 
@@ -123,19 +126,23 @@ const DataRetention = () => {
               <div className={styles.formGrid}>
                 {fields.map((field) => {
                   const { oldest, size_bytes: size } = savedSetting.stored[field.key];
+                  const limits = savedSetting.limits[field.key];
+                  const storedText = oldest
+                    ? `Stored now: ${formatBytes(size)}, since ${formatDay(oldest)}.`
+                    : 'Nothing stored yet.';
                   return (
                     <FormField
                       key={field.key}
                       label={`${field.label}, days`}
-                      helpText={oldest ? `Stored now: ${formatBytes(size)}, since ${formatDay(oldest)}` : 'Nothing stored yet'}
+                      helpText={[storedText, field.note].filter(Boolean).join(' ')}
                     >
                       <Input
                         type="number"
-                        min={field.min}
-                        max={MAX_DAYS}
+                        min={limits.min}
+                        max={limits.max}
                         value={form[field.key]}
                         onChange={(e) => setForm({ ...form, [field.key]: e.target.value })}
-                        error={validateDays(field, form[field.key])}
+                        error={validateDays(limits, form[field.key])}
                         disabled={!isAdmin}
                       />
                     </FormField>
@@ -151,7 +158,7 @@ const DataRetention = () => {
               helpText={
                 savedSetting.last_cleanup_at
                   ? `Last cleanup: ${formatDayTime(savedSetting.last_cleanup_at)}`
-                  : 'Every hour, data older than the days above is deleted. Open alerts and alerts with a ticket stay.'
+                  : 'Every hour, data older than the days above is deleted. Open alerts, open tickets and alerts with a ticket stay.'
               }
             >
               <ToggleSwitch

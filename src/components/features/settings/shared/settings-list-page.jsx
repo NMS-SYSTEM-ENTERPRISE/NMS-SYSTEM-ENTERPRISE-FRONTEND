@@ -17,7 +17,7 @@ import sharedStyles from '@/screens/settings/shared-settings-styles.module.css';
  * @param {Object} list - From useSettingsList
  * @param {Array} columns - Its 'actions' column holds the edit and delete buttons
  * @param {(row, col) => node} renderCell - The other columns
- * @param {{ button, search, emptyTitle, emptyIcon }} labels
+ * @param {{ button, search, emptyTitle, emptyIcon, deleteWarning }} labels - deleteWarning: when it does not go to the recycle bin
  * @param {(props) => node} renderForm - The slide-in form
  * @param {{ title: string, steps: Array }} [help] - What the link at the end of the form opens
  */
@@ -93,6 +93,7 @@ export const SettingsListPage = ({ list, columns, renderCell, labels, renderForm
         onConfirm={list.confirmDelete}
         itemName={list.rowToDelete?.[nameKey] || ''}
         itemType={list.itemType}
+        warningText={labels.deleteWarning}
       />
     </>
   );

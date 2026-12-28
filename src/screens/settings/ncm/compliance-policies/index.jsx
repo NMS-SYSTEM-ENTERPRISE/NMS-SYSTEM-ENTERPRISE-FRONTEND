@@ -912,7 +912,7 @@ const CompliancePolicies = () => {
       <ConfirmDialog
         isOpen={Boolean(disable)}
         title={disable?.rule ? 'Disable rule' : 'Disable policy'}
-        warning="Disabling cannot be undone from the UI: to evaluate it again, create a new rule or policy."
+        warning="It moves to Settings > Recycle Bin. Restore it there to evaluate it again."
         changes={
           !disable
             ? []

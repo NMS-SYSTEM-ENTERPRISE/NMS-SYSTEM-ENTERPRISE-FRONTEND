@@ -9,6 +9,8 @@ export const resetTwoFactorApi = async () => authApi.post(`${SYSTEM}tfa/reset`);
 export const getDataRetentionApi = async () => authApi.get(`${SYSTEM}data-retention/`);
 export const saveDataRetentionApi = async (data) => authApi.put(`${SYSTEM}data-retention/`, data);
 export const resetDataRetentionApi = async () => authApi.post(`${SYSTEM}data-retention/reset`);
+export const getArchiveApi = async () => authApi.get(`${SYSTEM}data-retention/archive`);
+export const restoreArchiveFileApi = async (name) => authApi.post(`${SYSTEM}data-retention/archive/${name}/restore`);
 
 // place: 'login' (login page) or 'menu' (side menu)
 export const getLogosApi = async () => authApi.get(`${SYSTEM}rebranding/`);

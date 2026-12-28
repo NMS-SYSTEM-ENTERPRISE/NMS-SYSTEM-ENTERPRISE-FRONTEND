@@ -1,5 +1,6 @@
-import Screen from '@/screens/settings/system/backup-profile/restore';
+import { ForwardPage } from '@/components/layout/forward-page';
 
+// Old address: the backups are listed in Backup Profile
 export default function Page() {
-  return <Screen />;
+  return <ForwardPage to="/settings/system/backup-profile" />;
 }

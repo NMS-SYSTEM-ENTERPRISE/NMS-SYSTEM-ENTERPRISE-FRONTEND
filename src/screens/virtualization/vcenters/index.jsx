@@ -160,7 +160,7 @@ const VCenters = () => {
     confirm({
       title: `Delete ${v.name}?`,
       danger: true,
-      warning: 'The stored history of this vCenter is deleted for good.',
+      warning: 'The stored history of this vCenter is deleted permanently. The connection itself can be restored in Settings > Recycle Bin.',
       changes: [
         `${formatCount(v.host_count, 'host')} and ${formatCount(v.vm_count, 'virtual machine')} disappear from the NMS`,
         'Their usage history and events are deleted',

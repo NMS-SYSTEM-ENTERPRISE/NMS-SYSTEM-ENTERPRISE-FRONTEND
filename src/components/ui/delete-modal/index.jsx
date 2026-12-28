@@ -9,7 +9,7 @@ export const DeleteConfirmationModal = ({
   onConfirm,
   itemName,
   itemType,
-  warningText = 'This action cannot be undone. Are you sure you want to proceed?',
+  warningText = 'An administrator can restore it in Settings > Recycle Bin until it is removed there.',
 }) => {
   const [confirmText, setConfirmText] = useState('');
 

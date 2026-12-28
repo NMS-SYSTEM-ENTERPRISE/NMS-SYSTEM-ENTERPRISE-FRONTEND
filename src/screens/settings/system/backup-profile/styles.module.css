@@ -1,0 +1,39 @@
+.stack {
+  display: grid;
+  gap: var(--gap-lg, 20px);
+}
+
+.listHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--gap-md);
+  margin-bottom: var(--margin-md);
+}
+
+.buttons {
+  display: flex;
+  gap: var(--gap-md);
+}
+
+.error {
+  color: var(--color-danger);
+  font-size: var(--font-sm);
+  margin-bottom: var(--margin-md);
+}
+
+/* Its line is the bottom edge of the table, which has none */
+.freeSpace {
+  padding-top: var(--padding-md);
+  border-top: 1px solid var(--color-border);
+}
+
+.command {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--color-bg-tertiary);
+  overflow-wrap: anywhere;
+  user-select: all;
+}

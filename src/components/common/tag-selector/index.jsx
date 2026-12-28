@@ -304,7 +304,6 @@ export const TagSelector = ({
         onConfirm={handleDeleteConfirm}
         itemName={tagToDelete?.name || ''}
         itemType={noun.charAt(0).toUpperCase() + noun.slice(1)}
-        warningText={`This ${noun} will be permanently deleted. This action cannot be undone.`}
       />
     </>
   );

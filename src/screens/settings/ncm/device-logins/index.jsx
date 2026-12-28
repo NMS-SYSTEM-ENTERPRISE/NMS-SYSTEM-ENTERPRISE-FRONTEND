@@ -354,7 +354,7 @@ const CredentialProfiles = () => {
       danger: true,
       warning: usedBy(p)
         ? `"${p.name}" is used by ${usedBy(p)}. The delete will be refused until those devices use another profile or are unenrolled.`
-        : `Permanently delete "${p.name}". This cannot be undone.`,
+        : `"${p.name}" moves to Settings > Recycle Bin and can be restored there.`,
       changes: [
         `Delete profile ${p.name} (${p.type}:${p.port}, user ${p.username || '—'}) and its encrypted password${p.has_secret ? ' and enable secret' : ''}`,
         usedBy(p)

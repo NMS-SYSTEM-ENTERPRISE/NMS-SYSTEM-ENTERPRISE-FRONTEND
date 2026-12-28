@@ -1,0 +1,8 @@
+.stack {
+  display: grid;
+  gap: var(--gap-lg, 20px);
+}
+
+.days {
+  max-width: 360px;
+}

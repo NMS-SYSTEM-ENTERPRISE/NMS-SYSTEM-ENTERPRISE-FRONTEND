@@ -607,6 +607,10 @@
   flex-shrink: 0;
 }
 
+.formPageContent .headerActions {
+  flex-shrink: 0;
+}
+
 .formPageContent .settingsFormPanel {
   flex: 1;
   width: 100%;

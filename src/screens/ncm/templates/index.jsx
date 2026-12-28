@@ -1775,7 +1775,7 @@ const VariablesPanel = ({
         title="Delete variable"
         message={`Delete variable "${deleting?.name}"?`}
         changes={[
-          'The variable and its default value are deleted permanently',
+          'An administrator can restore it in Settings > Recycle Bin',
           'Versions that use it become invalid (they cannot be promoted or deployed)',
         ]}
         confirmLabel="Delete"

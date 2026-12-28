@@ -57,6 +57,7 @@ const settingsMenuGroups = [
           { label: 'MAC Address List', path: '/settings/system/mac-address' },
           { label: 'Storage Profile', path: '/settings/system/storage-profile' },
           { label: 'Backup Profile', path: '/settings/system/backup-profile' },
+          { label: 'Recycle Bin', path: '/settings/system/recycle-bin' },
           { label: 'DNS Server Profile', path: '/settings/system/dns-server' },
           { label: 'Rule Based Tags', path: '/settings/system/rule-based-tags' },
         ],

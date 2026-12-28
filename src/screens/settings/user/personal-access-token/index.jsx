@@ -42,6 +42,7 @@ const LABELS = {
   search: 'Search tokens...',
   emptyTitle: 'No Access Tokens Found',
   emptyIcon: 'mdi:key-chain-variant',
+  deleteWarning: 'Programs that use it can no longer sign in. This cannot be undone.',
 };
 
 const renderCell = (token, col) => {

@@ -1,7 +1,6 @@
 /** Settings pages that still show sample data. Take a page out here when its backend works. */
 export const NOT_CONNECTED = [
   '/settings/system/storage-profile',
-  '/settings/system/backup-profile',
   '/settings/system/dns-server',
   '/settings/system/rule-based-tags',
   '/settings/monitor',

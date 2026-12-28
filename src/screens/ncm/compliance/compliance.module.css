@@ -1,11 +1,5 @@
 /* Compliance screen: local layout helpers (shared styles live in ../shared/ncm.module.css) */
 
-/* Subheader search box: fixed width so the filters don't jump */
-.search {
-  width: 240px;
-  flex: none;
-}
-
 /* Results: the table fills the page body down to the footer and scrolls inside */
 .tableFill {
   flex: 1 1 0;

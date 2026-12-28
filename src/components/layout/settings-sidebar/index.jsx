@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
 import { usePermissions } from '@/hooks/usePermissions';
+import { NCM_SETTINGS } from '@/screens/ncm/shared/nav';
 import styles from './styles.module.css';
 
 // In the order of the menu: a heading and the settings below it
@@ -91,6 +92,12 @@ const settingsMenuGroups = [
           { label: 'Monitoring Hour', path: '/settings/monitor/monitoring-hour' },
           { label: 'Custom Monitoring Field', path: '/settings/monitor/custom-field' },
         ],
+      },
+      {
+        icon: 'mdi:file-cog',
+        label: 'NCM Settings',
+        path: '/settings/ncm',
+        subItems: NCM_SETTINGS,
       },
       { icon: 'mdi:target-variant', label: 'Service Level', path: '/settings/service-level' },
       {

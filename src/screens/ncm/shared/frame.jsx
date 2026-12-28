@@ -23,7 +23,8 @@ import { CountBadge, GlossaryPopover } from './primitives';
 let lastWidth = null;
 
 /**
- * The frame of every NCM screen: side menu, header, tabs, filters, body (the only part that
+ * The frame of every NCM screen, also of the pages in Settings > NCM Settings (they have the
+ * settings menu and its line for users who are not administrators): side menu, header, tabs, filters, body (the only part that
  * scrolls) and footer.
  *   adminNote: line shown to users who are not administrators ("Only administrators can …")
  *   footer: { status, actions } — actions (Refresh, …) sit in the bottom-right corner
@@ -70,68 +71,71 @@ export const NcmPage = ({
     navPref === 'collapsed' || (navPref !== 'expanded' && !bpAtLeast('m', bp));
   const layoutContext = useMemo(() => ({ bp }), [bp]);
   const active = getActiveNavPath(pathname);
+  const isInSettings = pathname.startsWith('/settings/');
 
   return (
     <NcmLayoutContext.Provider value={layoutContext}>
       <div
         ref={shellRef}
-        className={clsx(styles.shell, navCollapsed && styles.shellCompact)}
+        className={clsx(styles.shell, navCollapsed && styles.shellCompact, isInSettings && styles.shellInSettings)}
         data-density="compact"
         data-bp={bp}
       >
-        <nav className={styles.sideNav} aria-label="Network Config (NCM)">
-          <div className={styles.sideNavTitle} title="Network Config (NCM)">
-            <Icon icon="lucide:file-cog" width={16} />
-            <span>Network Config (NCM)</span>
-          </div>
-          {NCM_NAV.map((section, i) => (
-            <div key={section.group || i} className={styles.sideNavGroup}>
-              {section.group && (
-                <div className={styles.sideNavGroupLabel}>
-                  {section.group}
-                </div>
-              )}
-              {section.items.map((tab) => {
-                const isActive = active === tab.path;
-                return (
-                  <Link
-                    key={tab.path}
-                    href={tab.path}
-                    title={tab.label}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={clsx(
-                      styles.sideNavItem,
-                      isActive && styles.sideNavItemActive
-                    )}
-                  >
-                    <Icon icon={tab.icon} width={16} />
-                    <span>{tab.label}</span>
-                  </Link>
-                );
-              })}
+        {!isInSettings && (
+          <nav className={styles.sideNav} aria-label="Network Config (NCM)">
+            <div className={styles.sideNavTitle} title="Network Config (NCM)">
+              <Icon icon="lucide:file-cog" width={16} />
+              <span>Network Config (NCM)</span>
             </div>
-          ))}
-          <div className={styles.sideNavFooter}>
-            <button
-              type="button"
-              className={styles.navToggle}
-              title={navCollapsed ? 'Expand menu' : 'Collapse menu'}
-              aria-label={navCollapsed ? 'Expand menu' : 'Collapse menu'}
-              onClick={() =>
-                setNavPref(navCollapsed ? 'expanded' : 'collapsed')
-              }
-            >
-              <Icon
-                icon={
-                  navCollapsed
-                    ? 'lucide:panel-left-open'
-                    : 'lucide:panel-left-close'
+            {NCM_NAV.map((section, i) => (
+              <div key={section.group || i} className={styles.sideNavGroup}>
+                {section.group && (
+                  <div className={styles.sideNavGroupLabel}>
+                    {section.group}
+                  </div>
+                )}
+                {section.items.map((tab) => {
+                  const isActive = active === tab.path;
+                  return (
+                    <Link
+                      key={tab.path}
+                      href={tab.path}
+                      title={tab.label}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={clsx(
+                        styles.sideNavItem,
+                        isActive && styles.sideNavItemActive
+                      )}
+                    >
+                      <Icon icon={tab.icon} width={16} />
+                      <span>{tab.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+            <div className={styles.sideNavFooter}>
+              <button
+                type="button"
+                className={styles.navToggle}
+                title={navCollapsed ? 'Expand menu' : 'Collapse menu'}
+                aria-label={navCollapsed ? 'Expand menu' : 'Collapse menu'}
+                onClick={() =>
+                  setNavPref(navCollapsed ? 'expanded' : 'collapsed')
                 }
-                width={16}
-              />
-            </button>
-          </div>
-        </nav>
+              >
+                <Icon
+                  icon={
+                    navCollapsed
+                      ? 'lucide:panel-left-open'
+                      : 'lucide:panel-left-close'
+                  }
+                  width={16}
+                />
+              </button>
+            </div>
+          </nav>
+        )}
         <div className={styles.page}>
           <header className={styles.pageHeader}>
             <div
@@ -155,7 +159,7 @@ export const NcmPage = ({
               )}
             </div>
           </header>
-          {adminNote && (
+          {adminNote && !isInSettings && (
             <NotAdmin>
               <p className={styles.adminNote}>{adminNote}</p>
             </NotAdmin>
@@ -180,7 +184,7 @@ export const NcmPage = ({
             </footer>
           )}
         </div>
-        <NcmCommandPalette />
+        {!isInSettings && <NcmCommandPalette />}
       </div>
     </NcmLayoutContext.Provider>
   );

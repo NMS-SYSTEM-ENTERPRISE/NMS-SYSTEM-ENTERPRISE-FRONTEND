@@ -235,7 +235,7 @@ export const NCM_GLOSSARY = {
   },
   'Login failed': {
     definition:
-      'NCM could not log in with the assigned credential profile. Run Test Login on the Access tab.',
+      'NCM could not log in with the assigned login profile. Run Test Login on the Access tab.',
   },
   'Backup failed': {
     definition:
@@ -309,7 +309,7 @@ export const NCM_GLOSSARY = {
     definition:
       'Lines that change on every backup (uptime, clock). Ignored when comparing by default.',
   },
-  'Credential profile': {
+  'Login profile': {
     definition:
       'Saved login (protocol, port, user, password) used to reach devices.',
   },

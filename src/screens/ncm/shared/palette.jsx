@@ -7,7 +7,7 @@ import clsx from 'clsx';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNcmAdmin } from './admin';
-import { NCM_TABS } from './nav';
+import { NCM_SETTINGS, NCM_TABS } from './nav';
 import { NCM_HREF } from './ncm-utils';
 import styles from './ncm.module.css';
 
@@ -100,7 +100,8 @@ export const NcmCommandPalette = () => {
       href: NCM_HREF.device(d.device_id),
     }));
     if (deviceItems.length) groups.push({ label: 'Devices', items: deviceItems });
-    const pages = NCM_TABS.filter((t) => match(t.label))
+    const pages = [...NCM_TABS, ...NCM_SETTINGS]
+      .filter((t) => match(t.label))
       .slice(0, 5)
       .map((t) => ({
         id: `p-${t.path}`,

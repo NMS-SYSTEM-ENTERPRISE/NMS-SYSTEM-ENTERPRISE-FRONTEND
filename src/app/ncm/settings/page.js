@@ -1,6 +1,6 @@
 import { ForwardPage } from '@/components/layout/forward-page';
 
-// The only NCM setting (baseline policy) lives on the Changes screen
+// Old address (bookmarks): this page is in Settings now
 export default function Page() {
-  return <ForwardPage to="/ncm/changes?baseline_policy=1" />;
+  return <ForwardPage to="/settings/ncm/device-logins" />;
 }

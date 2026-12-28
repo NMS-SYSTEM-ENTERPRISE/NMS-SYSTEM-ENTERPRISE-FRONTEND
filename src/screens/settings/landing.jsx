@@ -39,6 +39,13 @@ const SettingsLanding = () => {
       color: '#9C27B0',
     },
     {
+      icon: 'mdi:file-cog',
+      title: 'NCM Settings',
+      description: 'Device logins, backup schedules, baseline, compliance policies and routing',
+      path: '/settings/ncm/device-logins',
+      color: '#009688',
+    },
+    {
       icon: 'mdi:target-variant',
       title: 'Service Level',
       description: 'Set the SLO and SLA targets of all devices, types, groups or single devices',

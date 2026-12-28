@@ -1,6 +1,6 @@
 import { ForwardPage } from '@/components/layout/forward-page';
 
-// Compliance Policies is the Policies tab of the single Compliance screen
+// Old address (bookmarks): this page is in Settings now
 export default function Page() {
-  return <ForwardPage to="/ncm/compliance?tab=policies" />;
+  return <ForwardPage to="/settings/ncm/compliance-policies" />;
 }

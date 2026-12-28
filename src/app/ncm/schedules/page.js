@@ -1,10 +1,6 @@
-import { Suspense } from 'react';
-import Screen from '@/screens/ncm/schedules';
+import { ForwardPage } from '@/components/layout/forward-page';
 
+// Old address (bookmarks): this page is in Settings now
 export default function Page() {
-  return (
-    <Suspense fallback={null}>
-      <Screen />
-    </Suspense>
-  );
+  return <ForwardPage to="/settings/ncm/backup-schedules" />;
 }

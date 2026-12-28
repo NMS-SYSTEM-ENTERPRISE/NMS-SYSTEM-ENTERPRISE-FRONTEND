@@ -247,7 +247,7 @@ const NcmOverview = () => {
       label: 'Compliance failures',
       sub: 'Failing device × rule results (latest evaluation)',
       hint: 'Latest compliance result per device and rule: failing. Click to see which devices and rules.',
-      href: '/ncm/compliance?tab=results&status=NON_COMPLIANT',
+      href: '/ncm/compliance?status=NON_COMPLIANT',
       okText: 'No compliance rule is failing',
     },
     schedules && {
@@ -258,7 +258,7 @@ const NcmOverview = () => {
       label: 'Schedules with failed devices',
       sub: 'Some devices failed in the last run',
       hint: 'Active backup schedules whose last run had at least one failed device.',
-      href: '/ncm/schedules',
+      href: '/settings/ncm/backup-schedules',
       okText: 'Every schedule ran without failures',
     },
     schedules &&
@@ -272,7 +272,7 @@ const NcmOverview = () => {
         label: 'Active backup schedules',
         sub: 'Backups only run when started manually',
         hint: `${formatPlural(active, 'device')} enrolled but no active backup schedule${schedules.total ? ` (${schedules.total} paused)` : ''}. Create a daily schedule so changes are caught automatically.`,
-        href: '/ncm/schedules',
+        href: '/settings/ncm/backup-schedules',
       },
     backups && {
       key: 'noBackup',
@@ -321,9 +321,9 @@ const NcmOverview = () => {
     ready && ((profiles && profiles.total === 0) || (devices && active === 0));
   const steps = [
     {
-      path: '/ncm/credentials',
+      path: '/settings/ncm/device-logins',
       icon: 'lucide:key-round',
-      title: 'Credential profiles',
+      title: 'Device login profiles',
       text: 'Store SSH / Telnet logins once and reuse them.',
       done: (profiles?.total || 0) > 0,
     },
@@ -335,21 +335,21 @@ const NcmOverview = () => {
       done: active > 0,
     },
     {
-      path: '/ncm/schedules',
+      path: '/settings/ncm/backup-schedules',
       icon: 'lucide:calendar-clock',
       title: 'Schedule backups',
       text: 'Hourly, daily, weekly or monthly backups for a device, a group, all devices, or by type, vendor and IP range.',
       done: (schedules?.total || 0) > 0,
     },
     {
-      path: '/ncm/changes?baseline_policy=1',
+      path: '/settings/ncm/baseline-policy',
       icon: 'lucide:archive',
       title: 'Baselines',
       text: 'Automatic: the first backup of a device becomes its baseline.',
       done: (backups?.devices || 0) > 0 && !backups?.no_baseline,
     },
     {
-      path: '/ncm/compliance?tab=policies',
+      path: '/settings/ncm/compliance-policies',
       icon: 'lucide:shield-check',
       title: 'Compliance',
       text: 'Define required / forbidden config rules and evaluate them.',
@@ -372,7 +372,7 @@ const NcmOverview = () => {
     <NcmPage
       title="Overview"
       icon="lucide:file-cog"
-      description="Start here: what needs attention now, the state of the estate, and the latest changes. Click any number to open the filtered list."
+      description="Problems, device status and recent jobs. Click a number to see its list."
       footer={{
         status: (
           <>
@@ -683,7 +683,7 @@ const NcmOverview = () => {
                             value: compliance.COMPLIANT || 0,
                             tone: 'ok',
                             hint: 'Device × rule results passing',
-                            href: '/ncm/compliance?tab=results&status=COMPLIANT',
+                            href: '/ncm/compliance?status=COMPLIANT',
                           },
                           {
                             key: 'f',
@@ -691,7 +691,7 @@ const NcmOverview = () => {
                             value: compliance.NON_COMPLIANT || 0,
                             tone: 'bad',
                             hint: 'Device × rule results failing',
-                            href: '/ncm/compliance?tab=results&status=NON_COMPLIANT',
+                            href: '/ncm/compliance?status=NON_COMPLIANT',
                           },
                         ]}
                       />
@@ -699,7 +699,7 @@ const NcmOverview = () => {
                       <button
                         type="button"
                         className={styles.linkButton}
-                        onClick={() => openPage('/ncm/compliance?tab=policies')}
+                        onClick={() => openPage('/settings/ncm/compliance-policies')}
                       >
                         Define a policy and evaluate it →
                       </button>
@@ -719,11 +719,11 @@ const NcmOverview = () => {
                           ? `${profiles.active} active of ${profiles.total} SSH / Telnet login profiles`
                           : sectionErrors.credential_profiles
                       }
-                      onClick={() => openPage('/ncm/credentials')}
+                      onClick={() => openPage('/settings/ncm/device-logins')}
                     >
                       <Icon icon="lucide:key-round" width={13} />
                       <span className={overviewStyles.legendLabel}>
-                        Credential profiles
+                        Device login profiles
                       </span>
                       <strong>
                         {profiles ? `${profiles.active}/${profiles.total}` : '—'}
@@ -737,7 +737,7 @@ const NcmOverview = () => {
                           ? `${schedules.active} active of ${schedules.total} backup schedules`
                           : sectionErrors.schedules
                       }
-                      onClick={() => openPage('/ncm/schedules')}
+                      onClick={() => openPage('/settings/ncm/backup-schedules')}
                     >
                       <Icon icon="lucide:calendar-clock" width={13} />
                       <span className={overviewStyles.legendLabel}>Backup schedules</span>

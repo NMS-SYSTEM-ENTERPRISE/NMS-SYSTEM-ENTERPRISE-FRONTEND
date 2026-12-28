@@ -36,14 +36,14 @@ import {
   useDeviceNames,
   useLoader,
   useNcmAdmin,
-} from '../shared/components';
+} from '@/screens/ncm/shared/components';
 import {
   errorMessage,
   formatDateTime,
   timeAgo,
   toOptions,
-} from '../shared/ncm-utils';
-import styles from '../shared/ncm.module.css';
+} from '@/screens/ncm/shared/ncm-utils';
+import styles from '@/screens/ncm/shared/ncm.module.css';
 import local from './schedules.module.css';
 import { formatTimeOfDay } from '@/utils/time';
 
@@ -770,7 +770,7 @@ const BackupSchedules = () => {
       title="Backup Schedules"
       adminNote="Only administrators can add, change, run, pause or delete schedules."
       icon="lucide:calendar-clock"
-      description="Automatic backups of enrolled devices: all, one device, a group, or by type / vendor / group / IP. Times in IST."
+      description="When the enrolled devices are backed up. Times are in IST."
       actions={
         <>
           <AdminOnly>

@@ -45,9 +45,9 @@ import {
   useLoader,
   useNcmAdmin,
   useUrlParams,
-} from '../shared/components';
-import { errorMessage, formatDateTime, timeAgo } from '../shared/ncm-utils';
-import styles from '../shared/ncm.module.css';
+} from '@/screens/ncm/shared/components';
+import { errorMessage, formatDateTime, timeAgo } from '@/screens/ncm/shared/ncm-utils';
+import styles from '@/screens/ncm/shared/ncm.module.css';
 import local from './routing.module.css';
 
 const MODES = {
@@ -1053,7 +1053,7 @@ const Routing = () => {
       title="Routing"
       adminNote="Only administrators can change routes, route policies and jump hosts."
       icon="lucide:route"
-      description="How NCM reaches each device over SSH: directly, or through jump hosts. Only the connection path changes; nothing is changed on the devices."
+      description="How NCM reaches each device over SSH: directly or through a jump host."
       actions={newButton}
       tabs={<PageTabs tabs={tabs} value={tab} onChange={openTab} />}
       footer={footer}

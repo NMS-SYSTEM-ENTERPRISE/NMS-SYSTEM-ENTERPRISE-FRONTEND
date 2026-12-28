@@ -1,21 +1,10 @@
 'use client';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Modal } from '@/components/ui/modal';
-import { SelectComponent } from '@/components/ui/select';
 import {
-  createPolicyApi,
-  createRuleApi,
-  disablePolicyApi,
-  disableRuleApi,
-  getDeviceFilterOptionsApi,
   listComplianceResultsApi,
   listPoliciesApi,
-  listRulesApi,
   runComplianceApi,
-  updatePolicyApi,
-  updateRuleApi,
 } from '@/networking/ncm/ncm-apis';
 import { useDateRange } from '@/contexts/date-range';
 import { Icon } from '@iconify/react';
@@ -24,178 +13,43 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  AdminOnly,
   WriterOnly,
-  ConfirmDialog,
   DataTable,
   DevicePicker,
   FooterStat,
   FilterSelect,
-  FormRow,
   IconButton,
   NcmPage,
-  PageTabs,
-  SearchBox,
   StatusBadge,
-  useDeviceNames,
   useLoader,
 } from '../shared/components';
 import { errorMessage, formatDateTime, timeAgo } from '../shared/ncm-utils';
 import styles from '../shared/ncm.module.css';
 import local from './compliance.module.css';
-import {
-  filtersToForm,
-  mergeOptions,
-  splitIps,
-  TargetPreview,
-  getTargetProblem,
-} from '../schedules';
+import { EvaluateAllButton } from './evaluate-all';
 
-/** Who a policy checks: every enrolled device, one device, or devices matching filters. */
-const TARGET_MODES = [
-  { value: 'ALL', label: 'All devices', scope: 'GLOBAL' },
-  { value: 'DEVICE', label: 'One device', scope: 'DEVICE' },
-  {
-    value: 'FILTER',
-    label: 'Devices by type / group / vendor / IP',
-    scope: 'DEVICE_FILTER',
-  },
-];
-const policyToForm = (p) => ({
-  ...p,
-  target_mode: p.target_device_id
-    ? 'DEVICE'
-    : p.target_filters
-      ? 'FILTER'
-      : 'ALL',
-  device_id: p.target_device_id || null,
-  ...filtersToForm(p.target_filters),
-});
-/** The policy form in the shape TargetPreview / getTargetProblem expect (schedule targets). */
-const previewForm = (f) => ({
-  ...f,
-  schedule_scope: TARGET_MODES.find((m) => m.value === f.target_mode)?.scope,
-});
-
-const SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
-const SEVERITY_OPTIONS = SEVERITIES.map((s) => ({
-  value: s,
-  label: s[0] + s.slice(1).toLowerCase(),
-}));
-const RULE_TYPES = [
-  {
-    value: 'MUST_EXIST',
-    label: 'Must exist',
-    hint: 'Pattern (regex) must match at least one line',
-  },
-  {
-    value: 'MUST_NOT_EXIST',
-    label: 'Must not exist',
-    hint: 'Pattern (regex) must not match any line',
-  },
-  {
-    value: 'REGEX_MATCH',
-    label: 'Regex match',
-    hint: 'Configuration must match the regular expression',
-  },
-  {
-    value: 'VALUE_MATCH',
-    label: 'Value match',
-    hint: 'First capture group of the pattern must equal the expected value',
-  },
-];
-const getRuleTypeLabel = (t) => RULE_TYPES.find((x) => x.value === t)?.label || t;
-
-/** One-click examples for the rule form (fill the fields; nothing is saved until Save). */
-const RULE_EXAMPLES = [
-  {
-    name: 'SSH v2 enabled',
-    rule_type: 'MUST_EXIST',
-    pattern: '^ip ssh( protocol| version) 2',
-    severity: 'HIGH',
-    description: 'Management access must use SSH version 2.',
-  },
-  {
-    name: 'Telnet server disabled',
-    rule_type: 'MUST_NOT_EXIST',
-    pattern: '^ip telnet server enable',
-    severity: 'HIGH',
-    description: 'Telnet sends passwords in clear text.',
-  },
-  {
-    name: "No 'public' SNMP community",
-    rule_type: 'MUST_NOT_EXIST',
-    pattern: '^snmp-server community "?public"?(\\s|$)',
-    severity: 'CRITICAL',
-    description: "The default SNMP community 'public' must not be configured.",
-  },
-  {
-    name: 'NTP / SNTP server configured',
-    rule_type: 'MUST_EXIST',
-    pattern: '^(ntp|sntp) server',
-    severity: 'MEDIUM',
-    description: 'Clocks must be synchronised for correct logs.',
-  },
-  {
-    name: 'Timezone is IST',
-    rule_type: 'VALUE_MATCH',
-    pattern: '^clock timezone.*zone (\\S+)',
-    expected_value: 'IST',
-    severity: 'LOW',
-    description: 'Devices use the IST timezone.',
-  },
-];
-
-const TABS = [
-  {
-    key: 'policies',
-    label: 'Policies',
-    hint: 'WHAT to check: policies are groups of rules',
-    icon: 'lucide:scroll-text',
-  },
-  {
-    key: 'results',
-    label: 'Results',
-    hint: 'WHICH devices pass or fail the rules (latest check)',
-    icon: 'lucide:clipboard-check',
-  },
-];
-
-/** One Compliance screen: Policies tab (rules) + Results tab (which devices pass/fail).
- *  Opens on Results; ?tab=policies opens Policies. */
+/** Which devices pass or fail the rules. The rules are set in Settings > NCM Settings > Compliance Policies. */
 const Compliance = () => {
+  const router = useRouter();
   const searchParams = useSearchParams();
-  // Deep links: /ncm/compliance?device=ID (that device's results), ?tab=results|policies&status=…
-  const urlDevice = Number(searchParams.get('device')) || null;
-  const urlTab = searchParams.get('tab');
-  const [tab, setTab] = useState(
-    urlDevice || urlTab === 'results' || searchParams.get('status') != null
-      ? 'results'
-      : urlTab === 'policies'
-        ? 'policies'
-        : 'results'
-  );
-  const [resultsFilter, setResultsFilter] = useState(() =>
-    urlDevice || searchParams.get('status') != null
-      ? {
-          device_id: urlDevice,
-          status:
-            searchParams.get('status') ?? (urlDevice ? '' : 'NON_COMPLIANT'),
-          key: 'url',
-        }
-      : null
-  );
-  const [newPolicyRequest, setNewPolicyRequest] = useState(false);
-  const [confirmAll, setConfirmAll] = useState(false);
-  const [runningAll, setRunningAll] = useState(false);
+  // Links to this screen: ?device=ID, ?status=…, ?policy_id=…&rule_id=…
+  const [resultsFilter, setResultsFilter] = useState(() => {
+    const deviceId = Number(searchParams.get('device')) || null;
+    const status = searchParams.get('status');
+    if (!deviceId && status == null) return null;
+    return {
+      device_id: deviceId,
+      policy_id: searchParams.get('policy_id'),
+      rule_id: searchParams.get('rule_id'),
+      status: status ?? '',
+      key: 'url',
+    };
+  });
   const [refreshTick, setRefreshTick] = useState(0); // bumps when results may have changed
 
-  // Latest-state totals (per policy / rule / status): one small request shared by both tabs.
+  // Totals per status: one small request.
   // Its single item is the newest result (ordered by evaluated_at desc) = "last evaluated".
-  // The Results tab follows the range in the top bar, the policies are always the current ones.
-  const { hasDateRange, startTime, endTime } = useDateRange({
-    enabled: tab === 'results',
-  });
+  const { hasDateRange, startTime, endTime } = useDateRange();
   const timeParams = useMemo(
     () => (startTime ? { start_time: startTime, end_time: endTime } : {}),
     [startTime, endTime]
@@ -217,31 +71,7 @@ const Compliance = () => {
     setRefreshTick((t) => t + 1);
   };
 
-  const openResults = (f) => {
-    setResultsFilter({ ...f, key: Date.now() });
-    setTab('results');
-  };
-  const switchTab = (key) => {
-    setResultsFilter(null);
-    setTab(key);
-  };
-
-  const runAll = async () => {
-    setConfirmAll(false);
-    setRunningAll(true);
-    try {
-      const res = await runComplianceApi();
-      toast.success(
-        res.message ||
-          'Evaluation started for all devices (background). Results refresh automatically.'
-      );
-      [5000, 15000, 30000].forEach((ms) => setTimeout(refreshAll, ms));
-    } catch (e) {
-      toast.error(errorMessage(e, 'Could not start the evaluation'));
-    } finally {
-      setRunningAll(false);
-    }
-  };
+  const openResults = (f) => setResultsFilter({ ...f, key: Date.now() });
 
   const failingDevices = summary.devices_failing || 0;
   const page = {
@@ -250,20 +80,14 @@ const Compliance = () => {
     description:
       "Checks the latest backup of every device against your rules. Nothing is changed on the devices.",
     actions: (
-      <AdminOnly>
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => {
-            setNewPolicyRequest(true);
-            setTab('policies');
-          }}
-        >
-          <Icon icon="lucide:plus" width={14} /> New policy
-        </Button>
-      </AdminOnly>
+      <Button
+        variant="secondary"
+        title="Open the policies and rules in Settings"
+        onClick={() => router.push('/settings/ncm/compliance-policies')}
+      >
+        <Icon icon="lucide:scroll-text" width={15} /> Policies
+      </Button>
     ),
-    tabs: <PageTabs tabs={TABS} value={tab} onChange={switchTab} />,
     footerStatus: summaryState.error ? (
       <span className={styles.bad}>
         {errorMessage(summaryState.error, 'Could not load the totals')}
@@ -319,863 +143,18 @@ const Compliance = () => {
         )}
       </>
     ),
-    evaluateAll: (
-      <AdminOnly>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={runningAll}
-          title="Check every enrolled device against all active policies now (background, read-only)"
-          onClick={() => setConfirmAll(true)}
-        >
-          <Icon
-            icon={runningAll ? 'lucide:loader-2' : 'lucide:play'}
-            width={13}
-            className={runningAll ? 'spin' : undefined}
-          />{' '}
-          Evaluate all
-        </Button>
-      </AdminOnly>
-    ),
   };
 
   return (
-    <>
-      {tab === 'policies' ? (
-        <PoliciesTab
-          page={page}
-          summary={summary}
-          reloadSummary={() => summaryState.reload(true)}
-          openResults={openResults}
-          newPolicyRequest={newPolicyRequest}
-          onNewPolicyHandled={() => setNewPolicyRequest(false)}
-        />
-      ) : (
-        <ResultsTab
-          key={resultsFilter?.key || 'all'}
-          page={page}
-          initial={resultsFilter}
-          refreshTick={refreshTick}
-          onEvaluated={() => summaryState.reload(true)}
-          timeParams={timeParams}
-        />
-      )}
-      <ConfirmDialog
-        isOpen={confirmAll}
-        title="Evaluate all devices"
-        message="All active policies are checked against every enrolled device's latest backup."
-        changes={[
-          'Runs in the background; the counts refresh automatically',
-          'Reads stored backups only: nothing is sent to or changed on the devices',
-        ]}
-        confirmLabel="Evaluate all"
-        onConfirm={runAll}
-        onClose={() => setConfirmAll(false)}
-      />
-    </>
-  );
-};
-
-/** Page frame for one tab: shared header + tabs + footer totals, tab-specific filters/actions. */
-const CompliancePage = ({ page, filters, footerActions, children }) => (
-  <NcmPage
-    title={page.title}
-    adminNote="Only administrators can change policies and rules or evaluate all devices."
-    icon={page.icon}
-    description={page.description}
-    actions={page.actions}
-    subheader={
-      <>
-        {page.tabs}
-        {filters && <div className={styles.subheaderEnd}>{filters}</div>}
-      </>
-    }
-    footer={{
-      status: page.footerStatus,
-      actions: (
-        <>
-          {footerActions}
-          {page.evaluateAll}
-        </>
-      ),
-    }}
-  >
-    {children}
-  </NcmPage>
-);
-/** "✕ 8 / 105" (devices failing / evaluated) on a policy; click opens the failing devices. */
-const PolicyCount = ({ c, onClick }) => {
-  if (!c?.devices_evaluated)
-    return (
-      <span className={styles.muted} title="Not evaluated yet">
-        —
-      </span>
-    );
-  const failCount = c.devices_failing || 0;
-  return (
-    <button
-      type="button"
-      className={clsx(styles.pill, failCount ? styles.pillBad : styles.pillOk)}
-      title={`${failCount} of ${c.devices_evaluated} devices fail this policy${failCount ? '. Click to see them in Results.' : ''}`}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (failCount) onClick();
-      }}
-    >
-      {failCount ? `✕ ${failCount} / ${c.devices_evaluated}` : `✓ ${c.devices_evaluated}`}
-    </button>
-  );
-};
-
-// ── Policies & rules ────────────────────────────────────────────────────────
-const PoliciesTab = ({
-  page,
-  summary,
-  reloadSummary,
-  openResults,
-  newPolicyRequest,
-  onNewPolicyHandled,
-}) => {
-  const [search, setSearch] = useState('');
-  const [activeFilter, setActiveFilter] = useState('true'); // 'true' | 'false' | ''
-  const [selectedId, setSelectedId] = useState(null);
-  const [policyForm, setPolicyForm] = useState(null);
-  const [ruleForm, setRuleForm] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const [disable, setDisable] = useState(null); // {policy} | {policy, rule}
-  const deviceNames = useDeviceNames();
-
-  // All policies once; search / status filter locally (policies are few)
-  const policiesState = useLoader(
-    () => listPoliciesApi({ page_size: 500 }),
-    []
-  );
-  const allPolicies = policiesState.data?.items || [];
-  const activeCount = allPolicies.filter((p) => p.active).length;
-  const policies = useMemo(() => {
-    const q = search.toLowerCase();
-    return allPolicies
-      .filter((p) => activeFilter === '' || String(p.active) === activeFilter)
-      .filter(
-        (p) =>
-          !q ||
-          [p.name, p.description]
-            .filter(Boolean)
-            .some((v) => v.toLowerCase().includes(q))
-      );
-  }, [allPolicies, search, activeFilter]);
-  const selected = allPolicies.find((p) => p.id === selectedId);
-  useEffect(() => {
-    if (!policies.some((p) => p.id === selectedId) && policies.length)
-      setSelectedId(policies[0].id);
-  }, [policies, selectedId]);
-
-  const rulesState = useLoader(
-    () =>
-      selectedId
-        ? listRulesApi(selectedId, { page_size: 500 })
-        : Promise.resolve({ items: [] }),
-    [selectedId]
-  );
-  const rules = rulesState.data?.items || [];
-
-  const newPolicy = () =>
-    setPolicyForm(
-      policyToForm({
-        name: '',
-        description: '',
-        severity: 'MEDIUM',
-        target_device_id: null,
-        target_filters: null,
-      })
-    );
-  // Device types / groups / vendors for the policy form (loaded once)
-  const { data: filterOptions } = useLoader(
-    () => getDeviceFilterOptionsApi(),
-    []
-  );
-  const setPolicyField = (k, v) => setPolicyForm((f) => ({ ...f, [k]: v }));
-  // "New policy" in the page header (may arrive from the Results tab)
-  useEffect(() => {
-    if (!newPolicyRequest) return;
-    newPolicy();
-    onNewPolicyHandled();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newPolicyRequest]);
-
-  const savePolicy = async () => {
-    if (!policyForm.name.trim()) return toast.error('Policy name is required');
-    const problem =
-      policyForm.target_mode !== 'ALL' &&
-      getTargetProblem(previewForm(policyForm));
-    if (problem) return toast.error(problem);
-    setSaving(true);
-    const mode = policyForm.target_mode;
-    const body = {
-      name: policyForm.name.trim(),
-      description: policyForm.description || null,
-      severity: policyForm.severity,
-      target_device_id: mode === 'DEVICE' ? policyForm.device_id : null,
-      target_filters:
-        mode === 'FILTER'
-          ? {
-              device_types: policyForm.filter_types || [],
-              device_groups: policyForm.filter_groups || [],
-              vendors: policyForm.filter_vendors || [],
-              ip_addresses: splitIps(policyForm.filter_ips),
-            }
-          : null,
-    };
-    try {
-      const res = policyForm.id
-        ? await updatePolicyApi({
-            policy_id: policyForm.id,
-            ...body,
-            target_device_id: body.target_device_id || 0,
-          })
-        : await createPolicyApi(body);
-      toast.success(`Policy "${res.name}" saved`);
-      setPolicyForm(null);
-      setSelectedId(res.id);
-      policiesState.reload(true);
-    } catch (e) {
-      toast.error(errorMessage(e, 'Saving the policy failed'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const saveRule = async () => {
-    if (!ruleForm.name.trim() || !ruleForm.pattern.trim())
-      return toast.error('Rule name and pattern are required');
-    if (ruleForm.rule_type === 'VALUE_MATCH' && !ruleForm.expected_value)
-      return toast.error('Value match rules need an expected value');
-    // The pattern is validated server-side with Python's `re`.
-    setSaving(true);
-    const body = {
-      name: ruleForm.name.trim(),
-      description: ruleForm.description || null,
-      rule_type: ruleForm.rule_type,
-      pattern: ruleForm.pattern,
-      expected_value:
-        ruleForm.rule_type === 'VALUE_MATCH'
-          ? ruleForm.expected_value || null
-          : null,
-      severity: ruleForm.severity,
-    };
-    try {
-      if (ruleForm.id)
-        await updateRuleApi({
-          policy_id: selectedId,
-          rule_id: ruleForm.id,
-          ...body,
-        });
-      else await createRuleApi(selectedId, body);
-      toast.success(
-        `Rule "${body.name}" saved. Click Evaluate all (bottom right) to check every device against it.`
-      );
-      setRuleForm(null);
-      rulesState.reload(true);
-      reloadSummary();
-    } catch (e) {
-      toast.error(errorMessage(e, 'Saving the rule failed'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const disableItem = async () => {
-    try {
-      if (disable.rule)
-        await disableRuleApi(disable.policy.id, disable.rule.id);
-      else await disablePolicyApi(disable.policy.id);
-      toast.success(
-        disable.rule ? 'Rule disabled' : 'Policy and its rules disabled'
-      );
-      policiesState.reload(true);
-      rulesState.reload(true);
-      reloadSummary();
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setDisable(null);
-    }
-  };
-
-  const ruleType = RULE_TYPES.find((t) => t.value === ruleForm?.rule_type);
-  const targetName = (p) =>
-    p.target_device_id
-      ? deviceNames[p.target_device_id]?.name || `Device #${p.target_device_id}`
-      : p.target_summary || 'All devices';
-
-  const filters = (
-    <>
-      <div className={styles.chipRow}>
-        {[
-          ['true', 'Active'],
-          ['false', 'Disabled'],
-          ['', 'All'],
-        ].map(([v, label]) => (
-          <button
-            key={label}
-            type="button"
-            className={clsx(
-              styles.chip,
-              activeFilter === v && styles.chipActive
-            )}
-            onClick={() => setActiveFilter(v)}
-          >
-            {label}{' '}
-            {v === ''
-              ? allPolicies.length
-              : allPolicies.filter((p) => String(p.active) === v).length}
-          </button>
-        ))}
-      </div>
-      <div className={local.search}>
-        <SearchBox
-          value={search}
-          onChange={setSearch}
-          placeholder="Search policies…"
-        />
-      </div>
-    </>
-  );
-
-  return (
-    <CompliancePage page={page} filters={filters}>
-      <div className={styles.backupSplit}>
-        {/* ── Policy list ─────────────────────────────────────────── */}
-        <div className={clsx(styles.panel, styles.fillPanel)}>
-          <div className={styles.panelTitle}>
-            <span>
-              Policies{' '}
-              <span className={styles.cellSub}>({activeCount} active)</span>
-            </span>
-            <AdminOnly>
-              <IconButton
-                icon="lucide:plus"
-                title="New policy"
-                onClick={newPolicy}
-              />
-            </AdminOnly>
-          </div>
-          <div className={styles.fillList}>
-            {policiesState.loading && !allPolicies.length && (
-              <span className={styles.muted}>Loading…</span>
-            )}
-            {policiesState.error && (
-              <span className={styles.bad}>
-                {errorMessage(policiesState.error, 'Could not load policies')}
-              </span>
-            )}
-            {!policiesState.loading &&
-              !policiesState.error &&
-              !policies.length && (
-                <span className={styles.muted}>
-                  {allPolicies.length
-                    ? 'No policy matches.'
-                    : 'No policies yet. Create one to start checking devices.'}
-                </span>
-              )}
-            {policies.map((p) => (
-              <div
-                key={p.id}
-                className={clsx(
-                  styles.listItem,
-                  p.id === selectedId && styles.listItemActive
-                )}
-                title={`${p.name} (${p.severity.toLowerCase()} severity)\nApplies to: ${targetName(p)}${p.description ? `\n${p.description}` : ''}`}
-                onClick={() => setSelectedId(p.id)}
-              >
-                <div className={styles.listItemMain}>
-                  <div className={clsx(styles.cellMain, styles.ellipsis)}>
-                    {p.name}
-                  </div>
-                  <div className={clsx(styles.cellSub, styles.ellipsis)}>
-                    {targetName(p)}
-                  </div>
-                </div>
-                <span className={styles.listItemMeta}>
-                  {!p.active ? (
-                    <Badge variant="neutral">disabled</Badge>
-                  ) : (
-                    <PolicyCount
-                      c={summary.by_policy?.[p.id]}
-                      onClick={() =>
-                        openResults({
-                          policy_id: p.id,
-                          status: 'NON_COMPLIANT',
-                        })
-                      }
-                    />
-                  )}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* ── Selected policy: its rules ──────────────────────────── */}
-        <div className={clsx(styles.panel, styles.fillPanel)}>
-          {selected ? (
-            <>
-              <div className={styles.panelTitle}>
-                <span
-                  className={styles.ellipsis}
-                  title={selected.description || ''}
-                >
-                  {selected.name}{' '}
-                  <span className={styles.cellSub}>
-                    · {targetName(selected)}
-                  </span>
-                </span>
-                <span className={clsx(styles.rowActions, styles.noWrap)}>
-                  <AdminOnly>
-                    <IconButton
-                      icon="lucide:pencil"
-                      title="Edit policy"
-                      onClick={() => setPolicyForm(policyToForm(selected))}
-                    />
-                    {selected.active && (
-                      <IconButton
-                        icon="lucide:ban"
-                        title="Disable policy (and its rules)"
-                        danger
-                        onClick={() => setDisable({ policy: selected })}
-                      />
-                    )}
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      disabled={!selected.active}
-                      onClick={() =>
-                        setRuleForm({
-                          name: '',
-                          description: '',
-                          rule_type: 'MUST_EXIST',
-                          pattern: '',
-                          expected_value: '',
-                          severity: selected.severity,
-                        })
-                      }
-                    >
-                      <Icon icon="lucide:plus" width={14} /> New rule
-                    </Button>
-                  </AdminOnly>
-                </span>
-              </div>
-              <DataTable
-                className={clsx(styles.fillTable, styles.fitTable)}
-                columns={[
-                  { key: 'name', label: 'Rule' },
-                  { key: 'check', label: 'Check' },
-                  { key: 'severity', label: 'Severity' },
-                  { key: 'devices', label: 'Devices' },
-                  { key: 'actions', label: '', align: 'right' },
-                ]}
-                data={rules}
-                isLoading={rulesState.loading}
-                keyExtractor={(r) => r.id}
-                emptyTitle="No rules yet"
-                emptyMessage="Add a rule (+ Rule) to define what this policy checks. Examples are offered in the form."
-                renderCell={(r, c) => {
-                  if (c.key === 'name')
-                    return (
-                      <div
-                        style={{ opacity: r.active ? 1 : 0.5 }}
-                        title={r.description || ''}
-                      >
-                        <div className={styles.cellMain}>
-                          {r.name}
-                          {!r.active && ' (disabled)'}
-                        </div>
-                      </div>
-                    );
-                  if (c.key === 'check')
-                    return (
-                      <span
-                        className={styles.cellSub}
-                        title={`${getRuleTypeLabel(r.rule_type)}: ${r.pattern}${r.expected_value ? `\nExpected: ${r.expected_value}` : ''}`}
-                      >
-                        {getRuleTypeLabel(r.rule_type)}{' '}
-                        <code className={styles.mono}>
-                          {r.pattern.length > 40
-                            ? `${r.pattern.slice(0, 40)}…`
-                            : r.pattern}
-                        </code>
-                        {r.expected_value && ` = ${r.expected_value}`}
-                      </span>
-                    );
-                  if (c.key === 'severity')
-                    return <StatusBadge status={r.severity} dot={false} />;
-                  if (c.key === 'devices') {
-                    const n = summary.by_rule?.[r.id] || {};
-                    const failCount = n.NON_COMPLIANT || 0;
-                    const total = (n.COMPLIANT || 0) + failCount + (n.ERROR || 0);
-                    if (!total)
-                      return (
-                        <span
-                          className={styles.muted}
-                          title="Not evaluated yet: click Evaluate all (bottom right)"
-                        >
-                          not checked
-                        </span>
-                      );
-                    return (
-                      <button
-                        type="button"
-                        className={clsx(
-                          styles.linkButton,
-                          failCount ? styles.bad : styles.ok
-                        )}
-                        title={`${failCount} of ${total} devices fail this rule. Click to see them in Results.`}
-                        onClick={() =>
-                          openResults({
-                            policy_id: selected.id,
-                            rule_id: r.id,
-                            rule_name: r.name,
-                            status: failCount ? 'NON_COMPLIANT' : '',
-                          })
-                        }
-                      >
-                        {failCount ? `✕ ${failCount} failing` : `✓ all ${total} pass`}
-                      </button>
-                    );
-                  }
-                  return (
-                    <div className={clsx(styles.rowActions, styles.noWrap)}>
-                      <AdminOnly>
-                        <IconButton
-                          icon="lucide:pencil"
-                          title="Edit rule"
-                          onClick={() =>
-                            setRuleForm({
-                              ...r,
-                              expected_value: r.expected_value || '',
-                            })
-                          }
-                        />
-                        {r.active && (
-                          <IconButton
-                            icon="lucide:ban"
-                            title="Disable rule"
-                            danger
-                            onClick={() =>
-                              setDisable({ policy: selected, rule: r })
-                            }
-                          />
-                        )}
-                      </AdminOnly>
-                    </div>
-                  );
-                }}
-              />
-            </>
-          ) : (
-            <span className={styles.muted}>
-              {allPolicies.length
-                ? 'Select a policy to see its rules.'
-                : 'No policies yet: click New policy to create one.'}
-            </span>
-          )}
-        </div>
-      </div>
-
-      <Modal
-        isOpen={Boolean(policyForm)}
-        onClose={() => !saving && setPolicyForm(null)}
-        title={policyForm?.id ? 'Edit Policy' : 'New Compliance Policy'}
-      >
-        {policyForm && (
-          <div className={styles.form}>
-            <div className={styles.formGrid}>
-              <FormRow label="Name" required>
-                <input
-                  className={styles.input}
-                  value={policyForm.name}
-                  placeholder="e.g. SNMP security"
-                  onChange={(e) => setPolicyField('name', e.target.value)}
-                />
-              </FormRow>
-              <FormRow label="Severity">
-                <select
-                  className={styles.nativeSelect}
-                  value={policyForm.severity}
-                  onChange={(e) => setPolicyField('severity', e.target.value)}
-                >
-                  {SEVERITY_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </FormRow>
-              <FormRow label="Description" full>
-                <input
-                  className={styles.input}
-                  value={policyForm.description || ''}
-                  placeholder="What this policy is for (optional)"
-                  onChange={(e) => setPolicyField('description', e.target.value)}
-                />
-              </FormRow>
-              <FormRow label="Applies to" full>
-                <div className={styles.segmented}>
-                  {TARGET_MODES.map((m) => (
-                    <button
-                      key={m.value}
-                      type="button"
-                      className={clsx(
-                        styles.segment,
-                        policyForm.target_mode === m.value &&
-                          styles.segmentActive
-                      )}
-                      onClick={() => setPolicyField('target_mode', m.value)}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-              </FormRow>
-              {policyForm.target_mode === 'DEVICE' && (
-                <FormRow label="Device" required full>
-                  <DevicePicker
-                    value={policyForm.device_id}
-                    onChange={(v) => setPolicyField('device_id', v)}
-                    activeOnly
-                  />
-                </FormRow>
-              )}
-              {policyForm.target_mode === 'FILTER' &&
-                [
-                  ['filter_vendors', 'Vendors', 'vendors', 'Any vendor'],
-                  ['filter_types', 'Device types', 'device_types', 'Any type'],
-                  [
-                    'filter_groups',
-                    'Device groups',
-                    'device_groups',
-                    'Any group',
-                  ],
-                ].map(([key, label, optKey, ph]) => (
-                  <FormRow key={key} label={label}>
-                    <SelectComponent
-                      isMulti
-                      options={mergeOptions(
-                        filterOptions?.[optKey],
-                        policyForm[key]
-                      )}
-                      value={policyForm[key]}
-                      placeholder={ph}
-                      onChange={(e) => setPolicyField(key, e.target.value)}
-                      menuPortalTarget={
-                        typeof document !== 'undefined' ? document.body : null
-                      }
-                    />
-                  </FormRow>
-                ))}
-              {policyForm.target_mode === 'FILTER' && (
-                <FormRow label="IP addresses / ranges">
-                  <input
-                    className={clsx(styles.input, styles.mono)}
-                    value={policyForm.filter_ips}
-                    onChange={(e) => setPolicyField('filter_ips', e.target.value)}
-                    placeholder="Any IP, or e.g. 192.168.100.0/24"
-                  />
-                </FormRow>
-              )}
-            </div>
-            <div className={clsx(styles.notice, styles.noticeInfo)}>
-              {policyForm.target_mode === 'ALL' ? (
-                <TargetPreview form={previewForm(policyForm)} />
-              ) : policyForm.target_mode === 'FILTER' &&
-                getTargetProblem(previewForm(policyForm)) ? (
-                <span>
-                  Pick at least one vendor, type, group or IP. A device must
-                  match every field you fill (any of the values within a field).
-                </span>
-              ) : (
-                <TargetPreview form={previewForm(policyForm)} />
-              )}
-            </div>
-            <div className={styles.formActions}>
-              <Button
-                variant="secondary"
-                onClick={() => setPolicyForm(null)}
-                disabled={saving}
-              >
-                Cancel
-              </Button>
-              <Button variant="primary" onClick={savePolicy} disabled={saving}>
-                {saving ? 'Saving…' : 'Save Policy'}
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      <Modal
-        isOpen={Boolean(ruleForm)}
-        onClose={() => !saving && setRuleForm(null)}
-        title={
-          ruleForm?.id ? 'Edit Rule' : `New Rule — ${selected?.name || ''}`
-        }
-      >
-        {ruleForm && (
-          <div className={styles.form}>
-            {!ruleForm.id && (
-              <div className={styles.chipRow}>
-                <span className={styles.muted}>Examples:</span>
-                {RULE_EXAMPLES.map((ex) => (
-                  <button
-                    key={ex.name}
-                    type="button"
-                    className={styles.chip}
-                    title={`${ex.rule_type}: ${ex.pattern}${ex.expected_value ? ` = ${ex.expected_value}` : ''}`}
-                    onClick={() =>
-                      setRuleForm((f) => ({
-                        ...f,
-                        ...ex,
-                        expected_value: ex.expected_value || '',
-                      }))
-                    }
-                  >
-                    {ex.name}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className={styles.formGrid}>
-              <FormRow label="Name" required full>
-                <input
-                  className={styles.input}
-                  value={ruleForm.name}
-                  onChange={(e) =>
-                    setRuleForm((f) => ({ ...f, name: e.target.value }))
-                  }
-                  placeholder="e.g. SSH server enabled"
-                />
-              </FormRow>
-              <FormRow label="Check type" required hint={ruleType?.hint}>
-                <select
-                  className={styles.nativeSelect}
-                  value={ruleForm.rule_type}
-                  onChange={(e) =>
-                    setRuleForm((f) => ({ ...f, rule_type: e.target.value }))
-                  }
-                >
-                  {RULE_TYPES.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </FormRow>
-              <FormRow label="Severity">
-                <select
-                  className={styles.nativeSelect}
-                  value={ruleForm.severity}
-                  onChange={(e) =>
-                    setRuleForm((f) => ({ ...f, severity: e.target.value }))
-                  }
-                >
-                  {SEVERITY_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </FormRow>
-              <FormRow label="Pattern (regular expression)" required full>
-                <input
-                  className={`${styles.input} ${styles.mono}`}
-                  value={ruleForm.pattern}
-                  onChange={(e) =>
-                    setRuleForm((f) => ({ ...f, pattern: e.target.value }))
-                  }
-                  placeholder={
-                    ruleForm.rule_type === 'VALUE_MATCH'
-                      ? '^snmp-server community (\\S+)'
-                      : '^ip ssh'
-                  }
-                />
-              </FormRow>
-              {ruleForm.rule_type === 'VALUE_MATCH' && (
-                <FormRow label="Expected value" required full>
-                  <input
-                    className={styles.input}
-                    value={ruleForm.expected_value}
-                    onChange={(e) =>
-                      setRuleForm((f) => ({
-                        ...f,
-                        expected_value: e.target.value,
-                      }))
-                    }
-                  />
-                </FormRow>
-              )}
-              <FormRow label="Description" full>
-                <input
-                  className={styles.input}
-                  value={ruleForm.description || ''}
-                  onChange={(e) =>
-                    setRuleForm((f) => ({ ...f, description: e.target.value }))
-                  }
-                />
-              </FormRow>
-            </div>
-            <div className={styles.formActions}>
-              <Button
-                variant="secondary"
-                onClick={() => setRuleForm(null)}
-                disabled={saving}
-              >
-                Cancel
-              </Button>
-              <Button variant="primary" onClick={saveRule} disabled={saving}>
-                {saving ? 'Saving…' : 'Save Rule'}
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      <ConfirmDialog
-        isOpen={Boolean(disable)}
-        title={disable?.rule ? 'Disable rule' : 'Disable policy'}
-        warning="Disabling cannot be undone from the UI: to evaluate it again, create a new rule or policy."
-        changes={
-          !disable
-            ? []
-            : disable.rule
-              ? [
-                  `Rule "${disable.rule.name}" (${disable.rule.rule_type}: ${disable.rule.pattern}) in policy "${disable.policy.name}": active → disabled`,
-                  'It is no longer evaluated in compliance runs, and its results disappear from the current-state view',
-                  'Past results are kept in the history',
-                  'Nothing is changed on any device',
-                ]
-              : [
-                  `Policy "${disable.policy.name}" (${disable.policy.target_device_id ? `device ${deviceNames[disable.policy.target_device_id]?.name || `#${disable.policy.target_device_id}`}` : 'all devices'}): active → disabled`,
-                  `Its ${rules.filter((r) => r.active).length} active rule(s) are disabled too${
-                    rules.filter((r) => r.active).length
-                      ? `: ${rules
-                          .filter((r) => r.active)
-                          .slice(0, 6)
-                          .map((r) => r.name)
-                          .join(
-                            ', '
-                          )}${rules.filter((r) => r.active).length > 6 ? ', …' : ''}`
-                      : ''
-                  }`,
-                  'Past results are kept in the history',
-                  'Nothing is changed on any device',
-                ]
-        }
-        confirmLabel="Disable"
-        danger
-        onConfirm={disableItem}
-        onClose={() => setDisable(null)}
-      />
-    </CompliancePage>
+    <ComplianceResults
+      key={resultsFilter?.key || 'all'}
+      page={page}
+      initial={resultsFilter}
+      refreshTick={refreshTick}
+      onEvaluated={() => summaryState.reload(true)}
+      onEvaluatedAll={refreshAll}
+      timeParams={timeParams}
+    />
   );
 };
 
@@ -1317,11 +296,12 @@ const FooterPager = ({ page, pageSize, total, onPage, onPageSize }) => {
   );
 };
 
-const ResultsTab = ({
+const ComplianceResults = ({
   page: frame,
   initial,
   refreshTick,
   onEvaluated,
+  onEvaluatedAll,
   timeParams,
 }) => {
   const hasDateRange = Boolean(timeParams.start_time);
@@ -1416,11 +396,11 @@ const ResultsTab = ({
   const emptyMessage = error
     ? errorMessage(error)
     : !policies.length
-      ? 'No active policy yet: create one (New policy) and add rules.'
+      ? 'No active policy yet. An administrator adds one with Policies.'
       : !checksInScope
         ? hasDateRange
           ? 'Nothing was evaluated for these filters in the selected period.'
-          : 'Nothing evaluated for these filters yet: click Evaluate all (bottom right).'
+          : 'Nothing evaluated for these filters yet. Use Evaluate all.'
         : filters.status === 'NON_COMPLIANT'
           ? '✓ Nothing failing for these filters.'
           : 'No result matches these filters.';
@@ -1570,10 +550,22 @@ const ResultsTab = ({
   );
 
   return (
-    <CompliancePage
-      page={frame}
-      filters={filterBar}
-      footerActions={footerActions}
+    <NcmPage
+      title={frame.title}
+      adminNote="Only administrators can evaluate all devices."
+      icon={frame.icon}
+      description={frame.description}
+      actions={frame.actions}
+      subheader={<div className={styles.subheaderEnd}>{filterBar}</div>}
+      footer={{
+        status: frame.footerStatus,
+        actions: (
+          <>
+            {footerActions}
+            <EvaluateAllButton onEvaluated={onEvaluatedAll} />
+          </>
+        ),
+      }}
     >
       <div className={local.tableFill}>
         {view === 'device' ? (
@@ -1725,7 +717,7 @@ const ResultsTab = ({
           />
         )}
       </div>
-    </CompliancePage>
+    </NcmPage>
   );
 };
 

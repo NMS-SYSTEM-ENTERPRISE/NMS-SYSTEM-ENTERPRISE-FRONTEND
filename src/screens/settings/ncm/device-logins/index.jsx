@@ -30,9 +30,9 @@ import {
   useConfirm,
   useLoader,
   useNcmAdmin,
-} from '../shared/components';
-import { errorMessage, formatDateTime, timeAgo } from '../shared/ncm-utils';
-import styles from '../shared/ncm.module.css';
+} from '@/screens/ncm/shared/components';
+import { errorMessage, formatDateTime, timeAgo } from '@/screens/ncm/shared/ncm-utils';
+import styles from '@/screens/ncm/shared/ncm.module.css';
 
 const TYPE_OPTIONS = [
   { value: 'SSH', label: 'SSH' },
@@ -52,7 +52,7 @@ const EMPTY_FORM = {
 
 const columns = [
   { key: 'name', label: 'Profile' },
-  { key: 'type', label: 'Protocol : port' },
+  { key: 'type', label: 'Protocol' },
   { key: 'username', label: 'Username' },
   { key: 'secrets', label: 'Secrets' },
   { key: 'device_count', label: 'Used by' },
@@ -309,7 +309,7 @@ const CredentialProfiles = () => {
       ].filter(Boolean);
       if (!changes.length) return toast.info('Nothing changed');
       return ask({
-        title: `Update credential profile "${savedProfile.name}"`,
+        title: `Update login profile "${savedProfile.name}"`,
         warning: usedByText
           ? `This profile is used by ${usedByText}. The change applies to all of them.`
           : 'This profile is not used by any active device.',
@@ -350,7 +350,7 @@ const CredentialProfiles = () => {
 
   const confirmDelete = (p) =>
     ask({
-      title: `Delete credential profile "${p.name}"`,
+      title: `Delete login profile "${p.name}"`,
       danger: true,
       warning: usedBy(p)
         ? `"${p.name}" is used by ${usedBy(p)}. The delete will be refused until those devices use another profile or are unenrolled.`
@@ -376,7 +376,7 @@ const CredentialProfiles = () => {
 
   const toggleActive = (p) =>
     ask({
-      title: `${p.is_active ? 'Deactivate' : 'Activate'} credential profile "${p.name}"`,
+      title: `${p.is_active ? 'Deactivate' : 'Activate'} login profile "${p.name}"`,
       danger: p.is_active && Boolean(p.device_count),
       warning: p.is_active
         ? usedBy(p)
@@ -552,10 +552,10 @@ const CredentialProfiles = () => {
 
   return (
     <NcmPage
-      title="Credential Profiles"
-      adminNote="Only administrators can add, change or delete credential profiles."
+      title="Device Login Profiles"
+      adminNote="Only administrators can add, change or delete login profiles."
       icon="lucide:key-round"
-      description="SSH / Telnet logins used for backups, deployments and rollbacks. Passwords are stored encrypted and never shown."
+      description="SSH and Telnet logins NCM uses to reach the devices."
       actions={
         <AdminOnly>
           <Button variant="primary" onClick={openCreate}>
@@ -628,7 +628,7 @@ const CredentialProfiles = () => {
     >
       {loadError && (
         <div className={styles.notice}>
-          Could not load credential profiles: {errorMessage(loadError)}
+          Could not load login profiles: {errorMessage(loadError)}
         </div>
       )}
 
@@ -641,7 +641,7 @@ const CredentialProfiles = () => {
         onRowClick={isAdmin ? openEdit : undefined}
         isLoading={loading}
         emptyTitle={
-          profiles.length ? 'No profile matches' : 'No credential profiles'
+          profiles.length ? 'No profile matches' : 'No login profiles'
         }
         emptyMessage={
           profiles.length
@@ -655,8 +655,8 @@ const CredentialProfiles = () => {
         onClose={() => !saving && setForm(null)}
         title={
           form?.profile_id
-            ? 'Edit Credential Profile'
-            : 'New Credential Profile'
+            ? 'Edit Login Profile'
+            : 'New Login Profile'
         }
       >
         {form && (

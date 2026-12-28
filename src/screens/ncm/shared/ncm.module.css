@@ -129,6 +129,10 @@
 .shellCompact {
   grid-template-columns: var(--ncm-nav-w-collapsed) minmax(0, 1fr);
 }
+/* Pages in Settings: the settings menu is beside the frame */
+.shellInSettings {
+  grid-template-columns: minmax(0, 1fr);
+}
 .shellCompact .sideNav {
   padding: 12px 6px;
 }

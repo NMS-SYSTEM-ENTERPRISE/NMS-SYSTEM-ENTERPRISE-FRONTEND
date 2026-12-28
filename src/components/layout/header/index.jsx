@@ -59,18 +59,6 @@ const pageMap = {
     label: 'Network Config (NCM) · Config Templates',
     icon: 'lucide:file-code',
   },
-  '/ncm/schedules': {
-    label: 'Network Config (NCM) · Backup Schedules',
-    icon: 'lucide:calendar-clock',
-  },
-  '/ncm/credentials': {
-    label: 'Network Config (NCM) · Credential Profiles',
-    icon: 'lucide:key-round',
-  },
-  '/ncm/routing': {
-    label: 'Network Config (NCM) · Routing',
-    icon: 'lucide:route',
-  },
   '/ncm/sflow': {
     label: 'Network Config (NCM) · sFlow',
     icon: 'lucide:activity',

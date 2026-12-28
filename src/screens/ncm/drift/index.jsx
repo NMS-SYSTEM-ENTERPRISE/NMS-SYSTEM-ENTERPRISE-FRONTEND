@@ -27,9 +27,9 @@ import {
   StatusBadge,
   useLoader,
 } from '../shared/components';
+import { POLICY_TEXT } from '@/screens/settings/ncm/baseline-policy';
 import { errorMessage, formatDateTime, timeAgo } from '../shared/ncm-utils';
 import styles from '../shared/ncm.module.css';
-import { BaselinePolicyDialog, POLICY_TEXT } from './baseline-policy';
 import driftStyles from './drift.module.css';
 
 /** Status chips (client-side filter on the latest result per device). */
@@ -83,11 +83,7 @@ const DriftDetection = () => {
   const [historyPick, setHistoryPick] = useState(null); // an older check shown in "changes"
   const [running, setRunning] = useState(null); // device id | 'all'
   const [confirmAll, setConfirmAll] = useState(false);
-  // Baseline policy (opened from the header; /ncm/settings links here with ?baseline_policy=1)
   const policyState = useLoader(() => getBaselinePolicyApi(), []);
-  const [policyOpen, setPolicyOpen] = useState(
-    searchParams.get('baseline_policy') === '1'
-  );
 
   // With a range in the top bar: the latest result of every device in that period
   const { hasDateRange, startTime, endTime, timeParams } = useDateRange();
@@ -336,11 +332,11 @@ const DriftDetection = () => {
         <>
         <Button
           variant="secondary"
-          onClick={() => setPolicyOpen(true)}
+          onClick={() => router.push('/settings/ncm/baseline-policy')}
           title={
             policyState.data
-              ? `Baseline policy: ${policyState.data.label}`
-              : 'Baseline policy'
+              ? `Baseline policy: ${policyState.data.label}. Click to open it in Settings.`
+              : 'Open the baseline policy in Settings'
           }
         >
           <Icon icon="lucide:flag" width={15} /> Baseline:{' '}
@@ -639,12 +635,6 @@ const DriftDetection = () => {
         confirmLabel="Check all"
         onConfirm={runAll}
         onClose={() => setConfirmAll(false)}
-      />
-      <BaselinePolicyDialog
-        isOpen={policyOpen}
-        onClose={() => setPolicyOpen(false)}
-        info={policyState.data}
-        onChanged={() => policyState.reload(true)}
       />
     </NcmPage>
   );

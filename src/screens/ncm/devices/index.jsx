@@ -295,7 +295,7 @@ const DeviceEnrollment = () => {
           ? `Keeps its stored configuration versions (latest v${d.latest_version_number}); enrolling again continues the numbering`
           : 'It has no stored configuration versions',
         d.credential_profile_name
-          ? `Credential profile ${d.credential_profile_name} is unlinked (the profile itself is not changed)`
+          ? `Login profile ${d.credential_profile_name} is unlinked (the profile itself is not changed)`
           : d.username
             ? `Its direct credentials (user ${d.username}) are deleted`
             : null,
@@ -540,7 +540,7 @@ const DeviceEnrollment = () => {
       title="Devices"
       adminNote="Only administrators can add devices to NCM or remove them."
       icon="lucide:server"
-      description="Bring inventory devices under configuration management: test access, enroll with credentials, or auto-enroll by trying credential profiles in order."
+      description="Enroll devices so NCM can back up and change their configuration."
       actions={
         <AdminOnly>
           <Button
@@ -550,7 +550,7 @@ const DeviceEnrollment = () => {
             title={
               jobRunning
                 ? 'An auto-enrollment is already running'
-                : 'Enroll the inventory (or a type / vendor / group) by trying credential profiles in your order'
+                : 'Enroll the inventory (or a type / vendor / group) by trying login profiles in your order'
             }
           >
             <Icon icon="lucide:wand-sparkles" width={15} /> Auto-Enroll
@@ -574,7 +574,7 @@ const DeviceEnrollment = () => {
               variant={moreOpen || moreCount ? 'secondary' : 'ghost'}
               size="sm"
               onClick={() => setMoreOpen((o) => !o)}
-              title="Capability, vendor, type, group, credential profile, exact NCM status"
+              title="Capability, vendor, type, group, login profile, exact NCM status"
             >
               <Icon icon="lucide:sliders-horizontal" width={14} /> More filters
               {moreCount > 0 && (
@@ -652,7 +652,7 @@ const DeviceEnrollment = () => {
                   size="sm"
                   variant="primary"
                   disabled={jobRunning || !profiles}
-                  title="Try credential profiles in order on the selected devices"
+                  title="Try login profiles in order on the selected devices"
                   onClick={() => setAutoModal({ deviceIds: selected })}
                 >
                   <Icon icon="lucide:wand-sparkles" width={14} /> Auto-enroll
@@ -720,7 +720,7 @@ const DeviceEnrollment = () => {
             value={filters.credential_profile_id}
             onChange={(v) => setFilter('credential_profile_id', v)}
             options={profileFilterOptions}
-            placeholder="Credential profile"
+            placeholder="Login profile"
           />
           {moreCount > 0 && (
             <button
@@ -882,7 +882,7 @@ const DeviceEnrollment = () => {
   );
 };
 
-/** Enroll or test-connection modal: credential profile or direct credentials. */
+/** Enroll or test-connection modal: login profile or direct credentials. */
 const EnrollModal = ({ request, profileOptions, onClose, onDone }) => {
   const [mode, setMode] = useState('profile');
   const [form, setForm] = useState({
@@ -908,7 +908,7 @@ const EnrollModal = ({ request, profileOptions, onClose, onDone }) => {
       mode === 'direct'
         ? `direct credentials (user ${form.username}, ${form.connection_method || 'protocol from vendor'}${form.port ? `:${form.port}` : ''})`
         : profileLabel
-          ? `credential profile ${profileLabel}`
+          ? `login profile ${profileLabel}`
           : 'the credentials already stored for each device';
     return [
       isTest
@@ -930,7 +930,7 @@ const EnrollModal = ({ request, profileOptions, onClose, onDone }) => {
     const body = { device_ids: request.deviceIds };
     if (mode === 'profile') {
       if (!form.credential_profile_id && !isTest)
-        return toast.error('Choose a credential profile');
+        return toast.error('Choose a login profile');
       if (form.credential_profile_id)
         body.credential_profile_id = form.credential_profile_id;
     } else {
@@ -1007,7 +1007,7 @@ const EnrollModal = ({ request, profileOptions, onClose, onDone }) => {
                   checked={mode === 'profile'}
                   onChange={() => setMode('profile')}
                 />{' '}
-                Credential profile
+                Login profile
               </label>
               <label className={styles.checkboxRow}>
                 <input
@@ -1021,7 +1021,7 @@ const EnrollModal = ({ request, profileOptions, onClose, onDone }) => {
 
             {mode === 'profile' ? (
               <FormRow
-                label="Credential profile"
+                label="Login profile"
                 required={!isTest}
                 hint={
                   isTest
@@ -1112,7 +1112,7 @@ const EnrollModal = ({ request, profileOptions, onClose, onDone }) => {
               <div className={styles.hint}>
                 A test changes nothing on the device. For devices that are not
                 active yet it records the result (capable / unmanageable), and a
-                credential profile that works is linked to them.
+                login profile that works is linked to them.
               </div>
             )}
           </>
@@ -1187,7 +1187,7 @@ const AutoEnrollModal = ({
   const [review, setReview] = useState(null);
   const start = async () => {
     if (!profileIds.length)
-      return toast.error('Select at least one credential profile');
+      return toast.error('Select at least one login profile');
     if (!review) {
       const filters = onlySelected
         ? []
@@ -1263,10 +1263,10 @@ const AutoEnrollModal = ({
               active yet; the first one that works is linked. Active devices are
               skipped.
             </div>
-            <FormRow label="Credential profiles (order matters)" required>
+            <FormRow label="Login profiles (order matters)" required>
               {active.length === 0 && (
                 <span className={styles.bad}>
-                  No active SSH or Telnet credential profiles. Create one first.
+                  No active login profile. Add one in Settings &gt; NCM Settings &gt; Device Login Profiles.
                 </span>
               )}
               <div className={styles.list}>

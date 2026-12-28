@@ -689,7 +689,7 @@ const SFlow = () => {
       title="sFlow"
       adminNote="Only administrators can configure sFlow. You can view the switches."
       icon="lucide:activity"
-      description="sFlow export on Aruba CX switches (direct SSH). Check is read-only; Configure previews the commands first and asks before changing a switch."
+      description="Makes the Aruba CX switches send their traffic data to Traffic Flow."
       tabs={<PageTabs tabs={TABS} value={tab} onChange={(k) => setParams({ tab: k === 'devices' ? null : k }, { push: true })} />}
       footer={footer}
     >

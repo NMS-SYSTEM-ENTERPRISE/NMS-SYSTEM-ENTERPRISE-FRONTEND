@@ -30,6 +30,7 @@ const ROUTE_MODULES = [
   ['/credential-profile', 'discovery'],
   // Settings pages that belong to a module
   ['/settings/discovery', 'discovery'],
+  ['/settings/ncm', 'ncm'],
   ['/settings/service-level', 'sla'],
   ['/settings/log', 'log_management'],
   ['/settings/log-settings', 'log_management'],

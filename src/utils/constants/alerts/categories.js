@@ -2,7 +2,7 @@
 export const ALERT_CATEGORIES = [
   {
     id: 'metric', name: 'Metric', icon: 'mdi:chart-line', title: 'Metric Alerts',
-    empty: 'All devices answer the ping, and CPU and memory are below their limits.',
+    empty: 'All devices answer the ping, and CPU, memory and the disks of the NMS server are below their limits.',
   },
   {
     id: 'log', name: 'Log', icon: 'mdi:text-box', title: 'Log Alerts',

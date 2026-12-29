@@ -97,6 +97,7 @@ const DataRetention = () => {
 
   if (!form) return <LoadError text={loadError} />;
 
+  const { database } = savedSetting;
   const isValid = DAY_FIELDS.every(
     ({ key }) => !validateDays(savedSetting.limits[key], form[key])
   );
@@ -147,6 +148,13 @@ const DataRetention = () => {
               closed alerts that are older are hidden from the screens. Data is
               deleted only when automatic deletion is on. Items deleted with a
               Delete button are in the Recycle Bin.
+            </p>
+            <p className={styles.pageDescription}>
+              Database: {formatBytes(database.size_bytes)}.
+              {database.free_bytes !== null &&
+                ` Free disk space: ${formatBytes(database.free_bytes)}.`}
+              {!savedSetting.auto_delete &&
+                ' Automatic deletion is off, so the database keeps growing.'}
             </p>
           </div>
           {isAdmin && (

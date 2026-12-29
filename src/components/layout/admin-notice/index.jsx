@@ -7,7 +7,6 @@ import styles from './styles.module.css';
 // The API refuses non-admins here: these pages hold passwords, tokens or the change log
 const ADMIN_PAGES = [
   '/audit',
-  '/credential-profile',
   '/settings/discovery/credential',
   '/settings/system/backup-profile',
   '/settings/system/dns-server',
@@ -25,7 +24,7 @@ const OPEN_PAGES = ['/settings/my-account', '/settings/license-info'];
 const isUnder = (pathname, pages) => pages.some((page) => pathname === page || pathname.startsWith(`${page}/`));
 
 export const isAdminArea = (pathname = '') =>
-  isUnder(pathname, ['/settings', '/discovery-profile', ...ADMIN_PAGES]) && !isUnder(pathname, OPEN_PAGES);
+  isUnder(pathname, ['/settings', ...ADMIN_PAGES]) && !isUnder(pathname, OPEN_PAGES);
 
 /** Non-admins: a line above settings they can only read, and no page where they cannot read either. */
 export const AdminNotice = ({ pathname, children }) => {

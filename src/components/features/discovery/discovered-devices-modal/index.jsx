@@ -3,6 +3,7 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Modal } from '@/components/ui/modal';
 import { Pagination } from '@/components/ui/pagination';
 import { SearchInput } from '@/components/ui/search-input';
 import { Table } from '@/components/ui/table';
@@ -12,19 +13,19 @@ import { useModalClose } from '@/hooks/useModalClose';
 import { Icon } from '@iconify/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styles from './styles.module.css';
+import { DEVICE_STATUS_FILTERS } from '@/utils/constants/settings/discovery/profile/details';
 import { formatDayTime } from '@/utils/time';
 
 const DEVICES_COLUMNS = [
   { key: 'select', label: '', width: '48px' },
   { key: 'ip_address', label: 'IP ADDRESS', width: '130px' },
-  { key: 'hostname', label: 'HOSTNAME', width: '175px' },
+  { key: 'hostname', label: 'HOSTNAME' },
   { key: 'mac_address', label: 'MAC ADDRESS', width: '160px' },
   { key: 'device_type', label: 'DEVICE TYPE', width: '130px' },
-  { key: 'device_group', label: 'GROUP' },
   { key: 'vendor', label: 'VENDOR', width: '130px' },
   { key: 'model', label: 'MODEL / FIRMWARE', width: '170px' },
   { key: 'protocol_type', label: 'PROTOCOL', width: '120px' },
-  { key: 'status', label: 'STATUS', width: '160px' },
+  { key: 'status', label: 'STATUS', width: '200px' },
   { key: 'discovered_at', label: 'DISCOVERED AT', width: '160px' },
 ];
 
@@ -39,12 +40,12 @@ const describeResult = ({ commissioned, aliases = [], skipped_due_to_license: sk
     commissioned > 0 && { status: 'success', text: `${countDevices(commissioned)} added to monitoring.` },
     aliases.length > 0 && {
       status: 'info',
-      text: `${countDevices(aliases.length)} linked, not added: the address belongs to a device already monitored (${aliases.join(', ')}).`,
+      text: `${aliases.length} address${aliases.length === 1 ? '' : 'es'} removed from the list: ${aliases.length === 1 ? 'it belongs' : 'they belong'} to a device already monitored (${aliases.join(', ')}).`,
     },
     skipped > 0 && { status: 'warning', text: `${countDevices(skipped)} not added: the device limit of the license is reached.` },
     dead.length > 0 && {
       status: 'neutral',
-      text: `${countDevices(dead.length)} left out: not found in the last discovery (${dead.join(', ')}).`,
+      text: `${countDevices(dead.length)} left out: no answer in the last scan (${dead.join(', ')}).`,
     },
     failed.length > 0 && { status: 'danger', text: `${countDevices(failed.length)} failed: ${failed.join(', ')}.` },
   ].filter(Boolean);
@@ -53,19 +54,24 @@ const describeResult = ({ commissioned, aliases = [], skipped_due_to_license: sk
 
 export const DiscoveredDevicesModal = ({ profile, onClose }) => {
   const isAdmin = useIsAdmin();
-  const { getProfileDevices, commissionDevices } = useDiscoveryProfile();
+  const { getProfileDevices, commissionDevices, replaceDevice } = useDiscoveryProfile();
   
   const [devices, setDevices] = useState([]);
   const [totalRecords, setTotalRecords] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [searchTags, setSearchTags] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [statusCounts, setStatusCounts] = useState(null);
+  const [refreshCount, setRefreshCount] = useState(0); // one more = load the list again
   
   const [selectedIds, setSelectedIds] = useState([]);
   const [isFetching, setIsFetching] = useState(true);
   const [hasLoadError, setHasLoadError] = useState(false);
   const [isCommissioning, setIsCommissioning] = useState(false);
   const [resultLines, setResultLines] = useState([]);
+  const [replacement, setReplacement] = useState(null); // the discovered device to confirm
+  const [isReplacing, setIsReplacing] = useState(false);
   const latestLoad = useRef(0); // an answer that comes after a newer request is not shown
   const overlayProps = useModalClose(true, isCommissioning ? undefined : onClose);
 
@@ -80,21 +86,39 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
     if (searchTags.length > 0) {
       params.search = searchTags.join(' ');
     }
+    if (statusFilter) {
+      params.status = statusFilter;
+    }
     const data = await getProfileDevices(profile.id, params);
     if (load !== latestLoad.current) return;
+    if (data && !data.items?.length && currentPage > 1) {
+      setCurrentPage(1); // the devices of this page left the filter
+      return;
+    }
     if (data) {
       setDevices(data.items || []);
       setTotalRecords(data.total_records || 0);
+      setStatusCounts(data.status_counts || null);
     }
     setHasLoadError(!data);
     setIsFetching(false);
-  }, [profile, currentPage, pageSize, searchTags, getProfileDevices]);
+  }, [profile, currentPage, pageSize, searchTags, statusFilter, getProfileDevices]);
 
   useEffect(() => {
     fetchDevices();
-  }, [fetchDevices]);
+  }, [fetchDevices, refreshCount]);
 
   const pageIds = devices.filter(isSelectable).map((d) => d.id);
+
+  const handleFilterChange = (status) => {
+    if (status === statusFilter) return;
+    setStatusFilter(status);
+    setCurrentPage(1);
+    setSelectedIds([]); // a device out of view is never commissioned
+  };
+
+  const getFilterCount = (status) =>
+    status ? statusCounts[status] || 0 : Object.values(statusCounts).reduce((sum, count) => sum + count, 0);
 
   // Adds or removes the devices of this page; the ones chosen on other pages stay
   const handleSelectAll = (checked) => {
@@ -120,8 +144,21 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
     if (result) {
       setResultLines(describeResult(result));
       setSelectedIds([]);
-      fetchDevices(); // Refresh list to show updated status
+      setRefreshCount((count) => count + 1); // show the new status and counts
     }
+  };
+
+  const handleReplace = async (device) => {
+    setIsReplacing(true);
+    setResultLines([]);
+    const result = await replaceDevice(device.id, device.replaces.id);
+    setIsReplacing(false);
+    setReplacement(null);
+    if (result) {
+      setResultLines([{ status: 'success', text: result.message }]);
+      setSelectedIds((prev) => prev.filter((id) => id !== device.id));
+    }
+    setRefreshCount((count) => count + 1);
   };
 
   const renderCell = (row, col) => {
@@ -134,17 +171,33 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
             onChange={(e) => handleSelectRow(row.id, e.target.checked)}
           />
         );
-      case 'status':
-        const status = row.status || 'Unknown';
-        const statusVariant = status === 'Commissioned' ? 'success' : status === 'Alive' ? 'info' : status === 'Dead' ? 'danger' : 'neutral';
-        return <Badge variant={statusVariant} dot>{status}</Badge>;
+      case 'status': {
+        const isCommissioned = row.status === 'Commissioned';
+        return (
+          <>
+            <Badge variant={isCommissioned ? 'success' : 'info'} dot>
+              {isCommissioned ? 'Commissioned' : 'Not commissioned'}
+            </Badge>
+            {row.status === 'Dead' && row.last_seen_at && (
+              <div className={styles.lastSeen}>Last seen {formatDayTime(row.last_seen_at)}</div>
+            )}
+            {row.replaces && (
+              <div className={styles.replaces}>
+                <span>Same name as {row.replaces.ip_address}, which is down</span>
+                {isAdmin && (
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setReplacement(row)}>
+                    Replace old device
+                  </Button>
+                )}
+              </div>
+            )}
+          </>
+        );
+      }
       case 'discovered_at':
         return <span className={`${styles.tableMuted} ${styles.nowrap}`}>{row.discovered_at ? formatDayTime(row.discovered_at) : '-'}</span>;
       case 'device_type':
         return row.classified_type || row.device_type || <span className={styles.tableMuted}>N/A</span>;
-      case 'device_group':
-        // The group commission gives it (profile rule for its type, else the default group)
-        return row.classified_group || <span className={styles.tableMuted}>Ungrouped</span>;
       case 'model': {
         const parts = [row.model, row.firmware_version].filter(Boolean);
         return parts.length ? (
@@ -180,6 +233,7 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
   const isPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
 
   return (
+    <>
     <div className={styles.modalOverlay} {...overlayProps}>
       <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
         <div className={styles.modalHeader}>
@@ -217,6 +271,27 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
             />
           </div>
 
+          <div>
+            <div className={styles.filterButtons} role="group" aria-label="Filter by status">
+              {DEVICE_STATUS_FILTERS.map(({ value, label }) => (
+                <Button
+                  key={label}
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className={value === statusFilter ? styles.filterActive : undefined}
+                  aria-pressed={value === statusFilter}
+                  onClick={() => handleFilterChange(value)}
+                >
+                  {statusCounts ? `${label} (${getFilterCount(value)})` : label}
+                </Button>
+              ))}
+            </div>
+            <p className={styles.filterHelp}>
+              {DEVICE_STATUS_FILTERS.find(({ value }) => value === statusFilter).help}
+            </p>
+          </div>
+
           {resultLines.length > 0 && (
             <div className={styles.result} role="status">
               {resultLines.map(({ status, text }) => (
@@ -240,7 +315,9 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
                 ? 'The server did not send the devices. Close this window and try again.'
                 : searchTags.length > 0
                   ? 'No devices found matching your search.'
-                  : 'This profile has not found any device yet.'
+                  : statusFilter
+                    ? 'No devices with this status.'
+                    : 'This profile has not found any device yet.'
             }
           />
 
@@ -257,5 +334,40 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
         </div>
       </div>
     </div>
+
+    <Modal
+      isOpen={Boolean(replacement)}
+      onClose={isReplacing ? undefined : () => setReplacement(null)}
+      title="Replace old device?"
+      className={styles.replaceModal}
+    >
+      {replacement && (
+        <>
+          <p>
+            Use this only when the hardware of <strong>{replacement.replaces.shown_name}</strong> was replaced.
+          </p>
+          <dl className={styles.replaceDetails}>
+            <dt>Old device</dt>
+            <dd>{replacement.replaces.ip_address} (down)</dd>
+            <dt>New device</dt>
+            <dd>
+              {[replacement.ip_address, replacement.mac_address, replacement.model].filter(Boolean).join(' · ')}
+            </dd>
+          </dl>
+          <p>
+            The new device takes over the name, group, history, alerts and tickets of the old one. This cannot be undone.
+          </p>
+          <div className={styles.replaceActions}>
+            <Button type="button" variant="secondary" onClick={() => setReplacement(null)} disabled={isReplacing}>
+              Cancel
+            </Button>
+            <Button type="button" variant="primary" onClick={() => handleReplace(replacement)} disabled={isReplacing}>
+              {isReplacing ? 'Replacing...' : 'Replace'}
+            </Button>
+          </div>
+        </>
+      )}
+    </Modal>
+    </>
   );
 };

@@ -83,7 +83,7 @@ export const PERMISSION_GROUPS = [
       {
         key: 'discovery_settings',
         label: 'Discovery Settings',
-        paths: ['/settings/discovery', '/discovery-profile', '/credential-profile'],
+        paths: ['/settings/discovery'],
         levels: READ,
       },
     ],

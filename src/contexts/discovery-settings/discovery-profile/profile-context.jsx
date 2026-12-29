@@ -11,6 +11,7 @@ import {
   profileDevicesApi,
   scheduleDiscoveryProfileApi,
   commissionDevicesApi,
+  replaceDeviceApi,
   getDiscoveryLogsApi,
   reDiscoverProfileApi,
 } from '@/networking/discovery-settings/discovery-profile/profile/profile-apis';
@@ -209,6 +210,21 @@ export const DiscoveryProfileProvider = ({ children }) => {
     [showError]
   );
 
+  /** The discovered device takes the place of a monitored one that is down */
+  const replaceDevice = useCallback(
+    async (discoveredId, deviceId) => {
+      try {
+        const { data } = await replaceDeviceApi(discoveredId, { device_id: deviceId });
+        return data;
+      } catch (error) {
+        showError(extractErrorMessage(error, 'Error replacing the device.'));
+        console.error('Replace device error:', error);
+        return null;
+      }
+    },
+    [showError]
+  );
+
   const getDiscoveryLogs = useCallback(
     async (id) => {
       try {
@@ -263,10 +279,11 @@ export const DiscoveryProfileProvider = ({ children }) => {
       getProfileDevices,
       scheduleProfile,
       commissionDevices,
+      replaceDevice,
       getDiscoveryLogs,
       reDiscoverProfile,
     }),
-    [isLoading, getAllDiscoveryProfiles, createDiscoveryProfile, editDiscoveryProfile, deleteDiscoveryProfile, getProfileDevices, scheduleProfile, commissionDevices, getDiscoveryLogs, reDiscoverProfile]
+    [isLoading, getAllDiscoveryProfiles, createDiscoveryProfile, editDiscoveryProfile, deleteDiscoveryProfile, getProfileDevices, scheduleProfile, commissionDevices, replaceDevice, getDiscoveryLogs, reDiscoverProfile]
   );
 
   return (

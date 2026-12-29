@@ -26,8 +26,6 @@ const ROUTE_MODULES = [
   ['/log-management', 'log_management'],
   ['/reports', 'reports'],
   ['/ncm', 'ncm'],
-  ['/discovery-profile', 'discovery'],
-  ['/credential-profile', 'discovery'],
   // Settings pages that belong to a module
   ['/settings/discovery', 'discovery'],
   ['/settings/ncm', 'ncm'],

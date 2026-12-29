@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { useCredentialProfile } from '@/hooks/discovery-settings/credential-profile/profile/useCredentialProfile';
+import { useMenuClose } from '@/hooks/useMenuClose';
 
 export const CredentialScreenContext = createContext(null);
 
@@ -20,6 +21,8 @@ export const CredentialScreenProvider = ({ children }) => {
   const [selectedCredential, setSelectedCredential] = useState(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showActionsMenu, setShowActionsMenu] = useState(null);
+  const closeActionsMenu = useCallback(() => setShowActionsMenu(null), []);
+  useMenuClose(showActionsMenu !== null, closeActionsMenu);
   const [credentialsList, setCredentialsList] = useState([]);
   const [totalRecords, setTotalRecords] = useState(0);
   const [isLoading, setIsLoading] = useState(false);

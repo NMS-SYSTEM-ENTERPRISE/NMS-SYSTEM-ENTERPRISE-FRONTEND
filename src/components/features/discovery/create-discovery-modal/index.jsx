@@ -4,13 +4,9 @@ import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
 import { Input } from '@/components/ui/input';
 import { SelectComponent } from '@/components/ui/select';
 import { useCredentialProfile } from '@/hooks/discovery-settings/credential-profile/profile/useCredentialProfile';
-import { useDiscoveryGroups } from '@/hooks/discovery-settings/discovery-profile/groups/useDiscoveryGroups';
 import { useDiscoveryTags } from '@/hooks/discovery-settings/discovery-profile/tags/useDiscoveryTags';
 import { useModalClose } from '@/hooks/useModalClose';
-import {
-  deviceTypesApi,
-  uploadCsvApi,
-} from '@/networking/discovery-settings/discovery-profile/profile/profile-apis';
+import { uploadCsvApi } from '@/networking/discovery-settings/discovery-profile/profile/profile-apis';
 import {
   getCredentialLabel,
   getCsvFileName,
@@ -109,18 +105,11 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
     credentials: Array.isArray(profile?.credential_profiles)
       ? profile.credential_profiles.map((c) => c.id || c)
       : [],
-    groups: Array.isArray(profile?.groups)
-      ? profile.groups.map((g) => g.id || g)
-      : [],
     tags: Array.isArray(profile?.tags)
       ? profile.tags.map((t) => t.id || t)
       : [],
     description: profile?.description || '',
     autoCommission: Boolean(profile?.auto_commission),
-    // [{ deviceType, groupId }]: devices of that detected type go into that group
-    typeGroupRules: Array.isArray(profile?.type_group_rules)
-      ? profile.type_group_rules.map((r) => ({ deviceType: r.device_type, groupId: r.group_id }))
-      : [],
   });
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -131,12 +120,6 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
 
   const { getAllCredentialProfiles } = useCredentialProfile();
   const {
-    getAllDiscoveryGroups,
-    createDiscoveryGroup,
-    editDiscoveryGroup,
-    deleteDiscoveryGroup,
-  } = useDiscoveryGroups();
-  const {
     getAllDiscoveryTags,
     createDiscoveryTag,
     editDiscoveryTag,
@@ -144,9 +127,7 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
   } = useDiscoveryTags();
 
   const [credentialOptions, setCredentialOptions] = useState([]);
-  const [groupOptions, setGroupOptions] = useState([]);
   const [tagOptions, setTagOptions] = useState([]);
-  const [deviceTypeOptions, setDeviceTypeOptions] = useState([]);
 
   const [activeInlineModal, setActiveInlineModal] = useState(null);
   const [inlineModalInputValue, setInlineModalInputValue] = useState('');
@@ -155,73 +136,19 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
 
   useEffect(() => {
     const loadDropdownData = async () => {
-      const [creds, groups, tags, types] = await Promise.all([
+      const [creds, tags] = await Promise.all([
         getAllCredentialProfiles({ limit: 1000 }),
-        getAllDiscoveryGroups({ limit: 1000 }),
         getAllDiscoveryTags({ limit: 1000 }),
-        deviceTypesApi().catch(() => null),
       ]);
-      if (types?.data?.items)
-        setDeviceTypeOptions(types.data.items.map((t) => ({ value: t, label: t })));
       if (creds?.items)
         setCredentialOptions(
           creds.items.map((c) => ({ value: c.id, label: getCredentialLabel(c) }))
-        );
-      if (groups?.items)
-        setGroupOptions(
-          groups.items.map((g) => ({ value: g.id, label: g.name }))
         );
       if (tags?.items)
         setTagOptions(tags.items.map((t) => ({ value: t.id, label: t.name })));
     };
     loadDropdownData();
   }, []);
-
-  const handleCreateGroup = async (inputValue) => {
-    const res = await createDiscoveryGroup({ name: inputValue });
-    if (res && res.id) {
-      const newOption = { value: res.id, label: res.name || inputValue };
-      setGroupOptions((prev) => [...prev, newOption]);
-      setFormData((prev) => ({
-        ...prev,
-        groups: [...(prev.groups || []), res.id],
-      }));
-    }
-  };
-
-  const updateRule = (index, change) => {
-    setFormData((prev) => ({
-      ...prev,
-      typeGroupRules: prev.typeGroupRules.map((r, i) => (i === index ? { ...r, ...change } : r)),
-    }));
-    clearError('typeGroupRules');
-  };
-  const addRule = () =>
-    setFormData((prev) => ({
-      ...prev,
-      typeGroupRules: [...prev.typeGroupRules, { deviceType: '', groupId: '' }],
-    }));
-  const removeRule = (index) => {
-    setFormData((prev) => ({
-      ...prev,
-      typeGroupRules: prev.typeGroupRules.filter((_, i) => i !== index),
-    }));
-    clearError('typeGroupRules');
-  };
-
-  const handleStaticCreateGroup = () => {
-    setActiveInlineModal({ type: 'create-group', opt: null });
-    setInlineModalInputValue('');
-  };
-
-  const handleEditGroupClick = (opt) => {
-    setActiveInlineModal({ type: 'edit-group', opt });
-    setInlineModalInputValue(opt.label);
-  };
-
-  const handleDeleteGroupClick = (opt) => {
-    setActiveInlineModal({ type: 'delete-group', opt });
-  };
 
   const handleCreateTag = async (inputValue) => {
     const res = await createDiscoveryTag({ name: inputValue });
@@ -256,11 +183,6 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
     if (formData.type === 'other' && !formData.otherType.trim())
       newErrors.otherType = 'Custom Device Type is required.';
     if (!inputMode) newErrors.inputMode = 'Target Input Method is required.';
-    const ruleTypes = formData.typeGroupRules.map((r) => r.deviceType);
-    if (formData.typeGroupRules.some((r) => !r.deviceType || !r.groupId))
-      newErrors.typeGroupRules = 'Choose a device type and a group in every rule, or remove the rule.';
-    else if (new Set(ruleTypes).size !== ruleTypes.length)
-      newErrors.typeGroupRules = 'Each device type can have only one group rule.';
 
     Object.assign(newErrors, findTargetErrors(inputMode, formData));
     const timeout = Number(formData.timeout);
@@ -329,11 +251,6 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
         credential_ids: Array.isArray(formData.credentials)
           ? formData.credentials
           : [],
-        group_ids: Array.isArray(formData.groups) ? formData.groups : [],
-        type_group_rules: formData.typeGroupRules.map((r) => ({
-          device_type: r.deviceType,
-          group_id: r.groupId,
-        })),
         tag_ids: Array.isArray(formData.tags) ? formData.tags : [],
       };
 
@@ -523,85 +440,6 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
             </div>
 
             <div className={styles.formGroup}>
-              <label>Groups</label>
-              <SelectComponent
-                className={styles.select}
-                isMulti
-                isCreatable
-                onCreateOption={handleCreateGroup}
-                onCreateStaticClick={handleStaticCreateGroup}
-                createStaticText="Create New Group"
-                onEditOption={handleEditGroupClick}
-                onDeleteOption={handleDeleteGroupClick}
-                value={formData.groups || []}
-                onChange={(e) => {
-                  const values = e.target.value || [];
-                  setFormData({ ...formData, groups: values });
-                }}
-                options={groupOptions}
-                placeholder="Add Groups"
-                noOptionsMessage={({ inputValue }) =>
-                  inputValue
-                    ? `No groups found matching "${inputValue}".`
-                    : 'No groups found.'
-                }
-              />
-              <p className={styles.helpText}>
-                Default group for devices found by this profile (the first one if several).
-                Devices that already have a group keep it.
-              </p>
-            </div>
-
-            <div className={styles.formGroup}>
-              <label>Group by device type (optional)</label>
-              {formData.typeGroupRules.map((rule, index) => (
-                <div key={index} className={styles.ruleRow}>
-                  <SelectComponent
-                    className={styles.select}
-                    value={rule.deviceType}
-                    options={deviceTypeOptions.filter(
-                      (o) =>
-                        o.value === rule.deviceType ||
-                        !formData.typeGroupRules.some((r) => r.deviceType === o.value)
-                    )}
-                    placeholder="Device type"
-                    onChange={(e) => updateRule(index, { deviceType: e.target.value })}
-                  />
-                  <SelectComponent
-                    className={styles.select}
-                    value={rule.groupId}
-                    options={groupOptions}
-                    placeholder="Group"
-                    noOptionsMessage={() => 'Create groups in the Groups field above.'}
-                    onChange={(e) => updateRule(index, { groupId: e.target.value })}
-                  />
-                  <button
-                    type="button"
-                    className={styles.ruleRemove}
-                    onClick={() => removeRule(index)}
-                    aria-label="Remove rule"
-                    title="Remove rule"
-                  >
-                    <Icon icon="mdi:close" />
-                  </button>
-                </div>
-              ))}
-              {formData.typeGroupRules.length < deviceTypeOptions.length && (
-                <button type="button" className={styles.ruleAdd} onClick={addRule}>
-                  <Icon icon="mdi:plus" /> Add rule
-                </button>
-              )}
-              {errors.typeGroupRules && (
-                <span className={styles.errorText}>{errors.typeGroupRules}</span>
-              )}
-              <p className={styles.helpText}>
-                Devices whose detected type has a rule go into that group instead of the
-                default (for example CCTV to Cameras, UPS to Power). Changes apply to devices
-                commissioned from then on.
-              </p>
-            </div>
-
-            <div className={styles.formGroup}>
               <label>Tags</label>
               <SelectComponent
                 className={styles.select}
@@ -678,37 +516,21 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
           isOpen={true}
           onClose={() => setActiveInlineModal(null)}
           onConfirm={async () => {
-            const type = activeInlineModal.type;
             const opt = activeInlineModal.opt;
-            if (type === 'delete-group') {
-              const res = await deleteDiscoveryGroup(opt.value);
-              if (res) {
-                setGroupOptions((prev) =>
-                  prev.filter((g) => g.value !== opt.value)
-                );
-                setFormData((prev) => ({
-                  ...prev,
-                  groups: (prev.groups || []).filter((id) => id !== opt.value),
-                  // the server deletes rules of a deleted group as well
-                  typeGroupRules: prev.typeGroupRules.filter((r) => r.groupId !== opt.value),
-                }));
-              }
-            } else {
-              const res = await deleteDiscoveryTag(opt.value);
-              if (res) {
-                setTagOptions((prev) =>
-                  prev.filter((t) => t.value !== opt.value)
-                );
-                setFormData((prev) => ({
-                  ...prev,
-                  tags: (prev.tags || []).filter((id) => id !== opt.value),
-                }));
-              }
+            const res = await deleteDiscoveryTag(opt.value);
+            if (res) {
+              setTagOptions((prev) =>
+                prev.filter((t) => t.value !== opt.value)
+              );
+              setFormData((prev) => ({
+                ...prev,
+                tags: (prev.tags || []).filter((id) => id !== opt.value),
+              }));
             }
             setActiveInlineModal(null);
           }}
           itemName={activeInlineModal.opt.label}
-          itemType={activeInlineModal.type === 'delete-group' ? 'Group' : 'Tag'}
+          itemType="Tag"
         />
       )}
 
@@ -736,8 +558,7 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
           >
             <div className={styles.modal_header}>
               <h2 className={styles.modal_title}>
-                {activeInlineModal.type.includes('create') ? 'Create' : 'Edit'}{' '}
-                {activeInlineModal.type.includes('group') ? 'Group' : 'Tag'}
+                {activeInlineModal.type.includes('create') ? 'Create' : 'Edit'} Tag
               </h2>
               <button
                 className={styles.modal_close}
@@ -753,7 +574,7 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
                   autoFocus
                   value={inlineModalInputValue}
                   onChange={(e) => setInlineModalInputValue(e.target.value)}
-                  placeholder={`Enter ${activeInlineModal.type.includes('group') ? 'group' : 'tag'} name...`}
+                  placeholder="Enter tag name..."
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
@@ -776,24 +597,7 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
                   const val = inlineModalInputValue.trim();
                   if (!val) return;
 
-                  if (activeInlineModal.type === 'create-group') {
-                    await handleCreateGroup(val);
-                  } else if (activeInlineModal.type === 'edit-group') {
-                    if (val !== activeInlineModal.opt.label) {
-                      const res = await editDiscoveryGroup({
-                        id: activeInlineModal.opt.value,
-                        name: val,
-                      });
-                      if (res)
-                        setGroupOptions((prev) =>
-                          prev.map((g) =>
-                            g.value === activeInlineModal.opt.value
-                              ? { ...g, label: val }
-                              : g
-                          )
-                        );
-                    }
-                  } else if (activeInlineModal.type === 'create-tag') {
+                  if (activeInlineModal.type === 'create-tag') {
                     await handleCreateTag(val);
                   } else if (activeInlineModal.type === 'edit-tag') {
                     if (val !== activeInlineModal.opt.label) {

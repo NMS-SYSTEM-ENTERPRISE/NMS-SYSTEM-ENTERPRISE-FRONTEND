@@ -64,7 +64,7 @@ export const renderCredentialCell = (
     case 'actions':
       return (
         <div className={styles.actions}>
-          <div className={styles.actionsMenuWrapper}>
+          <div className={styles.actionsMenuWrapper} data-row-menu>
             <button
               className={styles.actionBtn}
               onClick={(e) => {

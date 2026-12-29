@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDiscoveryProfile } from '@/hooks/discovery-settings/discovery-profile/profile/useDiscoveryProfile';
+import { useMenuClose } from '@/hooks/useMenuClose';
 import { allDiscoveryProfilesApi } from '@/networking/discovery-settings/discovery-profile/profile/profile-apis';
 import { isWaitingToStart } from '@/utils/constants/settings/discovery/profile/details';
 import { dayEnd, dayStart } from '@/utils/time';
@@ -31,6 +32,8 @@ export const DiscoveryProfileScreenProvider = ({ children }) => {
   const [showDevicesModal, setShowDevicesModal] = useState(false);
   const [showLogsModal, setShowLogsModal] = useState(false);
   const [showActionsMenu, setShowActionsMenu] = useState(null);
+  const closeActionsMenu = useCallback(() => setShowActionsMenu(null), []);
+  useMenuClose(showActionsMenu !== null, closeActionsMenu);
   const [profilesList, setProfilesList] = useState([]);
   const [totalRecords, setTotalRecords] = useState(0);
   const [isLoading, setIsLoading] = useState(false);

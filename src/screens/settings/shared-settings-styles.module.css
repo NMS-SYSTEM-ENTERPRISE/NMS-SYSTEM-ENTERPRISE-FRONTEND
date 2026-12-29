@@ -719,7 +719,7 @@
 
 /* Narrow screens scroll sideways instead of breaking names and dates */
 .discoveryProfileTable table {
-  min-width: 1450px;
+  min-width: 1300px;
 }
 
 .discoveryProfileTable .groupTags > * {

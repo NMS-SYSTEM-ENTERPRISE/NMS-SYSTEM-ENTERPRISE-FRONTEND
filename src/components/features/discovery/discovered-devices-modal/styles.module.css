@@ -77,7 +77,7 @@
 }
 
 .modalBody > .devicesTable table {
-  min-width: 1510px;
+  min-width: 1430px;
 }
 
 .modalBody > .devicesTable td {
@@ -107,6 +107,80 @@
   display: flex;
   align-items: center;
   gap: var(--gap-md);
+}
+
+.filterButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-sm);
+}
+
+.filterButtons > .filterActive,
+.filterButtons > .filterActive:hover:not(:disabled) {
+  background-color: var(--color-bg-hover);
+  border-color: var(--color-text-primary);
+}
+
+.filterButtons > button:not(.filterActive) {
+  color: var(--color-text-secondary);
+}
+
+.filterButtons > button:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: 2px;
+}
+
+.filterHelp {
+  margin: var(--margin-sm) 0 0;
+  font-size: var(--font-sm);
+  color: var(--color-text-muted);
+}
+
+.lastSeen {
+  white-space: nowrap;
+  margin-top: 4px;
+  font-size: var(--font-xs);
+  color: var(--color-text-muted);
+}
+
+.replaces {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--gap-xs);
+  margin-top: 4px;
+  font-size: var(--font-xs);
+  color: var(--color-text-muted);
+}
+
+.replaceModal {
+  max-width: 520px;
+  font-size: var(--font-sm);
+  color: var(--color-text-secondary);
+}
+
+.replaceDetails {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--gap-xs) var(--gap-md);
+  margin: var(--margin-md) 0;
+}
+
+.replaceDetails dt {
+  color: var(--color-text-muted);
+}
+
+.replaceDetails dd {
+  margin: 0;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.replaceActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gap-sm);
+  margin-top: var(--margin-lg);
 }
 
 .result {

@@ -26,6 +26,9 @@ export const scheduleDiscoveryProfileApi = async (data) =>
 export const commissionDevicesApi = async (data) =>
   authApi.post(DISCOVERY_PROFILE_ENDPOINTS.COMMISSION_DEVICES, data);
 
+export const replaceDeviceApi = async (id, data) =>
+  authApi.post(DISCOVERY_PROFILE_ENDPOINTS.REPLACE_DEVICE.replace('{id}', id), data);
+
 export const getDiscoveryLogsApi = async (id) => {
   const endpoint = DISCOVERY_PROFILE_ENDPOINTS.GET_LOGS.replace('{id}', id);
   return authApi.get(endpoint);
@@ -43,7 +46,3 @@ export const uploadCsvApi = async (formData) => {
     },
   });
 };
-
-// Device types discovery detects (choices for the profile's group-by-type rules)
-export const deviceTypesApi = async () =>
-  authApi.get(DISCOVERY_PROFILE_ENDPOINTS.DEVICE_TYPES);

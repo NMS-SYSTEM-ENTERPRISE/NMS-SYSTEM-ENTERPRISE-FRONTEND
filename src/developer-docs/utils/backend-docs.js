@@ -1109,11 +1109,6 @@ NMS-SYSTEM-ENTERPRISE-BACKEND/
 │       │       │   ├── discovery_profile_models.py
 │       │       │   ├── discovery_profile_crud.py
 │       │       │   ├── discovery_profile_schemas.py
-│       │       │   ├── groups/
-│       │       │   │   ├── discovery_groups_router.py
-│       │       │   │   ├── discovery_groups_models.py
-│       │       │   │   ├── discovery_groups_crud.py
-│       │       │   │   └── discovery_groups_schemas.py
 │       │       │   └── tags/
 │       │       │       ├── discovery_tags_router.py
 │       │       │       ├── discovery_tags_models.py

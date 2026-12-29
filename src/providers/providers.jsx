@@ -6,7 +6,6 @@ import { DateRangeProvider } from '@/contexts/date-range';
 import { CredentialGroupsProvider } from '@/contexts/discovery-settings/credential-profile/groups-context';
 import { CredentialProfileProvider } from '@/contexts/discovery-settings/credential-profile/profile-context';
 import { CredentialTagsProvider } from '@/contexts/discovery-settings/credential-profile/tags-context';
-import { DiscoveryGroupsProvider } from '@/contexts/discovery-settings/discovery-profile/groups-context';
 import { DiscoveryProfileProvider } from '@/contexts/discovery-settings/discovery-profile/profile-context';
 import { DiscoveryTagsProvider } from '@/contexts/discovery-settings/discovery-profile/tags-context';
 import { ToastProvider } from '@/contexts/toast-context';
@@ -22,11 +21,9 @@ export function Providers({ children }) {
               <CredentialGroupsProvider>
                 <CredentialProfileProvider>
                   <DiscoveryTagsProvider>
-                    <DiscoveryGroupsProvider>
-                      <DiscoveryProfileProvider>
-                        {children}
-                      </DiscoveryProfileProvider>
-                    </DiscoveryGroupsProvider>
+                    <DiscoveryProfileProvider>
+                      {children}
+                    </DiscoveryProfileProvider>
                   </DiscoveryTagsProvider>
                 </CredentialProfileProvider>
               </CredentialGroupsProvider>

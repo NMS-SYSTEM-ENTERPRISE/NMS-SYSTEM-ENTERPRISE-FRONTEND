@@ -103,19 +103,6 @@ export const renderProfileCell = (
         </div>
       );
     }
-    case 'groups':
-      const groupsList = Array.isArray(profile.groups) ? profile.groups : (profile.groups ? [profile.groups] : []);
-      return (
-        <div className={styles.groupTags}>
-          {groupsList.length > 0 ? (
-            groupsList.map((group, idx) => (
-              <Badge key={idx} variant="cyan">{group.name || group}</Badge>
-            ))
-          ) : (
-            <span style={{ opacity: 0.5 }}>N/A</span>
-          )}
-        </div>
-      );
     case 'tags':
       const tagsList = Array.isArray(profile.tags) ? profile.tags : (profile.tags ? [profile.tags] : []);
       return (
@@ -150,7 +137,7 @@ export const renderProfileCell = (
     case 'actions':
       return (
         <div className={styles.actions}>
-          <div className={styles.actionsMenuWrapper}>
+          <div className={styles.actionsMenuWrapper} data-row-menu>
             <button
               className={styles.actionBtn}
               onClick={(e) => {

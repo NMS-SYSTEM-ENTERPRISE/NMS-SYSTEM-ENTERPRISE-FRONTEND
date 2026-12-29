@@ -1,6 +1,7 @@
 import { Icon } from '@iconify/react';
 import { Button } from '@/components/ui/button';
 import { useState, useEffect } from 'react';
+import { useModalClose } from '@/hooks/useModalClose';
 import styles from './styles.module.css';
 
 export const DeleteConfirmationModal = ({
@@ -18,12 +19,14 @@ export const DeleteConfirmationModal = ({
     if (isOpen) setConfirmText('');
   }, [isOpen]);
 
+  const overlayProps = useModalClose(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const isConfirmed = confirmText === 'DELETE';
 
   return (
-    <div className={styles.modalOverlay} onClick={onClose}>
+    <div className={styles.modalOverlay} {...overlayProps}>
       <div
         className={styles.modalContent}
         onClick={(e) => e.stopPropagation()}

@@ -89,6 +89,7 @@ export const ProfileForm = ({ profile, onSaved, onClose }) => {
   const { busy, run } = useRequest(); // busy: 'save' or 'test'
   const { showSuccess } = useToast();
 
+  const closeForm = busy === 'save' ? undefined : onClose; // saving cannot be cancelled
   const profileId = profile?.id;
   const isFolder = form.type === 'folder';
   // A saved password belongs to the host and user it was typed for
@@ -193,7 +194,7 @@ export const ProfileForm = ({ profile, onSaved, onClose }) => {
   return (
     <Modal
       isOpen
-      onClose={onClose}
+      onClose={closeForm}
       title={profile ? 'Edit Storage Profile' : 'Add Storage Profile'}
       className={localStyles.form}
     >
@@ -224,6 +225,7 @@ export const ProfileForm = ({ profile, onSaved, onClose }) => {
           }
         >
           {renderInput('folder', {
+            maxLength: 1000,
             placeholder: isFolder ? '/mnt/nas/nms' : '/backups/nms',
           })}
         </FormField>
@@ -295,7 +297,11 @@ export const ProfileForm = ({ profile, onSaved, onClose }) => {
       )}
 
       <div className={localStyles.buttons}>
-        <Button variant="secondary" onClick={onClose}>
+        <Button
+          variant="secondary"
+          onClick={closeForm}
+          disabled={busy === 'save'}
+        >
           Cancel
         </Button>
         <Button

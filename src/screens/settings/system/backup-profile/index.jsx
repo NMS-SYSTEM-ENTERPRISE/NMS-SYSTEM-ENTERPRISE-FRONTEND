@@ -24,7 +24,6 @@ import {
 } from '@/networking/settings/system/backup/backup-apis';
 import { formatBytes } from '@/utils/flow/formatters';
 import { formatDayTime, formatTimeOfDay } from '@/utils/time';
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import styles from '../../shared-settings-styles.module.css';
 import localStyles from './styles.module.css';
@@ -91,7 +90,6 @@ const BackupProfile = () => {
   const [fileToDelete, setFileToDelete] = useState(null);
   const { busy, run } = useRequest();
   const { showSuccess } = useToast();
-  const router = useRouter();
   const isRunning = !!backups?.is_running;
 
   const applyPlan = useCallback((plan) => {
@@ -216,14 +214,13 @@ const BackupProfile = () => {
           <div>
             <h2 className={styles.pageTitle}>Backup Profile</h2>
             <p className={styles.pageDescription}>
-              Backups of the NMS database, kept on this server in {backups.folder}. They do not help when the disk of this
-              server fails: set up a copy in another place in Storage Profile.
+              A backup is a copy of the NMS data: settings and devices, or everything with the history. It has no pictures of
+              the screens.
             </p>
-          </div>
-          <div className={styles.headerActions}>
-            <Button variant="secondary" onClick={() => router.push('/settings/system/storage-profile')}>
-              Storage Profile
-            </Button>
+            <p className={styles.pageDescription}>
+              Backups are kept on this server in {backups.folder}. If its disk fails, they are lost too: Storage Profile can
+              copy them to another place.
+            </p>
           </div>
         </div>
 

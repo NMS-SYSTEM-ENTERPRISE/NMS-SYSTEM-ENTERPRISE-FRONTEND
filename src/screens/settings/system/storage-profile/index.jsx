@@ -14,7 +14,6 @@ import {
   startStorageCopyApi,
 } from '@/networking/settings/system/storage-profile/storage-profile-apis';
 import { formatDayTime } from '@/utils/time';
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import styles from '../../shared-settings-styles.module.css';
 import { ProfileForm } from './profile-form';
@@ -51,7 +50,6 @@ const StorageProfile = () => {
   const [profileToDelete, setProfileToDelete] = useState(null);
   const { busy, run } = useRequest();
   const { showSuccess } = useToast();
-  const router = useRouter();
   const runningId = storage?.running_id ?? null;
   const isRunning = runningId !== null;
 
@@ -175,12 +173,6 @@ const StorageProfile = () => {
           </div>
           <div className={styles.headerActions}>
             <Button
-              variant="secondary"
-              onClick={() => router.push('/settings/system/backup-profile')}
-            >
-              Backup Profile
-            </Button>
-            <Button
               variant="cyan"
               onClick={() => setOpenForm({ profile: null })}
             >
@@ -191,6 +183,7 @@ const StorageProfile = () => {
 
         <div className={styles.settingsSection}>
           <Table
+            className={localStyles.table}
             columns={COLUMNS}
             data={storage.items}
             keyExtractor={(profile) => profile.id}

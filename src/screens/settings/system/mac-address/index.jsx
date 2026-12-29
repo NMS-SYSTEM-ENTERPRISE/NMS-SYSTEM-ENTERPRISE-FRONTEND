@@ -5,8 +5,10 @@ import { SearchInput } from '@/components/ui/search-input';
 import { Table } from '@/components/ui/table';
 import { useToast } from '@/hooks/useToast';
 import { getMacAddressesApi } from '@/networking/settings/system/system-apis';
+import { PageTabs } from '@/screens/ncm/shared/frame';
 import { useEffect, useState } from 'react';
 import styles from '../../shared-settings-styles.module.css';
+import localStyles from './styles.module.css';
 
 const COLUMNS = [
   { key: 'mac_address', label: 'MAC Address' },
@@ -17,8 +19,26 @@ const COLUMNS = [
   { key: 'connected_to', label: 'Connected To' },
 ];
 
+const ALL_TYPES = 'all';
+const MAX_CONNECTIONS = 2; // a core switch has many neighbours: the rest is in the tooltip
+
+const renderCell = (row, { key }) => {
+  if (key !== 'connected_to') return row[key] || '–';
+  const connections = row.connected_to;
+  if (!connections.length) return '–';
+  const hidden = connections.length - MAX_CONNECTIONS;
+  return (
+    <div title={connections.join('\n')}>
+      {connections.slice(0, MAX_CONNECTIONS).map((connection) => (
+        <div key={connection}>{connection}</div>
+      ))}
+      {hidden > 0 && `and ${hidden} more`}
+    </div>
+  );
+};
+
 const MACAddressList = () => {
-  const [query, setQuery] = useState({ search: [], page: 1, limit: 50 });
+  const [query, setQuery] = useState({ search: [], deviceType: null, page: 1, limit: 50 });
   const [data, setData] = useState(null);
   const [hasFailed, setHasFailed] = useState(false);
   const { showError } = useToast();
@@ -41,23 +61,36 @@ const MACAddressList = () => {
     };
   }, [query, showError]);
 
+  const deviceTypes = data?.device_types || [];
+  const tabs = [
+    { key: ALL_TYPES, label: 'All', count: deviceTypes.reduce((sum, type) => sum + type.count, 0) },
+    ...deviceTypes.map((type) => ({ key: type.device_type, label: type.device_type, count: type.count })),
+  ];
+
   return (
     <div className={styles.mainContent}>
       <div className={styles.contentArea}>
         <div className={styles.contentHeader}>
           <SearchInput
             tags={query.search}
-            onTagsChange={(search) => setQuery({ ...query, search, page: 1 })}
+            onTagsChange={(search) => setQuery({ ...query, search, deviceType: null, page: 1 })}
             placeholder="Search MAC address, device, IP address or switch..."
           />
         </div>
         <div className={styles.listPageBody}>
+          <div className={localStyles.typeTabs}>
+            <PageTabs
+              tabs={tabs}
+              value={query.deviceType || ALL_TYPES}
+              onChange={(key) => setQuery({ ...query, deviceType: key === ALL_TYPES ? null : key, page: 1 })}
+            />
+          </div>
           <Table
             className={styles.settingsListTable}
             columns={COLUMNS}
             data={data?.items || []}
             keyExtractor={(row) => `${row.mac_address} ${row.device_name} ${row.interface}`}
-            renderCell={(row, { key }) => row[key] || '–'}
+            renderCell={renderCell}
             isLoading={!data && !hasFailed}
             emptyTitle={hasFailed ? 'The MAC addresses could not be loaded' : 'No MAC addresses found'}
             emptyMessage={

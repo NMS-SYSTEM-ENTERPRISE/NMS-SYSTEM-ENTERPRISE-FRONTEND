@@ -23,8 +23,9 @@ export const removeLogoApi = async (place) => authApi.delete(`${SYSTEM}rebrandin
 
 export const getDeploymentApi = async () => authApi.get(`${SYSTEM}deployment/`);
 
-export const getMacAddressesApi = async ({ search, page, limit }) => {
+export const getMacAddressesApi = async ({ search, deviceType, page, limit }) => {
   const params = new URLSearchParams({ page, limit });
   search.forEach((word) => params.append('search', word));
+  if (deviceType) params.append('device_type', deviceType);
   return authApi.get(`${SYSTEM}mac-address/?${params}`);
 };

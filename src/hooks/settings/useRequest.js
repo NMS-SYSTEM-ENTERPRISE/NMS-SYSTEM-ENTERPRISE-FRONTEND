@@ -14,7 +14,9 @@ export const useRequest = () => {
     try {
       return (await request()).data;
     } catch (error) {
-      showError(typeof error?.detail === 'string' ? error.detail : error?.message || 'Something went wrong.');
+      const detail = error?.detail; // a text, or a list of the refused fields
+      const isReadable = typeof detail === 'string' || Array.isArray(detail);
+      showError(isReadable ? detail : error?.message || 'Something went wrong.');
       return null;
     } finally {
       setBusy(null);

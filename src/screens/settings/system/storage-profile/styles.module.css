@@ -2,6 +2,11 @@
   width: min(720px, 90vw);
 }
 
+/* Long names, paths and keys stay in their column */
+.table {
+  overflow-wrap: anywhere;
+}
+
 .error {
   color: var(--color-danger);
   font-size: var(--font-sm);

@@ -16,7 +16,6 @@ import {
 } from '@/networking/settings/system/system-apis';
 import { formatBytes } from '@/utils/flow/formatters';
 import { formatDay, formatDayTime } from '@/utils/time';
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import styles from '../../shared-settings-styles.module.css';
 import { CompressedFiles } from './compressed-files';
@@ -77,7 +76,6 @@ const DataRetention = () => {
   const [loadError, setLoadError] = useState('');
   const [expiredFields, setExpiredFields] = useState(null); // fields with data that would be deleted; null: the window is closed
   const [isResetOpen, setIsResetOpen] = useState(false);
-  const router = useRouter();
   const isAdmin = useIsAdmin();
   const { busy, run } = useRequest();
   const { showSuccess } = useToast();
@@ -146,8 +144,7 @@ const DataRetention = () => {
             <p className={styles.pageDescription}>
               How many days each kind of data is kept. Device logs, traps and
               closed alerts that are older are hidden from the screens. Data is
-              deleted only when automatic deletion is on. Items deleted with a
-              Delete button are in the Recycle Bin.
+              deleted only when automatic deletion is on.
             </p>
             <p className={styles.pageDescription}>
               Database: {formatBytes(database.size_bytes)}.
@@ -157,16 +154,6 @@ const DataRetention = () => {
                 ' Automatic deletion is off, so the database keeps growing.'}
             </p>
           </div>
-          {isAdmin && (
-            <div className={styles.headerActions}>
-              <Button
-                variant="secondary"
-                onClick={() => router.push('/settings/system/recycle-bin')}
-              >
-                Recycle Bin
-              </Button>
-            </div>
-          )}
         </div>
 
         <div className={styles.settingsFormPanel}>

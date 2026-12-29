@@ -2,6 +2,7 @@ import { Icon } from '@iconify/react';
 import classNames from 'classnames';
 import clsx from 'clsx';
 import { useEffect } from 'react';
+import { useModalClose } from '@/hooks/useModalClose';
 import styles from './styles.module.css';
 
 export const Modal = ({
@@ -23,10 +24,12 @@ export const Modal = ({
     };
   }, [isOpen]);
 
+  const overlayProps = useModalClose(isOpen, onClose);
+
   if (!isOpen) return null;
 
   return (
-    <div className={styles.modalOverlay} onClick={onClose}>
+    <div className={styles.modalOverlay} {...overlayProps}>
       <div
         className={clsx(styles.modalContent, className)}
         onClick={(e) => e.stopPropagation()}

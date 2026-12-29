@@ -169,7 +169,8 @@ const RuleBasedTags = () => {
           <p className={`${styles.pageDescription} ${localStyles.note}`}>
             Rules run when they are saved, when a device is added or edited, and
             every hour. A device that no longer matches loses the tag. Tags
-            added by hand to a device always stay.
+            added by hand to a device always stay. A condition never matches a
+            device where that field is empty, also not with &quot;is not&quot;.
           </p>
         </div>
       </div>

@@ -16,7 +16,7 @@ const toSafeMessage = (value) => {
   // FastAPI 422 detail array: [{ msg: "...", loc: [...], type: "..." }]
   if (Array.isArray(value)) {
     const messages = value
-      .map((item) => (typeof item === 'string' ? item : item?.msg))
+      .map((item) => (typeof item === 'string' ? item : item?.msg?.replace(/^Value error, /, '')))
       .filter(Boolean);
     return messages.length > 0 ? messages.join('; ') : 'Validation error occurred.';
   }

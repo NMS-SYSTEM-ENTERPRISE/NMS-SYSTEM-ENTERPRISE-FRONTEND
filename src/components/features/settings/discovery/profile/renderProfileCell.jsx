@@ -43,7 +43,8 @@ export const renderProfileCell = (
   handleViewLogs,
   handleReDiscover,
   showActionsMenu,
-  setShowActionsMenu
+  setShowActionsMenu,
+  isAdmin
 ) => {
   switch (col.key) {
     case 'name':
@@ -175,36 +176,40 @@ export const renderProfileCell = (
             </button>
             {showActionsMenu === profile.id && (
               <div className={styles.actionsMenu}>
-                <button
-                  type="button"
-                  className={styles.assignMenuBtn}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleAssignCredential(profile);
-                  }}
-                >
-                  <Icon icon="mdi:refresh" width={16} height={16} /> Assign
-                </button>
-                <button
-                  type="button"
-                  className={styles.assignMenuBtn}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleReDiscover(profile);
-                  }}
-                >
-                  <Icon icon="mdi:radar" width={16} height={16} /> Re-Discover
-                </button>
-                <button
-                  type="button"
-                  className={styles.scheduleMenuBtn}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleSchedule(profile);
-                  }}
-                >
-                  <Icon icon="mdi:clock-outline" width={16} height={16} /> Schedule
-                </button>
+                {isAdmin && (
+                  <>
+                    <button
+                      type="button"
+                      className={styles.assignMenuBtn}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleAssignCredential(profile);
+                      }}
+                    >
+                      <Icon icon="mdi:refresh" width={16} height={16} /> Assign
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.assignMenuBtn}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleReDiscover(profile);
+                      }}
+                    >
+                      <Icon icon="mdi:radar" width={16} height={16} /> Re-Discover
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.scheduleMenuBtn}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSchedule(profile);
+                      }}
+                    >
+                      <Icon icon="mdi:clock-outline" width={16} height={16} /> Schedule
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   className={styles.assignMenuBtn}
@@ -225,26 +230,30 @@ export const renderProfileCell = (
                 >
                   <Icon icon="mdi:console" width={16} height={16} /> View Logs
                 </button>
-                <button
-                  type="button"
-                  className={styles.editMenuBtn}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleEdit(profile);
-                  }}
-                >
-                  <Icon icon="mdi:pencil" width={16} height={16} /> Edit
-                </button>
-                <button
-                  type="button"
-                  className={styles.deleteMenuBtn}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDelete(profile);
-                  }}
-                >
-                  <Icon icon="mdi:trash-can" width={16} height={16} /> Delete
-                </button>
+                {isAdmin && (
+                  <>
+                    <button
+                      type="button"
+                      className={styles.editMenuBtn}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleEdit(profile);
+                      }}
+                    >
+                      <Icon icon="mdi:pencil" width={16} height={16} /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.deleteMenuBtn}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDelete(profile);
+                      }}
+                    >
+                      <Icon icon="mdi:trash-can" width={16} height={16} /> Delete
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>

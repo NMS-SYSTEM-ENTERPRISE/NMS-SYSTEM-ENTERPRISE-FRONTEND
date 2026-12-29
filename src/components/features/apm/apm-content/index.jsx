@@ -12,7 +12,7 @@ import { ApmSkeleton } from '@/components/ui/skeleton-loaders/apm-skeleton';
 import { useApm } from '@/hooks/apm';
 import { SIDEBAR_ITEMS } from '@/utils/constants/apm/sidebar-items';
 import { getServiceStatusColor } from '@/utils/constants/apm/status-colors';
-import { formatDayTime } from '@/utils/time';
+import { dayKey, formatDayTime } from '@/utils/time';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { useRouter } from 'next/navigation';
@@ -49,7 +49,7 @@ export const ApmContent = () => {
     hasDateRange,
     startTime,
     filteredServices,
-    filteredTraces,
+    tracesData,
     traceSummary,
     analyticsData,
     filterOptions,
@@ -151,7 +151,7 @@ export const ApmContent = () => {
     } else if (activeView === 'explorer') {
       rows = [
         ['Trace ID', 'Timestamp', 'Service', 'Endpoint', 'Duration (ms)', 'Spans', 'Status'],
-        ...filteredTraces.map((t) => [
+        ...tracesData.map((t) => [
           t.trace_id || '',
           formatDayTime(t.timestamp, { seconds: true }),
           t.service || '',
@@ -179,7 +179,7 @@ export const ApmContent = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `apm_${activeView}_${new Date().toISOString().split('T')[0]}.csv`;
+    link.download = `apm_${activeView}_${dayKey(Date.now())}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -294,7 +294,7 @@ export const ApmContent = () => {
                 variant="ghost"
                 className={sharedStyles.actionBtn}
                 title="Refresh"
-                onClick={loadData}
+                onClick={() => loadData()}
               >
                 <Icon icon="mdi:refresh" width={20} height={20} />
               </Button>
@@ -344,7 +344,7 @@ export const ApmContent = () => {
                       errors: traceSummary?.errors,
                       errorTrend: traceHistory.map((step) => step.errors),
                     }}
-                    traces={filteredTraces.map((trace) => ({
+                    traces={tracesData.map((trace) => ({
                       id: trace.trace_id,
                       timestamp: trace.timestamp,
                       serviceName: trace.service,

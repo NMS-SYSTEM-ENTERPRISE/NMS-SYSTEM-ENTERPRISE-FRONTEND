@@ -121,6 +121,7 @@ const DeviceEnrollment = () => {
     if (lastUrlStatus.current === urlStatus) return;
     lastUrlStatus.current = urlStatus;
     setFilters((f) => ({ ...f, ncm_status: urlStatus }));
+    setPage(1);
   }, [urlStatus]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);

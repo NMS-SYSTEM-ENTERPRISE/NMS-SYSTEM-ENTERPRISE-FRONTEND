@@ -135,7 +135,10 @@ export const AssignCredentialModal = ({ profile, onClose, onAssign }) => {
         <div className={styles.searchInputWrapper}>
           <SearchInput
             tags={searchTags}
-            onTagsChange={setSearchTags}
+            onTagsChange={(tags) => {
+              setSearchTags(tags);
+              setCurrentPage(1);
+            }}
             placeholder="Search devices..."
           />
         </div>

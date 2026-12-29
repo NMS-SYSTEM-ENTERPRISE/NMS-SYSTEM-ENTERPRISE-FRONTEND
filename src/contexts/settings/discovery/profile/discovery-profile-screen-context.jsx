@@ -205,6 +205,11 @@ export const DiscoveryProfileScreenProvider = ({ children }) => {
     [selectedProfile, scheduleProfile, closeScheduleModal, fetchProfiles]
   );
 
+  const handleSearchChange = useCallback((tags) => {
+    setSearchTags(tags);
+    setCurrentPage(1);
+  }, []);
+
   const handlePageSizeChange = useCallback((size) => {
     setPageSize(size);
     setCurrentPage(1);
@@ -213,7 +218,7 @@ export const DiscoveryProfileScreenProvider = ({ children }) => {
   const value = useMemo(
     () => ({
       searchTags,
-      setSearchTags,
+      setSearchTags: handleSearchChange,
       currentPage,
       setCurrentPage,
       pageSize,
@@ -252,6 +257,7 @@ export const DiscoveryProfileScreenProvider = ({ children }) => {
     }),
     [
       searchTags,
+      handleSearchChange,
       currentPage,
       pageSize,
       selectedProfile,

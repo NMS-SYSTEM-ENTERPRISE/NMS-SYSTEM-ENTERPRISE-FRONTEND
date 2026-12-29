@@ -13,6 +13,7 @@ import { SearchInput } from '@/components/ui/search-input';
 import { Table } from '@/components/ui/table';
 import { useDiscoveryProfileScreen } from '@/hooks/settings/discovery/profile/useDiscoveryProfileScreen';
 import { DISCOVERY_PROFILE_COLUMNS } from '@/utils/constants/settings/discovery/profile/columns';
+import { useIsAdmin } from '@/hooks/settings/useIsAdmin';
 import { Icon } from '@iconify/react';
 import sharedStyles from '@/screens/settings/shared-settings-styles.module.css';
 
@@ -56,6 +57,7 @@ export const DiscoveryProfileContent = () => {
     handleReDiscover,
     isLoading,
   } = useDiscoveryProfileScreen();
+  const isAdmin = useIsAdmin();
 
   return (
     <>
@@ -68,10 +70,12 @@ export const DiscoveryProfileContent = () => {
               placeholder="Search discovery profiles..."
             />
             <div className={sharedStyles.headerActions}>
-              <Button variant="cyan" onClick={openCreate}>
-                <Icon icon="mdi:plus" width={18} height={18} />
-                Create Discovery Profile
-              </Button>
+              {isAdmin && (
+                <Button variant="cyan" onClick={openCreate}>
+                  <Icon icon="mdi:plus" width={18} height={18} />
+                  Create Discovery Profile
+                </Button>
+              )}
             </div>
           </div>
 
@@ -95,7 +99,8 @@ export const DiscoveryProfileContent = () => {
                   handleViewLogs,
                   handleReDiscover,
                   showActionsMenu,
-                  setShowActionsMenu
+                  setShowActionsMenu,
+                  isAdmin
                 )
               }
               emptyTitle="No Discovery Profiles"

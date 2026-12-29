@@ -205,7 +205,8 @@ export const SearchBox = ({
   const [text, setText] = useState(value || '');
   const first = useRef(true);
   useEffect(() => {
-    setText(value || '');
+    // The value comes back trimmed: keep the space the user has just typed
+    setText((t) => (t.trim() === (value || '') ? t : value || ''));
   }, [value]);
   useEffect(() => {
     if (first.current) {

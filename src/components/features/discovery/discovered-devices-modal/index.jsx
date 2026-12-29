@@ -7,6 +7,7 @@ import { Pagination } from '@/components/ui/pagination';
 import { SearchInput } from '@/components/ui/search-input';
 import { Table } from '@/components/ui/table';
 import { useDiscoveryProfile } from '@/hooks/discovery-settings/discovery-profile/profile/useDiscoveryProfile';
+import { useIsAdmin } from '@/hooks/settings/useIsAdmin';
 import { Icon } from '@iconify/react';
 import { useEffect, useState } from 'react';
 import styles from './styles.module.css';
@@ -27,6 +28,7 @@ const DEVICES_COLUMNS = [
 ];
 
 export const DiscoveredDevicesModal = ({ profile, onClose }) => {
+  const isAdmin = useIsAdmin();
   const { getProfileDevices, commissionDevices, isLoading: isContextLoading } = useDiscoveryProfile();
   
   const [devices, setDevices] = useState([]);
@@ -160,7 +162,7 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
               <Button
                 variant="primary"
                 onClick={handleCommission}
-                disabled={selectedIds.length === 0 || isContextLoading}
+                disabled={!isAdmin || selectedIds.length === 0 || isContextLoading}
                 icon="mdi:check-circle-outline"
               >
                 Commission Selected ({selectedIds.length})
@@ -168,7 +170,10 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
             </div>
             <SearchInput
               tags={searchTags}
-              onTagsChange={setSearchTags}
+              onTagsChange={(tags) => {
+                setSearchTags(tags);
+                setCurrentPage(1);
+              }}
               placeholder="Search devices by IP or Hostname..."
             />
           </div>

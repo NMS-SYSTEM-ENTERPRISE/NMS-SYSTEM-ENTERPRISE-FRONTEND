@@ -18,7 +18,7 @@ export const renderCredentialCell = (
     case 'type':
       return credential.type || <span style={{ opacity: 0.5 }}>N/A</span>;
     case 'protocol':
-      const protocolVal = credential.protocol || credential.auth_protocol || credential.type;
+      const protocolVal = (credential.type === 'SNMP v3' && credential.auth_protocol) || credential.type;
       return protocolVal ? protocolVal : <span style={{ opacity: 0.5 }}>N/A</span>;
     case 'devices':
       return <Badge variant="cyan">{credential.devices_using ?? credential.devices ?? 0}</Badge>;

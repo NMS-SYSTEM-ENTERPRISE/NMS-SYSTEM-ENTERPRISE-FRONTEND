@@ -59,7 +59,7 @@ export const CredentialScreenProvider = ({ children }) => {
         `Credential: ${credential.name}`,
         `Type: ${credential.type}`,
         credential.protocol ? `Protocol: ${credential.protocol}` : null,
-        credential.groups?.length ? `Groups: ${credential.groups.join(', ')}` : null,
+        credential.groups?.length ? `Groups: ${credential.groups.map((group) => group.name).join(', ')}` : null,
       ]
         .filter(Boolean)
         .join('\n');
@@ -122,6 +122,11 @@ export const CredentialScreenProvider = ({ children }) => {
     ]
   );
 
+  const handleSearchChange = useCallback((tags) => {
+    setSearchTags(tags);
+    setCurrentPage(1);
+  }, []);
+
   const handlePageSizeChange = useCallback((size) => {
     setPageSize(size);
     setCurrentPage(1);
@@ -130,7 +135,7 @@ export const CredentialScreenProvider = ({ children }) => {
   const value = useMemo(
     () => ({
       searchTags,
-      setSearchTags,
+      setSearchTags: handleSearchChange,
       currentPage,
       setCurrentPage,
       pageSize,
@@ -155,6 +160,7 @@ export const CredentialScreenProvider = ({ children }) => {
     }),
     [
       searchTags,
+      handleSearchChange,
       currentPage,
       pageSize,
       showCreateModal,

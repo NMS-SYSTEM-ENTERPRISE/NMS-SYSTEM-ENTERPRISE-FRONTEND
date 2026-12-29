@@ -38,9 +38,11 @@ import { errorMessage, formatDateTime, timeAgo } from '../shared/ncm-utils';
 import styles from '../shared/ncm.module.css';
 import local from './sflow.module.css';
 
-// Flow collector = the NMS server this UI is served from (management server or client server)
+// Flow collector = the NMS server this UI is served from (management server or client server).
+// Unknown when the page is opened by name or on the server itself: the switches need its address.
+const PAGE_HOST = typeof window !== 'undefined' ? window.location?.hostname || '' : '';
 const DEFAULTS = {
-  collector_ip: typeof window !== 'undefined' && window.location?.hostname ? window.location.hostname : '',
+  collector_ip: /^(\d{1,3}\.){3}\d{1,3}$/.test(PAGE_HOST) && !PAGE_HOST.startsWith('127.') ? PAGE_HOST : '',
   collector_port: 6343,
   sampling_rate: 4096,
   polling_interval: 30,
@@ -398,8 +400,8 @@ const DevicesTab = ({ state, ask, setFooter }) => {
         return d.collector_ip ? (
           <div>
             <span
-              className={clsx(styles.mono, d.collector_ip !== DEFAULTS.collector_ip && styles.warn)}
-              title={d.collector_ip !== DEFAULTS.collector_ip ? `Not the NMS collector (${DEFAULTS.collector_ip})` : undefined}
+              className={clsx(styles.mono, DEFAULTS.collector_ip && d.collector_ip !== DEFAULTS.collector_ip && styles.warn)}
+              title={DEFAULTS.collector_ip && d.collector_ip !== DEFAULTS.collector_ip ? `Not the NMS collector (${DEFAULTS.collector_ip})` : undefined}
             >
               {d.collector_ip}:{d.collector_port || '—'}
             </span>

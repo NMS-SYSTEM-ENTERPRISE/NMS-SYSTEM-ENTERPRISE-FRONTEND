@@ -397,9 +397,9 @@ const CompliancePolicies = () => {
           </span>
         ) : (
           <>
-            <FooterStat value={summary.devices_evaluated ?? 0} label="devices checked" />
+            <FooterStat value={summaryState.data ? summary.devices_evaluated ?? 0 : null} label="devices checked" />
             <FooterStat
-              value={summary.devices_failing || 0}
+              value={summaryState.data ? summary.devices_failing || 0 : null}
               label="failing"
               tone={summary.devices_failing ? 'bad' : 'ok'}
               hint="Devices that fail at least one rule. Click to list them."
@@ -924,7 +924,7 @@ const CompliancePolicies = () => {
                   'Nothing is changed on any device',
                 ]
               : [
-                  `Policy "${disable.policy.name}" (${disable.policy.target_device_id ? `device ${deviceNames[disable.policy.target_device_id]?.name || `#${disable.policy.target_device_id}`}` : 'all devices'}): active → disabled`,
+                  `Policy "${disable.policy.name}" (${targetName(disable.policy)}): active → disabled`,
                   `Its ${rules.filter((r) => r.active).length} active rule(s) are disabled too${
                     rules.filter((r) => r.active).length
                       ? `: ${rules

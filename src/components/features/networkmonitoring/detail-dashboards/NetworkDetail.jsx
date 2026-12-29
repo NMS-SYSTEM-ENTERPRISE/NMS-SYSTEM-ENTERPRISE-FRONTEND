@@ -12,9 +12,13 @@ import {
   GRID_BREAKPOINTS,
   GRID_COLS,
 } from '@/utils/network-monitoring/build-responsive-layouts';
+import { formatLatency } from '@/utils/network-monitoring/format-latency';
 import { formatPortLoad, formatPortSpeed, getPortTypeName } from '@/utils/network-monitoring/port-format';
 import { buildTimeAxis, buildTimePoints, buildTimeTooltip } from '@/utils/network-monitoring/history-chart';
 import { formatShortDayTime } from '@/utils/time';
+
+// The names come from the device: they must not be read as HTML
+const { encodeHTML } = echarts.format;
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -131,7 +135,7 @@ const NetworkDetail = ({ data }) => {
     // Process Dynamic Data
     const interfaces = data?.frontend_data?.interfaces || [];
     const interfaceSummary = data?.frontend_data?.interface_summary || {};
-    const totalIfaces = interfaceSummary.total_interfaces || interfaces.length || 1;
+    const totalIfaces = interfaceSummary.total_interfaces || interfaces.length;
     const upIfaces = interfaceSummary.interfaces_up !== undefined ? interfaceSummary.interfaces_up : interfaces.filter(
       (i) => (i.oper_status || i.admin_status || i.status || '').toLowerCase() === 'up'
     ).length;
@@ -303,7 +307,7 @@ const NetworkDetail = ({ data }) => {
               </div>
               <div style="margin: 6px 0;">
                 <span style="color: #9ca3af; min-width: 50px; display: inline-block;">Port:</span>
-                <span style="color: #fff; font-weight: 500;">${iface.name || iface.description || `Port ${portIdx + 1}`}</span>
+                <span style="color: #fff; font-weight: 500;">${encodeHTML(iface.name || iface.description || `Port ${portIdx + 1}`)}</span>
               </div>
               <div style="margin: 6px 0;">
                 <span style="color: #9ca3af; min-width: 50px; display: inline-block;">Status:</span>
@@ -312,14 +316,14 @@ const NetworkDetail = ({ data }) => {
               ${iface.ip_address
               ? `<div style="margin: 6px 0;">
                 <span style="color: #9ca3af; min-width: 50px; display: inline-block;">IP:</span>
-                <span style="color: #3b82f6;">${iface.ip_address}</span>
+                <span style="color: #3b82f6;">${encodeHTML(iface.ip_address)}</span>
               </div>`
               : ''
             }
               ${iface.mac_address
               ? `<div style="margin: 6px 0;">
                 <span style="color: #9ca3af; min-width: 50px; display: inline-block;">MAC:</span>
-                <span style="color: #fff; font-size: 11px; font-family: monospace;">${iface.mac_address}</span>
+                <span style="color: #fff; font-size: 11px; font-family: monospace;">${encodeHTML(iface.mac_address)}</span>
               </div>`
               : ''
             }
@@ -637,7 +641,7 @@ const NetworkDetail = ({ data }) => {
     { label: 'Firmware', value: sysInfo.version ? `v${sysInfo.version}` : '—' },
     { label: 'MAC Address', value: sysInfo.mac_address || '—', mono: true },
     { label: 'Uptime', value: formatUptime(sysInfo.uptime_days) },
-    { label: `Latency${nowText}`, value: perf.latency_ms != null ? `${perf.latency_ms} ms` : '—' },
+    { label: `Latency${nowText}`, value: perf.latency_ms != null ? formatLatency(perf.latency_ms) : '—' },
     { label: `CPU Load${nowText}`, value: perf.cpu_load_percent != null ? `${perf.cpu_load_percent}%` : '—' },
     { label: `Memory Usage${nowText}`, value: perf.memory_consumption_percent != null ? `${perf.memory_consumption_percent}%` : '—' },
     { label: `Bandwidth In${nowText}`, value: perf.total_bandwidth_in || '—' },

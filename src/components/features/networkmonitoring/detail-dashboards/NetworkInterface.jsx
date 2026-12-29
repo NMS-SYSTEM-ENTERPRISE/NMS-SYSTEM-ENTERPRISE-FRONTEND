@@ -1,4 +1,5 @@
 import styles from '@/screens/network-monitoring/detail/styles.module.css';
+import * as echarts from '@/lib/echarts';
 import { useEffect, useRef, useState } from 'react';
 import {
   FiAlertCircle,
@@ -10,7 +11,10 @@ import {
 } from 'react-icons/fi';
 import { Tooltip } from 'react-tooltip';
 import 'react-tooltip/dist/react-tooltip.css';
-import { formatPortLoad, formatPortSpeed, getPortTypeName } from '@/utils/network-monitoring/port-format';
+import { addPortCounts, formatPortLoad, formatPortSpeed, getPortTypeName } from '@/utils/network-monitoring/port-format';
+
+// The names come from the device: they must not be read as HTML
+const { encodeHTML } = echarts.format;
 
 const NetworkInterface = ({ data }) => {
   const [searchInput, setSearchInput] = useState('');
@@ -56,7 +60,7 @@ const NetworkInterface = ({ data }) => {
         </div>
         <div style="margin: 6px 0;">
           <span style="color: #9ca3af; min-width: 50px; display: inline-block;">Port:</span>
-          <span style="color: #fff; font-weight: 500;">${portData.description || `Port ${port.id}`}</span>
+          <span style="color: #fff; font-weight: 500;">${encodeHTML(portData.description || `Port ${port.id}`)}</span>
         </div>
         <div style="margin: 6px 0;">
           <span style="color: #9ca3af; min-width: 50px; display: inline-block;">Status:</span>
@@ -65,14 +69,14 @@ const NetworkInterface = ({ data }) => {
         ${portData.ip_address
         ? `<div style="margin: 6px 0;">
           <span style="color: #9ca3af; min-width: 50px; display: inline-block;">IP:</span>
-          <span style="color: #3b82f6;">${portData.ip_address}</span>
+          <span style="color: #3b82f6;">${encodeHTML(portData.ip_address)}</span>
         </div>`
         : ''
       }
         ${portData.mac_address
         ? `<div style="margin: 6px 0;">
           <span style="color: #9ca3af; min-width: 50px; display: inline-block;">MAC:</span>
-          <span style="color: #fff; font-size: 11px; font-family: monospace;">${portData.mac_address}</span>
+          <span style="color: #fff; font-size: 11px; font-family: monospace;">${encodeHTML(portData.mac_address)}</span>
         </div>`
         : ''
       }
@@ -353,8 +357,8 @@ const NetworkInterface = ({ data }) => {
                 {filteredData.some((r) => r.out_octets) && <th>Traffic Out</th>}
                 {filteredData.some((r) => r.port_type) && <th>Port Type</th>}
                 {filteredData.some((r) => formatPortSpeed(r)) && <th>Speed</th>}
-                {filteredData.some((r) => r.in_errors != null || r.error != null) && <th>Errors</th>}
-                {filteredData.some((r) => r.in_discards != null || r.discarded != null) && <th>Discarded</th>}
+                {filteredData.some((r) => addPortCounts(r.in_errors, r.out_errors) != null) && <th>Errors</th>}
+                {filteredData.some((r) => addPortCounts(r.in_discards, r.out_discards) != null) && <th>Discarded</th>}
                 {filteredData.some((r) => r.mac_address) && <th>MAC Address</th>}
                 {filteredData.some((r) => r.ip_address) && <th>IP Address</th>}
                 {filteredData.some((r) => r.assigned_vlan) && <th>VLAN</th>}
@@ -364,8 +368,8 @@ const NetworkInterface = ({ data }) => {
               {filteredData.map((row, idx) => {
                 const operStatus = row.oper_status || row.admin_status || row.status || 'DOWN';
                 const isUp = operStatus.toLowerCase() === 'up';
-                const inErrors = row.in_errors != null ? row.in_errors : row.error != null ? row.error : null;
-                const inDiscards = row.in_discards != null ? row.in_discards : row.discarded != null ? row.discarded : null;
+                const errors = addPortCounts(row.in_errors, row.out_errors);
+                const discards = addPortCounts(row.in_discards, row.out_discards);
                 return (
                   <tr key={row.index || idx}>
                     <td className={styles.textBlue}>
@@ -401,11 +405,11 @@ const NetworkInterface = ({ data }) => {
                     {filteredData.some((r) => formatPortSpeed(r)) && (
                       <td className={styles.textWhite}>{formatPortSpeed(row) || '—'}</td>
                     )}
-                    {filteredData.some((r) => r.in_errors != null || r.error != null) && (
-                      <td className={styles.textWhite}>{inErrors !== null ? inErrors : '—'}</td>
+                    {filteredData.some((r) => addPortCounts(r.in_errors, r.out_errors) != null) && (
+                      <td className={styles.textWhite}>{errors ?? '—'}</td>
                     )}
-                    {filteredData.some((r) => r.in_discards != null || r.discarded != null) && (
-                      <td className={styles.textWhite}>{inDiscards !== null ? inDiscards : '—'}</td>
+                    {filteredData.some((r) => addPortCounts(r.in_discards, r.out_discards) != null) && (
+                      <td className={styles.textWhite}>{discards ?? '—'}</td>
                     )}
                     {filteredData.some((r) => r.mac_address) && (
                       <td className={styles.textWhite} style={{ fontFamily: 'monospace', fontSize: '12px' }}>

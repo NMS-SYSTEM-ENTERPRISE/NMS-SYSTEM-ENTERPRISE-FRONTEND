@@ -22,9 +22,10 @@ const parseUnified = (text) => {
   let b = 0;
   let seen = false;
   splitLines(text).forEach((line) => {
+    // "---" / "+++" are the file names only above the first change; below it they are
+    // changed lines that begin with "--" / "++" (e.g. a banner)
     if (
-      line.startsWith('---') ||
-      line.startsWith('+++') ||
+      (!seen && (line.startsWith('---') || line.startsWith('+++'))) ||
       line.startsWith('\\')
     )
       return;

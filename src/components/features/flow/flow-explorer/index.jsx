@@ -311,6 +311,13 @@ export const FlowExplorer = () => {
                         </td>
                       </tr>
                     ))}
+                    {streams.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className={styles.monoText}>
+                          The single records of this period are already deleted (Settings &gt; Data Retention). The totals are kept.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>

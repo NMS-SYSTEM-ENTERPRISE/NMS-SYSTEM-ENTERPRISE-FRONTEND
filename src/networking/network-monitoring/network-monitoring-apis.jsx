@@ -35,8 +35,8 @@ export const getDeviceHistory = async (deviceIp, params) => {
   return response.data;
 };
 
-export const getNetworkTopology = async () => {
-  const response = await authApi.get(`${BASE_URL}/topology`);
+export const getNetworkTopology = async ({ fresh = false } = {}) => {
+  const response = await authApi.get(`${BASE_URL}/topology`, { headers: fresh ? FRESH : undefined });
   return response.data;
 };
 

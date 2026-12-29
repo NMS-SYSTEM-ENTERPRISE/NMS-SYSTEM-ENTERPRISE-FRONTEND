@@ -117,6 +117,11 @@ const RESULT_ORDER = {
 
 const STALE_HOURS = 48;
 
+/** Why the newest backup attempt failed (null: it worked). The versions stay as they were. */
+const getBackupErrorText = (d) =>
+  d.last_backup_error &&
+  `✕ Last backup failed ${formatDateTime(d.last_backup_attempt_at)}: ${d.last_backup_error.message || d.last_backup_error.code}`;
+
 /** "+3 / -1" */
 const LineDelta = ({ added, removed }) => (
   <>
@@ -885,6 +890,7 @@ const ConfigBackups = () => {
                     `Vendor: ${d.vendor || '—'} · Type: ${d.device_type || '—'} · Group: ${d.device_group || '—'}`,
                     `Versions: ${d.version_count} · Baseline v${d.baseline?.version_number ?? '—'} · Latest v${d.latest?.version_number ?? '—'}`,
                     `Last checked: ${formatDateTime(d.last_backup_at)}`,
+                    getBackupErrorText(d),
                     d.state === 'DRIFT'
                       ? `⚠ Latest differs from baseline (+${d.drift?.lines_added}/-${d.drift?.lines_removed})`
                       : d.drift?.status === 'IN_SYNC'
@@ -897,6 +903,9 @@ const ConfigBackups = () => {
                     .join('\n')}
                 >
                   <div className={clsx(styles.cellMain, styles.ellipsis)}>
+                    {d.last_backup_error && (
+                      <span className={styles.bad}>✕ </span>
+                    )}
                     {d.state === 'DRIFT' && (
                       <span className={styles.warn}>⚠ </span>
                     )}
@@ -986,6 +995,14 @@ const ConfigBackups = () => {
               >
                 Checked {timeAgo(device.last_backup_at)}
               </span>
+              {device.last_backup_error && (
+                <span
+                  className={clsx(styles.pill, styles.pillBad)}
+                  title={getBackupErrorText(device)}
+                >
+                  ✕ Last backup failed {timeAgo(device.last_backup_attempt_at)}
+                </span>
+              )}
               {drift?.status === 'DRIFT' ? (
                 <button
                   type="button"

@@ -500,7 +500,7 @@ const PolicyModal = ({ initial, jumpHosts, onClose, onSaved }) => {
     if (numbers.some((n) => !Number.isInteger(n) || n < 0 || n > 600)) return toast.error('Timeouts and retries must be whole numbers 0–600');
     const body = {
       name: form.name.trim(),
-      description: form.description?.trim() || null,
+      description: form.description?.trim() || (isEdit ? '' : null), // the API ignores null in an update
       enabled: form.enabled,
       connection_timeout: numbers[0],
       auth_timeout: numbers[1],
@@ -843,7 +843,7 @@ const JumpHostsTab = ({ jumpHostsState, ask, setFooter, onChanged, createRequest
       hostname: form.hostname.trim(),
       port,
       username: form.username.trim(),
-      site: form.site?.trim() || null,
+      site: form.site?.trim() || (isEdit ? '' : null), // the API ignores null in an update
       enabled: form.enabled,
       platform: 'linux',
     };

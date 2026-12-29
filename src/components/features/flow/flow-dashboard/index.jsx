@@ -175,7 +175,7 @@ export const FlowDashboard = () => {
     return <FlowViewSkeleton />;
   }
 
-  if (!dashboardData || !dashboardData.totalMbps) {
+  if (!dashboardData?.protocols.length) {
     return (
       <div style={{ padding: '40px' }}>
         <NoDataFound

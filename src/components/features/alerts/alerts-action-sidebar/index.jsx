@@ -20,7 +20,7 @@ export const AlertsActionSidebar = () => {
   }, [filters, showFilterSidebar]);
 
   const handleApplyFilters = () => {
-    setFilters(draft);
+    setFilters(draft.status === 'active' ? draft : { ...draft, severity: null }); // as the panel shows it
     setView('list'); // the overview always shows the whole tab
     setShowFilterSidebar(false);
   };

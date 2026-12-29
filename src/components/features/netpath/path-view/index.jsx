@@ -192,7 +192,13 @@ export const PathView = ({ analysis }) => {
         <Tile
           label="No other route"
           value={analysis.reachable ? critical.length : '—'}
-          note={critical.length ? 'devices that would cut this path if they fail' : 'every hop can be avoided'}
+          note={
+            !analysis.reachable
+              ? 'the path is interrupted'
+              : critical.length
+                ? 'devices that would cut this path if they fail'
+                : 'every hop can be avoided'
+          }
           color={critical.length ? 'var(--color-chart-orange)' : undefined}
         />
       </div>

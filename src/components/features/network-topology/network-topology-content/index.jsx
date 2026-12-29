@@ -460,7 +460,6 @@ export const NetworkTopologyContent = () => {
               </div>
             )}
             {!isLoadingTopology &&
-              !topologyError &&
               currentViewHasDevices &&
               renderFolder(
                 'root',
@@ -602,7 +601,7 @@ export const NetworkTopologyContent = () => {
                 </div>
               )}
               <Loader show={showTopologySkeleton} fullScreen={false} message="Loading the topology..." />
-              {!isLoadingTopology && topologyError && (
+              {!isLoadingTopology && topologyError && !topologyData && (
                 <div className={styles.canvasState} style={{ pointerEvents: 'auto' }}>
                   <Icon icon="mdi:alert-circle-outline" width={32} height={32} />
                   <span>{topologyError}</span>

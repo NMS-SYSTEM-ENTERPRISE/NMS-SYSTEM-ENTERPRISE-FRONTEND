@@ -15,6 +15,10 @@ export const getPortTypeName = (type) => {
   return PORT_TYPES[Number(type)] || `Type ${type}`;
 };
 
+// Errors or discards of a port, received and sent; null when the device reports neither
+export const addPortCounts = (countIn, countOut) =>
+  countIn == null && countOut == null ? null : (countIn || 0) + (countOut || 0);
+
 // Current rate and link utilisation, e.g. "445.72 Mbps (2.23%)"; '—' when the API has neither
 export const formatPortLoad = (rate, percent) => {
   if (!rate && percent == null) return '—';

@@ -1363,12 +1363,12 @@ const DeploymentWizard = ({
                   <span
                     className={styles.pill}
                     title={
-                      template.template_type === 'PARTIAL'
+                      template.template_type !== 'FULL'
                         ? 'Lines are appended to the running configuration'
                         : 'The rendered configuration is applied as a whole'
                     }
                   >
-                    {template.template_type === 'PARTIAL'
+                    {template.template_type !== 'FULL'
                       ? 'Partial (append)'
                       : 'Full config'}
                   </span>
@@ -1646,7 +1646,7 @@ const DeploymentWizard = ({
         message={`Push this configuration to ${deviceIds.length} device${deviceIds.length === 1 ? '' : 's'}.`}
         warning={`This changes the running and saved configuration of ${deviceIds.length} device${deviceIds.length === 1 ? '' : 's'}.`}
         changes={[
-          `Template: ${template?.name} v${activeVersion?.version_number} (ACTIVE · ${template?.template_type === 'PARTIAL' ? 'partial, lines appended' : 'full configuration'}) — exactly the version you previewed`,
+          `Template: ${template?.name} v${activeVersion?.version_number} (ACTIVE · ${template?.template_type !== 'FULL' ? 'partial, lines appended' : 'full configuration'}) — exactly the version you previewed`,
           'On each device: validate → pre-deployment backup (rollback point) → lock → apply & save → verify with a post-deployment backup',
           meta.change_reason && `Reason / ticket: ${meta.change_reason}`,
         ]}

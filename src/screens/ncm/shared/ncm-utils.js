@@ -212,7 +212,7 @@ export const formatStatus = (status) =>
 /** { tone, icon, label, hint } of a backend status (unknown ones: neutral). */
 export const getStatusInfo = (status) => {
   if (status == null || status === '') return null;
-  const base = NCM_STATUS[String(status).toUpperCase()];
+  const base = NCM_STATUS[status] || NCM_STATUS[String(status).toUpperCase()];
   return base || createStatus('neutral', formatStatus(status), String(status));
 };
 

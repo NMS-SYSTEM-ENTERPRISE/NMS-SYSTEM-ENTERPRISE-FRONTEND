@@ -143,16 +143,16 @@ export const LogManagementProvider = ({ children }) => {
     Object.entries(buildLogFilterParams(filters, searchQuery, activeView)).forEach(([key, value]) => {
       if (value) params[key] = value;
     });
-    const logs = [];
+    const logsById = new Map(); // a server log stored meanwhile moves the others, so one can come twice
     let page = 1;
     let totalPages = 1;
     do {
       const result = await fetchSyslogsApi({ ...params, page, size: LOG_EXPORT_PAGE_SIZE });
-      logs.push(...result.data.map(toEvent));
+      result.data.forEach((log) => logsById.set(log.id, toEvent(log)));
       totalPages = result.total_pages;
       page += 1;
     } while (page <= totalPages);
-    return logs;
+    return [...logsById.values()];
   }, [filters, searchQuery, activeView]);
 
   const toggleSection = useCallback((sectionId) => {

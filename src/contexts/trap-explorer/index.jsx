@@ -27,6 +27,7 @@ export const TrapExplorerProvider = ({ children }) => {
   const [selectedTrapForHistory, setSelectedTrapForHistory] = useState(null);
   const [expandedTrapIds, setExpandedTrapIds] = useState(new Set());
   const [refreshKey, setRefreshKey] = useState(0); // every list of the screen reloads when it changes
+  const [listKey, setListKey] = useState(0); // the same for the list with pages
   const [liveTraps, setLiveTraps] = useState([]);
   const [isLive, setIsLive] = useState(false);
 
@@ -34,8 +35,17 @@ export const TrapExplorerProvider = ({ children }) => {
     () => ({ ...filters, ...timeParams, search: searchQuery, page: currentPage, limit: itemsPerPage }),
     [filters, timeParams, searchQuery, currentPage, itemsPerPage]
   );
-  const trapList = useTrapQuery(query, refreshKey);
-  const refresh = useCallback(() => setRefreshKey((key) => key + 1), []);
+  const trapList = useTrapQuery(query, listKey);
+  const isFirstPage = useRef(true);
+  useEffect(() => {
+    isFirstPage.current = currentPage === 1;
+  }, [currentPage]);
+  const refreshPanels = useCallback(() => setRefreshKey((key) => key + 1), []);
+  const refreshList = useCallback(() => setListKey((key) => key + 1), []);
+  const refresh = useCallback(() => {
+    refreshPanels();
+    refreshList();
+  }, [refreshPanels, refreshList]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -57,7 +67,8 @@ export const TrapExplorerProvider = ({ children }) => {
         setLiveTraps((traps) => [...traps.slice(1 - MAX_LIVE_TRAPS), { ...trap, key: `${trap.id}-${trap.count}` }]);
         refreshTimer.current ??= setTimeout(() => {
           refreshTimer.current = null;
-          refresh();
+          refreshPanels();
+          if (isFirstPage.current) refreshList(); // on the other pages the rows would move while the user reads
         }, REFRESH_DELAY);
       };
       stream.onclose = () => {
@@ -74,7 +85,7 @@ export const TrapExplorerProvider = ({ children }) => {
       refreshTimer.current = null;
       stream.close();
     };
-  }, [refresh]);
+  }, [refreshPanels, refreshList]);
 
   // A new filter or search starts at the first page
   const changeFilters = useCallback((changes) => {

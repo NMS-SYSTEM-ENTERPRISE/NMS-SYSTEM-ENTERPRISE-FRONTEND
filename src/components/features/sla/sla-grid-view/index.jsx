@@ -1,16 +1,17 @@
 'use client';
 
 import { Badge } from '@/components/ui/badge';
+import { Pagination } from '@/components/ui/pagination';
 import { useSla } from '@/hooks/sla';
 import styles from './styles.module.css';
 import { SloGridSkeleton } from '@/components/ui/skeleton-loaders/slo-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
-import { STATUS_LABEL, STATUS_VARIANT, formatPercent, groupLabel } from '@/utils/constants/service-level';
+import { PAGE_SIZE_OPTIONS, STATUS_LABEL, STATUS_VARIANT, formatPercent, groupLabel } from '@/utils/constants/service-level';
 
 const STATUS_CLASS = { Ok: 'metricValueAchieved', Warning: 'metricValueWarning', Breached: 'metricValueViolation' };
 
 export const SlaGridView = () => {
-  const { slas, isFirstLoad, errorMessage } = useSla();
+  const { slas, report, query, setPage, setPageSize, isFirstLoad, errorMessage } = useSla();
 
   if (isFirstLoad) {
     return <SloGridSkeleton />;
@@ -77,6 +78,14 @@ export const SlaGridView = () => {
             </div>
         ))}
       </div>
+      <Pagination
+        currentPage={query.page}
+        totalItems={report.total_devices}
+        pageSize={query.limit}
+        onPageChange={setPage}
+        onPageSizeChange={setPageSize}
+        pageSizeOptions={PAGE_SIZE_OPTIONS}
+      />
     </div>
   );
 };

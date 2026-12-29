@@ -15,7 +15,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { FiArrowLeft, FiDownload, FiMaximize, FiRefreshCw } from 'react-icons/fi';
 import * as XLSX from 'xlsx';
 import styles from './styles.module.css';
-import { formatDayTime } from '@/utils/time';
+import { addPortCounts, getPortTypeName } from '@/utils/network-monitoring/port-format';
+import { dayKey, formatDayTime } from '@/utils/time';
 
 const NetworkMonitoringDetail = () => {
   const router = useRouter();
@@ -140,9 +141,7 @@ const NetworkMonitoringDetail = () => {
         ['Property', 'Value'],
         [
           'Device Name',
-          deviceData?.frontend_data?.identity?.description ||
-          deviceData?.device_name ||
-          'N/A',
+          deviceData?.device_name || 'N/A',
         ],
         ['Device IP', decodedDeviceId],
         [
@@ -196,15 +195,15 @@ const NetworkMonitoringDetail = () => {
           ...interfaces.map((iface, idx) => [
             iface.description || `Port ${idx + 1}`,
             iface.description || `Interface ${idx + 1}`,
-            iface.status || 'Down',
-            parseFloat(iface.in_percent || 0).toFixed(2),
-            parseFloat(iface.out_percent || 0).toFixed(2),
-            iface.port_type || 'Unknown',
-            iface.error || 0,
-            iface.discarded || 0,
+            iface.oper_status?.toLowerCase() === 'up' ? 'Up' : 'Down',
+            iface.in_percent ?? 'N/A',
+            iface.out_percent ?? 'N/A',
+            getPortTypeName(iface.port_type) || 'Unknown',
+            addPortCounts(iface.in_errors, iface.out_errors) ?? 'N/A',
+            addPortCounts(iface.in_discards, iface.out_discards) ?? 'N/A',
             iface.mac_address || 'N/A',
             iface.ip_address || 'N/A',
-            iface.assigned_vlan || 'Default',
+            iface.assigned_vlan || 'N/A',
           ]),
         ];
 
@@ -239,12 +238,7 @@ const NetworkMonitoringDetail = () => {
       jsonSheet['!cols'] = [{ wch: 30 }, { wch: 80 }];
       XLSX.utils.book_append_sheet(workbook, jsonSheet, 'Raw Data');
 
-      // Generate filename with timestamp
-      const timestamp = new Date()
-        .toISOString()
-        .replace(/[:.]/g, '-')
-        .split('T')[0];
-      const filename = `Device_Report_${decodedDeviceId}_${timestamp}.xlsx`;
+      const filename = `Device_Report_${decodedDeviceId}_${dayKey(Date.now())}.xlsx`;
 
       // Download the file
       XLSX.writeFile(workbook, filename);

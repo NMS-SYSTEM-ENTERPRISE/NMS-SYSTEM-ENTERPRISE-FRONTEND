@@ -17,11 +17,12 @@ export const ChartModal = ({ metric, hasDateRange, onClose, onSaveAsWidget }) =>
   // Calculate statistics
   const values = data.map((d) => d.value);
   const hasData = values.length > 0;
-  const currentValue = hasData ? values[values.length - 1] : 0;
-  const min = hasData ? Math.min(...values) : 0;
-  const max = hasData ? Math.max(...values) : 0;
-  const avg = hasData ? values.reduce((a, b) => a + b, 0) / values.length : 0;
-  const formatValue = (value) => `${Number(value || 0).toFixed(2)}${getUnitText(unit)}`;
+  const currentValue = hasData ? values[values.length - 1] : null;
+  // A point is an average: its lowest and highest measured value come with it
+  const min = hasData ? Math.min(...data.map((d) => d.min_value ?? d.value)) : null;
+  const max = hasData ? Math.max(...data.map((d) => d.max_value ?? d.value)) : null;
+  const avg = hasData ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  const formatValue = (value) => (value == null ? '—' : `${Number(value).toFixed(2)}${getUnitText(unit)}`);
 
   useEffect(() => {
     if (!chartRef.current || !hasData) return;

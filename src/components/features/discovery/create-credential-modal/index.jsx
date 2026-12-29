@@ -67,11 +67,11 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
     type: credential?.type || 'Ping',
     protocol: credential?.protocol || 'SNMP',
     community_string: credential?.community_string || '',
-    username: '',
-    password: '',
-    authProtocol: 'SHA',
-    privProtocol: 'AES',
-    privPassword: '',
+    username: credential?.username || '',
+    password: credential?.password || '',
+    authProtocol: credential?.auth_protocol || 'SHA',
+    privProtocol: credential?.priv_protocol || 'AES',
+    privPassword: credential?.privacy_password || '',
     port:
       credential?.port !== undefined && credential?.port !== null && credential?.port !== 0
         ? String(credential.port)
@@ -210,7 +210,7 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
       community_string: formData.community_string,
       auth_protocol: formData.authProtocol,
       priv_protocol: formData.privProtocol,
-      priv_password: formData.privPassword,
+      privacy_password: formData.privPassword,
       // 0 = the protocol's default port (the engine applies it)
       port: Number.parseInt(formData.port, 10) || 0,
       tag_ids: formData.tags,

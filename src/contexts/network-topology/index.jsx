@@ -23,7 +23,7 @@ export const NetworkTopologyProvider = ({ children }) => {
         setIsRefreshing(true);
       }
       setTopologyError(null);
-      const data = await getNetworkTopology();
+      const data = await getNetworkTopology({ fresh: isManualRefresh });
       setTopologyData(data);
     } catch (error) {
       console.error('Failed to fetch network topology:', error);

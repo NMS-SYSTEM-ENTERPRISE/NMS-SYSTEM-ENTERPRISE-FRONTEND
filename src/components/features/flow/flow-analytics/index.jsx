@@ -136,7 +136,7 @@ export const FlowAnalytics = () => {
     return <FlowViewSkeleton />;
   }
 
-  if (!analyticsData || !analyticsData.totalMbps) {
+  if (!analyticsData?.applications.length) {
     return (
       <div style={{ padding: '40px' }}>
         <NoDataFound

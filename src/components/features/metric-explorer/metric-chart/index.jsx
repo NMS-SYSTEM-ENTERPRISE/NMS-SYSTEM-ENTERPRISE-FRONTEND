@@ -43,11 +43,12 @@ export const MetricChart = ({
   // Calculate statistics
   const values = data.map((d) => d.value);
   const hasData = values.length > 0;
-  const currentValue = hasData ? values[values.length - 1] : 0;
-  const min = hasData ? Math.min(...values) : 0;
-  const max = hasData ? Math.max(...values) : 0;
-  const avg = hasData ? values.reduce((a, b) => a + b, 0) / values.length : 0;
-  const formatValue = (value) => `${Number(value || 0).toFixed(2)}${getUnitText(unit)}`;
+  const currentValue = hasData ? values[values.length - 1] : null;
+  // A point is an average: its lowest and highest measured value come with it
+  const min = hasData ? Math.min(...data.map((d) => d.min_value ?? d.value)) : null;
+  const max = hasData ? Math.max(...data.map((d) => d.max_value ?? d.value)) : null;
+  const avg = hasData ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  const formatValue = (value) => (value == null ? '—' : `${Number(value).toFixed(2)}${getUnitText(unit)}`);
 
   useEffect(() => {
     if (!chartRef.current) return;
@@ -127,7 +128,7 @@ export const MetricChart = ({
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px;">
               <span style="display: flex; align-items: center; gap: 6px;">
                 <span style="width: 8px; height: 8px; border-radius: 50%; background-color: #0ea5e9; box-shadow: 0 0 5px rgba(14, 165, 233, 0.5);"></span>
-                <span style="color: #e5e7eb;">${displayTitle}</span>
+                <span style="color: #e5e7eb;">${echarts.format.encodeHTML(displayTitle)}</span>
               </span>
               <span style="font-weight: 600; font-feature-settings: 'tnum'; color: #fff;">${formatValue(point.value)}</span>
             </div>
@@ -162,7 +163,7 @@ export const MetricChart = ({
         displayTitle,
         d.value,
         unit
-      ].join(',');
+      ].map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',');
     });
     const csvContent = [header.join(','), ...rows].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

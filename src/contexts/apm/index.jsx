@@ -13,9 +13,12 @@ const DEFAULT_FILTERS = {
   user: '',
 };
 
+const SEARCH_DELAY_MS = 400;
+
 export const ApmProvider = ({ children }) => {
   const [activeView, setActiveView] = useState('services');
   const [searchQuery, setSearchQuery] = useState('');
+  const [traceSearch, setTraceSearch] = useState(''); // searchQuery when the user stopped typing
   const [showFilterSidebar, setShowFilterSidebar] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
@@ -54,9 +57,19 @@ export const ApmProvider = ({ children }) => {
     setPagination((prev) => ({ ...prev, page: 1 }));
   }, [timeParams]);
 
-  const loadData = useCallback(async () => {
+  useEffect(() => {
+    if (searchQuery.trim() === traceSearch) return undefined;
+    const timer = setTimeout(() => {
+      setTraceSearch(searchQuery.trim());
+      setPagination((prev) => ({ ...prev, page: 1 }));
+    }, SEARCH_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [searchQuery, traceSearch]);
+
+  // In the background the screen stays until the new data is there
+  const loadData = useCallback(async ({ isBackground = false } = {}) => {
     const request = ++latestRequest.current;
-    setIsLoading(true);
+    if (!isBackground) setIsLoading(true);
     try {
       const serviceParams = { ...timeParams };
       if (filters.status_filter) serviceParams.status_filter = filters.status_filter;
@@ -69,6 +82,7 @@ export const ApmProvider = ({ children }) => {
       if (filters.service) traceParams.service = filters.service;
       if (filters.status_code) traceParams.status_code = filters.status_code;
       if (filters.user) traceParams.user = filters.user;
+      if (traceSearch) traceParams.search = traceSearch;
 
       const results = await Promise.allSettled([
         getApmServices(serviceParams),
@@ -118,11 +132,11 @@ export const ApmProvider = ({ children }) => {
     } finally {
       if (request === latestRequest.current) setIsLoading(false);
     }
-  }, [filters, pagination.page, pagination.limit, hasDateRange, timeParams]);
+  }, [filters, traceSearch, pagination.page, pagination.limit, hasDateRange, timeParams]);
 
   useEffect(() => {
     loadData();
-    const interval = setInterval(loadData, 30000); // refresh every 30s
+    const interval = setInterval(() => loadData({ isBackground: true }), 30000); // refresh every 30s
     return () => clearInterval(interval);
   }, [loadData]);
 
@@ -133,14 +147,6 @@ export const ApmProvider = ({ children }) => {
       (service.framework || '').toLowerCase().includes(searchText)
     );
   }, [servicesData, filters, searchQuery]);
-
-  const filteredTraces = useMemo(() => {
-    return tracesData.filter(
-      (trace) =>
-        (trace.service || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (trace.endpoint || '').toLowerCase().includes(searchQuery.toLowerCase())
-    );
-  }, [tracesData, searchQuery]);
 
   const handleFilterChange = useCallback((key, value) => {
     if (key === 'start_date') setDays(value, to);
@@ -172,7 +178,7 @@ export const ApmProvider = ({ children }) => {
     hasDateRange,
     startTime,
     filteredServices,
-    filteredTraces,
+    tracesData,
     traceSummary,
     analyticsData,
     filterOptions,

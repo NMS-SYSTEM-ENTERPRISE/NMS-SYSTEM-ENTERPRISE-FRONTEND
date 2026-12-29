@@ -27,7 +27,6 @@ export const CredentialContent = () => {
     credentialsList,
     totalRecords,
     handleEdit,
-    handleCopy,
     handleDuplicate,
     handleDelete,
     confirmDelete,
@@ -37,6 +36,7 @@ export const CredentialContent = () => {
     handleSaveModal,
     handlePageSizeChange,
     isLoading,
+    hasLoadError,
   } = useCredentialScreen();
 
   return (
@@ -68,15 +68,20 @@ export const CredentialContent = () => {
                   row,
                   col,
                   handleEdit,
-                  handleCopy,
                   handleDuplicate,
                   handleDelete,
                   showActionsMenu,
                   setShowActionsMenu
                 )
               }
-              emptyTitle="No Credential Profiles"
-              emptyMessage="No credential profiles found matching your search criteria."
+              emptyTitle={hasLoadError ? 'Could Not Load Credential Profiles' : 'No Credential Profiles'}
+              emptyMessage={
+                hasLoadError
+                  ? 'The server did not send the list. Reload the page to try again.'
+                  : searchTags.length > 0
+                    ? 'No credential profiles found matching your search criteria.'
+                    : 'No credential profiles have been created yet.'
+              }
               emptyIcon="mdi:key-chain"
               isLoading={isLoading}
             />

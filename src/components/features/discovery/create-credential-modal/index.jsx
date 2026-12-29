@@ -7,45 +7,34 @@ import { SelectComponent } from '@/components/ui/select';
 import { useCredentialTags } from '@/hooks/discovery-settings/credential-profile/tags/useCredentialTags';
 import { useCredentialGroups } from '@/hooks/discovery-settings/credential-profile/groups/useCredentialGroups';
 import { required, useFormValidation } from '@/hooks/useFormValidation';
+import { useModalClose } from '@/hooks/useModalClose';
+import {
+  AUTH_TYPES,
+  COMMUNITY_TYPES,
+  CREDENTIAL_TYPES,
+  DEFAULT_PORTS,
+  getSecurityLevel,
+  OPTIONAL_AUTH_TYPES,
+  SECURITY_LEVELS,
+} from '@/utils/constants/settings/discovery/credential/types';
 import { Icon } from '@iconify/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import styles from './styles.module.css';
 
-const CREDENTIAL_TYPES = [
-  'Ping',
-  'SNMP v1',
-  'SNMP v2c',
-  'SNMP v3',
-  'SSH',
-  'Telnet',
-  'WMI',
-  'VMware',
-  'IPMI',
-  'HTTP/HTTPS',
-];
-
-// Username and password required / optional (HTTP pages may need no login)
-const AUTH_TYPES = ['SNMP v3', 'SSH', 'Telnet', 'WMI', 'VMware', 'IPMI'];
-const OPTIONAL_AUTH_TYPES = ['HTTP/HTTPS'];
-const COMMUNITY_TYPES = ['SNMP v1', 'SNMP v2c'];
-// Port each type uses unless set; '' = none (Ping) or "try 443, then 80" (HTTP/HTTPS)
-const DEFAULT_PORTS = {
-  Ping: '',
-  'SNMP v1': '161',
-  'SNMP v2c': '161',
-  'SNMP v3': '161',
-  SSH: '22',
-  Telnet: '23',
-  WMI: '135',
-  VMware: '443',
-  IPMI: '623',
-  'HTTP/HTTPS': '',
-};
 // Types the discovery engine cannot log in with yet
 const NOT_USED_BY_DISCOVERY = {
   WMI: 'WMI is not used by discovery yet: Windows hosts are found by ping (add a Ping credential) or by SSH/HTTP.',
   IPMI: 'IPMI is not used by discovery yet.',
 };
+
+const usesLogin = ({ type }) => AUTH_TYPES.includes(type) || OPTIONAL_AUTH_TYPES.includes(type);
+const usesPassword = (values) =>
+  usesLogin(values) && (values.type !== 'SNMP v3' || values.securityLevel !== 'noAuthNoPriv');
+const usesPrivacy = ({ type, securityLevel }) => type === 'SNMP v3' && securityLevel === 'authPriv';
+
+// SNMP v3 refuses shorter passwords
+const snmpPassword = (label) => (value) =>
+  required(`${label} is required`)(value) || (value.length < 8 ? `${label} needs at least 8 characters` : null);
 
 export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
   const {
@@ -65,10 +54,10 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
   const [formData, setFormData] = useState({
     name: credential?.name || '',
     type: credential?.type || 'Ping',
-    protocol: credential?.protocol || 'SNMP',
     community_string: credential?.community_string || '',
     username: credential?.username || '',
     password: credential?.password || '',
+    securityLevel: credential?.type === 'SNMP v3' ? getSecurityLevel(credential) : 'authPriv',
     authProtocol: credential?.auth_protocol || 'SHA',
     privProtocol: credential?.priv_protocol || 'AES',
     privPassword: credential?.privacy_password || '',
@@ -87,6 +76,11 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
   const [groupOptions, setGroupOptions] = useState([]);
   const [activeInlineModal, setActiveInlineModal] = useState(null);
   const [inlineModalInputValue, setInlineModalInputValue] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+
+  const isGroupFormOpen = Boolean(activeInlineModal) && !activeInlineModal.type.startsWith('delete-');
+  const overlayProps = useModalClose(true, isSaving ? undefined : onClose);
+  const groupFormOverlayProps = useModalClose(isGroupFormOpen, () => setActiveInlineModal(null));
 
   useEffect(() => {
     const loadGroups = async () => {
@@ -171,16 +165,29 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
         AUTH_TYPES.includes(values.type)
           ? required('Username is required')(value)
           : null,
-      password: (value, values) =>
-        AUTH_TYPES.includes(values.type)
-          ? required('Password is required')(value)
-          : null,
+      password: (value, values) => {
+        if (!usesPassword(values) || OPTIONAL_AUTH_TYPES.includes(values.type)) return null;
+        return values.type === 'SNMP v3'
+          ? snmpPassword('Auth Password')(value)
+          : required('Password is required')(value);
+      },
+      privPassword: (value, values) =>
+        usesPrivacy(values) ? snmpPassword('Privacy Password')(value) : null,
+      port: (value, values) => {
+        const port = value.trim();
+        if (values.type === 'Ping' || !port) return null;
+        return /^\d+$/.test(port) && Number(port) >= 1 && Number(port) <= 65535
+          ? null
+          : 'Port must be a number from 1 to 65535';
+      },
     }),
     []
   );
 
   const { getFieldError, handleBlur, validateAll, revalidateField } =
     useFormValidation(formData, validationRules, { isActive: true });
+
+  const isSnmpV3 = formData.type === 'SNMP v3';
 
   const updateField = (field, value) => {
     setFormData((prev) => {
@@ -189,6 +196,7 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
       if (field === 'type' && (prev.port === '' || prev.port === (DEFAULT_PORTS[prev.type] ?? ''))) {
         next.port = DEFAULT_PORTS[value] ?? '';
       }
+      if (field === 'type' && value === 'Ping') next.port = '';
       return next;
     });
     revalidateField(field);
@@ -201,32 +209,53 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formData.type]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validateAll()) return;
+    if (isSaving || !validateAll()) return;
 
     const payload = {
-      ...formData,
-      community_string: formData.community_string,
-      auth_protocol: formData.authProtocol,
-      priv_protocol: formData.privProtocol,
-      privacy_password: formData.privPassword,
+      name: formData.name.trim(),
+      type: formData.type,
       // 0 = the protocol's default port (the engine applies it)
-      port: Number.parseInt(formData.port, 10) || 0,
+      port: formData.type === 'Ping' ? 0 : Number(formData.port),
+      community_string: COMMUNITY_TYPES.includes(formData.type) ? formData.community_string : null,
+      username: (usesLogin(formData) && formData.username.trim()) || null,
+      password: (usesPassword(formData) && formData.password) || null,
+      security_level: isSnmpV3 ? formData.securityLevel : null,
+      auth_protocol: isSnmpV3 && usesPassword(formData) ? formData.authProtocol : null,
+      priv_protocol: usesPrivacy(formData) ? formData.privProtocol : null,
+      privacy_password: usesPrivacy(formData) ? formData.privPassword : null,
       tag_ids: formData.tags,
       group_ids: Array.isArray(formData.groups) ? formData.groups : [],
     };
 
-    onSave(payload);
+    setIsSaving(true);
+    await onSave(payload);
+    setIsSaving(false);
   };
+
+  const passwordLabel = isSnmpV3 ? 'Auth Password' : 'Password';
+  const passwordField = (
+    <FormField label={passwordLabel} required={AUTH_TYPES.includes(formData.type)}>
+      <Input
+        type="password"
+        autoComplete="new-password"
+        value={formData.password}
+        onChange={(e) => updateField('password', e.target.value)}
+        onBlur={() => handleBlur('password')}
+        error={getFieldError('password')}
+        placeholder={`Enter ${passwordLabel.toLowerCase()}`}
+      />
+    </FormField>
+  );
 
   return (
     <>
-      <div className={styles.modalOverlay} onClick={onClose}>
+      <div className={styles.modalOverlay} {...overlayProps}>
         <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
           <div className={styles.modal_header}>
             <h2 className={styles.modal_title}>
-              {credential
+              {credential?.id
                 ? 'Edit Credential Profile'
                 : 'Create Credential Profile'}
             </h2>
@@ -234,6 +263,7 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
               type="button"
               className={styles.modal_close}
               onClick={onClose}
+              disabled={isSaving}
             >
               <Icon icon="mdi:close" width={20} height={20} />
             </button>
@@ -267,107 +297,122 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
               />
             </FormField>
 
-            <FormField label="Port">
-              <Input
-                value={formData.port}
-                onChange={(e) => updateField('port', e.target.value)}
-                placeholder={formData.type === 'HTTP/HTTPS' ? '443, then 80' : 'Default'}
-              />
-            </FormField>
+            {formData.type !== 'Ping' && (
+              <FormField label="Port">
+                <Input
+                  value={formData.port}
+                  onChange={(e) => updateField('port', e.target.value)}
+                  onBlur={() => handleBlur('port')}
+                  error={getFieldError('port')}
+                  placeholder={formData.type === 'HTTP/HTTPS' ? '443, then 80' : 'Default'}
+                />
+              </FormField>
+            )}
 
-            <FormField label="Community String" required={COMMUNITY_TYPES.includes(formData.type)}>
-              <Input
-                type="password"
-                value={formData.community_string}
-                onChange={(e) => updateField('community_string', e.target.value)}
-                onBlur={() => handleBlur('community_string')}
-                error={getFieldError('community_string')}
-                placeholder="public"
-              />
-            </FormField>
+            {COMMUNITY_TYPES.includes(formData.type) && (
+              <FormField label="Community String" required>
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  value={formData.community_string}
+                  onChange={(e) => updateField('community_string', e.target.value)}
+                  onBlur={() => handleBlur('community_string')}
+                  error={getFieldError('community_string')}
+                  placeholder="Enter community string"
+                />
+              </FormField>
+            )}
 
             {NOT_USED_BY_DISCOVERY[formData.type] && (
               <p className={styles.helpText}>{NOT_USED_BY_DISCOVERY[formData.type]}</p>
             )}
 
-            {(AUTH_TYPES.includes(formData.type) || OPTIONAL_AUTH_TYPES.includes(formData.type)) && (
-              <>
-                <FormField label="Username" required={AUTH_TYPES.includes(formData.type)}>
-                  <Input
-                    value={formData.username}
-                    onChange={(e) => updateField('username', e.target.value)}
-                    onBlur={() => handleBlur('username')}
-                    error={getFieldError('username')}
-                    placeholder="Enter username"
-                  />
-                </FormField>
-
-                <FormField label="Password" required={AUTH_TYPES.includes(formData.type)}>
-                  <Input
-                    type="password"
-                    value={formData.password}
-                    onChange={(e) => updateField('password', e.target.value)}
-                    onBlur={() => handleBlur('password')}
-                    error={getFieldError('password')}
-                    placeholder="Enter password"
-                  />
-                </FormField>
-              </>
+            {usesLogin(formData) && (
+              <FormField label="Username" required={AUTH_TYPES.includes(formData.type)}>
+                <Input
+                  autoComplete="off"
+                  value={formData.username}
+                  onChange={(e) => updateField('username', e.target.value)}
+                  onBlur={() => handleBlur('username')}
+                  error={getFieldError('username')}
+                  placeholder="Enter username"
+                />
+              </FormField>
             )}
 
-            {formData.type === 'SNMP v3' && (
-              <>
-                <div className={styles.formRow}>
-                  <FormField label="Auth Protocol">
-                    <SelectComponent
-                      className={styles.select}
-                      compact
-                      value={formData.authProtocol}
-                      onChange={(e) =>
-                        updateField('authProtocol', e.target.value)
-                      }
-                      options={[
-                        { value: 'MD5', label: 'MD5' },
-                        { value: 'SHA', label: 'SHA' },
-                        { value: 'SHA-224', label: 'SHA-224' },
-                        { value: 'SHA-256', label: 'SHA-256' },
-                        { value: 'SHA-384', label: 'SHA-384' },
-                        { value: 'SHA-512', label: 'SHA-512' },
-                      ]}
-                      placeholder="Select auth protocol"
-                      isClearable={false}
-                    />
-                  </FormField>
+            {!isSnmpV3 && usesPassword(formData) && passwordField}
 
-                  <FormField label="Priv Protocol">
-                    <SelectComponent
-                      className={styles.select}
-                      compact
-                      value={formData.privProtocol}
-                      onChange={(e) =>
-                        updateField('privProtocol', e.target.value)
-                      }
-                      options={[
-                        { value: 'DES', label: 'DES' },
-                        { value: 'AES', label: 'AES' },
-                        { value: 'AES-192', label: 'AES-192' },
-                        { value: 'AES-256', label: 'AES-256' },
-                      ]}
-                      placeholder="Select priv protocol"
-                      isClearable={false}
-                    />
-                  </FormField>
-                </div>
+            {isSnmpV3 && (
+              <FormField label="Security Level" required>
+                <SelectComponent
+                  className={styles.select}
+                  compact
+                  value={formData.securityLevel}
+                  onChange={(e) => updateField('securityLevel', e.target.value)}
+                  options={Object.entries(SECURITY_LEVELS).map(([value, label]) => ({ value, label }))}
+                  isClearable={false}
+                />
+              </FormField>
+            )}
 
-                <FormField label="Privacy Password">
+            {isSnmpV3 && usesPassword(formData) && (
+              <div className={styles.formRow}>
+                <FormField label="Auth Protocol" required>
+                  <SelectComponent
+                    compact
+                    value={formData.authProtocol}
+                    onChange={(e) =>
+                      updateField('authProtocol', e.target.value)
+                    }
+                    options={[
+                      { value: 'MD5', label: 'MD5' },
+                      { value: 'SHA', label: 'SHA' },
+                      { value: 'SHA-224', label: 'SHA-224' },
+                      { value: 'SHA-256', label: 'SHA-256' },
+                      { value: 'SHA-384', label: 'SHA-384' },
+                      { value: 'SHA-512', label: 'SHA-512' },
+                    ]}
+                    placeholder="Select auth protocol"
+                    isClearable={false}
+                  />
+                </FormField>
+
+                {passwordField}
+              </div>
+            )}
+
+            {usesPrivacy(formData) && (
+              <div className={styles.formRow}>
+                <FormField label="Priv Protocol" required>
+                  <SelectComponent
+                    compact
+                    value={formData.privProtocol}
+                    onChange={(e) =>
+                      updateField('privProtocol', e.target.value)
+                    }
+                    options={[
+                      { value: 'DES', label: 'DES' },
+                      { value: 'AES', label: 'AES' },
+                      { value: 'AES-192', label: 'AES-192' },
+                      { value: 'AES-256', label: 'AES-256' },
+                    ]}
+                    placeholder="Select priv protocol"
+                    isClearable={false}
+                  />
+                </FormField>
+
+                <FormField label="Privacy Password" required>
                   <Input
                     type="password"
+                    autoComplete="new-password"
                     value={formData.privPassword}
                     onChange={(e) => updateField('privPassword', e.target.value)}
+                    onBlur={() => handleBlur('privPassword')}
+                    error={getFieldError('privPassword')}
                     placeholder="Enter privacy password"
                   />
                 </FormField>
-              </>
+              </div>
             )}
 
             <div className={styles.formGroup}>
@@ -411,11 +456,11 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
             <p className={styles.mandatoryNote}>* fields are mandatory</p>
 
             <div className={styles.modal_footer}>
-              <Button type="button" onClick={onClose}>
+              <Button type="button" onClick={onClose} variant="secondary" disabled={isSaving}>
                 Cancel
               </Button>
-              <Button type="submit">
-                {credential ? 'Update' : 'Create'} Credential
+              <Button type="submit" disabled={isSaving}>
+                {credential?.id ? 'Update' : 'Create'} Credential
               </Button>
             </div>
           </form>
@@ -443,11 +488,11 @@ export const CreateCredentialModal = ({ credential, onClose, onSave }) => {
         />
       )}
 
-      {activeInlineModal && !activeInlineModal.type.startsWith('delete-') && (
+      {isGroupFormOpen && (
         <div
           className={styles.modalOverlay}
           style={{ zIndex: 1100 }}
-          onClick={() => setActiveInlineModal(null)}
+          {...groupFormOverlayProps}
         >
           <div
             className={styles.modalContent}

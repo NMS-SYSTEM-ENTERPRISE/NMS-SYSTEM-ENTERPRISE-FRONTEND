@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useMemo, useState } from 'react';
 import { useToast } from '@/hooks/useToast';
+import { formatDayTime } from '@/utils/time';
 import {
   allDiscoveryProfilesApi,
   createDiscoveryProfileApi,
@@ -164,7 +165,11 @@ export const DiscoveryProfileProvider = ({ children }) => {
         const response = await scheduleDiscoveryProfileApi(payload);
         const { status, data } = response;
         if (status === 200 || status === 201) {
-          showSuccess(data?.message || 'Profile schedule updated successfully.');
+          showSuccess(
+            data?.status === 'Scheduled' && data.next_run_at
+              ? `Schedule saved. Next run: ${formatDayTime(data.next_run_at)}`
+              : 'Schedule saved.'
+          );
           return data;
         } else {
           showError(data?.message || 'Failed to update schedule.');
@@ -188,8 +193,7 @@ export const DiscoveryProfileProvider = ({ children }) => {
         const response = await commissionDevicesApi({ device_ids: deviceIds });
         const { status, data } = response;
         if (status === 200 || status === 201) {
-          showSuccess(data?.message || 'Devices commissioned successfully.');
-          return data;
+          return data; // the window lists what was added, linked and left out
         } else {
           showError(data?.message || 'Failed to commission devices.');
           return null;
@@ -202,7 +206,7 @@ export const DiscoveryProfileProvider = ({ children }) => {
         setIsLoading(false);
       }
     },
-    [showSuccess, showError]
+    [showError]
   );
 
   const getDiscoveryLogs = useCallback(
@@ -232,7 +236,7 @@ export const DiscoveryProfileProvider = ({ children }) => {
         const response = await reDiscoverProfileApi(id);
         const { status, data } = response;
         if (status === 200 || status === 201) {
-          showSuccess(data?.message || 'Profile rediscovery started.');
+          showSuccess('Discovery starts within 30 seconds.');
           return data;
         } else {
           showError(data?.message || 'Failed to start rediscovery.');

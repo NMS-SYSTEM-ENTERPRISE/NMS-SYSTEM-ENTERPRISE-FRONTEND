@@ -1,172 +1,116 @@
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Modal } from '@/components/ui/modal';
-import { Pagination } from '@/components/ui/pagination';
 import { SearchInput } from '@/components/ui/search-input';
 import { Table } from '@/components/ui/table';
-import { useDiscoveryProfile } from '@/hooks/discovery-settings/discovery-profile/profile/useDiscoveryProfile';
+import { useCredentialProfile } from '@/hooks/discovery-settings/credential-profile/profile/useCredentialProfile';
+import { getCredentialLabel, PING_ONLY_TEXT } from '@/utils/constants/settings/discovery/profile/details';
 import { Icon } from '@iconify/react';
 import { useEffect, useState } from 'react';
 import styles from './styles.module.css';
-import { formatDayTime } from '@/utils/time';
 
-const DEVICES_COLUMNS = [
-  { key: 'monitor', label: 'MONITOR' },
-  { key: 'ip', label: 'IP' },
-  { key: 'mac', label: 'MAC ADDRESS' },
+const CREDENTIAL_COLUMNS = [
+  { key: 'select', label: '', width: '48px' },
+  { key: 'name', label: 'CREDENTIAL' },
   { key: 'type', label: 'TYPE' },
-  { key: 'status', label: 'STATUS' },
-  { key: 'last_seen', label: 'LAST SEEN' },
-  { key: 'groups', label: 'GROUPS' },
 ];
 
+/** Chooses the credentials a discovery profile uses; onAssign gets their ids */
 export const AssignCredentialModal = ({ profile, onClose, onAssign }) => {
-  const { getProfileDevices, isLoading } = useDiscoveryProfile();
-  
+  const { getAllCredentialProfiles } = useCredentialProfile();
+
   const [searchTags, setSearchTags] = useState([]);
-  const [devices, setDevices] = useState([]);
-  const [totalRecords, setTotalRecords] = useState(0);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(50);
+  const [credentials, setCredentials] = useState([]);
+  const [selectedIds, setSelectedIds] = useState(
+    () => profile?.credential_profiles?.map((credential) => credential.id) || []
+  );
+  const [loadState, setLoadState] = useState('loading'); // 'loading' | 'loaded' | 'failed'
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    if (!profile?.id) return;
-    const fetchDevices = async () => {
-      const params = {
-        page: currentPage,
-        limit: pageSize,
-      };
-      if (searchTags.length > 0) {
-        params.search = searchTags.join(' ');
-      }
-      const data = await getProfileDevices(profile.id, params);
-      if (data) {
-        setDevices(data.items || []);
-        setTotalRecords(data.total_records || 0);
-      }
+    const loadCredentials = async () => {
+      const data = await getAllCredentialProfiles({ limit: 1000 });
+      setCredentials(data?.items || []);
+      setLoadState(data ? 'loaded' : 'failed');
     };
-    fetchDevices();
-  }, [profile, currentPage, pageSize, searchTags, getProfileDevices]);
+    loadCredentials();
+  }, [getAllCredentialProfiles]);
 
-  const getTypeIcon = (type = '') => {
-    const typeText = type.toLowerCase();
-    if (typeText.includes('virtual') || typeText.includes('esxi')) {
-      return <Icon icon="mdi:package-variant" width={20} height={20} style={{ color: 'var(--color-chart-purple)' }} />;
-    }
-    if (typeText.includes('citrix')) {
-      return <Icon icon="mdi:pulse" width={20} height={20} style={{ color: 'var(--color-chart-cyan)' }} />;
-    }
-    if (typeText.includes('cisco') || typeText.includes('database')) {
-      return <Icon icon="mdi:database" width={20} height={20} style={{ color: 'var(--color-chart-orange)' }} />;
-    }
-    if (typeText.includes('ping') || typeText.includes('snmp')) {
-      return <Icon icon="mdi:lan-connect" width={20} height={20} style={{ color: 'var(--color-chart-blue)' }} />;
-    }
-    return <Icon icon="mdi:wifi" width={20} height={20} style={{ color: 'var(--color-chart-blue)' }} />;
+  const shownCredentials = credentials.filter((credential) =>
+    searchTags.every((tag) => getCredentialLabel(credential).toLowerCase().includes(tag.toLowerCase()))
+  );
+
+  const handleSelect = (id, isSelected) =>
+    setSelectedIds((prev) => (isSelected ? [...prev, id] : prev.filter((selectedId) => selectedId !== id)));
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    await onAssign(selectedIds);
+    setIsSaving(false);
   };
 
-  const profileGroups = Array.isArray(profile?.groups) ? profile.groups : (profile?.groups ? [profile.groups] : []);
+  const renderCell = (credential, col) => {
+    if (col.key !== 'select') return credential[col.key];
+    return (
+      <Checkbox
+        checked={selectedIds.includes(credential.id)}
+        onChange={(e) => handleSelect(credential.id, e.target.checked)}
+        aria-label={getCredentialLabel(credential)}
+      />
+    );
+  };
 
-  const renderCell = (device, col) => {
-    switch (col.key) {
-      case 'monitor':
-        return <span className={styles.table_name}>{device.hostname || device.sys_name || device.ip_address}</span>;
-      case 'ip':
-        return device.ip_address;
-      case 'mac':
-        return device.mac_address ? <span className={styles.monoText}>{device.mac_address}</span> : <span className={styles.mutedText}>N/A</span>;
-      case 'type':
-        return (
-          <div className={styles.typeWrapper}>
-            <div className={styles.table_icon}>
-              {getTypeIcon(device.protocol_type || device.device_type)}
-            </div>
-            <span>{device.protocol_type || device.device_type || <span className={styles.mutedText}>N/A</span>}</span>
-          </div>
-        );
-      case 'status':
-        const statusLabel = device.status || 'Unknown';
-        const statusVariant = statusLabel === 'Alive' ? 'success' : statusLabel === 'Dead' ? 'danger' : 'neutral';
-        return (
-          <div className={styles.statusIndicator} style={{ color: `var(--color-${statusVariant})` }}>
-            <div className={styles.statusDot} style={{ backgroundColor: `var(--color-${statusVariant})` }} />
-            {statusLabel}
-          </div>
-        );
-      case 'last_seen':
-        return device.last_seen_at ? (
-          <span className={styles.mutedDate}>{formatDayTime(device.last_seen_at)}</span>
-        ) : (
-          <span className={styles.mutedText}>N/A</span>
-        );
-      case 'groups':
-        return (
-          <div className={styles.table_groups}>
-            {profileGroups.length > 0 ? (
-              profileGroups.map((group, index) => (
-                <span key={index} className={styles.group_badge}>
-                  {group.name || group}
-                </span>
-              ))
-            ) : (
-              <span className={styles.mutedText}>-</span>
-            )}
-          </div>
-        );
-      default:
-        return device[col.key];
-    }
+  const getEmptyMessage = () => {
+    if (loadState === 'failed') return 'The credentials could not be loaded. Close this window and try again.';
+    if (searchTags.length > 0) return 'No credentials found matching your search.';
+    return 'Create one first under Credential Profile.';
   };
 
   return (
     <Modal
       isOpen
-      onClose={onClose}
+      onClose={isSaving ? undefined : onClose}
       className={styles.assignModal}
       customModelBodyStyle={styles.modal_body}
     >
       <div className={styles.modal_header}>
-        <h2 className={styles.modal_title}>Assign: {profile?.name || 'Profile'}</h2>
-        <button className={styles.modal_close} onClick={onClose}>
+        <h2 className={styles.modal_title}>Assign Credentials: {profile?.name}</h2>
+        <button type="button" className={styles.modal_close} onClick={onClose} disabled={isSaving}>
           <Icon icon="mdi:close" width={20} height={20} />
         </button>
       </div>
 
       <div className={styles.modal_content}>
         <div className={styles.searchInputWrapper}>
-          <SearchInput
-            tags={searchTags}
-            onTagsChange={(tags) => {
-              setSearchTags(tags);
-              setCurrentPage(1);
-            }}
-            placeholder="Search devices..."
-          />
+          <SearchInput tags={searchTags} onTagsChange={setSearchTags} placeholder="Search credentials..." />
         </div>
 
         <Table
           className={styles.tableContainer}
-          columns={DEVICES_COLUMNS}
-          data={devices}
-          keyExtractor={(d) => d.id}
+          columns={CREDENTIAL_COLUMNS}
+          data={shownCredentials}
+          keyExtractor={(credential) => credential.id}
           renderCell={renderCell}
-          emptyMessage={isLoading ? "Loading devices..." : "No devices found."}
+          isLoading={loadState === 'loading'}
+          emptyTitle={loadState === 'failed' ? 'Could Not Load Credentials' : 'No Credentials'}
+          emptyMessage={getEmptyMessage()}
+          emptyIcon="mdi:key-chain"
         />
 
-        <Pagination
-          currentPage={currentPage}
-          totalItems={totalRecords}
-          pageSize={pageSize}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={(size) => {
-            setPageSize(size);
-            setCurrentPage(1);
-          }}
-        />
+        <p className={styles.helpText}>
+          {selectedIds.length > 0
+            ? `${selectedIds.length} chosen. The next run uses them.`
+            : PING_ONLY_TEXT}
+        </p>
       </div>
 
       <div className={styles.modal_footer}>
-        <Button onClick={onClose} variant="outline" style={{ marginRight: '8px' }}>Cancel</Button>
-        <Button onClick={() => onAssign?.(devices)}>Assign</Button>
+        <Button onClick={onClose} variant="secondary" disabled={isSaving}>
+          Cancel
+        </Button>
+        <Button onClick={handleSave} disabled={isSaving || loadState !== 'loaded'}>
+          {isSaving ? 'Saving...' : 'Assign'}
+        </Button>
       </div>
     </Modal>
   );

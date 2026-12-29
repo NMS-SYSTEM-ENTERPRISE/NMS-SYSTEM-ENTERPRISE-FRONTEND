@@ -3,14 +3,26 @@ import { Icon } from '@iconify/react';
 import { useRef, useState } from 'react';
 import styles from './styles.module.css';
 
-export const CsvUploader = ({ file, onFileChange, error }) => {
+/** What the server found in the file; a file saved earlier has no counts */
+const describeFile = ({ ipCount, invalidRows }) => {
+  if (ipCount === undefined) return 'Saved file';
+  const addresses = `${ipCount} valid address${ipCount === 1 ? '' : 'es'}`;
+  if (!invalidRows) return addresses;
+  return `${addresses}, ${invalidRows} row${invalidRows === 1 ? '' : 's'} without a valid address (left out)`;
+};
+
+export const CsvUploader = ({ file, isUploading, onFileChange, error }) => {
   const fileInputRef = useRef(null);
+  const previewFile = file?.file; // only a file chosen now, not one saved earlier
   const [showPreview, setShowPreview] = useState(false);
   const [previewData, setPreviewData] = useState(null);
   const [previewHeaders, setPreviewHeaders] = useState([]);
 
+  const handleFile = (chosenFile) => {
+    if (chosenFile && !isUploading) onFileChange(chosenFile);
+  };
+
   const handlePreview = () => {
-    if (!file || !file.size) return; // Cannot preview remote files easily without fetching
     const reader = new FileReader();
     reader.onload = (e) => {
       const text = e.target.result;
@@ -25,7 +37,7 @@ export const CsvUploader = ({ file, onFileChange, error }) => {
         setShowPreview(true);
       }
     };
-    reader.readAsText(file);
+    reader.readAsText(previewFile);
   };
 
   const handleDragOver = (e) => {
@@ -36,12 +48,7 @@ export const CsvUploader = ({ file, onFileChange, error }) => {
   const handleDrop = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const droppedFile = e.dataTransfer.files[0];
-      if (droppedFile.name.endsWith('.csv')) {
-        onFileChange(droppedFile);
-      }
-    }
+    handleFile(e.dataTransfer.files[0]);
   };
 
   return (
@@ -59,13 +66,17 @@ export const CsvUploader = ({ file, onFileChange, error }) => {
           ref={fileInputRef}
           style={{ display: 'none' }}
           onChange={(e) => {
-            if (e.target.files && e.target.files[0]) {
-              onFileChange(e.target.files[0]);
-            }
+            handleFile(e.target.files[0]);
+            e.target.value = ''; // the same file can be chosen again after a correction
           }}
         />
 
-        {file ? (
+        {isUploading && (
+          <div className={styles.csvPlaceholder}>
+            <p>Checking the file...</p>
+          </div>
+        )}
+        {!isUploading && file && (
           <div className={styles.csvPreview}>
             <Icon
               icon="mdi:file-delimited-outline"
@@ -76,23 +87,23 @@ export const CsvUploader = ({ file, onFileChange, error }) => {
             <div className={styles.csvDetails}>
               <span className={styles.csvName}>{file.name}</span>
               <span className={styles.csvSize}>
-                {file.size
-                  ? (file.size / 1024).toFixed(2) + ' KB'
-                  : 'Remote File'}
+                {describeFile(file)}
               </span>
             </div>
             <div className={styles.csvActions}>
-              <button
-                type="button"
-                className={styles.csvPreviewBtn}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handlePreview();
-                }}
-                title="Preview CSV"
-              >
-                <Icon icon="mdi:eye" width={18} height={18} />
-              </button>
+              {previewFile && (
+                <button
+                  type="button"
+                  className={styles.csvPreviewBtn}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handlePreview();
+                  }}
+                  title="Preview CSV"
+                >
+                  <Icon icon="mdi:eye" width={18} height={18} />
+                </button>
+              )}
               <button
                 type="button"
                 className={styles.csvChangeBtn}
@@ -105,7 +116,8 @@ export const CsvUploader = ({ file, onFileChange, error }) => {
               </button>
             </div>
           </div>
-        ) : (
+        )}
+        {!isUploading && !file && (
           <div className={styles.csvPlaceholder}>
             <Icon icon="mdi:cloud-upload-outline" width={32} height={32} />
             <p>Click or drag and drop to upload CSV</p>

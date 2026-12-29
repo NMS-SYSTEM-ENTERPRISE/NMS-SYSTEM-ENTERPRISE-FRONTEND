@@ -36,40 +36,11 @@
   background-color: var(--color-bg-secondary);
 }
 
-.modalTitleArea {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-}
-
 .modalTitle {
   font-size: var(--font-lg);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-primary);
   margin: 0;
-}
-
-.statusBadge {
-  background-color: rgba(16, 185, 129, 0.1);
-  color: #10b981;
-  padding: 4px 10px;
-  border-radius: 12px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  border: 1px solid rgba(16, 185, 129, 0.2);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.statusBadge::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  background-color: #10b981;
-  border-radius: 50%;
-  box-shadow: 0 0 8px #10b981;
-  animation: pulse 2s infinite;
 }
 
 .modalClose {
@@ -204,22 +175,5 @@
 
   to {
     transform: rotate(360deg);
-  }
-}
-
-@keyframes pulse {
-  0% {
-    opacity: 1;
-    transform: scale(1);
-  }
-
-  50% {
-    opacity: 0.6;
-    transform: scale(1.2);
-  }
-
-  100% {
-    opacity: 1;
-    transform: scale(1);
   }
 }

@@ -1,14 +1,11 @@
 'use client';
 
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
-import { useToast } from '@/hooks/useToast';
 import { useCredentialProfile } from '@/hooks/discovery-settings/credential-profile/profile/useCredentialProfile';
-import { copyToClipboard } from '@/utils/copyToClipboard';
 
 export const CredentialScreenContext = createContext(null);
 
 export const CredentialScreenProvider = ({ children }) => {
-  const { showSuccess, showError } = useToast();
   const {
     getAllCredentialProfiles,
     createCredentialProfile,
@@ -26,6 +23,7 @@ export const CredentialScreenProvider = ({ children }) => {
   const [credentialsList, setCredentialsList] = useState([]);
   const [totalRecords, setTotalRecords] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const [hasLoadError, setHasLoadError] = useState(false);
 
   const fetchCredentials = useCallback(async () => {
     setIsLoading(true);
@@ -36,6 +34,7 @@ export const CredentialScreenProvider = ({ children }) => {
       setCredentialsList(data.items || []);
       setTotalRecords(data.total_records || 0);
     }
+    setHasLoadError(!data);
     setIsLoading(false);
   }, [currentPage, pageSize, searchTags, getAllCredentialProfiles]);
 
@@ -44,46 +43,42 @@ export const CredentialScreenProvider = ({ children }) => {
   }, [fetchCredentials]);
 
   const handleEdit = useCallback((credential) => {
+    setShowActionsMenu(null);
     setSelectedCredential(credential);
     setShowCreateModal(true);
   }, []);
 
   const handleDelete = useCallback((credential) => {
+    setShowActionsMenu(null);
     setSelectedCredential(credential);
     setShowDeleteConfirm(true);
   }, []);
 
-  const handleCopy = useCallback(
-    async (credential) => {
-      const text = [
-        `Credential: ${credential.name}`,
-        `Type: ${credential.type}`,
-        credential.protocol ? `Protocol: ${credential.protocol}` : null,
-        credential.groups?.length ? `Groups: ${credential.groups.map((group) => group.name).join(', ')}` : null,
-      ]
-        .filter(Boolean)
-        .join('\n');
-
-      const ok = await copyToClipboard(text);
-      if (ok) showSuccess('Credential details copied to clipboard');
-      else showError('Failed to copy to clipboard');
+  // Opens a new credential filled with the same values, under a name that is still free
+  const handleDuplicate = useCallback(
+    (credential) => {
+      const names = credentialsList.map(({ name }) => name);
+      let name = `${credential.name} (Copy)`;
+      for (let number = 2; names.includes(name); number += 1) name = `${credential.name} (Copy ${number})`;
+      setShowActionsMenu(null);
+      setSelectedCredential({ ...credential, name, id: null });
+      setShowCreateModal(true);
     },
-    [showSuccess, showError]
+    [credentialsList]
   );
-
-  const handleDuplicate = useCallback((credential) => {
-    setSelectedCredential({ ...credential, name: `${credential.name} (Copy)`, id: null });
-    setShowCreateModal(true);
-  }, []);
 
   const confirmDelete = useCallback(async () => {
     if (selectedCredential) {
       const res = await deleteCredentialProfile(selectedCredential.id);
-      if (res) fetchCredentials();
+      if (res) {
+        // The last one on this page is gone: show the page before it
+        if (credentialsList.length === 1 && currentPage > 1) setCurrentPage(currentPage - 1);
+        else fetchCredentials();
+      }
     }
     setShowDeleteConfirm(false);
     setSelectedCredential(null);
-  }, [selectedCredential, deleteCredentialProfile, fetchCredentials]);
+  }, [selectedCredential, deleteCredentialProfile, fetchCredentials, credentialsList, currentPage]);
 
   const closeDeleteConfirm = useCallback(() => {
     setShowDeleteConfirm(false);
@@ -148,7 +143,6 @@ export const CredentialScreenProvider = ({ children }) => {
       totalRecords,
       handleEdit,
       handleDelete,
-      handleCopy,
       handleDuplicate,
       confirmDelete,
       closeDeleteConfirm,
@@ -157,6 +151,7 @@ export const CredentialScreenProvider = ({ children }) => {
       handleSaveModal,
       handlePageSizeChange,
       isLoading,
+      hasLoadError,
     }),
     [
       searchTags,
@@ -171,7 +166,6 @@ export const CredentialScreenProvider = ({ children }) => {
       totalRecords,
       handleEdit,
       handleDelete,
-      handleCopy,
       handleDuplicate,
       confirmDelete,
       closeDeleteConfirm,
@@ -180,6 +174,7 @@ export const CredentialScreenProvider = ({ children }) => {
       handleSaveModal,
       handlePageSizeChange,
       isLoading,
+      hasLoadError,
     ]
   );
 

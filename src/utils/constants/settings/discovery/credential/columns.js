@@ -3,9 +3,9 @@
  */
 
 export const CREDENTIAL_PROFILE_COLUMNS = [
-  { key: 'name', label: 'CREDENTIAL NAME ↕' },
+  { key: 'name', label: 'CREDENTIAL NAME' },
   { key: 'type', label: 'TYPE' },
-  { key: 'protocol', label: 'PROTOCOL' },
+  { key: 'details', label: 'DETAILS' },
   { key: 'devices', label: 'PROFILES USING' },
   { key: 'groups', label: 'GROUPS' },
   { key: 'actions', label: 'ACTIONS', align: 'right' },

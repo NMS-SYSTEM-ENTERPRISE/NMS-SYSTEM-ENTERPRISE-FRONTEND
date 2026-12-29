@@ -36,10 +36,8 @@ export const DiscoveryProfileContent = () => {
     totalRecords,
     handleAssignCredential,
     handleEdit,
-    handleRun,
     handleSchedule,
     handleViewDevices,
-    handleDuplicate,
     handleDelete,
     confirmDelete,
     closeDeleteConfirm,
@@ -49,6 +47,7 @@ export const DiscoveryProfileContent = () => {
     closeScheduleModal,
     closeDevicesModal,
     handleSaveModal,
+    handleSaveCredentials,
     handleSaveSchedule,
     handlePageSizeChange,
     showLogsModal,
@@ -56,6 +55,7 @@ export const DiscoveryProfileContent = () => {
     closeLogsModal,
     handleReDiscover,
     isLoading,
+    hasLoadError,
   } = useDiscoveryProfileScreen();
   const isAdmin = useIsAdmin();
 
@@ -81,7 +81,7 @@ export const DiscoveryProfileContent = () => {
 
           <div className={sharedStyles.listPageBody}>
             <Table
-              className={sharedStyles.settingsListTable}
+              className={`${sharedStyles.settingsListTable} ${sharedStyles.discoveryProfileTable}`}
               columns={DISCOVERY_PROFILE_COLUMNS}
               data={profilesList}
               keyExtractor={(profile) => profile.id}
@@ -89,11 +89,9 @@ export const DiscoveryProfileContent = () => {
                 renderProfileCell(
                   row,
                   col,
-                  handleRun,
                   handleAssignCredential,
                   handleSchedule,
                   handleEdit,
-                  handleDuplicate,
                   handleDelete,
                   handleViewDevices,
                   handleViewLogs,
@@ -103,8 +101,14 @@ export const DiscoveryProfileContent = () => {
                   isAdmin
                 )
               }
-              emptyTitle="No Discovery Profiles"
-              emptyMessage="No discovery profiles found matching your search criteria."
+              emptyTitle={hasLoadError ? 'Could Not Load Discovery Profiles' : 'No Discovery Profiles'}
+              emptyMessage={
+                hasLoadError
+                  ? 'The server did not send the list. Reload the page to try again.'
+                  : searchTags.length > 0
+                    ? 'No discovery profiles found matching your search criteria.'
+                    : 'No discovery profiles have been created yet.'
+              }
               emptyIcon="mdi:radio-tower"
               isLoading={isLoading}
             />
@@ -129,7 +133,11 @@ export const DiscoveryProfileContent = () => {
       )}
 
       {showAssignModal && (
-        <AssignCredentialModal profile={selectedProfile} onClose={closeAssignModal} />
+        <AssignCredentialModal
+          profile={selectedProfile}
+          onClose={closeAssignModal}
+          onAssign={handleSaveCredentials}
+        />
       )}
 
       {showScheduleModal && (

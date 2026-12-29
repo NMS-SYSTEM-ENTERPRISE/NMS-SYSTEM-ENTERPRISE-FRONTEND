@@ -6,11 +6,16 @@ import { SelectComponent } from '@/components/ui/select';
 import { useCredentialProfile } from '@/hooks/discovery-settings/credential-profile/profile/useCredentialProfile';
 import { useDiscoveryGroups } from '@/hooks/discovery-settings/discovery-profile/groups/useDiscoveryGroups';
 import { useDiscoveryTags } from '@/hooks/discovery-settings/discovery-profile/tags/useDiscoveryTags';
-import { useToast } from '@/hooks/useToast';
+import { useModalClose } from '@/hooks/useModalClose';
 import {
   deviceTypesApi,
   uploadCsvApi,
 } from '@/networking/discovery-settings/discovery-profile/profile/profile-apis';
+import {
+  getCredentialLabel,
+  getCsvFileName,
+  PING_ONLY_TEXT,
+} from '@/utils/constants/settings/discovery/profile/details';
 import { Icon } from '@iconify/react';
 import { useEffect, useState } from 'react';
 import { CsvUploader } from './components/csv-uploader';
@@ -33,6 +38,61 @@ const selectorType = (saved) => {
   return { type: 'other', otherType: saved };
 };
 
+const MODE_TO_METHOD = {
+  single: 'Single IP',
+  range: 'IP Range',
+  cidr: 'CIDR Notation',
+  csv: 'CSV Upload',
+};
+// Profiles saved earlier can have the short names
+const METHOD_TO_MODE = {
+  ...Object.fromEntries(Object.entries(MODE_TO_METHOD).map(([mode, method]) => [method, mode])),
+  CIDR: 'cidr',
+  CSV: 'csv',
+};
+
+const MAX_TARGETS = 65536; // the server's limit for one profile, a /16
+
+/** An IPv4 address as a number; null when it is not one */
+const parseIp = (text) => {
+  const parts = text.trim().split('.');
+  const isIp = parts.length === 4 && parts.every((part) => /^(0|[1-9]\d{0,2})$/.test(part) && Number(part) < 256);
+  return isIp ? parts.reduce((number, part) => number * 256 + Number(part), 0) : null;
+};
+
+const NOT_AN_IP = 'Enter an IP address such as 192.168.1.10.';
+
+// The same rules as on the server, field by field for each input method
+const findTargetErrors = (mode, { host, startIP, endIP, cidr, csvFile }) => {
+  if (mode === 'single') {
+    const target = host.trim();
+    if (!target) return { host: 'IP Address or Hostname is required.' };
+    if (/^[\d.]+$/.test(target)) return parseIp(target) === null ? { host: NOT_AN_IP } : {};
+    return /^[a-z0-9][a-z0-9.-]*$/i.test(target) ? {} : { host: 'Enter one IP address or hostname.' };
+  }
+  if (mode === 'range') {
+    const [first, last] = [parseIp(startIP), parseIp(endIP)];
+    const found = {};
+    if (first === null) found.startIP = startIP.trim() ? NOT_AN_IP : 'Start IP is required.';
+    if (last === null) found.endIP = endIP.trim() ? NOT_AN_IP : 'End IP is required.';
+    if (first !== null && last !== null) {
+      if (last < first) found.endIP = 'End IP must be the same as Start IP or higher.';
+      else if (last - first >= MAX_TARGETS) found.endIP = `The range is too large: at most ${MAX_TARGETS} addresses.`;
+    }
+    return found;
+  }
+  if (mode === 'cidr') {
+    if (!cidr.trim()) return { cidr: 'CIDR Notation is required.' };
+    // 192.168.1.* is accepted as 192.168.1.0/24
+    const [address, prefix = '32', ...rest] = cidr.trim().replace('*', '0/24').split('/');
+    if (parseIp(address) === null || rest.length || !/^\d{1,2}$/.test(prefix) || Number(prefix) > 32)
+      return { cidr: 'Enter a network such as 192.168.1.0/24.' };
+    return Number(prefix) < 16 ? { cidr: `The network is too large: at most a /16 (${MAX_TARGETS} addresses).` } : {};
+  }
+  if (mode === 'csv' && !csvFile) return { csvFile: 'CSV File is required.' };
+  return {};
+};
+
 export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
   const [formData, setFormData] = useState({
     name: profile?.name || '',
@@ -43,11 +103,9 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
     cidr: profile?.cidr_notation || '',
     // An existing profile keeps its server-side CSV path until a new file is chosen
     csvFile: profile?.csv_file_path
-      ? { name: profile.csv_file_path.split('/').pop(), serverPath: profile.csv_file_path }
+      ? { name: getCsvFileName(profile.csv_file_path), serverPath: profile.csv_file_path }
       : null,
-    port: profile?.port || '',
-    timeout: profile?.timeout || '30',
-    retries: '3',
+    timeout: String(profile?.timeout || 30),
     credentials: Array.isArray(profile?.credential_profiles)
       ? profile.credential_profiles.map((c) => c.id || c)
       : [],
@@ -65,20 +123,10 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
       : [],
   });
   const [isSaving, setIsSaving] = useState(false);
-  const { showError } = useToast();
+  const [isUploading, setIsUploading] = useState(false);
+  const overlayProps = useModalClose(true, isSaving ? undefined : onClose);
 
-  // The backend accepts both the old and the current method names
-  const methodToMode = {
-    'Single IP': 'single',
-    'IP Range': 'range',
-    'CIDR Notation': 'cidr',
-    CIDR: 'cidr',
-    'CSV Upload': 'csv',
-    CSV: 'csv',
-  };
-  const [inputMode, setInputMode] = useState(
-    methodToMode[profile?.target_input_method] || null
-  );
+  const [inputMode, setInputMode] = useState(METHOD_TO_MODE[profile?.target_input_method] || null);
   const [errors, setErrors] = useState({});
 
   const { getAllCredentialProfiles } = useCredentialProfile();
@@ -102,6 +150,8 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
 
   const [activeInlineModal, setActiveInlineModal] = useState(null);
   const [inlineModalInputValue, setInlineModalInputValue] = useState('');
+  const isInlineFormOpen = Boolean(activeInlineModal) && !activeInlineModal.type.startsWith('delete-');
+  const inlineFormOverlayProps = useModalClose(isInlineFormOpen, () => setActiveInlineModal(null));
 
   useEffect(() => {
     const loadDropdownData = async () => {
@@ -111,11 +161,11 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
         getAllDiscoveryTags({ limit: 1000 }),
         deviceTypesApi().catch(() => null),
       ]);
-      if (types?.items)
-        setDeviceTypeOptions(types.items.map((t) => ({ value: t, label: t })));
+      if (types?.data?.items)
+        setDeviceTypeOptions(types.data.items.map((t) => ({ value: t, label: t })));
       if (creds?.items)
         setCredentialOptions(
-          creds.items.map((c) => ({ value: c.id, label: c.name }))
+          creds.items.map((c) => ({ value: c.id, label: getCredentialLabel(c) }))
         );
       if (groups?.items)
         setGroupOptions(
@@ -212,71 +262,46 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
     else if (new Set(ruleTypes).size !== ruleTypes.length)
       newErrors.typeGroupRules = 'Each device type can have only one group rule.';
 
-    if (inputMode === 'single' && !formData.host.trim())
-      newErrors.host = 'IP Address or Hostname is required.';
-    if (inputMode === 'range') {
-      if (!formData.startIP.trim()) newErrors.startIP = 'Start IP is required.';
-      if (!formData.endIP.trim()) newErrors.endIP = 'End IP is required.';
-    }
-    if (inputMode === 'cidr' && !formData.cidr.trim())
-      newErrors.cidr = 'CIDR Notation is required.';
-    if (inputMode === 'csv' && !formData.csvFile)
-      newErrors.csvFile = 'CSV File is required.';
-    const timeout = parseInt(formData.timeout, 10);
-    if (formData.timeout !== '' && (Number.isNaN(timeout) || timeout < 1 || timeout > 300))
-      newErrors.timeout = 'Timeout must be between 1 and 300 seconds.';
-    if (formData.port !== '' && formData.port !== null) {
-      const port = parseInt(formData.port, 10);
-      if (Number.isNaN(port) || port < 1 || port > 65535)
-        newErrors.port = 'Port must be between 1 and 65535.';
-    }
+    Object.assign(newErrors, findTargetErrors(inputMode, formData));
+    const timeout = Number(formData.timeout);
+    if (!/^\d+$/.test(formData.timeout) || timeout < 10 || timeout > 300)
+      newErrors.timeout = 'Timeout must be a whole number from 10 to 300 seconds.';
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  // A newly chosen CSV is uploaded first; the profile stores the server path
-  const uploadCsvFile = async () => {
-    if (inputMode !== 'csv' || !formData.csvFile) return '';
-    if (formData.csvFile.serverPath) return formData.csvFile.serverPath;
+  // The file is sent when it is chosen, so its addresses are counted before the profile is saved
+  const handleCsvFileChange = async (file) => {
+    clearError('csvFile');
+    setIsUploading(true);
     const body = new FormData();
-    body.append('file', formData.csvFile);
+    body.append('file', file);
     try {
       const { data } = await uploadCsvApi(body);
       setFormData((prev) => ({
         ...prev,
-        csvFile: { name: data.file_name, serverPath: data.csv_file_path },
+        csvFile: {
+          name: data.file_name,
+          serverPath: data.csv_file_path,
+          ipCount: data.ip_count,
+          invalidRows: data.invalid_rows,
+          file, // for the preview
+        },
       }));
-      return data.csv_file_path;
     } catch (error) {
-      const message =
-        (typeof error?.detail === 'string' && error.detail) ||
-        error?.message ||
-        'CSV upload failed.';
-      setErrors((prev) => ({ ...prev, csvFile: message }));
-      showError(message);
-      return null;
+      const message = (typeof error?.detail === 'string' && error.detail) || error?.message || 'CSV upload failed.';
+      setErrors((prev) => ({ ...prev, csvFile: `${file.name}: ${message}` }));
+    } finally {
+      setIsUploading(false);
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isSaving) return;
+    if (isSaving || isUploading) return;
     if (validateForm()) {
       setIsSaving(true);
-      const csvPath = await uploadCsvFile();
-      if (csvPath === null) {
-        setIsSaving(false);
-        return;
-      }
-      // Map inputMode to API-expected target_input_method string
-      const targetInputMethodMap = {
-        single: 'Single IP',
-        range: 'IP Range',
-        cidr: 'CIDR Notation',
-        csv: 'CSV Upload',
-      };
-
       // Map frontend type to API-expected discovery_type string
       const discoveryTypeMap = {
         network: 'Network Device',
@@ -284,22 +309,22 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
         virtualization: 'Virtualization',
         storage: 'Storage',
         application: 'Application',
-        other: formData.otherType || 'Other',
+        other: formData.otherType.trim(),
       };
 
       // Build the API-compliant payload
       const apiPayload = {
-        name: formData.name,
-        description: formData.description || '',
-        discovery_type: discoveryTypeMap[formData.type] || formData.type,
-        target_input_method: targetInputMethodMap[inputMode] || inputMode,
-        ip_address_or_hostname: formData.host || '',
-        start_ip: formData.startIP || '',
-        end_ip: formData.endIP || '',
-        cidr_notation: formData.cidr || '',
-        csv_file_path: csvPath,
-        port: formData.port ? parseInt(formData.port, 10) : null,
-        timeout: formData.timeout ? parseInt(formData.timeout, 10) : 30,
+        name: formData.name.trim(),
+        description: formData.description.trim(),
+        discovery_type: discoveryTypeMap[formData.type],
+        target_input_method: MODE_TO_METHOD[inputMode],
+        // Only the field of the chosen method; the others are emptied
+        ip_address_or_hostname: inputMode === 'single' ? formData.host.trim() : null,
+        start_ip: inputMode === 'range' ? formData.startIP.trim() : null,
+        end_ip: inputMode === 'range' ? formData.endIP.trim() : null,
+        cidr_notation: inputMode === 'cidr' ? formData.cidr.trim() : null,
+        csv_file_path: inputMode === 'csv' ? formData.csvFile.serverPath : null,
+        timeout: Number(formData.timeout),
         auto_commission: formData.autoCommission,
         credential_ids: Array.isArray(formData.credentials)
           ? formData.credentials
@@ -330,7 +355,7 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
 
   return (
     <>
-      <div className={styles.modalOverlay} onClick={onClose}>
+      <div className={styles.modalOverlay} {...overlayProps}>
         <div
           className={styles.modalContent}
           onClick={(e) => e.stopPropagation()}
@@ -339,7 +364,7 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
             <h2 className={styles.modal_title}>
               {profile?.id ? 'Edit Discovery Profile' : 'Create Discovery Profile'}
             </h2>
-            <button className={styles.modal_close} onClick={onClose}>
+            <button type="button" className={styles.modal_close} onClick={onClose} disabled={isSaving}>
               <Icon icon="mdi:close" width={20} height={20} />
             </button>
           </div>
@@ -368,6 +393,7 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
               onChange={(val) => {
                 setFormData({ ...formData, type: val });
                 clearError('type');
+                clearError('otherType');
               }}
               onOtherChange={(val) => {
                 setFormData({ ...formData, otherType: val });
@@ -384,7 +410,7 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
               value={inputMode}
               onChange={(val) => {
                 setInputMode(val);
-                clearError('inputMode');
+                ['inputMode', 'host', 'startIP', 'endIP', 'cidr', 'csvFile'].forEach(clearError);
               }}
               error={errors.inputMode}
             />
@@ -451,41 +477,28 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
             {inputMode === 'csv' && (
               <CsvUploader
                 file={formData.csvFile}
-                onFileChange={(file) => {
-                  setFormData({ ...formData, csvFile: file });
-                  clearError('csvFile');
-                }}
+                isUploading={isUploading}
+                onFileChange={handleCsvFileChange}
                 error={errors.csvFile}
               />
             )}
 
-            <div className={styles.formRow}>
-              <div className={styles.formGroup}>
-                <label>Port (optional)</label>
-                <Input
-                  type="number"
-                  value={formData.port}
-                  onChange={(e) =>
-                    setFormData({ ...formData, port: e.target.value })
-                  }
-                  onFocus={() => clearError('port')}
-                  placeholder="Leave empty for default"
-                  error={errors.port}
-                />
-              </div>
-              <div className={styles.formGroup}>
-                <label>Timeout (seconds)</label>
-                <Input
-                  type="number"
-                  value={formData.timeout}
-                  onChange={(e) =>
-                    setFormData({ ...formData, timeout: e.target.value })
-                  }
-                  onFocus={() => clearError('timeout')}
-                  placeholder="30"
-                  error={errors.timeout}
-                />
-              </div>
+            <div className={styles.formGroup}>
+              <label>Timeout (seconds)</label>
+              <Input
+                type="number"
+                value={formData.timeout}
+                onChange={(e) =>
+                  setFormData({ ...formData, timeout: e.target.value })
+                }
+                onFocus={() => clearError('timeout')}
+                placeholder="30"
+                error={errors.timeout}
+              />
+              <p className={styles.helpText}>
+                How long to wait for a device to answer a credential, at least 10 seconds. A ping
+                waits up to 3 seconds.
+              </p>
             </div>
 
             <div className={styles.formGroup}>
@@ -502,7 +515,11 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
                 placeholder="Select credentials"
                 noOptionsMessage={() => 'No data found'}
               />
-              <p className={styles.helpText}>Select multiple credentials</p>
+              <p className={styles.helpText}>
+                {formData.credentials.length > 0
+                  ? 'Each address is tried with these. The port is set in the credential.'
+                  : PING_ONLY_TEXT}
+              </p>
             </div>
 
             <div className={styles.formGroup}>
@@ -620,7 +637,7 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
               />
               <p className={styles.helpText}>
                 Devices this profile finds (through its credentials, or by ping when it has a Ping
-                credential) are added to monitoring once each run finishes, up to the license device limit.
+                credential or none) are added to monitoring once each run finishes, up to the license device limit.
               </p>
             </div>
 
@@ -637,11 +654,17 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
               />
             </div>
 
+            {Object.keys(errors).length > 0 && (
+              <span className={styles.errorText} role="alert">
+                Not saved: correct the fields marked in red.
+              </span>
+            )}
+
             <div className={styles.modal_footer}>
-              <Button type="button" onClick={onClose} variant="secondary">
+              <Button type="button" onClick={onClose} variant="secondary" disabled={isSaving}>
                 Cancel
               </Button>
-              <Button type="submit" variant="cyan" disabled={isSaving}>
+              <Button type="submit" variant="cyan" disabled={isSaving || isUploading}>
                 {isSaving ? 'Saving...' : `${profile?.id ? 'Update' : 'Create'} Profile`}
               </Button>
             </div>
@@ -690,11 +713,11 @@ export const CreateDiscoveryModal = ({ profile, onClose, onSave }) => {
       )}
 
       {/* Create/Edit Text Modal */}
-      {activeInlineModal && !activeInlineModal.type.startsWith('delete-') && (
+      {isInlineFormOpen && (
         <div
           className={styles.modalOverlay}
           style={{ zIndex: 1100 }}
-          onClick={() => setActiveInlineModal(null)}
+          {...inlineFormOverlayProps}
         >
           <div
             className={styles.modalContent}

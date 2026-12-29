@@ -1,12 +1,39 @@
 import { Badge } from '@/components/ui/badge';
 import { Icon } from '@iconify/react';
+import {
+  AUTH_TYPES,
+  COMMUNITY_TYPES,
+  DEFAULT_PORTS,
+  getSecurityLevel,
+  SECURITY_LEVELS,
+} from '@/utils/constants/settings/discovery/credential/types';
 import styles from '@/screens/settings/shared-settings-styles.module.css';
+
+/** What a credential uses, in one line; never a password or community. */
+const getCredentialDetails = (credential) => {
+  const { type, username } = credential;
+  if (type === 'Ping') return 'No login needed';
+
+  const port = `Port ${credential.port || DEFAULT_PORTS[type] || '443, then 80'}`;
+  if (COMMUNITY_TYPES.includes(type)) {
+    return [port, credential.community_string ? 'Community set' : 'No community'].join(' · ');
+  }
+
+  const user = username || (AUTH_TYPES.includes(type) ? 'No username' : 'No login');
+  if (type !== 'SNMP v3') return [user, port].join(' · ');
+
+  const level = getSecurityLevel(credential);
+  const protocols = [
+    level !== 'noAuthNoPriv' && credential.auth_protocol,
+    level === 'authPriv' && credential.priv_protocol,
+  ].filter(Boolean);
+  return [user, SECURITY_LEVELS[level], protocols.join(' / '), port].filter(Boolean).join(' · ');
+};
 
 export const renderCredentialCell = (
   credential,
   col,
   handleEdit,
-  handleCopy,
   handleDuplicate,
   handleDelete,
   showActionsMenu,
@@ -17,9 +44,8 @@ export const renderCredentialCell = (
       return <span className={styles.tableLinkName}>{credential.name}</span>;
     case 'type':
       return credential.type || <span style={{ opacity: 0.5 }}>N/A</span>;
-    case 'protocol':
-      const protocolVal = (credential.type === 'SNMP v3' && credential.auth_protocol) || credential.type;
-      return protocolVal ? protocolVal : <span style={{ opacity: 0.5 }}>N/A</span>;
+    case 'details':
+      return getCredentialDetails(credential);
     case 'devices':
       return <Badge variant="cyan">{credential.devices_using ?? credential.devices ?? 0}</Badge>;
     case 'groups':
@@ -28,7 +54,7 @@ export const renderCredentialCell = (
         <div className={styles.groupTags}>
           {groupsList.length > 0 ? (
             groupsList.map((group, idx) => (
-              <Badge key={idx} variant="secondary">{group.name || group}</Badge>
+              <Badge key={idx} variant="cyan">{group.name || group}</Badge>
             ))
           ) : (
             <span style={{ opacity: 0.5 }}>N/A</span>
@@ -66,7 +92,7 @@ export const renderCredentialCell = (
                   className={styles.duplicateMenuBtn}
                   onClick={(e) => {
                     e.stopPropagation();
-                    handleCopy(credential);
+                    handleDuplicate(credential);
                   }}
                 >
                   <Icon icon="mdi:content-copy" width={16} height={16} /> Copy

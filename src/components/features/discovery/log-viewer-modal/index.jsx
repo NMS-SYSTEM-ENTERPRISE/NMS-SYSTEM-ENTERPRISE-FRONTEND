@@ -2,14 +2,17 @@ import { useEffect, useState, useRef, useContext } from 'react';
 import { DiscoveryProfileContext } from '@/contexts/discovery-settings/discovery-profile/profile-context';
 import { Icon } from '@iconify/react';
 import { Button } from '@/components/ui/button';
+import { useModalClose } from '@/hooks/useModalClose';
 import styles from './styles.module.css';
 
 export const LogViewerModal = ({ profile, onClose }) => {
   const { getDiscoveryLogs } = useContext(DiscoveryProfileContext);
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoadError, setHasLoadError] = useState(false);
   const [autoScroll, setAutoScroll] = useState(true);
   const scrollRef = useRef(null);
+  const overlayProps = useModalClose(true, onClose);
 
   const fetchLogs = async () => {
     setLoading(true);
@@ -17,6 +20,7 @@ export const LogViewerModal = ({ profile, onClose }) => {
     if (data && data.logs) {
       setLogs(data.logs);
     }
+    setHasLoadError(!data);
     setLoading(false);
   };
 
@@ -43,15 +47,10 @@ export const LogViewerModal = ({ profile, onClose }) => {
   if (!profile) return null;
 
   return (
-    <div className={styles.modalOverlay} onClick={onClose}>
+    <div className={styles.modalOverlay} {...overlayProps}>
       <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
         <div className={styles.modalHeader}>
-          <div className={styles.modalTitleArea}>
-            <h2 className={styles.modalTitle}>Discovery Logs: {profile.name}</h2>
-            <div className={styles.statusBadge}>
-              Live Engine Output
-            </div>
-          </div>
+          <h2 className={styles.modalTitle}>Discovery Logs: {profile.name}</h2>
           <button className={styles.modalClose} onClick={onClose}>
             <Icon icon="mdi:close" width={24} height={24} />
           </button>
@@ -76,7 +75,7 @@ export const LogViewerModal = ({ profile, onClose }) => {
 
         <div className={styles.terminalContainer} ref={scrollRef} onScroll={handleScroll}>
           {loading && logs.length === 0 ? (
-            <div className={styles.loadingState}>Connecting to engine logs...</div>
+            <div className={styles.loadingState}>Loading the log...</div>
           ) : logs.length > 0 ? (
             <pre className={styles.logText}>
               {logs.map((log, index) => (
@@ -86,7 +85,11 @@ export const LogViewerModal = ({ profile, onClose }) => {
               ))}
             </pre>
           ) : (
-            <div className={styles.emptyState}>No logs found.</div>
+            <div className={styles.emptyState}>
+              {hasLoadError
+                ? 'The log could not be loaded. Press Refresh Logs to try again.'
+                : 'No log for this profile yet. It appears after the next run starts.'}
+            </div>
           )}
         </div>
 

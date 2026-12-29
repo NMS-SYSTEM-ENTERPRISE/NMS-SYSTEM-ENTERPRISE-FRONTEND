@@ -2,6 +2,12 @@ import { Badge } from '@/components/ui/badge';
 import { Icon } from '@iconify/react';
 import styles from '@/screens/settings/shared-settings-styles.module.css';
 import { formatDayTime, formatTimeOfDay } from '@/utils/time';
+import {
+  getCsvFileName,
+  isWaitingToStart,
+} from '@/utils/constants/settings/discovery/profile/details';
+
+const STATUS_VARIANTS = { Running: 'success', Scheduled: 'cyan' };
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -33,11 +39,9 @@ const describeSchedule = (profile) => {
 export const renderProfileCell = (
   profile,
   col,
-  handleRun,
   handleAssignCredential,
   handleSchedule,
   handleEdit,
-  handleDuplicate,
   handleDelete,
   handleViewDevices,
   handleViewLogs,
@@ -54,49 +58,29 @@ export const renderProfileCell = (
       if (profile.cidr_notation) return profile.cidr_notation;
       if (profile.start_ip && profile.end_ip) return `${profile.start_ip} - ${profile.end_ip}`;
       if (profile.start_ip) return profile.start_ip;
-      if (profile.csv_file_path) return `CSV: ${profile.csv_file_path.split('/').pop()}`;
-      return profile.host || <span style={{ opacity: 0.5 }}>N/A</span>;
+      if (profile.csv_file_path) return `CSV: ${getCsvFileName(profile.csv_file_path)}`;
+      return <span style={{ opacity: 0.5 }}>N/A</span>;
     case 'type':
-      const dType = profile.type || profile.discovery_type;
-      return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--gap-sm)' }}>
-          {dType === 'network' && (
-            <Icon icon="mdi:wifi" width={20} height={20} />
-          )}
-          {dType === 'server' && (
-            <Icon icon="mdi:database" width={20} height={20} />
-          )}
-          {dType === 'virtualization' && (
-            <Icon icon="mdi:package-variant" width={20} height={20} />
-          )}
-          {!['network', 'server', 'virtualization'].includes(dType) && (
-            dType || <span style={{ opacity: 0.5 }}>N/A</span>
-          )}
-        </div>
-      );
+      return profile.discovery_type || <span style={{ opacity: 0.5 }}>N/A</span>;
     case 'discovered':
-      const count = profile.discovered ?? profile.discovered_count ?? 0;
-      return (
-        <Badge
-          variant={count > 0 ? 'success' : 'secondary'}
-          className={count > 0 ? styles.clickableBadge : ''}
-          onClick={count > 0 ? () => handleViewDevices(profile) : undefined}
-          style={count > 0 ? { cursor: 'pointer' } : {}}
+      const count = profile.discovered_count;
+      const badge = <Badge variant={count > 0 ? 'success' : 'neutral'}>{count}</Badge>;
+      return count > 0 ? (
+        <button
+          type="button"
+          className={styles.countButton}
+          onClick={() => handleViewDevices(profile)}
+          title="View Devices"
         >
-          {count || '-'}
-        </Badge>
+          {badge}
+        </button>
+      ) : (
+        badge
       );
     case 'status':
-      const st = profile.status || 'Unknown';
-      let stVariant = 'neutral';
-      if (st === 'Running' || st === 'Active' || st === 'Completed') stVariant = 'success';
-      else if (st === 'Scheduled') stVariant = 'cyan';
-      else if (st === 'Failed' || st === 'Error') stVariant = 'danger';
-      else if (st === 'Idle') stVariant = 'neutral';
-
       return (
-        <Badge variant={stVariant} dot>
-          {st}
+        <Badge variant={STATUS_VARIANTS[profile.status] || 'neutral'} dot>
+          {isWaitingToStart(profile) ? 'Waiting to start' : profile.status || 'Unknown'}
         </Badge>
       );
     case 'scheduler': {
@@ -108,11 +92,14 @@ export const renderProfileCell = (
             <Icon icon="mdi:clock-outline" width={14} height={14} />
             <span>{label}</span>
           </div>
-          {next && profile.status === 'Scheduled' && (
+          {next && profile.status === 'Scheduled' && !isWaitingToStart(profile) && (
             <span style={{ opacity: 0.7, fontSize: '0.85em' }} title={formatDayTime(next, { seconds: true })}>
               Next: {formatDayTime(next)}
             </span>
           )}
+          <span style={{ opacity: 0.7, fontSize: '0.85em' }}>
+            {profile.last_run_at ? `Last: ${formatDayTime(profile.last_run_at)}` : 'Not run yet'}
+          </span>
         </div>
       );
     }
@@ -147,16 +134,16 @@ export const renderProfileCell = (
     case 'credentials':
       const credsList = Array.isArray(profile.credential_profiles) ? profile.credential_profiles : (profile.credential_profiles ? [profile.credential_profiles] : []);
       return (
-        <div className={styles.groupTags}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
           {credsList.length > 0 ? (
-            credsList.map((cred, idx) => (
-              <Badge key={idx} variant="info" className={styles.tagBadge}>
-                <Icon icon="mdi:key" width={12} height={12} style={{ marginRight: 4 }} />
-                {cred.name || cred}
-              </Badge>
+            credsList.map((cred) => (
+              <div key={cred.id}>
+                <div>{cred.name}</div>
+                <div style={{ opacity: 0.7, fontSize: '0.85em' }}>{cred.type}</div>
+              </div>
             ))
           ) : (
-            <span style={{ opacity: 0.5 }}>-</span>
+            <span style={{ opacity: 0.5 }}>None, ping only</span>
           )}
         </div>
       );
@@ -186,7 +173,7 @@ export const renderProfileCell = (
                         handleAssignCredential(profile);
                       }}
                     >
-                      <Icon icon="mdi:refresh" width={16} height={16} /> Assign
+                      <Icon icon="mdi:key" width={16} height={16} /> Assign Credentials
                     </button>
                     <button
                       type="button"

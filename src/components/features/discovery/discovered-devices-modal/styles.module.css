@@ -16,8 +16,8 @@
   background-color: var(--color-bg-primary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  width: 90%;
-  max-width: 1200px;
+  width: 95%;
+  max-width: 1600px;
   max-height: 90vh;
   display: flex;
   flex-direction: column;
@@ -62,14 +62,34 @@
 .modalBody {
   padding: var(--padding-lg);
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--gap-md);
 }
 
-.devicesTable {
-  flex: 1;
+/* The rows scroll here, under the fixed header; the toolbar and the pages stay in view */
+.modalBody > .devicesTable {
+  flex: 1 1 auto;
+  min-height: 220px;
+  overflow: auto;
+}
+
+.modalBody > .devicesTable table {
+  min-width: 1510px;
+}
+
+.modalBody > .devicesTable td {
+  overflow-wrap: anywhere;
+}
+
+.modalBody > :not(.devicesTable) {
+  flex-shrink: 0;
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 
 .tableMuted {
@@ -81,11 +101,47 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--gap-md);
-  margin-bottom: var(--gap-sm);
 }
 
 .toolbarActions {
   display: flex;
   align-items: center;
   gap: var(--gap-md);
+}
+
+.result {
+  padding: var(--padding-md);
+  background-color: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--font-sm);
+}
+
+.result p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.result p + p {
+  margin-top: var(--margin-xs);
+}
+
+.result_success {
+  color: var(--color-success);
+}
+
+.result_info {
+  color: var(--color-chart-cyan);
+}
+
+.result_warning {
+  color: var(--color-warning);
+}
+
+.result_danger {
+  color: var(--color-danger);
+}
+
+.result_neutral {
+  color: var(--color-text-secondary);
 }

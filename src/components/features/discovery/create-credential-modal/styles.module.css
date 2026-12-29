@@ -110,7 +110,6 @@
 
 .select {
   border-radius: var(--radius-sm);
-  padding: var(--padding-sm);
   color: var(--color-text-primary);
   font-size: var(--font-sm);
   cursor: pointer;

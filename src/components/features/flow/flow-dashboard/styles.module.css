@@ -317,6 +317,10 @@
   color: var(--color-chart-cyan);
   font-family: var(--font-geist-mono), monospace;
   font-size: 13px;
+  padding-right: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tagBadge {

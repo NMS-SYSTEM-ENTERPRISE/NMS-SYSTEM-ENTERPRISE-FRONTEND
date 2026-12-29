@@ -160,6 +160,7 @@ const NetworkMonitoringDetail = () => {
         ['Export Date', formatDayTime(new Date())],
         ['Category', decodedCategory],
         ['Device Group', deviceData?.frontend_data?.system_information?.device_group || 'N/A'],
+        ['Tags', deviceData?.frontend_data?.identity?.tags?.join(', ') || 'N/A'],
         ['Vendor', deviceData?.frontend_data?.system_information?.vendor || 'N/A'],
         ['Model', deviceData?.frontend_data?.system_information?.model || 'N/A'],
         ['Firmware', deviceData?.frontend_data?.system_information?.version || 'N/A'],
@@ -326,6 +327,9 @@ const NetworkMonitoringDetail = () => {
               ]
                 .filter(Boolean)
                 .join('  |  ')}
+              {deviceData?.frontend_data?.identity?.tags?.map((tag) => (
+                <span key={tag} className={styles.deviceTag}>{tag}</span>
+              ))}
             </div>
           </div>
         </div>

@@ -71,7 +71,7 @@ export const TopTalkersWidget = ({ data, total }) => {
                     />
                     <div className={styles.talkerDetails}>
                       <div className={styles.talkerIP}>{talker.ip}</div>
-                      {getDeviceName(talker.ip, talker.name) && <div className={styles.talkerHost}>{talker.name}</div>}
+                      {getDeviceName(talker.ip, talker.name) && <div className={styles.talkerHost} title={talker.name}>{talker.name}</div>}
                     </div>
                   </div>
                   <div className={styles.talkerStats}>

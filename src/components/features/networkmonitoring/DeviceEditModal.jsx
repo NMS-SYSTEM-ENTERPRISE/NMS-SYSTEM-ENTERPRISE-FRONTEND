@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
 import { SelectComponent } from '@/components/ui/select';
 import { getDeviceSettings, updateDeviceSettings } from '@/networking/network-monitoring/network-monitoring-apis';
+import { isValidTag, TAG_RULE_TEXT } from '@/utils/constants/device-tags';
 
 const getErrorText = (err) => {
   const detail = err?.detail;
@@ -25,7 +26,7 @@ const formatInterval = (seconds) => {
 };
 
 /**
- * Edit one monitored device: name, type, group and (SNMP devices) polling interval.
+ * Edit one monitored device: name, type, group, tags and (SNMP devices) polling interval.
  * Values and choices come from GET /network-monitoring/devices/{ip}/settings; only changed
  * fields are sent. Rediscovery keeps what is set here.
  */
@@ -48,6 +49,7 @@ export const DeviceEditModal = ({ deviceIp, isOpen, onClose, onSaved }) => {
           display_name: data.display_name || '',
           device_type: data.device_type || '',
           device_group: data.device_group || '',
+          tags: data.tags,
           polling_interval: data.polling_interval ?? '',
         });
       })
@@ -65,6 +67,7 @@ export const DeviceEditModal = ({ deviceIp, isOpen, onClose, onSaved }) => {
     settings?.snmp && limits && (interval === null || !Number.isInteger(interval) || interval < limits.min || interval > limits.max)
       ? `${limits.min} to ${limits.max} seconds`
       : '';
+  const tagError = form.tags?.every(isValidTag) === false ? TAG_RULE_TEXT : '';
 
   // Only what differs from the stored values
   const changes = {};
@@ -72,12 +75,13 @@ export const DeviceEditModal = ({ deviceIp, isOpen, onClose, onSaved }) => {
     if (form.display_name.trim() !== (settings.display_name || '')) changes.display_name = form.display_name.trim();
     if (form.device_type && form.device_type !== (settings.device_type || '')) changes.device_type = form.device_type;
     if (form.device_group.trim() !== (settings.device_group || '')) changes.device_group = form.device_group.trim();
+    if (JSON.stringify(form.tags) !== JSON.stringify(settings.tags)) changes.tags = form.tags;
     if (settings.snmp && interval !== null && interval !== settings.polling_interval) changes.polling_interval = interval;
   }
   const hasChanges = Object.keys(changes).length > 0;
 
   const handleSave = async () => {
-    if (!hasChanges || intervalError) return;
+    if (!hasChanges || intervalError || tagError) return;
     setIsSaving(true);
     try {
       await updateDeviceSettings(deviceIp, changes);
@@ -96,6 +100,8 @@ export const DeviceEditModal = ({ deviceIp, isOpen, onClose, onSaved }) => {
   if (form.device_group && !groupOptions.some((o) => o.value === form.device_group)) {
     groupOptions.unshift({ value: form.device_group, label: form.device_group });
   }
+
+  const tagOptions = [...new Set([...(form.tags || []), ...(settings?.options?.tags || [])])].map((t) => ({ value: t, label: t }));
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={`Edit device ${deviceIp || ''}`}>
@@ -120,6 +126,12 @@ export const DeviceEditModal = ({ deviceIp, isOpen, onClose, onSaved }) => {
               isCreatable placeholder="Ungrouped" />
           </FormField>
 
+          <FormField label="Tags" helpText={settings.rule_tags.length
+            ? `From the rules in Settings: ${settings.rule_tags.join(', ')}` : 'Pick a tag or type a new one'}>
+            <SelectComponent options={tagOptions} value={form.tags} onChange={handleChange('tags')}
+              isMulti isCreatable placeholder="No tags" error={tagError} />
+          </FormField>
+
           {settings.snmp ? (
             <FormField label="SNMP polling interval (seconds)"
               helpText={intervalError ? undefined : `${formatInterval(interval)} · default ${limits.default} s`}>
@@ -134,7 +146,7 @@ export const DeviceEditModal = ({ deviceIp, isOpen, onClose, onSaved }) => {
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
             <Button variant="secondary" onClick={onClose} disabled={isSaving}>Cancel</Button>
-            <Button onClick={handleSave} disabled={!hasChanges || !!intervalError || isSaving}>
+            <Button onClick={handleSave} disabled={!hasChanges || !!intervalError || !!tagError || isSaving}>
               {isSaving ? 'Saving…' : 'Save'}
             </Button>
           </div>

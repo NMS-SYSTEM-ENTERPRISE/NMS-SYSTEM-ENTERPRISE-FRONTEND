@@ -5,7 +5,7 @@ import styles from './styles.module.css';
 import cytoscape from 'cytoscape';
 import { useFlow, useFlowData } from '@/hooks/flow';
 import {
-  DESTINATION_COLOR, SERVICE_COLOR, SOURCE_COLOR, getDeviceName, formatBytes, formatNumber, formatPercent, getNodePicture, SERVICE_PICTURE,
+  DESTINATION_COLOR, SERVICE_COLOR, SOURCE_COLOR, getMapLabel, formatBytes, formatNumber, formatPercent, getNodePicture, SERVICE_PICTURE,
 } from '@/utils/flow/formatters';
 import { NoDataFound } from '@/components/ui/no-data-found';
 
@@ -87,7 +87,7 @@ export const OverallFlowAnalysis = () => {
         data: {
           id: `s_${i}`,
           side: 'left',
-          label: `${getDeviceName(s.ip, s.name) || s.ip}\n${formatBytes(s.bytes)}`,
+          label: `${getMapLabel(s.ip, s.name)}\n${formatBytes(s.bytes)}`,
           color: SOURCE_COLOR,
           iconUrl: getNodePicture(s.type, SOURCE_COLOR),
           shape: 'round-rectangle',
@@ -124,7 +124,7 @@ export const OverallFlowAnalysis = () => {
         data: {
           id: `d_${i}`,
           side: 'right',
-          label: `${getDeviceName(d.ip, d.name) || d.ip}\n${formatBytes(d.bytes)}`,
+          label: `${getMapLabel(d.ip, d.name)}\n${formatBytes(d.bytes)}`,
           color: DESTINATION_COLOR,
           iconUrl: getNodePicture(d.type, DESTINATION_COLOR),
           shape: 'ellipse',

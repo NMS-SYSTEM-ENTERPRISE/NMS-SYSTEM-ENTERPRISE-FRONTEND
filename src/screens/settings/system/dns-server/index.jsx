@@ -1,228 +1,195 @@
-"use client";
-import { FilterSidebar } from '@/components/ui/filter-sidebar';
-import { SelectComponent } from '@/components/ui/select';
-import { Icon } from '@iconify/react';
-import { useState } from 'react';
+'use client';
+
+import { LoadError } from '@/components/features/settings/shared/load-error';
+import { ActionCell } from '@/components/ui/action-cell';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
+import { Table } from '@/components/ui/table';
+import { useRequest } from '@/hooks/settings/useRequest';
+import { useToast } from '@/hooks/useToast';
+import {
+  deleteDnsServerApi,
+  getDnsServersApi,
+} from '@/networking/settings/system/dns-server/dns-server-apis';
+import { formatDayTime } from '@/utils/time';
+import { useCallback, useEffect, useState } from 'react';
 import styles from '../../shared-settings-styles.module.css';
-const MOCK_DNS_SERVERS = [
-  {
-    id: 1,
-    name: '8.8.8.8',
-    description: '-',
-    ip: '8.8.8.8',
-    port: '53',
-    type: 'Auto',
-    usedCount: 0,
-    lastSyncAt: '-',
-  },
-  {
-    id: 2,
-    name: '4.2.2.2',
-    description: '-',
-    ip: '4.2.2.2',
-    port: '53',
-    type: 'Auto',
-    usedCount: 0,
-    lastSyncAt: '-',
-  },
+import { ServerForm } from './server-form';
+import localStyles from './styles.module.css';
+
+const REFRESH_MS = 60000;
+const COLUMNS = [
+  { key: 'name', label: 'Name' },
+  { key: 'ip_address', label: 'IP Address' },
+  { key: 'port', label: 'Port' },
+  { key: 'timeout_seconds', label: 'Timeout' },
+  { key: 'last_success_at', label: 'Last answer' },
+  { key: 'status', label: 'Status' },
+  { key: 'actions', label: 'Actions', align: 'right', width: '110px' },
 ];
-const DNSServerProfile = () => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [servers, setServers] = useState(MOCK_DNS_SERVERS);
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newProfile, setNewProfile] = useState({
-    name: '',
-    description: '',
-    ip: '',
-    port: '53',
-    timeout: '0',
-  });
-  const filteredServers = servers.filter((server) =>
-    server.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    server.ip.toLowerCase().includes(searchTerm.toLowerCase())
+
+const DnsServerProfile = () => {
+  const [servers, setServers] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [openForm, setOpenForm] = useState(null); // { server }, null for a new one
+  const [serverToDelete, setServerToDelete] = useState(null);
+  const { busy, run } = useRequest();
+  const { showSuccess } = useToast();
+
+  const loadServers = useCallback(
+    () =>
+      getDnsServersApi()
+        .then(({ data }) => setServers(data.items))
+        .catch((error) =>
+          setLoadError(error?.detail || error?.message || 'Please try again.')
+        ),
+    []
   );
+  useEffect(() => {
+    loadServers();
+    const timer = setInterval(loadServers, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [loadServers]);
+
+  if (!servers) return <LoadError text={loadError} />;
+
+  const handleSaved = () => {
+    setOpenForm(null);
+    loadServers();
+  };
+
+  const handleDelete = async () => {
+    const { id } = serverToDelete;
+    setServerToDelete(null);
+    const answer = await run('delete', () => deleteDnsServerApi(id));
+    if (answer) showSuccess(answer.message);
+    loadServers();
+  };
+
+  const renderStatus = (server) => {
+    if (!server.is_enabled) return <Badge>Off</Badge>;
+    if (server.last_error)
+      return (
+        <>
+          <Badge variant="danger">Failed</Badge>
+          <p className={localStyles.error}>
+            {formatDayTime(server.last_error_at)}: {server.last_error}
+          </p>
+        </>
+      );
+    return server.last_success_at ? (
+      <Badge variant="success">Working</Badge>
+    ) : (
+      <Badge variant="info">Waiting</Badge>
+    );
+  };
+
+  const renderCell = (server, { key }) => {
+    switch (key) {
+      case 'name':
+        return (
+          <>
+            <span className={styles.table_name}>{server.name}</span>
+            {server.description && (
+              <p className={styles.pageDescription}>{server.description}</p>
+            )}
+          </>
+        );
+      case 'timeout_seconds':
+        return `${server.timeout_seconds} s`;
+      case 'last_success_at':
+        return server.last_success_at
+          ? formatDayTime(server.last_success_at)
+          : 'None yet';
+      case 'status':
+        return renderStatus(server);
+      case 'actions':
+        return (
+          <ActionCell
+            actions={[
+              {
+                icon: 'mdi:pencil',
+                title: 'Edit',
+                variant: 'primary',
+                onClick: () => setOpenForm({ server }),
+                disabled: !!busy,
+              },
+              {
+                icon: 'mdi:trash-can-outline',
+                title: 'Delete',
+                variant: 'danger',
+                onClick: () => setServerToDelete(server),
+                disabled: !!busy,
+              },
+            ]}
+          />
+        );
+      default:
+        return server[key];
+    }
+  };
+
   return (
-    <>
-      <div className={styles.mainContent}>
-<div className={styles.contentArea}>
-          <div className={styles.contentHeader}>
-            <div>
-              <h2 className={styles.pageTitle}>DNS Server Profile</h2>
-              <p className={styles.pageDescription}>
-                Configure DNS servers to enable IP-to-FQDN resolution for logs, flows and discovery.{' '}
-                <a href="#" className={styles.link}>
-                  DNS Server Profile
-                  <Icon icon="mdi:open-in-new" width={16} height={16} />
-                </a>
-              </p>
-            </div>
-            <button className={styles.btnPrimary} onClick={() => setShowCreateModal(true)}>
-              Create DNS Server Profile
-            </button>
+    <div className={styles.mainContent}>
+      <div className={`${styles.contentArea} ${styles.formPageContent}`}>
+        <div className={styles.contentHeader}>
+          <div>
+            <h2 className={styles.pageTitle}>DNS Server Profile</h2>
+            <p className={styles.pageDescription}>
+              DNS servers that give the names of the IP addresses in Traffic
+              Flow. Devices of the NMS keep their own name.
+            </p>
           </div>
-          <div className={styles.toolbar}>
-            <div className={styles.searchBox}>
-              <Icon icon="mdi:magnify" width={18} height={18} />
-              <input
-                type="text"
-                placeholder="Search"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className={styles.tableContainer}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>DNS SERVER PROFILE NAME</th>
-                  <th>DESCRIPTION</th>
-                  <th>DNS SERVER IP</th>
-                  <th>PORT</th>
-                  <th>TYPE</th>
-                  <th>USED COUNT</th>
-                  <th>LAST SYNC AT</th>
-                  <th>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredServers.map((server) => (
-                  <tr key={server.id}>
-                    <td>
-                      <a href="#" className={styles.linkBlue}>
-                        {server.name}
-                      </a>
-                    </td>
-                    <td>{server.description}</td>
-                    <td>{server.ip}</td>
-                    <td>{server.port}</td>
-                    <td>{server.type}</td>
-                    <td>
-                      <span className={styles.badgeInfo} style={{borderRadius: '50%', width: '24px', height: '24px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0}}>{server.usedCount}</span>
-                    </td>
-                    <td>{server.lastSyncAt}</td>
-                    <td>
-                      <div className={styles.actions}>
-                        <button className={styles.actionBtn} title="More">
-                          <Icon icon="mdi:dots-vertical" width={18} height={18} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className={styles.pagination}>
-            <button className={styles.paginationBtn}>
-              <Icon icon="mdi:chevron-double-left" width={18} height={18} />
-            </button>
-            <button className={styles.paginationBtn}>
-              <Icon icon="mdi:chevron-left" width={18} height={18} />
-            </button>
-            <span className={styles.pageNumber}>1</span>
-            <button className={styles.paginationBtn}>
-              <Icon icon="mdi:chevron-right" width={18} height={18} />
-            </button>
-            <button className={styles.paginationBtn}>
-              <Icon icon="mdi:chevron-double-right" width={18} height={18} />
-            </button>
-            <SelectComponent
-              className={styles.itemsPerPageSelect}
-              value={50}
-              onChange={() => {}}
-              options={[
-                { value: 50, label: '50' },
-                { value: 100, label: '100' },
-              ]}
-              placeholder="50"
-              isSearchable={false}
-            />
-            <span className={styles.paginationInfo}>Items per page</span>
-            <span className={styles.paginationTotal}>1 - 2 of 2 Items</span>
+          <div className={styles.headerActions}>
+            <Button
+              variant="cyan"
+              onClick={() => setOpenForm({ server: null })}
+            >
+              Add DNS Server
+            </Button>
           </div>
         </div>
-      </div>
-      {/* Create DNS Server Profile Sidebar */}
-      <FilterSidebar
-        isOpen={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        title="Create DNS Server Profile"
-        filters={[]}
-        onApply={() => {
-          console.log('Create DNS Profile:', newProfile);
-          setShowCreateModal(false);
-        }}
-        onReset={() => setNewProfile({
-          name: '',
-          description: '',
-          ip: '',
-          port: '53',
-          timeout: '0',
-        })}
-        applyButtonText="Add DNS Server"
-        resetButtonText="Reset"
-      >
-        <div className={styles.formGroup}>
-          <label className={styles.formLabel}>DNS Server Profile Name <span style={{color: 'var(--color-danger)'}}>*</span></label>
-          <input
-            type="text"
-            className={styles.formInput}
-            placeholder="Write DNS Server Profile Name"
-            value={newProfile.name}
-            onChange={(e) => setNewProfile({...newProfile, name: e.target.value})}
+
+        <div className={styles.settingsSection}>
+          <Table
+            columns={COLUMNS}
+            data={servers}
+            keyExtractor={(server) => server.id}
+            renderCell={renderCell}
+            emptyTitle="No DNS servers yet"
+            emptyMessage="Traffic Flow shows IP addresses. Add a DNS server to see names."
+            emptyIcon="mdi:dns"
           />
-        </div>
-        <div className={styles.formGroup}>
-          <label className={styles.formLabel}>Description</label>
-          <input
-            type="text"
-            className={styles.formInput}
-            placeholder="Write Description"
-            value={newProfile.description}
-            onChange={(e) => setNewProfile({...newProfile, description: e.target.value})}
-          />
-        </div>
-        <div style={{display: 'flex', gap: 'var(--gap-md)'}}>
-          <div className={styles.formGroup} style={{flex: 1}}>
-            <label className={styles.formLabel}>DNS Server IP <span style={{color: 'var(--color-danger)'}}>*</span></label>
-            <input
-              type="text"
-              className={styles.formInput}
-              placeholder="Write DNS Server IP"
-              value={newProfile.ip}
-              onChange={(e) => setNewProfile({...newProfile, ip: e.target.value})}
-            />
-          </div>
-          <div className={styles.formGroup} style={{flex: 1}}>
-            <label className={styles.formLabel}>Port <span style={{color: 'var(--color-danger)'}}>*</span></label>
-            <input
-              type="text"
-              className={styles.formInput}
-              value={newProfile.port}
-              onChange={(e) => setNewProfile({...newProfile, port: e.target.value})}
-            />
-          </div>
-        </div>
-        <div className={styles.formGroup}>
-          <label className={styles.formLabel}>Timeout (in sec) <span style={{color: 'var(--color-danger)'}}>*</span></label>
-          <input
-            type="text"
-            className={styles.formInput}
-            value={newProfile.timeout}
-            onChange={(e) => setNewProfile({...newProfile, timeout: e.target.value})}
-          />
-        </div>
-        <div className={styles.formGroup} style={{marginTop: 'var(--margin-lg)'}}>
-          <p style={{fontSize: 'var(--font-sm)', color: 'var(--color-text-secondary)'}}>
-            For more information: <a href="#" className={styles.linkBlue}>DNS Server Profile <Icon icon="mdi:open-in-new" width={14} height={14} /></a>
+          <p className={`${styles.pageDescription} ${localStyles.note}`}>
+            Every 5 minutes the busiest addresses are looked up. The servers are
+            asked in this order; the next one only when the one before gives no
+            answer. Private addresses are never sent to a public DNS server,
+            only to one with a private address itself.
           </p>
         </div>
-        <p style={{fontSize: 'var(--font-xs)', color: 'var(--color-danger)', marginTop: 'var(--margin-lg)'}}>
-          * fields are mandatory
-        </p>
-      </FilterSidebar>
-  </>
+      </div>
+
+      {openForm && (
+        <ServerForm
+          server={openForm.server}
+          onSaved={handleSaved}
+          onClose={() => setOpenForm(null)}
+        />
+      )}
+
+      {serverToDelete && (
+        <DeleteConfirmationModal
+          isOpen
+          onClose={() => setServerToDelete(null)}
+          onConfirm={handleDelete}
+          itemName={serverToDelete.name}
+          itemType="DNS Server"
+          warningText="It is not asked any more. Without an enabled DNS server, Traffic Flow shows only IP addresses again. The server can be restored from the Recycle Bin."
+        />
+      )}
+    </div>
   );
 };
-export default DNSServerProfile;
+
+export default DnsServerProfile;

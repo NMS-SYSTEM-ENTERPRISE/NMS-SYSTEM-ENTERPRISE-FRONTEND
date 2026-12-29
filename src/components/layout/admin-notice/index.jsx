@@ -10,9 +10,12 @@ const ADMIN_PAGES = [
   '/credential-profile',
   '/settings/discovery/credential',
   '/settings/system/backup-profile',
+  '/settings/system/dns-server',
   '/settings/system/proxy-server',
   '/settings/system/recycle-bin',
+  '/settings/system/rule-based-tags',
   '/settings/system/sms-server',
+  '/settings/system/storage-profile',
   '/settings/user/ldap-server',
   '/settings/user/personal-access-token',
 ];

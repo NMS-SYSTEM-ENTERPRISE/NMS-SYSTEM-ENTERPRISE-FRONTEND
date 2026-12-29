@@ -8,7 +8,7 @@ import styles from './styles.module.css';
 import { getFlowExplorer } from '@/networking/network-monitoring/network-monitoring-apis';
 import { useFlow, useFlowData } from '@/hooks/flow';
 import {
-  DESTINATION_COLOR, SERVICE_COLOR, SOURCE_COLOR, getDeviceName, formatBytes, formatNumber, getNodeIcon,
+  DESTINATION_COLOR, SERVICE_COLOR, SOURCE_COLOR, getDeviceName, getFullName, formatBytes, formatNumber, getNodeIcon,
 } from '@/utils/flow/formatters';
 import { FlowViewSkeleton } from '@/components/ui/skeleton-loaders/flow-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
@@ -27,7 +27,7 @@ const SketchNodes = ({ label, nodes, color }) => (
             <Icon icon={getNodeIcon(node.type)} width={22} color={color} />
           </div>
           <div className={styles.nodeDetails}>
-            <span className={styles.nodeIp} title={node.ip}>{getDeviceName(node.ip, node.name) || node.ip}</span>
+            <span className={styles.nodeIp} title={getFullName(node.ip, node.name)}>{getDeviceName(node.ip, node.name) || node.ip}</span>
             <span className={styles.nodeTag}>{formatBytes(node.bytes)}</span>
           </div>
         </div>

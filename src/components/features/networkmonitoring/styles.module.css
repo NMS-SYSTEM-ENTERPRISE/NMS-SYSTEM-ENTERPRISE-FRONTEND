@@ -741,6 +741,12 @@
   height: 100%;
 }
 
+.tagFilter {
+  width: 180px;
+  align-self: center;
+  margin-right: var(--gap-md);
+}
+
 .statBadge {
   display: flex;
   align-items: center;

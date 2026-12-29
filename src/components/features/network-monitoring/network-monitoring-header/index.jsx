@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 
 const FILTER_LABELS = {
   status: 'Status',
+  tag: 'Tag',
   type: 'Type',
   deviceType: 'Device Type',
   provider: 'Provider',
@@ -73,7 +74,8 @@ export const NetworkMonitoringHeader = () => {
   };
 
   const activeSidebarFilters = Object.entries(filters || {}).filter(
-    ([, value]) => value !== undefined && value !== '' && value !== null
+    // The page of the list (skip, limit) is no filter
+    ([key, value]) => !['skip', 'limit'].includes(key) && value !== undefined && value !== '' && value !== null
   );
 
   const hasActiveFilters = !!searchQuery || activeSidebarFilters.length > 0;

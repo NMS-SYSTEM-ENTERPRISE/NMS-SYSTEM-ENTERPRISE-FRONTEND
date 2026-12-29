@@ -34,8 +34,20 @@ export const formatChartTime = (time, windowMinutes) =>
 
 export const formatNumber = (value) => (value || 0).toLocaleString();
 
-/** The name of a device, when it says more than its address. */
+/** The name of a device or from the DNS, when it says more than the address. */
 export const getDeviceName = (ip, name) => (name && name !== ip ? name : null);
+
+/** For tooltips, where the name can be cut off. */
+export const getFullName = (ip, name) => (getDeviceName(ip, name) ? `${name} (${ip})` : ip);
+
+const MAX_MAP_NAME = 32;
+
+/** For the map, which cannot cut off a long name itself: the name with the address below it, or only the address. */
+export const getMapLabel = (ip, name) => {
+  const text = getDeviceName(ip, name);
+  if (!text) return ip;
+  return `${text.length > MAX_MAP_NAME ? `${text.slice(0, MAX_MAP_NAME)}…` : text}\n${ip}`;
+};
 
 export const getNodeIcon = (type) => {
   const kind = (type || '').toLowerCase();

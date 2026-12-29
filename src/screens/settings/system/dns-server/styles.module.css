@@ -1,0 +1,32 @@
+.form {
+  width: min(720px, 90vw);
+}
+
+.error {
+  color: var(--color-danger);
+  font-size: var(--font-sm);
+}
+
+.test {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gap-md);
+  margin-top: var(--margin-lg);
+}
+
+.testField {
+  flex: 1;
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gap-md);
+  margin-top: var(--margin-lg);
+}
+
+/* Its line is the bottom edge of the table, which has none */
+.note {
+  padding-top: var(--padding-md);
+  border-top: 1px solid var(--color-border);
+}

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './styles.module.css';
 import { getFlowDashboard } from '@/networking/network-monitoring/network-monitoring-apis';
 import { useFlow, useFlowData } from '@/hooks/flow';
-import { getDeviceName, formatBytes, formatChartTime, formatNumber, formatPercent, addColors } from '@/utils/flow/formatters';
+import { getDeviceName, getFullName, formatBytes, formatChartTime, formatNumber, formatPercent, addColors } from '@/utils/flow/formatters';
 import { FlowViewSkeleton } from '@/components/ui/skeleton-loaders/flow-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
 
@@ -319,8 +319,8 @@ export const FlowDashboard = () => {
                 <div className={styles.tableBodyScroll}>
                   {dashboardData.topConversations.map((item) => (
                     <div key={`${item.sourceIp}-${item.destinationIp}`} className={styles.premiumRow}>
-                      <span className={styles.accentText} title={item.sourceIp}>{getDeviceName(item.sourceIp, item.sourceName) || item.sourceIp}</span>
-                      <span className={styles.accentText} title={item.destinationIp}>{getDeviceName(item.destinationIp, item.destinationName) || item.destinationIp}</span>
+                      <span className={styles.accentText} title={getFullName(item.sourceIp, item.sourceName)}>{getDeviceName(item.sourceIp, item.sourceName) || item.sourceIp}</span>
+                      <span className={styles.accentText} title={getFullName(item.destinationIp, item.destinationName)}>{getDeviceName(item.destinationIp, item.destinationName) || item.destinationIp}</span>
                       <span className={styles.tagBadge}>{item.application}</span>
                       <span className={styles.monoText}>{formatBytes(item.bytes)}</span>
                       <span className={styles.monoText}>{formatBytes(item.sentBytes)}</span>

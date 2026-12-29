@@ -276,6 +276,13 @@ const AccordionRow = ({
             >
               {item.name}
             </span>
+            {item.tags?.length > 0 && (
+              <div className={styles.tagsContainer}>
+                {item.tags.map((tag) => (
+                  <span key={tag} className={styles.tagPill}>{tag}</span>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -426,7 +433,7 @@ const AccordionRow = ({
                 e.stopPropagation();
                 onEdit(item.ip);
               }}
-              title="Edit name, type, group and polling interval"
+              title="Edit name, type, group, tags and polling interval"
               aria-label={`Edit device ${item.ip}`}
             >
               <Icon icon="mdi:pencil-outline" width={16} height={16} />
@@ -576,6 +583,9 @@ const AccordionRow = ({
                     {!item.group?.length && (
                       <span className={styles.rowSub}>No group assigned</span>
                     )}
+                    {item.tags?.map((tag) => (
+                      <span key={tag} className={styles.tagPill}>{tag}</span>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -603,6 +613,8 @@ export const DetailsView = ({
   const total = metadata?.total !== undefined ? metadata.total : data.length;
   // Counts of the whole category / group (all pages), before the status filter
   const stats = metadata?.stats;
+  // The chosen tag stays in the list when no device of this category has it
+  const tagNames = [...new Set([...(stats?.tags || []), filters?.tag].filter(Boolean))];
   const limit = metadata?.limit !== undefined ? metadata.limit : (filters?.limit || 100);
   const skip = metadata?.skip !== undefined ? metadata.skip : (filters?.skip || 0);
 
@@ -659,6 +671,16 @@ export const DetailsView = ({
         </h2>
         {/* Quick Filter Stats */}
         <div className={styles.detailsStats}>
+          {tagNames.length > 0 && (
+            <SelectComponent
+              className={styles.tagFilter}
+              value={filters?.tag}
+              onChange={(e) => setFilters((prev) => ({ ...prev, tag: e.target.value || undefined, skip: 0 }))}
+              options={tagNames.map((tag) => ({ value: tag, label: tag }))}
+              placeholder="All tags"
+              aria-label="Filter by tag"
+            />
+          )}
           <button
             className={`${styles.statBadge} ${styles.statBadgeUp} ${filters?.status === 'UP' ? styles.statBadgeActive : ''}`}
             onClick={() => setFilters(prev => ({ ...prev, status: 'UP', skip: 0 }))}

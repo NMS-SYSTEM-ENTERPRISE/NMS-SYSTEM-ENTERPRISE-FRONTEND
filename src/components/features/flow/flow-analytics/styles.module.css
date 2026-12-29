@@ -243,6 +243,7 @@
 }
 
 .insightText {
+  overflow-wrap: anywhere;
   font-size: 12px;
   color: var(--color-text-primary);
   line-height: 1.6;
@@ -372,6 +373,7 @@
 
 .listTitle {
   flex: 1;
+  overflow-wrap: anywhere;
   font-size: 12px;
   font-weight: 700;
   color: var(--color-text-secondary);

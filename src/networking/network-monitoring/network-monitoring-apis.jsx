@@ -12,13 +12,13 @@ export const getAllDevices = async (params = {}, { fresh = false } = {}) => {
   return response.data;
 };
 
-// Device edit: current name, type, group and SNMP polling interval, plus the allowed choices
+// Device edit: current name, type, group, tags and SNMP polling interval, plus the allowed choices
 export const getDeviceSettings = async (deviceIp) => {
   const response = await authApi.get(`${BASE_URL}/devices/${deviceIp}/settings`, { headers: FRESH });
   return response.data;
 };
 
-// Only the fields given are changed: { display_name, device_type, device_group, polling_interval }
+// Only the fields given are changed: { display_name, device_type, device_group, tags, polling_interval }
 export const updateDeviceSettings = async (deviceIp, changes) => {
   const response = await authApi.patch(`${BASE_URL}/devices/${deviceIp}`, changes);
   return response.data;

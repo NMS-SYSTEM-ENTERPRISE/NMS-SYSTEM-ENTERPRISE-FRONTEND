@@ -1,0 +1,19 @@
+[Unit]
+Description=New NMS: web UI (port 3000)
+After=network-online.target nms-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dscl_nms
+WorkingDirectory=/home/dscl_nms/Documents/DSCL-NMS-PRODUCTION/nms/NMS-SYSTEM-ENTERPRISE-FRONTEND
+# Node 22 from nvm; the system node (12) is too old for Next.js
+Environment="PATH=/home/dscl_nms/.nvm/versions/node/v22.20.0/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+ExecStart=/home/dscl_nms/.nvm/versions/node/v22.20.0/bin/npm run dev -- --port 3000
+Restart=always
+RestartSec=10
+TimeoutStopSec=30
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

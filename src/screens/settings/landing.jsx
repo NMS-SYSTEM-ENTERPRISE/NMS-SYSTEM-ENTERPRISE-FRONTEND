@@ -1,58 +1,13 @@
 'use client';
 import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
-import { usePermissions } from '@/hooks/usePermissions';
+import { useSettingsMenu } from '@/hooks/settings/useSettingsMenu';
 import landingStyles from './settings-landing.module.css';
 import styles from './shared-settings-styles.module.css';
 
 const SettingsLanding = () => {
   const router = useRouter();
-  const { canOpen } = usePermissions();
-
-  const settingCards = [
-    {
-      icon: 'mdi:account',
-      title: 'My Account',
-      description: 'Manage personal account details and preferences',
-      path: '/settings/my-account',
-      color: '#00AEEF',
-    },
-    {
-      icon: 'mdi:account-group',
-      title: 'User Management',
-      description: 'Manage users, roles, and access controls',
-      path: '/settings/user/users',
-      color: '#4CAF50',
-    },
-    {
-      icon: 'mdi:cog',
-      title: 'System Settings',
-      description: 'Mail server, two factor login, data retention and rebranding',
-      path: '/settings/system/mail-server',
-      color: '#607D8B',
-    },
-    {
-      icon: 'mdi:radio',
-      title: 'Discovery Settings',
-      description: 'Configure discovery and credential profiles',
-      path: '/settings/discovery/credential',
-      color: '#9C27B0',
-    },
-    {
-      icon: 'mdi:file-cog',
-      title: 'NCM Settings',
-      description: 'Device logins, backup schedules, baseline, compliance policies and routing',
-      path: '/settings/ncm/device-logins',
-      color: '#009688',
-    },
-    {
-      icon: 'mdi:target-variant',
-      title: 'Service Level',
-      description: 'Set the SLO and SLA targets of all devices, types, groups or single devices',
-      path: '/settings/service-level',
-      color: '#FF9800',
-    },
-  ];
+  const cards = useSettingsMenu().flatMap((group) => group.items);
 
   return (
     <div className={styles.mainContent}>
@@ -70,11 +25,11 @@ const SettingsLanding = () => {
         </div>
 
         <div className={landingStyles.cardsGrid}>
-          {settingCards.filter((card) => canOpen(card.path) !== false).map((card, index) => (
+          {cards.map((card) => (
             <div
-              key={index}
+              key={card.path}
               className={landingStyles.settingCard}
-              onClick={() => router.push(card.path)}
+              onClick={() => router.push(card.subItems?.[0].path ?? card.path)}
             >
               <div
                 className={landingStyles.cardIcon}
@@ -86,7 +41,7 @@ const SettingsLanding = () => {
                 <Icon icon={card.icon} width={32} height={32} />
               </div>
               <div className={landingStyles.cardContent}>
-                <h3 className={landingStyles.cardTitle}>{card.title}</h3>
+                <h3 className={landingStyles.cardTitle}>{card.label}</h3>
                 <p className={landingStyles.cardDescription}>
                   {card.description}
                 </p>

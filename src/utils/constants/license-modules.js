@@ -33,9 +33,11 @@ const ROUTE_MODULES = [
   ['/settings/log', 'log_management'],
   ['/settings/log-settings', 'log_management'],
   ['/settings/snmp-trap', 'alerts'],
+  ['/settings/integration', 'alerts'],
   ['/settings/monitor/netroute', 'netpath'],
   ['/settings/monitor/topology-scanner', 'topology'],
   ['/settings/dependency', 'topology'],
+  ['/settings/plugin/runbook', 'ncm'],
   ['/settings/plugin/topology', 'topology'],
 ].sort((a, b) => b[0].length - a[0].length);
 

@@ -1,0 +1,97 @@
+.form {
+  width: min(760px, 92vw);
+  max-width: none;
+}
+
+.results {
+  width: min(1000px, 92vw);
+  max-width: none;
+}
+
+.commands {
+  width: 100%;
+  padding: var(--padding-sm) var(--padding-md);
+  background-color: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  font-family: monospace;
+  font-size: var(--font-md);
+  resize: vertical;
+}
+
+.commands_error {
+  border-color: var(--color-danger);
+}
+
+.refusal {
+  color: var(--color-danger);
+  font-size: var(--font-sm);
+}
+
+.choiceBar,
+.runBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-md);
+  margin-bottom: var(--margin-md);
+}
+
+.choiceBar > *,
+.runBar > * {
+  flex: 1 1 220px;
+  width: auto;
+}
+
+.choiceBar > button {
+  flex: 0 0 auto;
+}
+
+.choiceList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+  max-height: 200px;
+  overflow: auto;
+  padding: var(--padding-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.choiceList p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-sm);
+}
+
+.runText {
+  margin-bottom: var(--margin-md);
+  color: var(--color-text-secondary);
+  font-size: var(--font-sm);
+}
+
+.outputHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-md);
+  color: var(--color-text-secondary);
+}
+
+.output h4 {
+  margin: var(--margin-lg) 0 var(--margin-sm);
+  font-family: monospace;
+}
+
+.output pre {
+  max-height: 45vh;
+  margin: 0;
+  overflow: auto;
+  padding: var(--padding-md);
+  background-color: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  font-family: monospace;
+  font-size: var(--font-sm);
+}

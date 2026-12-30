@@ -1,181 +1,211 @@
-"use client";
-import { FilterSidebar } from '@/components/ui/filter-sidebar';
-import { Modal } from '@/components/ui/modal';
-import { SelectComponent } from '@/components/ui/select';
-import { Icon } from '@iconify/react';
+'use client';
+
+import { ConfirmModal } from '@/components/features/settings/shared/confirm-modal';
+import { LoadError } from '@/components/features/settings/shared/load-error';
+import { ActionCell } from '@/components/ui/action-cell';
+import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
+import {
+  deleteRunbookApi,
+  getRunbooksApi,
+  runRunbookApi,
+} from '@/networking/settings/runbook-apis';
+import { formatDayTime } from '@/utils/time';
 import { useState } from 'react';
+import { LogListPage } from '../../log/log-list-page';
+import { useLogItems } from '../../log/use-log-items';
 import styles from '../../shared-settings-styles.module.css';
+import listStyles from '../../snmp-trap/styles.module.css';
+import { RunResults } from './run-results';
+import { describeRun, RunBadge } from './run-status';
+import { RunbookForm } from './runbook-form';
+import { describeSchedule } from './schedule-text';
+import { useRefresh } from './use-refresh';
 
-import { toast } from 'sonner';
-const MOCK_RUNBOOKS = [
-  { id: 1, name: 'ansible_fake_test', description: '', usedCount: 2, type: 'SSH Script', category: 'Ansible Playbook', scheduler: null, lastRunResult: null },
-  { id: 2, name: 'Ansible_Real_Test', description: '', usedCount: 2, type: 'SSH Script', category: 'Ansible Playbook', scheduler: null, lastRunResult: 'View Result' },
+const REFRESH_MS = 60000;
+const REFRESH_WHILE_RUNNING_MS = 4000;
+const SHOWN_COMMANDS = 2;
+const COLUMNS = [
+  { key: 'name', label: 'Runbook Name', width: '22%' },
+  { key: 'last_run', label: 'Last Run' },
+  { key: 'device_ids', label: 'Devices', width: '100px' },
+  { key: 'schedule', label: 'Schedule', width: '19%' },
+  { key: 'commands', label: 'Commands', width: '20%' },
+  { key: 'actions', label: 'Actions', align: 'right', width: '170px' },
 ];
+const LABELS = {
+  button: 'Create Runbook',
+  search: 'Search name, description or command',
+  emptyTitle: 'No runbooks yet',
+  emptyMessage: 'Create one to read the same things from many devices at once.',
+};
 
-const MOCK_MONITORS = [
-  { id: 1, name: 'xen71master(64920314715)', ip: '172.16.10.231', type: 'linux', groups: ['Server > Linux', '+1'] },
-];
+const isOpenRun = (run) => !!run && !run.finished_at;
 
 const RunbookPlugin = () => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [runbooks, setRunbooks] = useState(MOCK_RUNBOOKS);
-  const [activeActionMenu, setActiveActionMenu] = useState(null);
-  const [showAssignMonitorModal, setShowAssignMonitorModal] = useState(false);
-  const [showScheduleSidebar, setShowScheduleSidebar] = useState(false);
-  const [selectedRunbook, setSelectedRunbook] = useState(null);
-  const [scheduleData, setScheduleData] = useState({ type: 'Once', startDate: '2023-10-10', hours: '00:30', email: 'john.doe@snr-edatas.com', sms: '' });
+  const { data, loadError, isBusy, load, change } = useLogItems(getRunbooksApi);
+  const [openForm, setOpenForm] = useState(null); // { runbook }, null for a new one
+  const [runbookToRun, setRunbookToRun] = useState(null);
+  const [runbookToDelete, setRunbookToDelete] = useState(null);
+  const [shownRunbook, setShownRunbook] = useState(null); // its results
 
-  const filteredRunbooks = runbooks.filter((item) =>
-    item.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const isRunning = data?.items.some(({ last_run }) => isOpenRun(last_run));
+  useRefresh(load, isRunning ? REFRESH_WHILE_RUNNING_MS : REFRESH_MS);
 
-  const handleActionClick = (id) => {
-    setActiveActionMenu(activeActionMenu === id ? null : id);
+  if (!data) return <LoadError text={loadError} />;
+
+  const handleSaved = () => {
+    setOpenForm(null);
+    load();
+  };
+  const handleRun = async () => {
+    setRunbookToRun(null);
+    await change(() => runRunbookApi(runbookToRun.id));
+  };
+  const handleDelete = async () => {
+    setRunbookToDelete(null);
+    await change(() => deleteRunbookApi(runbookToDelete.id));
   };
 
-  const handleMenuAction = (action, runbook) => {
-    setActiveActionMenu(null);
-    setSelectedRunbook(runbook);
-    if (action === 'Assign Monitor') {
-      setShowAssignMonitorModal(true);
-    } else if (action === 'Schedule Runbook') {
-      setShowScheduleSidebar(true);
+  const renderLastRun = (run) => {
+    if (!run) return 'Never';
+    return (
+      <>
+        <RunBadge run={run} />
+        <p className={styles.pageDescription}>{describeRun(run)}</p>
+        <p className={styles.pageDescription}>
+          {formatDayTime(run.started_at || run.requested_at)}
+        </p>
+      </>
+    );
+  };
+
+  const renderCell = (runbook, { key }) => {
+    const { commands, last_run } = runbook;
+    switch (key) {
+      case 'name':
+        return (
+          <>
+            <span className={styles.table_name}>{runbook.name}</span>
+            {runbook.description && (
+              <p className={styles.pageDescription}>{runbook.description}</p>
+            )}
+          </>
+        );
+      case 'last_run':
+        return renderLastRun(last_run);
+      case 'device_ids':
+        return runbook.device_ids.length.toLocaleString();
+      case 'schedule':
+        return (
+          <>
+            {describeSchedule(runbook)}
+            {runbook.next_run_at && (
+              <p className={styles.pageDescription}>
+                Next: {formatDayTime(runbook.next_run_at)}
+              </p>
+            )}
+          </>
+        );
+      case 'commands':
+        return (
+          <span className={listStyles.oid} title={commands.join('\n')}>
+            {commands.slice(0, SHOWN_COMMANDS).join(', ')}
+            {commands.length > SHOWN_COMMANDS && ` and ${commands.length - SHOWN_COMMANDS} more`}
+          </span>
+        );
+      default:
+        return (
+          <ActionCell
+            actions={[
+              {
+                icon: 'mdi:play',
+                title: 'Run now',
+                onClick: () => setRunbookToRun(runbook),
+                disabled: isBusy || isOpenRun(last_run),
+              },
+              {
+                icon: 'mdi:eye-outline',
+                title: last_run ? 'Results' : 'No results yet',
+                onClick: () => setShownRunbook(runbook),
+                disabled: !last_run,
+              },
+              {
+                icon: 'mdi:pencil',
+                title: 'Edit',
+                variant: 'primary',
+                onClick: () => setOpenForm({ runbook }),
+                disabled: isBusy,
+              },
+              {
+                icon: 'mdi:trash-can-outline',
+                title: 'Delete',
+                variant: 'danger',
+                onClick: () => setRunbookToDelete(runbook),
+                disabled: isBusy,
+              },
+            ]}
+          />
+        );
     }
   };
 
   return (
-    <>
-      <div className={styles.mainContent} style={{marginLeft: 0, width: '100%'}}>
-        <div className={styles.contentArea}>
-          <div className={styles.contentHeader}>
-            <div>
-              <h2 className={styles.pageTitle}>Runbook</h2>
-              <p className={styles.pageDescription}>
-                Automate IT tasks to enhance efficiency and reduce manual efforts using Runbooks.
-              </p>
-            </div>
-            <button className={styles.btnPrimary}>Create Runbook Plugin</button>
-          </div>
-
-          <div className={styles.toolbar}>
-            <div className={styles.searchBox}>
-              <Icon icon="mdi:magnify" width={18} height={18} />
-              <input
-                type="text"
-                placeholder="Search"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className={styles.tableContainer}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>RUNBOOK NAME <Icon icon="mdi:arrow-up" width={14} height={14} /></th>
-                  <th>DESCRIPTION</th>
-                  <th>USED COUNT</th>
-                  <th>RUNBOOK TYPE</th>
-                  <th>RUNBOOK CATEGORY</th>
-                  <th>SCHEDULER</th>
-                  <th>LAST RUN RESULT</th>
-                  <th>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRunbooks.map((item) => (
-                  <tr key={item.id}>
-                    <td><a href="#" className={styles.linkBlue}>{item.name}</a></td>
-                    <td>{item.description}</td>
-                    <td><span className={styles.badgeInfo}>{item.usedCount}</span></td>
-                    <td>{item.type}</td>
-                    <td>{item.category}</td>
-                    <td>{item.scheduler && <Icon icon="mdi:calendar-clock" width={20} height={20} />}</td>
-                    <td>{item.lastRunResult && <a href="#" className={styles.linkBlue}>{item.lastRunResult}</a>}</td>
-                    <td>
-                      <div className={styles.actions} style={{ position: 'relative' }}>
-                        <button className={styles.actionBtn} title="Run"><Icon icon="mdi:play-circle-outline" width={20} height={20} /></button>
-                        <button className={styles.actionBtn} title="More" onClick={() => handleActionClick(item.id)}><Icon icon="mdi:dots-vertical" width={18} height={18} /></button>
-                        {activeActionMenu === item.id && (
-                          <div className={styles.dropdownMenu}>
-                            <div className={styles.dropdownItem} onClick={() => handleMenuAction('Assign Monitor', item)}><Icon icon="mdi:link-variant" width={16} height={16} /> Assign Monitor</div>
-                            <div className={styles.dropdownItem} onClick={() => handleMenuAction('Schedule Runbook', item)}><Icon icon="mdi:calendar-clock" width={16} height={16} /> Schedule Runbook</div>
-                            <div className={styles.dropdownItem} onClick={() => toast.info('Editing...')}><Icon icon="mdi:pencil" width={16} height={16} /> Edit Runbook</div>
-                            <div className={styles.dropdownItem} style={{ color: 'var(--color-danger)' }} onClick={() => toast.info('Deleting...')}><Icon icon="mdi:trash-can-outline" width={16} height={16} /> Delete Runbook</div>
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className={styles.pagination}>
-            <button className={styles.paginationBtn}><Icon icon="mdi:chevron-double-left" width={18} height={18} /></button>
-            <button className={styles.paginationBtn}><Icon icon="mdi:chevron-left" width={18} height={18} /></button>
-            <span className={styles.pageNumber}>1</span>
-            <button className={styles.paginationBtn}><Icon icon="mdi:chevron-right" width={18} height={18} /></button>
-            <button className={styles.paginationBtn}><Icon icon="mdi:chevron-double-right" width={18} height={18} /></button>
-            <SelectComponent
-              className={styles.itemsPerPageSelect}
-              value={50}
-              onChange={() => {}}
-              options={[{ value: 50, label: '50' }]}
-              placeholder="50"
-              isSearchable={false}
-            />
-            <span className={styles.paginationInfo}>Items per page</span>
-            <span className={styles.paginationTotal}>1 - {filteredRunbooks.length} of {filteredRunbooks.length} Items</span>
-          </div>
-        </div>
-      </div>
-
-      <Modal isOpen={showAssignMonitorModal} onClose={() => setShowAssignMonitorModal(false)} title="Assign Monitor">
-        <div className={styles.tableContainer}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th style={{ width: '40px' }}><input type="checkbox" /></th>
-                <th>MONITOR <Icon icon="mdi:arrow-down" width={14} height={14} /></th>
-                <th>IP</th>
-              </tr>
-            </thead>
-            <tbody>
-              {MOCK_MONITORS.map((monitor) => (
-                <tr key={monitor.id}>
-                  <td><input type="checkbox" /></td>
-                  <td>{monitor.name}</td>
-                  <td>{monitor.ip}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '20px' }}>
-          <button className={styles.btnSecondary} onClick={() => setShowAssignMonitorModal(false)}>Cancel</button>
-          <button className={styles.btnPrimary} onClick={() => setShowAssignMonitorModal(false)}>Assign</button>
-        </div>
-      </Modal>
-
-      <FilterSidebar
-        isOpen={showScheduleSidebar}
-        onClose={() => setShowScheduleSidebar(false)}
-        title={`${selectedRunbook?.name || ''} Schedule Runbook`}
-        filters={[]}
-        onApply={() => setShowScheduleSidebar(false)}
-        onReset={() => {}}
-        applyButtonText="Schedule"
-        resetButtonText="Reset"
-      >
-        <div className={styles.formGroup}>
-          <label className={styles.formLabel}>Scheduler Type</label>
-          <input type="text" className={styles.formInput} value={scheduleData.type} readOnly />
-        </div>
-      </FilterSidebar>
-    </>
+    <LogListPage
+      title="Runbook"
+      description="Reads the same things from many devices at once: saved commands such as show version, sent by hand or on a schedule. What each device answers is kept."
+      labels={LABELS}
+      onCreate={() => setOpenForm({ runbook: null })}
+      items={data.items}
+      columns={COLUMNS}
+      getKey={(runbook) => runbook.id}
+      renderCell={renderCell}
+      getSearchTexts={({ name, description, commands }) => [name, description, ...commands]}
+      note="A runbook never changes a device. Changes belong to NCM > Deployments. The results of the last 20 runs of each runbook are kept."
+    >
+      {openForm && (
+        <RunbookForm
+          runbook={openForm.runbook}
+          onSaved={handleSaved}
+          onClose={() => setOpenForm(null)}
+        />
+      )}
+      {shownRunbook && (
+        <RunResults runbook={shownRunbook} onClose={() => setShownRunbook(null)} />
+      )}
+      {runbookToRun && (
+        <ConfirmModal
+          isOpen
+          title="Run now?"
+          confirmText="Run Now"
+          onConfirm={handleRun}
+          onClose={() => setRunbookToRun(null)}
+        >
+          <p>
+            <strong>{runbookToRun.name}</strong> logs in to{' '}
+            {runbookToRun.device_ids.length === 1
+              ? '1 device'
+              : `${runbookToRun.device_ids.length.toLocaleString()} devices`}{' '}
+            and sends {runbookToRun.commands.length === 1 ? 'this command' : 'these commands'}:
+          </p>
+          <ul>
+            {runbookToRun.commands.map((command) => (
+              <li key={command}>{command}</li>
+            ))}
+          </ul>
+          <p>They only read. Nothing is changed on the devices.</p>
+        </ConfirmModal>
+      )}
+      {runbookToDelete && (
+        <DeleteConfirmationModal
+          isOpen
+          onClose={() => setRunbookToDelete(null)}
+          onConfirm={handleDelete}
+          itemName={runbookToDelete.name}
+          itemType="Runbook"
+          warningText="Its results are deleted too. The runbook can be restored from the Recycle Bin, its results cannot."
+        />
+      )}
+    </LogListPage>
   );
 };
 

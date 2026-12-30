@@ -1,90 +1,95 @@
-"use client";
-import { SelectComponent } from '@/components/ui/select';
-import { Icon } from '@iconify/react';
-import { useState } from 'react';
-import styles from '../../shared-settings-styles.module.css';
+'use client';
 
-const MOCK_TOPOLOGIES = [
-  { id: 1, name: 'SSH CDP Topology', protocolType: 'Custom', usedCount: 0 },
-  { id: 2, name: 'SSH Cisco BGP Topology', protocolType: 'Custom', usedCount: 0 },
+import { LoadError } from '@/components/features/settings/shared/load-error';
+import { Table } from '@/components/ui/table';
+import { getTopologySourcesApi } from '@/networking/settings/monitor/topology-scanner-apis';
+import { formatDayTime } from '@/utils/time';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import styles from '../../shared-settings-styles.module.css';
+import tableStyles from '../../snmp-trap/styles.module.css';
+
+const COLUMNS = [
+  { key: 'key', label: 'Name' },
+  { key: 'links', label: 'Links', width: '90px' },
+  { key: 'switches', label: 'Switches', width: '110px' },
+  { key: 'devices', label: 'Devices', width: '100px' },
+  { key: 'last_found_at', label: 'Last found', width: '170px' },
 ];
+const SOURCES = {
+  lldp: {
+    name: 'LLDP neighbours',
+    text: 'Each switch reports which device is on the other end of its cables. This finds the links between switches.',
+  },
+  mac: {
+    name: 'MAC address tables',
+    text: 'Shows on which switch port a camera, UPS, server or other device is seen. This finds the devices that do not report LLDP.',
+  },
+};
 
 const TopologyPlugin = () => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [topologies, setTopologies] = useState(MOCK_TOPOLOGIES);
+  const [data, setData] = useState(null);
+  const [loadError, setLoadError] = useState('');
 
-  const filteredTopologies = topologies.filter((item) =>
-    item.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  useEffect(() => {
+    getTopologySourcesApi()
+      .then((answer) => setData(answer.data))
+      .catch((error) => setLoadError(error?.detail || error?.message || 'Please try again.'));
+  }, []);
+
+  if (!data) return <LoadError text={loadError} />;
+
+  const renderCell = (source, { key }) => {
+    switch (key) {
+      case 'key':
+        return (
+          <>
+            <span className={styles.table_name}>{SOURCES[source.key].name}</span>
+            <p className={styles.pageDescription}>{SOURCES[source.key].text}</p>
+          </>
+        );
+      case 'last_found_at':
+        return source.last_found_at ? formatDayTime(source.last_found_at) : 'Never';
+      default:
+        return source[key].toLocaleString();
+    }
+  };
 
   return (
-    <>
-      <div className={styles.mainContent} style={{marginLeft: 0, width: '100%'}}>
-        <div className={styles.contentArea}>
-          <div className={styles.contentHeader}>
-            <h2 className={styles.pageTitle}>Topology Plugin</h2>
-            <button className={styles.btnPrimary}>Create Topology Plugin</button>
-          </div>
-
-          <div className={styles.toolbar}>
-            <div className={styles.searchBox}>
-              <Icon icon="mdi:magnify" width={18} height={18} />
-              <input
-                type="text"
-                placeholder="Search"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className={styles.tableContainer}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Name <Icon icon="mdi:arrow-up" width={14} height={14} /></th>
-                  <th>Protocol Type</th>
-                  <th>Used Count</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredTopologies.map((item) => (
-                  <tr key={item.id}>
-                    <td><a href="#" className={styles.linkBlue}>{item.name}</a></td>
-                    <td>{item.protocolType}</td>
-                    <td><span className={styles.badgeInfo}>{item.usedCount}</span></td>
-                    <td>
-                      <div className={styles.actions}>
-                        <button className={styles.actionBtn} title="More"><Icon icon="mdi:dots-vertical" width={18} height={18} /></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className={styles.pagination}>
-            <button className={styles.paginationBtn}><Icon icon="mdi:chevron-double-left" width={18} height={18} /></button>
-            <button className={styles.paginationBtn}><Icon icon="mdi:chevron-left" width={18} height={18} /></button>
-            <span className={styles.pageNumber}>1</span>
-            <button className={styles.paginationBtn}><Icon icon="mdi:chevron-right" width={18} height={18} /></button>
-            <button className={styles.paginationBtn}><Icon icon="mdi:chevron-double-right" width={18} height={18} /></button>
-            <SelectComponent
-              className={styles.itemsPerPageSelect}
-              value={50}
-              onChange={() => {}}
-              options={[{ value: 50, label: '50' }]}
-              placeholder="50"
-              isSearchable={false}
-            />
-            <span className={styles.paginationInfo}>Items per page</span>
-            <span className={styles.paginationTotal}>1 - {filteredTopologies.length} of {filteredTopologies.length} Items</span>
+    <div className={styles.mainContent}>
+      <div className={`${styles.contentArea} ${styles.formPageContent}`}>
+        <div className={styles.contentHeader}>
+          <div>
+            <h2 className={styles.pageTitle}>Topology</h2>
+            <p className={styles.pageDescription}>
+              How the NMS finds the links of the{' '}
+              <Link href="/network-topology" className={styles.linkBlue}>
+                Topology Map
+              </Link>
+              . All links come from these two sources, so there is nothing to add here. The{' '}
+              <Link href="/settings/monitor/topology-scanner" className={styles.linkBlue}>
+                Topology Scanner
+              </Link>{' '}
+              sets how often they are read.
+            </p>
           </div>
         </div>
+        <div className={styles.settingsSection}>
+          <Table
+            columns={COLUMNS}
+            data={data.items}
+            keyExtractor={(source) => source.key}
+            renderCell={renderCell}
+          />
+          <p className={`${styles.pageDescription} ${tableStyles.note}`}>
+            {data.last_scan_at
+              ? `Last scan: ${formatDayTime(data.last_scan_at)}. ${data.switches_answered} of ${data.switches} switches answered.`
+              : 'No scan has finished yet.'}{' '}
+            Switches: how many reported these links. Devices: how many are at the other end.
+          </p>
+        </div>
       </div>
-    </>
+    </div>
   );
 };
 

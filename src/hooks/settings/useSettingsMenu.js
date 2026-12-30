@@ -183,7 +183,7 @@ const settingsMenuGroups = [
         icon: 'mdi:link-variant',
         label: 'Integration',
         path: '/settings/integration',
-        description: 'Connections to other systems',
+        description: 'Send alerts to other systems',
         color: '#7C4DFF',
       },
     ],

@@ -1,0 +1,44 @@
+.form {
+  width: min(520px, 90vw);
+}
+
+/* Wider than other windows: a table */
+.behind.behind {
+  max-width: min(860px, 90vw);
+}
+
+.table table {
+  min-width: 980px;
+}
+
+.behindTable table {
+  min-width: 600px;
+}
+
+.summary {
+  margin-bottom: var(--margin-md);
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--gap-md);
+  margin-top: var(--margin-lg);
+}
+
+.warning {
+  color: var(--color-warning);
+}
+
+.toolbar {
+  flex-wrap: wrap;
+}
+
+.rule {
+  margin-bottom: var(--margin-md);
+}
+
+.note {
+  padding-top: var(--padding-md);
+}

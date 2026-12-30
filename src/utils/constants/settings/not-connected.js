@@ -5,6 +5,5 @@ export const NOT_CONNECTED = [
   '/settings/log',
   '/settings/log-settings',
   '/settings/plugin',
-  '/settings/dependency',
   '/settings/integration',
 ];

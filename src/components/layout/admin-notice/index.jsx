@@ -7,6 +7,7 @@ import styles from './styles.module.css';
 // The API refuses non-admins here: these pages hold passwords, tokens or the change log
 const ADMIN_PAGES = [
   '/audit',
+  '/settings/dependency',
   '/settings/discovery/credential',
   '/settings/monitor/cloud',
   '/settings/monitor/file-directory',

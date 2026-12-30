@@ -35,6 +35,7 @@ const ROUTE_MODULES = [
   ['/settings/snmp-trap', 'alerts'],
   ['/settings/monitor/netroute', 'netpath'],
   ['/settings/monitor/topology-scanner', 'topology'],
+  ['/settings/dependency', 'topology'],
   ['/settings/plugin/topology', 'topology'],
 ].sort((a, b) => b[0].length - a[0].length);
 

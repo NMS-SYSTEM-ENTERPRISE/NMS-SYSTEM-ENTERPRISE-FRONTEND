@@ -1,96 +1,183 @@
-"use client";
-import { SelectComponent } from '@/components/ui/select';
-import { Icon } from '@iconify/react';
-import { useState } from 'react';
-import sharedStyles from '../../shared-settings-styles.module.css';
+'use client';
 
-const MOCK_FORWARDERS = [
-  { id: 1, name: 'SIEM-Forwarder', destination: '10.10.20.50', protocol: 'TCP/TLS', status: 'Connected', eventsSent: '4.5M' },
-  { id: 2, name: 'Elasticsearch-Cloud', destination: 'cloud.elastic.co:9243', protocol: 'HTTPS', status: 'Connected', eventsSent: '12.8M' },
+import { LoadError } from '@/components/features/settings/shared/load-error';
+import { SwitchOffModal } from '@/components/features/settings/shared/switch-off';
+import { ActionCell } from '@/components/ui/action-cell';
+import { Badge } from '@/components/ui/badge';
+import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
+import {
+  deleteLogForwarderApi,
+  getLogForwardersApi,
+  saveLogForwarderApi,
+  testLogForwarderApi,
+} from '@/networking/settings/log-setting-apis';
+import { formatDayTime } from '@/utils/time';
+import { useState } from 'react';
+import styles from '../../shared-settings-styles.module.css';
+import localStyles from '../../snmp-trap/styles.module.css';
+import { LogListPage } from '../log-list-page';
+import { getLevelLabel } from '../severity-levels';
+import { useLogItems } from '../use-log-items';
+import { FORWARDER_OFF_EFFECT, ForwarderForm } from './forwarder-form';
+
+const REFRESH_MS = 60000;
+const COLUMNS = [
+  { key: 'name', label: 'Name' },
+  { key: 'destination', label: 'Destination', width: '20%' },
+  { key: 'lowest_severity', label: 'Messages', width: '170px' },
+  { key: 'status', label: 'Status', width: '18%' },
+  { key: 'forwarded_count', label: 'Sent', width: '190px' },
+  { key: 'actions', label: 'Actions', align: 'right', width: '170px' },
 ];
+const LABELS = {
+  button: 'Create Forwarder',
+  search: 'Search name or destination',
+  emptyTitle: 'No forwarders yet',
+  emptyMessage: 'Create one to send log messages on to another server.',
+};
 
 const LogForwarder = () => {
-  const [searchTerm, setSearchTerm] = useState('');
+  const { data, loadError, isBusy, load, change } = useLogItems(getLogForwardersApi, REFRESH_MS);
+  const [openForm, setOpenForm] = useState(null); // { forwarder }, null for a new one
+  const [forwarderToSwitchOff, setForwarderToSwitchOff] = useState(null);
+  const [forwarderToDelete, setForwarderToDelete] = useState(null);
+
+  if (!data) return <LoadError text={loadError} />;
+
+  const handleSaved = () => {
+    setOpenForm(null);
+    load();
+  };
+  const handleSwitch = async (forwarder, isEnabled) => {
+    setForwarderToSwitchOff(null);
+    const { name, host, port, lowest_severity } = forwarder;
+    await change(() =>
+      saveLogForwarderApi(forwarder.id, { name, host, port, lowest_severity, is_enabled: isEnabled })
+    );
+  };
+  const handleDelete = async () => {
+    setForwarderToDelete(null);
+    await change(() => deleteLogForwarderApi(forwarderToDelete.id));
+  };
+
+  const renderStatus = ({ is_enabled, last_error }) => {
+    if (!is_enabled) return <Badge variant="neutral">Switched off</Badge>;
+    if (!last_error) return <Badge variant="success">On</Badge>;
+    return (
+      <>
+        <Badge variant="danger">Not sending</Badge>
+        <p className={styles.pageDescription}>{last_error}</p>
+      </>
+    );
+  };
+
+  const renderCell = (forwarder, { key }) => {
+    switch (key) {
+      case 'name':
+        return <span className={styles.table_name}>{forwarder.name}</span>;
+      case 'destination':
+        return (
+          <span className={localStyles.oid}>
+            {forwarder.host}:{forwarder.port}
+          </span>
+        );
+      case 'lowest_severity':
+        return getLevelLabel(forwarder.lowest_severity);
+      case 'status':
+        return renderStatus(forwarder);
+      case 'forwarded_count':
+        return (
+          <>
+            {forwarder.forwarded_count.toLocaleString()}
+            {forwarder.last_forwarded_at && (
+              <p className={styles.pageDescription}>
+                Last: {formatDayTime(forwarder.last_forwarded_at)}
+              </p>
+            )}
+          </>
+        );
+      case 'actions':
+        return (
+          <ActionCell
+            actions={[
+              {
+                icon: 'mdi:send',
+                title: 'Send a test message',
+                onClick: () => change(() => testLogForwarderApi(forwarder.id)),
+                disabled: isBusy,
+              },
+              {
+                icon: forwarder.is_enabled ? 'mdi:pause' : 'mdi:play',
+                title: forwarder.is_enabled ? 'Switch off' : 'Switch on',
+                onClick: () =>
+                  forwarder.is_enabled
+                    ? setForwarderToSwitchOff(forwarder)
+                    : handleSwitch(forwarder, true),
+                disabled: isBusy,
+              },
+              {
+                icon: 'mdi:pencil',
+                title: 'Edit',
+                variant: 'primary',
+                onClick: () => setOpenForm({ forwarder }),
+                disabled: isBusy,
+              },
+              {
+                icon: 'mdi:trash-can-outline',
+                title: 'Delete',
+                variant: 'danger',
+                onClick: () => setForwarderToDelete(forwarder),
+                disabled: isBusy,
+              },
+            ]}
+          />
+        );
+      default:
+        return forwarder[key];
+    }
+  };
 
   return (
-    <>
-      <div className={sharedStyles.mainContent} style={{marginLeft: 0, width: '100%'}}>
-        <div className={sharedStyles.contentArea}>
-          <div className={sharedStyles.contentHeader}>
-            <div>
-              <h2 className={sharedStyles.pageTitle}>Log Forwarder</h2>
-              <p className={sharedStyles.pageDescription}>
-                Forward processed logs to external SIEM, analytics, or storage platforms.
-              </p>
-            </div>
-            <button className={sharedStyles.btnPrimary}>Add Forwarder</button>
-          </div>
-
-          <div className={sharedStyles.toolbar}>
-            <div className={sharedStyles.searchBox}>
-              <Icon icon="mdi:magnify" width={18} height={18} />
-              <input
-                type="text"
-                placeholder="Search forwarders"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className={sharedStyles.tableContainer}>
-            <table className={sharedStyles.table}>
-              <thead>
-                <tr>
-                  <th>FORWARDER NAME <Icon icon="mdi:arrow-up" width={14} height={14} /></th>
-                  <th>DESTINATION</th>
-                  <th>PROTOCOL</th>
-                  <th>STATUS</th>
-                  <th>EVENTS SENT</th>
-                  <th>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {MOCK_FORWARDERS.map((item) => (
-                  <tr key={item.id}>
-                    <td><a href="#" className={sharedStyles.linkBlue}>{item.name}</a></td>
-                    <td>{item.destination}</td>
-                    <td>{item.protocol}</td>
-                    <td><span className={sharedStyles.badgeSuccess}>{item.status}</span></td>
-                    <td>{item.eventsSent}</td>
-                    <td>
-                      <div className={sharedStyles.actions}>
-                        <button className={sharedStyles.actionBtn} title="Test Connection"><Icon icon="mdi:transit-connection-variant" width={18} height={18} /></button>
-                        <button className={sharedStyles.actionBtn} title="Edit"><Icon icon="mdi:pencil" width={18} height={18} /></button>
-                        <button className={sharedStyles.actionBtn} title="Delete"><Icon icon="mdi:trash-can-outline" width={18} height={18} /></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className={sharedStyles.pagination}>
-            <button className={sharedStyles.paginationBtn} disabled><Icon icon="mdi:chevron-double-left" width={18} height={18} /></button>
-            <button className={sharedStyles.paginationBtn} disabled><Icon icon="mdi:chevron-left" width={18} height={18} /></button>
-            <span className={sharedStyles.pageNumber}>1</span>
-            <button className={sharedStyles.paginationBtn} disabled><Icon icon="mdi:chevron-right" width={18} height={18} /></button>
-            <button className={sharedStyles.paginationBtn} disabled><Icon icon="mdi:chevron-double-right" width={18} height={18} /></button>
-            <SelectComponent
-              className={sharedStyles.itemsPerPageSelect}
-              value={50}
-              onChange={() => {}}
-              options={[{ value: 50, label: '50' }]}
-              placeholder="50"
-              isSearchable={false}
-            />
-            <span className={sharedStyles.paginationInfo}>Items per page</span>
-            <span className={sharedStyles.paginationTotal}>1 - {MOCK_FORWARDERS.length} of {MOCK_FORWARDERS.length} Items</span>
-          </div>
-        </div>
-      </div>
-    </>
+    <LogListPage
+      title="Log Forwarder"
+      description="Sends the log messages of the devices on to another syslog server, such as a security system. They are stored here too."
+      labels={LABELS}
+      onCreate={() => setOpenForm({ forwarder: null })}
+      items={data.items}
+      columns={COLUMNS}
+      getKey={(forwarder) => forwarder.id}
+      renderCell={renderCell}
+      getSearchTexts={({ name, host, port }) => [name, `${host}:${port}`]}
+      note={
+        'Messages are sent by UDP (RFC 5424), which gives no answer: "Sent" does not prove that the other server received them. The address of the device is inside the message. The log of this NMS server itself is not sent.'
+      }
+    >
+      {openForm && (
+        <ForwarderForm
+          forwarder={openForm.forwarder}
+          onSaved={handleSaved}
+          onClose={() => setOpenForm(null)}
+        />
+      )}
+      {forwarderToSwitchOff && (
+        <SwitchOffModal
+          itemName={forwarderToSwitchOff.name}
+          effect={FORWARDER_OFF_EFFECT}
+          onConfirm={() => handleSwitch(forwarderToSwitchOff, false)}
+          onClose={() => setForwarderToSwitchOff(null)}
+        />
+      )}
+      {forwarderToDelete && (
+        <DeleteConfirmationModal
+          isOpen
+          onClose={() => setForwarderToDelete(null)}
+          onConfirm={handleDelete}
+          itemName={forwarderToDelete.name}
+          itemType="Log Forwarder"
+          warningText="Its destination gets no more log messages. The forwarder can be restored from the Recycle Bin."
+        />
+      )}
+    </LogListPage>
   );
 };
 

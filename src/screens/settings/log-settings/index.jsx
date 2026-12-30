@@ -1,184 +1,222 @@
-"use client";
-import { useState } from 'react';
+'use client';
+
+import { LoadError } from '@/components/features/settings/shared/load-error';
+import { SwitchOffModal } from '@/components/features/settings/shared/switch-off';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { FormField } from '@/components/ui/form-field';
+import { Input } from '@/components/ui/input';
+import { SelectComponent } from '@/components/ui/select';
+import { ToggleSwitch } from '@/components/ui/toggle-switch';
+import { useRequest } from '@/hooks/settings/useRequest';
+import { useToast } from '@/hooks/useToast';
+import {
+  getLogGeneralApi,
+  updateLogGeneralApi,
+} from '@/networking/settings/log-setting-apis';
+import { formatDayTime } from '@/utils/time';
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import { LEVEL_OPTIONS } from '../log/severity-levels';
 import styles from '../shared-settings-styles.module.css';
+import localStyles from '../snmp-trap/styles.module.css';
 
-import { toast } from 'sonner';
+const REFRESH_MS = 30000;
+const ALERT_LEVELS = LEVEL_OPTIONS.filter(({ value }) =>
+  ['critical', 'error', 'warning'].includes(value)
+);
+const mapSettingsToForm = (settings) => ({
+  is_alert_enabled: settings.is_alert_enabled,
+  alert_severity: settings.alert_severity,
+  alert_count: String(settings.alert_count),
+});
+const isCount = (value) => /^\d+$/.test(value) && value >= 1 && value <= 100000;
+
 const LogSettings = () => {
-  const [settings, setSettings] = useState({
-    enableLogCollection: true,
-    logRetentionDays: '90',
-    maxLogSize: '100',
-    compressionEnabled: true,
-    indexingEnabled: true,
-    parseRawLogs: true,
-    alertOnErrors: true,
-    alertThreshold: '100',
-    batchSize: '1000',
-    flushInterval: '5',
-  });
+  const [settings, setSettings] = useState(null);
+  const [form, setForm] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [isConfirming, setIsConfirming] = useState(false);
+  const { busy, run } = useRequest();
+  const { showSuccess } = useToast();
 
-  const handleSave = () => {
-    console.log('Save log settings:', settings);
-    toast.success('Settings saved successfully!');
+  const loadSettings = useCallback(
+    () =>
+      getLogGeneralApi()
+        .then(({ data }) => {
+          setSettings(data);
+          setForm((prev) => prev || mapSettingsToForm(data)); // a refresh keeps what is being typed
+        })
+        .catch((error) =>
+          setLoadError(error?.detail || error?.message || 'Please try again.')
+        ),
+    []
+  );
+  useEffect(() => {
+    loadSettings();
+    const timer = setInterval(loadSettings, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [loadSettings]);
+
+  if (!form) return <LoadError text={loadError} />;
+
+  const hasChanges =
+    JSON.stringify(form) !== JSON.stringify(mapSettingsToForm(settings));
+  const setField = (key, value) =>
+    setForm((prev) => ({ ...prev, [key]: value }));
+
+  const handleSave = async () => {
+    setIsConfirming(false);
+    const saved = await run('save', () =>
+      updateLogGeneralApi({ ...form, alert_count: Number(form.alert_count) })
+    );
+    if (!saved) return;
+    setSettings(saved);
+    setForm(mapSettingsToForm(saved));
+    showSuccess('Log settings saved. Alerts follow them within a minute.');
   };
 
   return (
-    <>
-      <div className={styles.mainContent}>
-        <div className={styles.contentArea}>
-          <h2 className={styles.pageTitle}>Log Settings</h2>
-          <p className={styles.pageDescription}>
-            Configure log collection, storage, and processing settings
-          </p>
-
-          {/* Collection Settings */}
-          <div className={styles.settingsSection}>
-            <h3 style={{color: 'var(--color-chart-cyan)', fontSize: 'var(--font-md)', marginBottom: 'var(--margin-md)'}}>
-              Log Collection Settings
-            </h3>
-            <div className={styles.formGrid}>
-              <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Enable Log Collection</label>
-                <button
-                  className={`${styles.toggleBtn} ${settings.enableLogCollection ? styles.toggleBtnOn : ''}`}
-                  onClick={() => setSettings({...settings, enableLogCollection: !settings.enableLogCollection})}
-                >
-                  <span className={styles.toggleSlider}></span>
-                  <span className={styles.toggleLabel}>{settings.enableLogCollection ? 'ON' : 'OFF'}</span>
-                </button>
-              </div>
-              <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Batch Size (logs)</label>
-                <input
-                  type="number"
-                  className={styles.formInput}
-                  value={settings.batchSize}
-                  onChange={(e) => setSettings({...settings, batchSize: e.target.value})}
-                />
-              </div>
-              <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Flush Interval (seconds)</label>
-                <input
-                  type="number"
-                  className={styles.formInput}
-                  value={settings.flushInterval}
-                  onChange={(e) => setSettings({...settings, flushInterval: e.target.value})}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Storage Settings */}
-          <div className={styles.settingsSection}>
-            <h3 style={{color: 'var(--color-chart-cyan)', fontSize: 'var(--font-md)', marginBottom: 'var(--margin-md)'}}>
-              Storage Settings
-            </h3>
-            <div className={styles.formGrid}>
-              <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Log Retention (days)</label>
-                <input
-                  type="number"
-                  className={styles.formInput}
-                  value={settings.logRetentionDays}
-                  onChange={(e) => setSettings({...settings, logRetentionDays: e.target.value})}
-                />
-                <small style={{color: 'var(--color-text-muted)', fontSize: 'var(--font-xs)'}}>
-                  Logs older than this will be automatically deleted
-                </small>
-              </div>
-              <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Max Log Size (MB)</label>
-                <input
-                  type="number"
-                  className={styles.formInput}
-                  value={settings.maxLogSize}
-                  onChange={(e) => setSettings({...settings, maxLogSize: e.target.value})}
-                />
-                <small style={{color: 'var(--color-text-muted)', fontSize: 'var(--font-xs)'}}>
-                  Maximum size per log file before rotation
-                </small>
-              </div>
-              <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Enable Compression</label>
-                <button
-                  className={`${styles.toggleBtn} ${settings.compressionEnabled ? styles.toggleBtnOn : ''}`}
-                  onClick={() => setSettings({...settings, compressionEnabled: !settings.compressionEnabled})}
-                >
-                  <span className={styles.toggleSlider}></span>
-                  <span className={styles.toggleLabel}>{settings.compressionEnabled ? 'ON' : 'OFF'}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Processing Settings */}
-          <div className={styles.settingsSection}>
-            <h3 style={{color: 'var(--color-chart-cyan)', fontSize: 'var(--font-md)', marginBottom: 'var(--margin-md)'}}>
-              Processing Settings
-            </h3>
-            <div className={styles.formGrid}>
-              <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Enable Indexing</label>
-                <button
-                  className={`${styles.toggleBtn} ${settings.indexingEnabled ? styles.toggleBtnOn : ''}`}
-                  onClick={() => setSettings({...settings, indexingEnabled: !settings.indexingEnabled})}
-                >
-                  <span className={styles.toggleSlider}></span>
-                  <span className={styles.toggleLabel}>{settings.indexingEnabled ? 'ON' : 'OFF'}</span>
-                </button>
-                <small style={{color: 'var(--color-text-muted)', fontSize: 'var(--font-xs)'}}>
-                  Index logs for faster search
-                </small>
-              </div>
-              <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Parse Raw Logs</label>
-                <button
-                  className={`${styles.toggleBtn} ${settings.parseRawLogs ? styles.toggleBtnOn : ''}`}
-                  onClick={() => setSettings({...settings, parseRawLogs: !settings.parseRawLogs})}
-                >
-                  <span className={styles.toggleSlider}></span>
-                  <span className={styles.toggleLabel}>{settings.parseRawLogs ? 'ON' : 'OFF'}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Alert Settings */}
-          <div className={styles.settingsSection}>
-            <h3 style={{color: 'var(--color-chart-cyan)', fontSize: 'var(--font-md)', marginBottom: 'var(--margin-md)'}}>
-              Alert Settings
-            </h3>
-            <div className={styles.formGrid}>
-              <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Alert on Errors</label>
-                <button
-                  className={`${styles.toggleBtn} ${settings.alertOnErrors ? styles.toggleBtnOn : ''}`}
-                  onClick={() => setSettings({...settings, alertOnErrors: !settings.alertOnErrors})}
-                >
-                  <span className={styles.toggleSlider}></span>
-                  <span className={styles.toggleLabel}>{settings.alertOnErrors ? 'ON' : 'OFF'}</span>
-                </button>
-              </div>
-              <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Alert Threshold (errors/min)</label>
-                <input
-                  type="number"
-                  className={styles.formInput}
-                  value={settings.alertThreshold}
-                  onChange={(e) => setSettings({...settings, alertThreshold: e.target.value})}
-                  disabled={!settings.alertOnErrors}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className={styles.actionButtons}>
-            <button className={styles.btnSecondary} onClick={() => toast.info('Resetting to default...')}>Reset to Default</button>
-            <button className={styles.btnPrimary} onClick={handleSave}>Save Settings</button>
+    <div className={styles.mainContent}>
+      <div className={`${styles.contentArea} ${styles.formPageContent}`}>
+        <div className={styles.contentHeader}>
+          <div>
+            <h2 className={styles.pageTitle}>Log Settings</h2>
+            <p className={styles.pageDescription}>
+              The syslog receiver of this NMS, and when a log message opens an
+              alert.
+            </p>
           </div>
         </div>
+
+        <div className={styles.settingsFormPanel}>
+          <div className={styles.settingsSection}>
+            <h3 className={localStyles.sectionTitle}>Now</h3>
+            <div className={localStyles.status}>
+              <div>
+                {settings.is_running ? (
+                  <Badge variant="success">Listening</Badge>
+                ) : (
+                  <Badge variant="warning">No report</Badge>
+                )}
+                <p className={styles.pageDescription}>
+                  {settings.is_running
+                    ? `UDP port ${settings.ports.join(' and ')}`
+                    : 'The syslog receiver does not report. Restart the NMS worker.'}
+                </p>
+              </div>
+              <div>
+                <strong>Last message from a device</strong>
+                <p className={styles.pageDescription}>
+                  {settings.last_received_at
+                    ? formatDayTime(settings.last_received_at, { seconds: true })
+                    : 'None yet'}
+                </p>
+              </div>
+              <div>
+                <strong>
+                  Not stored: {settings.skipped_count.toLocaleString()}
+                </strong>
+                <p className={styles.pageDescription}>
+                  Less severe than their{' '}
+                  <Link className={styles.linkBlue} href="/settings/log/collection-profile">
+                    Collection Profile
+                  </Link>{' '}
+                  allows
+                </p>
+              </div>
+              <div>
+                <strong>Kept for {settings.log_raw_days} days</strong>
+                <p className={styles.pageDescription}>
+                  {settings.is_auto_delete_on
+                    ? 'Then deleted. '
+                    : 'Automatic deletion is off. '}
+                  <Link className={styles.linkBlue} href="/settings/system/data-retention">
+                    Data Retention
+                  </Link>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className={styles.settingsSection}>
+            <h3 className={localStyles.sectionTitle}>Alerts</h3>
+            <div className={styles.formGrid}>
+              <FormField label="Open alerts for log messages">
+                <ToggleSwitch
+                  checked={form.is_alert_enabled}
+                  onChange={(value) => setField('is_alert_enabled', value)}
+                  disabled={!!busy}
+                  showInlineLabel
+                />
+              </FormField>
+              {form.is_alert_enabled && (
+                <>
+                  <FormField label="Severity" required>
+                    <SelectComponent
+                      value={form.alert_severity}
+                      onChange={(e) => setField('alert_severity', e.target.value)}
+                      options={ALERT_LEVELS}
+                      isClearable={false}
+                      isSearchable={false}
+                      isDisabled={!!busy}
+                    />
+                  </FormField>
+                  <FormField
+                    label="Messages within an hour"
+                    required
+                    helpText="So many messages of one severity from one device open the alert. 1 = the first one."
+                  >
+                    <Input
+                      type="text"
+                      value={form.alert_count}
+                      onChange={(e) => setField('alert_count', e.target.value)}
+                      error={!isCount(form.alert_count) && 'A number from 1 to 100000'}
+                      disabled={!!busy}
+                    />
+                  </FormField>
+                </>
+              )}
+            </div>
+            <p className={`${styles.pageDescription} ${localStyles.note}`}>
+              A device has one alert for each severity. It closes by itself when
+              the number within the last hour is lower again. Messages that are
+              not stored open no alert.
+            </p>
+          </div>
+        </div>
+
+        <div className={styles.actionButtons}>
+          <Button
+            variant="secondary"
+            onClick={() => setForm(mapSettingsToForm(settings))}
+            disabled={!!busy || !hasChanges}
+          >
+            Undo changes
+          </Button>
+          <Button
+            variant="cyan"
+            onClick={() =>
+              settings.is_alert_enabled && !form.is_alert_enabled
+                ? setIsConfirming(true)
+                : handleSave()
+            }
+            disabled={!!busy || !hasChanges || !isCount(form.alert_count)}
+          >
+            {busy ? 'Saving…' : 'Save Settings'}
+          </Button>
+        </div>
       </div>
-    </>
+
+      {isConfirming && (
+        <SwitchOffModal
+          itemName="Alerts for log messages"
+          effect="You get no alert when a device reports an error in its log. Log alerts that are open now are closed. The messages are still stored."
+          onConfirm={handleSave}
+          onClose={() => setIsConfirming(false)}
+        />
+      )}
+    </div>
   );
 };
 

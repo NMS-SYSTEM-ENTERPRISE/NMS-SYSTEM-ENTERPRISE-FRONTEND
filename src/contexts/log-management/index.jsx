@@ -111,6 +111,12 @@ export const LogManagementProvider = ({ children }) => {
     setPage(1);
   }, [startTime, endTime]);
 
+  // Opened from Settings > Log Inventory: every stored log of that source
+  useEffect(() => {
+    const source = new URLSearchParams(window.location.search).get('source');
+    if (source) setOwnFilters((prev) => ({ ...prev, source, timeRange: 'all' }));
+  }, []);
+
   // Other logs start at page 1 again
   const setActiveView = useCallback((view) => {
     setView(view);

@@ -1,224 +1,256 @@
-"use client";
-import { SelectComponent } from '@/components/ui/select';
-import { Icon } from '@iconify/react';
-import { useState } from 'react';
-import styles from './styles.module.css';
+'use client';
 
-import { toast } from 'sonner';
-// Mock data for the table
-const MOCK_PROFILES = [
-  {
-    id: '1',
-    name: 'a2dSensorAvailCLEAR',
-    trapOid: '1.3.6.1.4.1.21239.5.2.32767.0.21104',
-    usedCount: 0,
-  },
-  {
-    id: '2',
-    name: 'a2dSensorAvailCLEAR',
-    trapOid: '1.3.6.1.4.1.21239.5.1.32767.0.21104',
-    usedCount: 0,
-  },
+import { LoadError } from '@/components/features/settings/shared/load-error';
+import { SeverityBadge } from '@/components/features/trap-explorer/severity-badge';
+import { ActionCell } from '@/components/ui/action-cell';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
+import { Pagination } from '@/components/ui/pagination';
+import { SelectComponent } from '@/components/ui/select';
+import { Table } from '@/components/ui/table';
+import { useRequest } from '@/hooks/settings/useRequest';
+import { useToast } from '@/hooks/useToast';
+import {
+  deleteTrapProfileApi,
+  getTrapProfilesApi,
+} from '@/networking/settings/snmp-trap-apis';
+import { formatDayTime } from '@/utils/time';
+import { Icon } from '@iconify/react';
+import clsx from 'clsx';
+import { useCallback, useEffect, useState } from 'react';
+import styles from '../../shared-settings-styles.module.css';
+import localStyles from '../styles.module.css';
+import { ProfileForm } from './profile-form';
+
+const COLUMNS = [
+  { key: 'name', label: 'Name' },
+  { key: 'trap_oid', label: 'Trap OID', width: '27%' },
+  { key: 'severity', label: 'Severity', width: '110px' },
+  { key: 'received_count', label: 'Received', width: '110px' },
+  { key: 'last_received_at', label: 'Last received', width: '190px' },
+  { key: 'actions', label: 'Actions', align: 'right', width: '110px' },
+];
+const isUnnamed = ({ id, is_built_in }) => !id && !is_built_in;
+const FILTERS = [
+  { value: 'all', label: 'All traps', test: () => true },
+  { value: 'received', label: 'Received', test: (p) => p.received_count > 0 },
+  { value: 'unnamed', label: 'Received without a name', test: isUnnamed },
+  { value: 'own', label: 'Own profiles', test: ({ id }) => !!id },
+  { value: 'ignored', label: 'Ignored', test: ({ is_ignored }) => is_ignored },
 ];
 
 const SNMPTrapProfile = () => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  
-  // Form state
-  const [profileName, setProfileName] = useState('');
-  const [trapOid, setTrapOid] = useState('');
-  const [filter, setFilter] = useState('no');
-  const [translator, setTranslator] = useState('');
+  const [profiles, setProfiles] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [openForm, setOpenForm] = useState(null); // { profile }, null for a new one
+  const [profileToDelete, setProfileToDelete] = useState(null);
+  const { busy, run } = useRequest();
+  const { showSuccess } = useToast();
 
-  const filteredProfiles = MOCK_PROFILES.filter((profile) =>
-    profile.name.toLowerCase().includes(searchQuery.toLowerCase())
+  const loadProfiles = useCallback(
+    () =>
+      getTrapProfilesApi()
+        .then(({ data }) => setProfiles(data.items))
+        .catch((error) =>
+          setLoadError(error?.detail || error?.message || 'Please try again.')
+        ),
+    []
   );
+  useEffect(() => {
+    loadProfiles();
+  }, [loadProfiles]);
 
-  const handleReset = () => {
-    setProfileName('');
-    setTrapOid('');
-    setFilter('no');
-    setTranslator('');
+  if (!profiles) return <LoadError text={loadError} />;
+
+  const wanted = search.trim().toLowerCase();
+  const { test } = FILTERS.find(({ value }) => value === filter);
+  // The most received ones first
+  const foundProfiles = profiles
+    .filter(
+      (profile) =>
+        test(profile) &&
+        [profile.name, profile.trap_oid].some((value) =>
+          value.toLowerCase().includes(wanted)
+        )
+    )
+    .sort(
+      (a, b) =>
+        b.received_count - a.received_count || a.name.localeCompare(b.name)
+    );
+  const lastPage = Math.max(1, Math.ceil(foundProfiles.length / pageSize));
+  const shownPage = Math.min(page, lastPage);
+
+  const handleSaved = () => {
+    setOpenForm(null);
+    loadProfiles();
   };
 
-  const handleCreate = () => {
-    if (!profileName || !trapOid) {
-      toast.error('Please fill in required fields');
-      return;
+  const handleDelete = async (profile) => {
+    setProfileToDelete(null);
+    const answer = await run('delete', () => deleteTrapProfileApi(profile.id));
+    if (answer) showSuccess(answer.message);
+    loadProfiles();
+  };
+
+  const renderCell = (profile, { key }) => {
+    switch (key) {
+      case 'name':
+        return (
+          <>
+            <span className={styles.table_name}>{profile.name}</span>
+            {!profile.is_built_in && (
+              <p className={styles.pageDescription}>
+                {profile.id ? 'Own profile' : 'No name yet'}
+              </p>
+            )}
+            {profile.is_built_in && profile.id && (
+              <p className={styles.pageDescription}>Built in, changed</p>
+            )}
+          </>
+        );
+      case 'trap_oid':
+        return <span className={localStyles.oid}>{profile.trap_oid}</span>;
+      case 'severity':
+        return profile.is_ignored ? (
+          <Badge variant="neutral">Ignored</Badge>
+        ) : (
+          <SeverityBadge trap={profile} />
+        );
+      case 'received_count':
+        return profile.received_count.toLocaleString();
+      case 'last_received_at':
+        return profile.last_received_at
+          ? formatDayTime(profile.last_received_at)
+          : 'Never';
+      case 'actions':
+        return (
+          <ActionCell
+            actions={[
+              {
+                icon: 'mdi:pencil',
+                title: isUnnamed(profile) ? 'Give it a name' : 'Edit',
+                variant: 'primary',
+                onClick: () => setOpenForm({ profile }),
+                disabled: !!busy,
+              },
+              {
+                icon: 'mdi:trash-can-outline',
+                title: profile.id ? 'Delete' : 'No own profile to delete',
+                variant: 'danger',
+                onClick: () => setProfileToDelete(profile),
+                disabled: !!busy || !profile.id,
+              },
+            ]}
+          />
+        );
+      default:
+        return profile[key];
     }
-    toast.success('SNMP Trap Profile created successfully!');
-    setShowCreateForm(false);
   };
 
   return (
-    <>
-      <div className={styles.mainContent} style={{marginLeft: 0, width: '100%'}}>
-        {!showCreateForm ? (
-          <>
-            <div className={styles.toolbar}>
-              <div className={styles.searchBar}>
-                <Icon icon="mdi:magnify" className={styles.searchIcon} width={18} height={18} />
-                <input
-                  type="text"
-                  placeholder="Search"
-                  className={styles.searchInput}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
-              <button
-                className={styles.createBtn}
-                onClick={() => setShowCreateForm(true)}
-              >
-                Create SNMP Trap Profile
-              </button>
+    <div className={styles.mainContent}>
+      <div className={`${styles.contentArea} ${styles.formPageContent}`}>
+        <div className={styles.contentHeader}>
+          <div>
+            <h2 className={styles.pageTitle}>SNMP Trap Profile</h2>
+            <p className={styles.pageDescription}>
+              The name, severity and message a trap gets when a device sends it.
+              Critical and major traps open an alert.
+            </p>
+          </div>
+          <div className={styles.headerActions}>
+            <Button
+              variant="cyan"
+              className={localStyles.createButton}
+              onClick={() => setOpenForm({ profile: null })}
+            >
+              Create Profile
+            </Button>
+          </div>
+        </div>
+
+        <div className={styles.settingsSection}>
+          <div className={clsx(styles.toolbar, localStyles.toolbar)}>
+            <div className={styles.searchBox}>
+              <Icon icon="mdi:magnify" width={18} height={18} />
+              <input
+                type="text"
+                placeholder="Search name or trap OID"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+              />
             </div>
-            <div className={styles.tableContainer}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th>
-                      SNMP TRAP PROFILE NAME{' '}
-                      <span className={styles.sortIcon}>↑</span>
-                    </th>
-                    <th>TRAP OID</th>
-                    <th>USED COUNT</th>
-                    <th>ACTIONS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredProfiles.map((profile) => (
-                    <tr key={profile.id}>
-                      <td className={styles.nameCell}>{profile.name}</td>
-                      <td>{profile.trapOid}</td>
-                      <td>
-                        <span className={styles.usedCount}>
-                          {profile.usedCount}
-                        </span>
-                      </td>
-                      <td>
-                        <button className={styles.actionBtn}>⋮</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className={styles.pagination}>
-              <div className={styles.paginationControls}>
-                <button className={styles.pageBtn}>«</button>
-                <button className={styles.pageBtn}>‹</button>
-                <button className={styles.pageBtn}>1</button>
-                <button className={styles.pageBtn}>2</button>
-                <button className={styles.pageBtn}>›</button>
-                <button className={styles.pageBtn}>»</button>
-                <SelectComponent
-                  className={styles.itemsSelect}
-                  value={50}
-                  onChange={() => {}}
-                  options={[
-                    { value: 50, label: '50' },
-                  ]}
-                  placeholder="50"
-                  isSearchable={false}
-                />
-                <span className={styles.paginationText}>
-                  Items per page
-                </span>
-              </div>
-              <div className={styles.paginationInfo}>
-                1 - 50 of 2 Items
-              </div>
-            </div>
-          </>
-        ) : (
-          <div className={styles.formContainer}>
-            <div className={styles.formHeader}>
-              <button
-                className={styles.backBtn}
-                onClick={() => setShowCreateForm(false)}
-              >
-                <Icon icon="mdi:chevron-left" width={20} height={20} />
-              </button>
-              <h2 className={styles.formTitle}>Create SNMP Trap Profile</h2>
-            </div>
-            <div className={styles.form}>
-              <div className={styles.formGroup}>
-                <label className={styles.label}>
-                  SNMP Trap Profile Name{' '}
-                  <span className={styles.required}>*</span>
-                </label>
-                <input
-                  type="text"
-                  className={styles.input}
-                  placeholder="Must be unique"
-                  value={profileName}
-                  onChange={(e) => setProfileName(e.target.value)}
-                />
-              </div>
-              <div className={styles.formGroup}>
-                <label className={styles.label}>
-                  Trap OID <span className={styles.required}>*</span>
-                </label>
-                <input
-                  type="text"
-                  className={styles.input}
-                  placeholder="e.g. 1.3.6.1.6.3.1.1.5.3 ( Must be unique )"
-                  value={trapOid}
-                  onChange={(e) => setTrapOid(e.target.value)}
-                />
-              </div>
-              <div className={styles.formGroup}>
-                <label className={styles.label}>
-                  Filter{' '}
-                  <Icon icon="mdi:help-circle" width={14} height={14} className={styles.helpIcon} />
-                </label>
-                <div className={styles.toggleGroup}>
-                  <button
-                    className={`${styles.toggleBtn} ${
-                      filter === 'yes' ? styles.toggleBtnActive : ''
-                    }`}
-                    onClick={() => setFilter('yes')}
-                  >
-                    Yes
-                  </button>
-                  <button
-                    className={`${styles.toggleBtn} ${
-                      filter === 'no' ? styles.toggleBtnActive : ''
-                    }`}
-                    onClick={() => setFilter('no')}
-                  >
-                    No
-                  </button>
-                </div>
-              </div>
-              <div className={styles.formGroup}>
-                <label className={styles.label}>SNMP Trap Translator</label>
-                <textarea
-                  className={styles.textarea}
-                  placeholder="Provide the message you want to format a trap message using variable bindings. Variable binding index starts from 1 ($1 and so forth)."
-                  rows={6}
-                  value={translator}
-                  onChange={(e) => setTranslator(e.target.value)}
-                />
-              </div>
-              <div className={styles.formActions}>
-                <button className={styles.resetBtn} onClick={handleReset}>
-                  Reset
-                </button>
-                <button
-                  className={styles.createBtnPrimary}
-                  onClick={handleCreate}
-                >
-                  Create
-                </button>
-              </div>
+            <div className={localStyles.filter}>
+              <SelectComponent
+                value={filter}
+                onChange={(e) => {
+                  setFilter(e.target.value);
+                  setPage(1);
+                }}
+                options={FILTERS.map(({ value, label, test: isShown }) => ({
+                  value,
+                  label: `${label} (${profiles.filter(isShown).length})`,
+                }))}
+                isClearable={false}
+                isSearchable={false}
+              />
             </div>
           </div>
-        )}
+          <Table
+            className={clsx(styles.wideTable, localStyles.table)}
+            columns={COLUMNS}
+            data={foundProfiles.slice(
+              (shownPage - 1) * pageSize,
+              shownPage * pageSize
+            )}
+            keyExtractor={(profile) => profile.trap_oid}
+            renderCell={renderCell}
+            emptyTitle="No trap found"
+            emptyMessage="Try another search or filter."
+            emptyIcon="mdi:magnify"
+          />
+          <Pagination
+            currentPage={shownPage}
+            totalItems={foundProfiles.length}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
+          <p className={`${styles.pageDescription} ${localStyles.note}`}>
+            Received: the stored traps, repeats counted. A changed profile works
+            for new traps; the ones in Event Monitor stay as they are.
+          </p>
+        </div>
       </div>
-    </>
+
+      {openForm && (
+        <ProfileForm
+          profile={openForm.profile}
+          onSaved={handleSaved}
+          onClose={() => setOpenForm(null)}
+        />
+      )}
+
+      {profileToDelete && (
+        <DeleteConfirmationModal
+          isOpen
+          onClose={() => setProfileToDelete(null)}
+          onConfirm={() => handleDelete(profileToDelete)}
+          itemName={profileToDelete.name}
+          itemType="SNMP Trap Profile"
+          warningText="New traps get their usual name, severity and message again. The profile can be restored from the Recycle Bin."
+        />
+      )}
+    </div>
   );
 };
 

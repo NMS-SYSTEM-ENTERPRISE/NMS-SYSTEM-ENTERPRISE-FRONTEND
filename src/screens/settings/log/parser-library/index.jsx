@@ -1,94 +1,128 @@
-"use client";
-import { SelectComponent } from '@/components/ui/select';
-import { Icon } from '@iconify/react';
-import { useState } from 'react';
-import sharedStyles from '../../shared-settings-styles.module.css';
+'use client';
 
-const MOCK_PARSERS = [
-  { id: 1, name: 'Cisco Syslog Parser', description: 'Parses standard Cisco IOS syslog messages', type: 'Regex', version: '1.2.0' },
-  { id: 2, name: 'Linux Audit Parser', description: 'Parses Linux auditd logs', type: 'Regex', version: '1.0.5' },
+import { LoadError } from '@/components/features/settings/shared/load-error';
+import { ActionCell } from '@/components/ui/action-cell';
+import { Badge } from '@/components/ui/badge';
+import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
+import {
+  deleteLogParserApi,
+  getLogParsersApi,
+} from '@/networking/settings/log-setting-apis';
+import { useState } from 'react';
+import styles from '../../shared-settings-styles.module.css';
+import localStyles from '../../snmp-trap/styles.module.css';
+import { LogListPage } from '../log-list-page';
+import { useLogItems } from '../use-log-items';
+import { ParserForm } from './parser-form';
+
+const COLUMNS = [
+  { key: 'name', label: 'Parser Name', width: '24%' },
+  { key: 'status', label: 'Status', width: '130px' },
+  { key: 'pattern', label: 'Pattern', width: '28%' },
+  { key: 'description', label: 'Description' },
+  { key: 'actions', label: 'Actions', align: 'right', width: '140px' },
 ];
+const LABELS = { button: 'Create Parser', search: 'Search name, description or pattern' };
 
 const LogParserLibrary = () => {
-  const [searchTerm, setSearchTerm] = useState('');
+  const { data, loadError, isBusy, load, change } = useLogItems(getLogParsersApi);
+  const [openForm, setOpenForm] = useState(null); // { parser }, null for a new one
+  const [parserToDelete, setParserToDelete] = useState(null);
+
+  if (!data) return <LoadError text={loadError} />;
+
+  const handleSaved = () => {
+    setOpenForm(null);
+    load();
+  };
+  const handleDelete = async () => {
+    setParserToDelete(null);
+    await change(() => deleteLogParserApi(parserToDelete.id));
+  };
+
+  const renderStatus = ({ is_built_in, is_enabled }) => {
+    if (is_built_in) return <Badge variant="info">Built in</Badge>;
+    return is_enabled ? (
+      <Badge variant="success">On</Badge>
+    ) : (
+      <Badge variant="neutral">Switched off</Badge>
+    );
+  };
+
+  const renderCell = (parser, { key }) => {
+    switch (key) {
+      case 'name':
+        return <span className={styles.table_name}>{parser.name}</span>;
+      case 'pattern':
+        return <span className={localStyles.oid}>{parser.pattern}</span>;
+      case 'status':
+        return renderStatus(parser);
+      case 'actions':
+        return (
+          <ActionCell
+            actions={[
+              {
+                icon: 'mdi:pencil',
+                title: parser.is_built_in ? 'Built in: cannot be changed' : 'Edit',
+                variant: 'primary',
+                onClick: () => setOpenForm({ parser }),
+                disabled: isBusy || parser.is_built_in,
+              },
+              {
+                icon: 'mdi:content-copy',
+                title: 'Copy',
+                onClick: () =>
+                  setOpenForm({
+                    parser: { ...parser, id: null, name: `${parser.name} copy` },
+                  }),
+                disabled: isBusy,
+              },
+              {
+                icon: 'mdi:trash-can-outline',
+                title: parser.is_built_in ? 'Built in: cannot be deleted' : 'Delete',
+                variant: 'danger',
+                onClick: () => setParserToDelete(parser),
+                disabled: isBusy || parser.is_built_in,
+              },
+            ]}
+          />
+        );
+      default:
+        return parser[key];
+    }
+  };
 
   return (
-    <>
-      <div className={sharedStyles.mainContent} style={{marginLeft: 0, width: '100%'}}>
-        <div className={sharedStyles.contentArea}>
-          <div className={sharedStyles.contentHeader}>
-            <div>
-              <h2 className={sharedStyles.pageTitle}>Log Parser Library</h2>
-              <p className={sharedStyles.pageDescription}>
-                Manage log parsers, regex patterns, and field mappings for log processing.
-              </p>
-            </div>
-            <button className={sharedStyles.btnPrimary}>Add New Parser</button>
-          </div>
-
-          <div className={sharedStyles.toolbar}>
-            <div className={sharedStyles.searchBox}>
-              <Icon icon="mdi:magnify" width={18} height={18} />
-              <input
-                type="text"
-                placeholder="Search parsers"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className={sharedStyles.tableContainer}>
-            <table className={sharedStyles.table}>
-              <thead>
-                <tr>
-                  <th>PARSER NAME <Icon icon="mdi:arrow-up" width={14} height={14} /></th>
-                  <th>DESCRIPTION</th>
-                  <th>TYPE</th>
-                  <th>VERSION</th>
-                  <th>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {MOCK_PARSERS.map((parser) => (
-                  <tr key={parser.id}>
-                    <td><a href="#" className={sharedStyles.linkBlue}>{parser.name}</a></td>
-                    <td>{parser.description}</td>
-                    <td>{parser.type}</td>
-                    <td><span className={sharedStyles.badgeInfo}>{parser.version}</span></td>
-                    <td>
-                      <div className={sharedStyles.actions}>
-                        <button className={sharedStyles.actionBtn} title="Edit"><Icon icon="mdi:pencil" width={18} height={18} /></button>
-                        <button className={sharedStyles.actionBtn} title="Duplicate"><Icon icon="mdi:content-copy" width={18} height={18} /></button>
-                        <button className={sharedStyles.actionBtn} title="Delete"><Icon icon="mdi:trash-can-outline" width={18} height={18} /></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className={sharedStyles.pagination}>
-            <button className={sharedStyles.paginationBtn} disabled><Icon icon="mdi:chevron-double-left" width={18} height={18} /></button>
-            <button className={sharedStyles.paginationBtn} disabled><Icon icon="mdi:chevron-left" width={18} height={18} /></button>
-            <span className={sharedStyles.pageNumber}>1</span>
-            <button className={sharedStyles.paginationBtn} disabled><Icon icon="mdi:chevron-right" width={18} height={18} /></button>
-            <button className={sharedStyles.paginationBtn} disabled><Icon icon="mdi:chevron-double-right" width={18} height={18} /></button>
-            <SelectComponent
-              className={sharedStyles.itemsPerPageSelect}
-              value={50}
-              onChange={() => {}}
-              options={[{ value: 50, label: '50' }]}
-              placeholder="50"
-              isSearchable={false}
-            />
-            <span className={sharedStyles.paginationInfo}>Items per page</span>
-            <span className={sharedStyles.paginationTotal}>1 - {MOCK_PARSERS.length} of {MOCK_PARSERS.length} Items</span>
-          </div>
-        </div>
-      </div>
-    </>
+    <LogListPage
+      title="Log Parser Library"
+      description="A parser finds the readable part and the event number in the message of a device. Log Management, alerts and reports show that part."
+      labels={LABELS}
+      onCreate={() => setOpenForm({ parser: null })}
+      items={data.items}
+      columns={COLUMNS}
+      getKey={(parser) => parser.id || parser.name}
+      renderCell={renderCell}
+      getSearchTexts={({ name, description, pattern }) => [name, description, pattern]}
+      note="Your own parsers are tried first, by name; the first one that fits is used. The full message stays stored, so a parser works for old messages too."
+    >
+      {openForm && (
+        <ParserForm
+          parser={openForm.parser}
+          onSaved={handleSaved}
+          onClose={() => setOpenForm(null)}
+        />
+      )}
+      {parserToDelete && (
+        <DeleteConfirmationModal
+          isOpen
+          onClose={() => setParserToDelete(null)}
+          onConfirm={handleDelete}
+          itemName={parserToDelete.name}
+          itemType="Log Parser"
+          warningText="Its messages are shown as they were received again. The parser can be restored from the Recycle Bin."
+        />
+      )}
+    </LogListPage>
   );
 };
 

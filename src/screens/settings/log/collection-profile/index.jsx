@@ -1,95 +1,144 @@
-"use client";
-import { SelectComponent } from '@/components/ui/select';
-import { Icon } from '@iconify/react';
-import { useState } from 'react';
-import sharedStyles from '../../shared-settings-styles.module.css';
+'use client';
 
-const MOCK_PROFILES = [
-  { id: 1, name: 'Default Syslog Profile', description: 'Standard syslog collection on port 514', type: 'UDP', port: 514, sources: 12 },
-  { id: 2, name: 'Secure Log Profile', description: 'Encrypted log collection via TLS', type: 'TCP/TLS', port: 6514, sources: 5 },
+import { LoadError } from '@/components/features/settings/shared/load-error';
+import { ActionCell } from '@/components/ui/action-cell';
+import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
+import {
+  deleteLogProfileApi,
+  getLogProfilesApi,
+  getLogSourcesApi,
+} from '@/networking/settings/log-setting-apis';
+import { useEffect, useState } from 'react';
+import styles from '../../shared-settings-styles.module.css';
+import localStyles from '../../snmp-trap/styles.module.css';
+import { LogListPage } from '../log-list-page';
+import { getLevelLabel } from '../severity-levels';
+import { useLogItems } from '../use-log-items';
+import { ProfileForm } from './profile-form';
+
+const SHOWN_SOURCES = 3;
+const COLUMNS = [
+  { key: 'name', label: 'Profile Name', width: '22%' },
+  { key: 'lowest_severity', label: 'Store', width: '170px' },
+  { key: 'sources', label: 'Sources', width: '28%' },
+  { key: 'description', label: 'Description' },
+  { key: 'actions', label: 'Actions', align: 'right', width: '110px' },
 ];
+const LABELS = { button: 'Create Profile', search: 'Search name, description or source' };
 
 const CollectionProfile = () => {
-  const [searchTerm, setSearchTerm] = useState('');
+  const { data, loadError, isBusy, load, change } = useLogItems(getLogProfilesApi);
+  const [sources, setSources] = useState([]);
+  const [openForm, setOpenForm] = useState(null); // { profile }, null for a new one
+  const [profileToDelete, setProfileToDelete] = useState(null);
+
+  useEffect(() => {
+    // For the names and the choice in the form: without them the IP addresses are shown
+    getLogSourcesApi()
+      .then((answer) => setSources(answer.data.items))
+      .catch(() => {});
+  }, []);
+
+  if (!data) return <LoadError text={loadError} />;
+
+  const names = new Map(sources.map(({ ip, name }) => [ip, name]));
+  const describeSources = ({ is_default, source_ips }) => {
+    if (is_default) return 'All others';
+    const shown = source_ips
+      .slice(0, SHOWN_SOURCES)
+      .map((ip) => names.get(ip) || ip)
+      .join(', ');
+    const rest = source_ips.length - SHOWN_SOURCES;
+    return rest > 0 ? `${shown} and ${rest} more` : shown;
+  };
+  const getSourcesOfOthers = (profile) =>
+    new Map(
+      data.items
+        .filter(({ id }) => id !== profile?.id)
+        .flatMap(({ name, source_ips }) => source_ips.map((ip) => [ip, name]))
+    );
+
+  const handleSaved = () => {
+    setOpenForm(null);
+    load();
+  };
+  const handleDelete = async () => {
+    setProfileToDelete(null);
+    await change(() => deleteLogProfileApi(profileToDelete.id));
+  };
+
+  const renderCell = (profile, { key }) => {
+    switch (key) {
+      case 'name':
+        return <span className={styles.table_name}>{profile.name}</span>;
+      case 'sources':
+        return <span className={localStyles.oid}>{describeSources(profile)}</span>;
+      case 'lowest_severity':
+        return getLevelLabel(profile.lowest_severity);
+      case 'actions':
+        return (
+          <ActionCell
+            actions={[
+              {
+                icon: 'mdi:pencil',
+                title: 'Edit',
+                variant: 'primary',
+                onClick: () => setOpenForm({ profile }),
+                disabled: isBusy,
+              },
+              {
+                icon: 'mdi:trash-can-outline',
+                title: profile.is_default ? 'The Default profile cannot be deleted' : 'Delete',
+                variant: 'danger',
+                onClick: () => setProfileToDelete(profile),
+                disabled: isBusy || profile.is_default,
+              },
+            ]}
+          />
+        );
+      default:
+        return profile[key];
+    }
+  };
 
   return (
-    <>
-      <div className={sharedStyles.mainContent} style={{marginLeft: 0, width: '100%'}}>
-        <div className={sharedStyles.contentArea}>
-          <div className={sharedStyles.contentHeader}>
-            <div>
-              <h2 className={sharedStyles.pageTitle}>Collection Profile</h2>
-              <p className={sharedStyles.pageDescription}>
-                Define how logs are collected from different sources including protocols and ports.
-              </p>
-            </div>
-            <button className={sharedStyles.btnPrimary}>Create Profile</button>
-          </div>
-
-          <div className={sharedStyles.toolbar}>
-            <div className={sharedStyles.searchBox}>
-              <Icon icon="mdi:magnify" width={18} height={18} />
-              <input
-                type="text"
-                placeholder="Search profiles"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className={sharedStyles.tableContainer}>
-            <table className={sharedStyles.table}>
-              <thead>
-                <tr>
-                  <th>PROFILE NAME <Icon icon="mdi:arrow-up" width={14} height={14} /></th>
-                  <th>DESCRIPTION</th>
-                  <th>TYPE</th>
-                  <th>PORT</th>
-                  <th>SOURCES</th>
-                  <th>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {MOCK_PROFILES.map((profile) => (
-                  <tr key={profile.id}>
-                    <td><a href="#" className={sharedStyles.linkBlue}>{profile.name}</a></td>
-                    <td>{profile.description}</td>
-                    <td>{profile.type}</td>
-                    <td>{profile.port}</td>
-                    <td><span className={sharedStyles.badgeInfo}>{profile.sources}</span></td>
-                    <td>
-                      <div className={sharedStyles.actions}>
-                        <button className={sharedStyles.actionBtn} title="Edit"><Icon icon="mdi:pencil" width={18} height={18} /></button>
-                        <button className={sharedStyles.actionBtn} title="Delete"><Icon icon="mdi:trash-can-outline" width={18} height={18} /></button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className={sharedStyles.pagination}>
-            <button className={sharedStyles.paginationBtn} disabled><Icon icon="mdi:chevron-double-left" width={18} height={18} /></button>
-            <button className={sharedStyles.paginationBtn} disabled><Icon icon="mdi:chevron-left" width={18} height={18} /></button>
-            <span className={sharedStyles.pageNumber}>1</span>
-            <button className={sharedStyles.paginationBtn} disabled><Icon icon="mdi:chevron-right" width={18} height={18} /></button>
-            <button className={sharedStyles.paginationBtn} disabled><Icon icon="mdi:chevron-double-right" width={18} height={18} /></button>
-            <SelectComponent
-              className={sharedStyles.itemsPerPageSelect}
-              value={50}
-              onChange={() => {}}
-              options={[{ value: 50, label: '50' }]}
-              placeholder="50"
-              isSearchable={false}
-            />
-            <span className={sharedStyles.paginationInfo}>Items per page</span>
-            <span className={sharedStyles.paginationTotal}>1 - {MOCK_PROFILES.length} of {MOCK_PROFILES.length} Items</span>
-          </div>
-        </div>
-      </div>
-    </>
+    <LogListPage
+      title="Collection Profile"
+      description="Which log messages are stored, for each group of devices. Most messages are informational: leaving them out saves a lot of space."
+      labels={LABELS}
+      onCreate={() => setOpenForm({ profile: null })}
+      items={data.items}
+      columns={COLUMNS}
+      getKey={(profile) => profile.id || 'default'}
+      renderCell={renderCell}
+      getSearchTexts={({ name, description, source_ips }) => [
+        name,
+        description,
+        ...source_ips,
+        ...source_ips.map((ip) => names.get(ip)),
+      ]}
+      note="Messages arrive by UDP on port 514 and 1514. Log forwarders also get the messages that are not stored here."
+    >
+      {openForm && (
+        <ProfileForm
+          profile={openForm.profile}
+          sources={sources}
+          usedBy={getSourcesOfOthers(openForm.profile)}
+          onSaved={handleSaved}
+          onClose={() => setOpenForm(null)}
+        />
+      )}
+      {profileToDelete && (
+        <DeleteConfirmationModal
+          isOpen
+          onClose={() => setProfileToDelete(null)}
+          onConfirm={handleDelete}
+          itemName={profileToDelete.name}
+          itemType="Collection Profile"
+          warningText="Its sources follow the Default profile again. The profile can be restored from the Recycle Bin."
+        />
+      )}
+    </LogListPage>
   );
 };
 

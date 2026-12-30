@@ -1,0 +1,58 @@
+.form {
+  width: min(720px, 90vw);
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.table table {
+  min-width: 980px;
+}
+
+.toolbar {
+  flex-wrap: wrap;
+}
+
+.note {
+  margin-top: var(--margin-lg);
+}
+
+.warning {
+  color: var(--color-warning);
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gap-md);
+  margin-top: var(--margin-lg);
+}
+
+.createButton {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.oid {
+  overflow-wrap: anywhere;
+}
+
+.filter {
+  min-width: 220px;
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-md) var(--gap-xl);
+}
+
+.list {
+  margin: var(--margin-md) 0;
+  padding-left: var(--padding-lg);
+}
+
+.sectionTitle {
+  margin-bottom: var(--margin-md);
+}

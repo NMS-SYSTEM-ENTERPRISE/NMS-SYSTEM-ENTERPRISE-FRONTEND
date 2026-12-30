@@ -1,182 +1,282 @@
-"use client";
-import { SelectComponent } from '@/components/ui/select';
-import { Icon } from '@iconify/react';
-import { useState } from 'react';
-import styles from './styles.module.css';
+'use client';
 
-import { toast } from 'sonner';
-// Mock NetRoute data
-const MOCK_NETROUTES = [
-  { id: 1, routeName: 'OpenAI', source: 'AIOps', destination: 'www.openai.com', port: 443, tag: 'openai', manageStatus: true },
-  { id: 2, routeName: 'fb', source: 'AIOps', destination: 'www.facebook.com', port: 443, tag: 'fb', manageStatus: true },
+import { LoadError } from '@/components/features/settings/shared/load-error';
+import { ActionCell } from '@/components/ui/action-cell';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
+import { Table } from '@/components/ui/table';
+import { ToggleSwitch } from '@/components/ui/toggle-switch';
+import { useIsAdmin } from '@/hooks/settings/useIsAdmin';
+import { useRequest } from '@/hooks/settings/useRequest';
+import { useToast } from '@/hooks/useToast';
+import {
+  deleteNetRouteApi,
+  getNetRoutesApi,
+  runNetRouteApi,
+  updateNetRouteApi,
+} from '@/networking/settings/monitor/netroutes-apis';
+import { formatDayTime } from '@/utils/time';
+import { Icon } from '@iconify/react';
+import { useCallback, useEffect, useState } from 'react';
+import styles from '../shared-settings-styles.module.css';
+import { RouteForm } from './route-form';
+import { RoutePath } from './route-path';
+import { formatLatency, StatusBadge } from './route-status';
+import localStyles from './styles.module.css';
+
+const REFRESH_MS = 30000;
+const REFRESH_WHILE_CHECKING_MS = 5000;
+
+const COLUMNS = [
+  { key: 'name', label: 'Route name' },
+  { key: 'target', label: 'Destination' },
+  { key: 'interval', label: 'Interval', width: '100px' },
+  { key: 'last_run_at', label: 'Last check', width: '165px' },
+  { key: 'path', label: 'Path', width: '150px' },
+  { key: 'status', label: 'Status', width: '190px' },
+  { key: 'is_enabled', label: 'Manage status', width: '145px' },
+  { key: 'actions', label: 'Actions', align: 'right', width: '190px' },
 ];
 
-const NetRouteSettings = () => {
-  const [tableSearchTerm, setTableSearchTerm] = useState('');
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [formData, setFormData] = useState({
-    routeName: '',
-    destination: '',
-    port: '0',
-    intervalTime: '5',
-    source: '',
-    tags: [],
-  });
+const isChecking = (route) =>
+  route.is_enabled && !!(route.requested_at || route.started_at);
 
-  const filteredNetRoutes = MOCK_NETROUTES.filter(
-    (route) =>
-      route.routeName.toLowerCase().includes(tableSearchTerm.toLowerCase()) ||
-      route.destination.toLowerCase().includes(tableSearchTerm.toLowerCase())
+const renderStatus = (route) => {
+  if (!route.is_enabled) return <Badge>Off</Badge>;
+  if (route.started_at) return <Badge variant="info">Running</Badge>;
+  if (route.requested_at || !route.last_status)
+    return <Badge variant="info">Waiting</Badge>;
+  return (
+    <>
+      <StatusBadge status={route.last_status} />
+      {route.last_status === 'not_reached' && route.failures > 1 && (
+        <p className={localStyles.detail}>{route.failures} times in a row</p>
+      )}
+      {route.last_error && (
+        <p className={localStyles.error}>{route.last_error}</p>
+      )}
+    </>
   );
+};
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+const NetRouteSettings = () => {
+  const [data, setData] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [search, setSearch] = useState('');
+  const [openForm, setOpenForm] = useState(null); // { route }, null for a new one
+  const [openPath, setOpenPath] = useState(null); // the route
+  const [routeToDelete, setRouteToDelete] = useState(null);
+  const isAdmin = useIsAdmin();
+  const { busy, run } = useRequest();
+  const { showSuccess } = useToast();
+
+  const loadRoutes = useCallback(
+    () =>
+      getNetRoutesApi()
+        .then((response) => setData(response.data))
+        .catch((error) =>
+          setLoadError(error?.detail || error?.message || 'Please try again.')
+        ),
+    []
+  );
+  const refreshMs = data?.items.some(isChecking)
+    ? REFRESH_WHILE_CHECKING_MS
+    : REFRESH_MS;
+
+  useEffect(() => {
+    loadRoutes();
+  }, [loadRoutes]);
+  useEffect(() => {
+    const timer = setInterval(loadRoutes, refreshMs);
+    return () => clearInterval(timer);
+  }, [loadRoutes, refreshMs]);
+
+  if (!data) return <LoadError text={loadError} />;
+
+  const text = search.trim().toLowerCase();
+  const routes = data.items.filter(({ name, target }) =>
+    `${name} ${target}`.toLowerCase().includes(text)
+  );
+  const isLocked = !!busy || !isAdmin;
+
+  const handleSaved = () => {
+    setOpenForm(null);
+    loadRoutes();
   };
 
-  const handleCreateNetRoute = (e) => {
-    e.preventDefault();
-    toast.success('NetRoute created successfully!');
-    setShowCreateModal(false);
-    handleReset();
+  const handleSwitch = async (route, isEnabled) => {
+    const saved = await run('switch', () =>
+      updateNetRouteApi(route.id, {
+        name: route.name,
+        target: route.target,
+        interval_minutes: route.interval_minutes,
+        max_hops: route.max_hops,
+        failures_for_alert: route.failures_for_alert,
+        is_enabled: isEnabled,
+      })
+    );
+    if (saved)
+      showSuccess(`"${saved.name}" is switched ${isEnabled ? 'on' : 'off'}.`);
+    loadRoutes();
   };
 
-  const handleReset = () => {
-    setFormData({ routeName: '', destination: '', port: '0', intervalTime: '5', source: '', tags: [] });
+  const handleRun = async (route) => {
+    const answer = await run('run', () => runNetRouteApi(route.id));
+    if (answer) showSuccess(answer.message);
+    loadRoutes();
+  };
+
+  const handleDelete = async () => {
+    const { id } = routeToDelete;
+    setRouteToDelete(null);
+    const answer = await run('delete', () => deleteNetRouteApi(id));
+    if (answer) showSuccess(answer.message);
+    loadRoutes();
+  };
+
+  const renderCell = (route, { key }) => {
+    switch (key) {
+      case 'name':
+        return <span className={styles.table_name}>{route.name}</span>;
+      case 'target':
+        return <span className={localStyles.target}>{route.target}</span>;
+      case 'interval':
+        return `${route.interval_minutes} min`;
+      case 'last_run_at':
+        return route.last_run_at ? formatDayTime(route.last_run_at) : 'None yet';
+      case 'path':
+        return route.last_status === 'reached'
+          ? `${route.last_hop_count} ${route.last_hop_count === 1 ? 'hop' : 'hops'}, ${formatLatency(route.last_latency_ms)}`
+          : '-';
+      case 'status':
+        return renderStatus(route);
+      case 'is_enabled':
+        return (
+          <ToggleSwitch
+            checked={route.is_enabled}
+            onChange={(value) => handleSwitch(route, value)}
+            disabled={isLocked}
+            showInlineLabel
+          />
+        );
+      case 'actions':
+        return (
+          <ActionCell
+            actions={[
+              {
+                icon: 'mdi:routes',
+                title: 'Show the path',
+                onClick: () => setOpenPath(route),
+              },
+              {
+                icon: 'mdi:play-circle',
+                title: 'Check now',
+                variant: 'primary',
+                onClick: () => handleRun(route),
+                disabled: isLocked || !route.is_enabled || isChecking(route),
+              },
+              {
+                icon: 'mdi:pencil',
+                title: 'Edit',
+                variant: 'primary',
+                onClick: () => setOpenForm({ route }),
+                disabled: isLocked,
+              },
+              {
+                icon: 'mdi:trash-can-outline',
+                title: 'Delete',
+                variant: 'danger',
+                onClick: () => setRouteToDelete(route),
+                disabled: isLocked,
+              },
+            ]}
+          />
+        );
+      default:
+        return route[key];
+    }
   };
 
   return (
-    <>
-      <div className={styles.mainContent} style={{marginLeft: 0, width: '100%'}}>
-        {/* Page Header */}
-        <div className={styles.pageHeader}>
-          <h1 className={styles.pageTitle}>NetRoute Settings</h1>
-          <p className={styles.pageDescription}>
-            Effortlessly track network paths with NetRoute Analysis in NetMonitor.
-          </p>
-        </div>
-
-        {/* Toolbar */}
-        <div className={styles.mainContent_header}>
-          <div className={styles.searchBar}>
-            <Icon icon="mdi:magnify" width={18} height={18} />
-            <input
-              type="text"
-              placeholder="Search"
-              value={tableSearchTerm}
-              onChange={(e) => setTableSearchTerm(e.target.value)}
-            />
+    <div className={styles.mainContent}>
+      <div className={`${styles.contentArea} ${styles.formPageContent}`}>
+        <div className={styles.contentHeader}>
+          <div>
+            <h2 className={styles.pageTitle}>NetRoute Settings</h2>
+            <p className={styles.pageDescription}>
+              Follows the network path from the NMS server to chosen
+              destinations and opens an alert when one is not reached.
+            </p>
           </div>
-          <button
-            className={styles.createBtn}
-            onClick={() => setShowCreateModal(true)}
-          >
-            Create NetRoute
-          </button>
         </div>
 
-        {/* Table */}
-        <div className={styles.tableContainer}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>ROUTE NAME</th>
-                <th>SOURCE</th>
-                <th>DESTINATION</th>
-                <th>PORT</th>
-                <th>TAG</th>
-                <th>MANAGE STATUS</th>
-                <th>ACTIONS</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredNetRoutes.map((route) => (
-                <tr key={route.id}>
-                  <td className={styles.routeNameCell}>{route.routeName}</td>
-                  <td><span className={styles.sourceBadge}>{route.source}</span></td>
-                  <td className={styles.destinationCell}>{route.destination}</td>
-                  <td>{route.port}</td>
-                  <td>{route.tag && <span className={styles.tagBadge}>{route.tag}</span>}</td>
-                  <td>
-                    <div className={styles.statusToggle}>
-                      <Icon icon="mdi:refresh" width={16} height={16} className={styles.statusIcon} />
-                      <span className={`${styles.statusDot} ${route.manageStatus ? styles.statusOn : ''}`}></span>
-                    </div>
-                  </td>
-                  <td>
-                    <button className={styles.actionBtn}>
-                      <Icon icon="mdi:dots-vertical" width={18} height={18} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        <div className={styles.pagination}>
-          <button className={styles.paginationBtn}>«</button>
-          <button className={styles.paginationBtn}>‹</button>
-          <button className={`${styles.paginationBtn} ${styles.paginationBtnActive}`}>1</button>
-          <button className={styles.paginationBtn}>›</button>
-          <button className={styles.paginationBtn}>»</button>
-          <SelectComponent
-            className={styles.paginationSelect}
-            value={50}
-            onChange={() => {}}
-            options={[{ value: 50, label: '50' }]}
-            placeholder="50"
-            isSearchable={false}
+        <div className={styles.settingsSection}>
+          <div className={styles.toolbar}>
+            <div className={styles.searchBox}>
+              <Icon icon="mdi:magnify" width={18} height={18} />
+              <input
+                type="text"
+                placeholder="Search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <Button
+              variant="cyan"
+              onClick={() => setOpenForm({ route: null })}
+              disabled={isLocked}
+            >
+              Create NetRoute
+            </Button>
+          </div>
+          <Table
+            className={localStyles.table}
+            columns={COLUMNS}
+            data={routes}
+            keyExtractor={(route) => route.id}
+            renderCell={renderCell}
+            emptyTitle={text ? 'No routes found' : 'No routes yet'}
+            emptyMessage={
+              text
+                ? 'Nothing matches your search.'
+                : 'Create a NetRoute to follow the path to a destination.'
+            }
+            emptyIcon="mdi:routes"
           />
-          <span className={styles.paginationInfo}>items per page</span>
-          <span className={styles.paginationCount}>1 - {filteredNetRoutes.length} of {filteredNetRoutes.length} items</span>
+          <p className={`${styles.pageDescription} ${localStyles.note}`}>
+            The path to every monitored device is checked every{' '}
+            {data.device_interval_minutes} minutes already; add only other
+            destinations, or devices to check more often. Some computers and
+            firewalls never answer these checks: they are shown as not reached
+            although they work.
+          </p>
         </div>
       </div>
 
-      {/* Create NetRoute Modal */}
-      {showCreateModal && (
-        <div className={styles.modalOverlay} onClick={() => setShowCreateModal(false)}>
-          <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.modalHeader}>
-              <h3>Create NetRoute</h3>
-              <Icon icon="mdi:close" width={20} height={20} className={styles.closeButton} onClick={() => setShowCreateModal(false)} />
-            </div>
-            <form onSubmit={handleCreateNetRoute} className={styles.modalBody}>
-              <div className={styles.formRow}>
-                <div className={styles.formGroup}>
-                  <label>Route Name <span className={styles.required}>*</span></label>
-                  <input type="text" name="routeName" value={formData.routeName} onChange={handleInputChange} required />
-                </div>
-                <div className={styles.formGroup}>
-                  <label>Destination IP/Host/URL <span className={styles.required}>*</span></label>
-                  <input type="text" name="destination" value={formData.destination} onChange={handleInputChange} required />
-                </div>
-              </div>
-              <div className={styles.formRow}>
-                <div className={styles.formGroup}>
-                  <label>Port <span className={styles.required}>*</span></label>
-                  <input type="number" name="port" value={formData.port} onChange={handleInputChange} required />
-                </div>
-                <div className={styles.formGroup}>
-                  <label>Interval Time <span className={styles.required}>*</span></label>
-                  <div className={styles.intervalGroup}>
-                    <input type="number" name="intervalTime" value={formData.intervalTime} onChange={handleInputChange} required />
-                    <span className={styles.intervalUnit}>Mins</span>
-                  </div>
-                </div>
-              </div>
-              <div className={styles.modalFooter}>
-                <div className={styles.modalActions}>
-                  <button type="button" className={styles.resetBtn} onClick={handleReset}>Reset</button>
-                  <button type="submit" className={styles.createBtnModal}>Create NetRoute</button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
+      {openForm && (
+        <RouteForm
+          route={openForm.route}
+          onSaved={handleSaved}
+          onClose={() => setOpenForm(null)}
+        />
       )}
-    </>
+
+      {openPath && (
+        <RoutePath route={openPath} onClose={() => setOpenPath(null)} />
+      )}
+
+      {routeToDelete && (
+        <DeleteConfirmationModal
+          isOpen
+          onClose={() => setRouteToDelete(null)}
+          onConfirm={handleDelete}
+          itemName={routeToDelete.name}
+          itemType="NetRoute"
+          warningText="Its checks stop and its open alert is closed. The route can be restored from the Recycle Bin, without its old checks."
+        />
+      )}
+    </div>
   );
 };
 

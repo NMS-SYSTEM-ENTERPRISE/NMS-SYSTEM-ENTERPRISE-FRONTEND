@@ -1,143 +1,172 @@
-"use client";
-import { SelectComponent } from '@/components/ui/select';
-import { Icon } from '@iconify/react';
-import { useState } from 'react';
-import styles from './styles.module.css';
+'use client';
 
-import { toast } from 'sonner';
-// Mock SNMP Device Catalog data
-const MOCK_SNMP_CATALOGS = [
-  {
-    id: 1,
-    name: '<SUMIOBLENERGQ> PJSC',
-    vendor: '<SUMIOBLENERGQ> PJSC',
-    type: 'SNMP',
-    usedCount: 0,
-    systemOid: '1.3.6.1.4.14614',
-    createdBy: 'System',
-  },
-  {
-    id: 2,
-    name: '0x0f',
-    vendor: '0x0f',
-    type: 'SNMP',
-    usedCount: 0,
-    systemOid: '1.3.6.1.4.148303',
-    createdBy: 'System',
-  },
+import { LoadError } from '@/components/features/settings/shared/load-error';
+import { ActionCell } from '@/components/ui/action-cell';
+import { Button } from '@/components/ui/button';
+import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
+import { Input } from '@/components/ui/input';
+import { Table } from '@/components/ui/table';
+import { useIsAdmin } from '@/hooks/settings/useIsAdmin';
+import { useRequest } from '@/hooks/settings/useRequest';
+import { useToast } from '@/hooks/useToast';
+import {
+  deleteCatalogEntryApi,
+  getSnmpCatalogApi,
+} from '@/networking/settings/monitor/snmp-catalog-apis';
+import { useCallback, useEffect, useState } from 'react';
+import styles from '../shared-settings-styles.module.css';
+import { CatalogForm } from './catalog-form';
+import localStyles from './styles.module.css';
+
+const COLUMNS = [
+  { key: 'name', label: 'Name' },
+  { key: 'vendor', label: 'Vendor' },
+  { key: 'device_type', label: 'Type' },
+  { key: 'device_count', label: 'Used count' },
+  { key: 'system_oid', label: 'System OID', width: '240px' },
+  { key: 'created_by', label: 'Created by' },
+  { key: 'actions', label: 'Actions', align: 'right', width: '110px' },
 ];
 
 const SNMPDeviceCatalog = () => {
-  const [tableSearchTerm, setTableSearchTerm] = useState('');
+  const [catalog, setCatalog] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [search, setSearch] = useState('');
+  const [openForm, setOpenForm] = useState(null); // { entry }, null for a new one
+  const [entryToDelete, setEntryToDelete] = useState(null);
+  const isAdmin = useIsAdmin();
+  const { busy, run } = useRequest();
+  const { showSuccess } = useToast();
 
-  const filteredCatalogs = MOCK_SNMP_CATALOGS.filter(
-    (catalog) =>
-      catalog.name.toLowerCase().includes(tableSearchTerm.toLowerCase()) ||
-      catalog.vendor.toLowerCase().includes(tableSearchTerm.toLowerCase()) ||
-      catalog.systemOid.toLowerCase().includes(tableSearchTerm.toLowerCase())
+  const loadCatalog = useCallback(
+    () =>
+      getSnmpCatalogApi()
+        .then(({ data }) => setCatalog(data))
+        .catch((error) =>
+          setLoadError(error?.detail || error?.message || 'Please try again.')
+        ),
+    []
+  );
+  useEffect(() => {
+    loadCatalog();
+  }, [loadCatalog]);
+
+  if (!catalog) return <LoadError text={loadError} />;
+
+  const wanted = search.trim().toLowerCase();
+  const shownEntries = catalog.items.filter(({ name, vendor, system_oid }) =>
+    `${name} ${vendor} ${system_oid}`.toLowerCase().includes(wanted)
   );
 
-  const handleCreateNew = () => {
-    toast.info('Creating new SNMP Device Catalog');
+  const handleSaved = () => {
+    setOpenForm(null);
+    loadCatalog();
+  };
+
+  const handleDelete = async (entry) => {
+    setEntryToDelete(null);
+    const answer = await run('delete', () => deleteCatalogEntryApi(entry.id));
+    if (answer) showSuccess(answer.message);
+    loadCatalog();
+  };
+
+  const renderCell = (entry, { key }) => {
+    switch (key) {
+      case 'name':
+        return <span className={styles.table_name}>{entry.name}</span>;
+      case 'device_type':
+        return entry.device_type || 'From its description';
+      case 'actions':
+        if (!entry.id) return null; // built in
+        return (
+          <ActionCell
+            actions={[
+              {
+                icon: 'mdi:pencil',
+                title: 'Edit',
+                variant: 'primary',
+                onClick: () => setOpenForm({ entry }),
+                disabled: !!busy || !isAdmin,
+              },
+              {
+                icon: 'mdi:trash-can-outline',
+                title: 'Delete',
+                variant: 'danger',
+                onClick: () => setEntryToDelete(entry),
+                disabled: !!busy || !isAdmin,
+              },
+            ]}
+          />
+        );
+      default:
+        return entry[key];
+    }
   };
 
   return (
-    <>
-      <div className={styles.mainContent} style={{marginLeft: 0, width: '100%'}}>
-        {/* Toolbar */}
-        <div className={styles.mainContent_header}>
-          <div className={styles.searchBar}>
-            <Icon icon="mdi:magnify" width={18} height={18} />
-            <input
-              type="text"
-              placeholder="Search"
-              value={tableSearchTerm}
-              onChange={(e) => setTableSearchTerm(e.target.value)}
-            />
-            {tableSearchTerm && (
-              <button
-                className={styles.clearSearch}
-                onClick={() => setTableSearchTerm('')}
-              >
-                <Icon icon="mdi:close" width={16} height={16} />
-              </button>
-            )}
+    <div className={styles.mainContent}>
+      <div className={`${styles.contentArea} ${styles.formPageContent}`}>
+        <div className={styles.contentHeader}>
+          <div>
+            <h2 className={styles.pageTitle}>SNMP Device Catalog</h2>
+            <p className={styles.pageDescription}>
+              How discovery knows the vendor of a device from its system OID.
+              Your own entries win over those of the system.
+            </p>
           </div>
           <div className={styles.headerActions}>
-            <button className={styles.filterBtn}>
-              <Icon icon="mdi:filter" width={18} height={18} />
-            </button>
-            <button className={styles.createBtn} onClick={handleCreateNew}>
-              Create SNMP Device Catalog
-            </button>
+            <Input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search"
+            />
+            <Button
+              variant="cyan"
+              className={localStyles.createButton}
+              onClick={() => setOpenForm({ entry: null })}
+              disabled={!isAdmin}
+            >
+              Create Entry
+            </Button>
           </div>
         </div>
 
-        {/* Table */}
-        <div className={styles.tableContainer}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>
-                  SNMP DEVICE CATALOG NAME{' '}
-                  <span className={styles.sortIcon}>↑</span>
-                </th>
-                <th>VENDOR</th>
-                <th>TYPE</th>
-                <th>USED COUNT</th>
-                <th>SYSTEM OID</th>
-                <th>CREATED BY</th>
-                <th>ACTIONS</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredCatalogs.map((catalog) => (
-                <tr key={catalog.id}>
-                  <td className={styles.nameCell}>{catalog.name}</td>
-                  <td>{catalog.vendor}</td>
-                  <td>
-                    <span className={styles.typeIcon}>📋</span>
-                  </td>
-                  <td>
-                    <span className={styles.countBadge}>
-                      {catalog.usedCount}
-                    </span>
-                  </td>
-                  <td>{catalog.systemOid}</td>
-                  <td>{catalog.createdBy}</td>
-                  <td>
-                    <button className={styles.actionBtn}>
-                      <Icon icon="mdi:dots-vertical" width={18} height={18} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        <div className={styles.pagination}>
-          <button className={styles.paginationBtn}>«</button>
-          <button className={styles.paginationBtn}>‹</button>
-          <button className={`${styles.paginationBtn} ${styles.paginationBtnActive}`}>1</button>
-          <button className={styles.paginationBtn}>›</button>
-          <button className={styles.paginationBtn}>»</button>
-          <SelectComponent
-            className={styles.paginationSelect}
-            value={50}
-            onChange={() => {}}
-            options={[{ value: 50, label: '50' }]}
-            placeholder="50"
-            isSearchable={false}
+        <div className={styles.settingsSection}>
+          <Table
+            className={localStyles.table}
+            columns={COLUMNS}
+            data={shownEntries}
+            keyExtractor={(entry) => entry.id ?? entry.system_oid}
+            renderCell={renderCell}
+            emptyTitle="No entry found"
+            emptyMessage="Try another search."
+            emptyIcon="mdi:magnify"
           />
-          <span className={styles.paginationInfo}>items per page</span>
-          <span className={styles.paginationCount}>
-            1 - {filteredCatalogs.length} of {filteredCatalogs.length} items
-          </span>
         </div>
       </div>
-    </>
+
+      {openForm && (
+        <CatalogForm
+          entry={openForm.entry}
+          deviceTypes={catalog.device_types}
+          deviceOids={catalog.device_oids}
+          onSaved={handleSaved}
+          onClose={() => setOpenForm(null)}
+        />
+      )}
+
+      {entryToDelete && (
+        <DeleteConfirmationModal
+          isOpen
+          onClose={() => setEntryToDelete(null)}
+          onConfirm={() => handleDelete(entryToDelete)}
+          itemName={entryToDelete.name}
+          itemType="Catalog Entry"
+          warningText="Devices that are monitored already keep their vendor and type. The entry can be restored from the Recycle Bin."
+        />
+      )}
+    </div>
   );
 };
 

@@ -1,0 +1,44 @@
+.form {
+  width: min(720px, 90vw);
+}
+
+.table {
+  overflow-x: auto;
+}
+
+.table table {
+  min-width: 1040px;
+}
+
+/* A long path has no spaces to break at */
+.target {
+  overflow-wrap: anywhere;
+}
+
+.error {
+  margin-top: var(--margin-md);
+  color: var(--color-danger);
+  font-size: var(--font-sm);
+}
+
+.result {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-md);
+  margin-top: var(--margin-lg);
+  color: var(--color-text-primary);
+  font-size: var(--font-sm);
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gap-md);
+  margin-top: var(--margin-lg);
+}
+
+/* Its line is the bottom edge of the table, which has none */
+.note {
+  padding-top: var(--padding-md);
+  border-top: 1px solid var(--color-border);
+}

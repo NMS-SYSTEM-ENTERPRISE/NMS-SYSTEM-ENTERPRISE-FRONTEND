@@ -160,6 +160,7 @@ const NetworkMonitoringDetail = () => {
         ['Category', decodedCategory],
         ['Device Group', deviceData?.frontend_data?.system_information?.device_group || 'N/A'],
         ['Tags', deviceData?.frontend_data?.identity?.tags?.join(', ') || 'N/A'],
+        ...(deviceData?.frontend_data?.custom_fields || []).map(({ name, value }) => [name, value]),
         ['Vendor', deviceData?.frontend_data?.system_information?.vendor || 'N/A'],
         ['Model', deviceData?.frontend_data?.system_information?.model || 'N/A'],
         ['Firmware', deviceData?.frontend_data?.system_information?.version || 'N/A'],
@@ -323,6 +324,9 @@ const NetworkMonitoringDetail = () => {
                 .join('  |  ')}
               {deviceData?.frontend_data?.identity?.tags?.map((tag) => (
                 <span key={tag} className={styles.deviceTag}>{tag}</span>
+              ))}
+              {deviceData?.frontend_data?.custom_fields?.map(({ id, name, value }) => (
+                <span key={id} className={styles.deviceTag}>{name}: {value}</span>
               ))}
             </div>
           </div>

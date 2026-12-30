@@ -1,239 +1,224 @@
-"use client";
-import { SelectComponent } from '@/components/ui/select';
-import { Icon } from '@iconify/react';
-import { useState } from 'react';
-import styles from './styles.module.css';
+'use client';
 
-// Mock monitoring hour data
-const MOCK_MONITORING_HOURS = [
-  {
-    id: 1,
-    name: '24*7',
-    usedCount: 155,
-  },
+import { LoadError } from '@/components/features/settings/shared/load-error';
+import { ActionCell } from '@/components/ui/action-cell';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
+import { Table } from '@/components/ui/table';
+import { useIsAdmin } from '@/hooks/settings/useIsAdmin';
+import { useRequest } from '@/hooks/settings/useRequest';
+import { useToast } from '@/hooks/useToast';
+import {
+  deleteMonitoringHoursApi,
+  getMonitoringHoursApi,
+  getMonitoringHoursDevicesApi,
+} from '@/networking/settings/monitor/monitoring-hours-apis';
+import { Icon } from '@iconify/react';
+import { useCallback, useEffect, useState } from 'react';
+import styles from '../shared-settings-styles.module.css';
+import { HoursForm } from './hours-form';
+import localStyles from './styles.module.css';
+import { formatSlot } from './time-slots';
+
+const REFRESH_MS = 60000;
+const COLUMNS = [
+  { key: 'name', label: 'Monitoring hour' },
+  { key: 'slots', label: 'Hours' },
+  { key: 'device_count', label: 'Used count', width: '125px' },
+  { key: 'is_open', label: 'New alerts now', width: '155px' },
+  { key: 'actions', label: 'Actions', align: 'right', width: '110px' },
 ];
+// Not in the database: it is what a device without monitoring hours has
+const ALWAYS_ID = 'always';
 
 const MonitoringHour = () => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [tableSearchTerm, setTableSearchTerm] = useState('');
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showActionsMenu, setShowActionsMenu] = useState(null);
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    timeSlots: [],
-  });
+  const [hoursList, setHoursList] = useState(null); // { items, always_count }
+  const [loadError, setLoadError] = useState('');
+  const [search, setSearch] = useState('');
+  const [openForm, setOpenForm] = useState(null); // { hours, devices }, hours: null for new ones
+  const [hoursToDelete, setHoursToDelete] = useState(null);
+  const isAdmin = useIsAdmin();
+  const { busy, run } = useRequest();
+  const { showSuccess } = useToast();
 
-  const filteredMonitoringHours = MOCK_MONITORING_HOURS.filter((mh) =>
-    mh.name.toLowerCase().includes(tableSearchTerm.toLowerCase())
+  const loadHours = useCallback(
+    () =>
+      getMonitoringHoursApi()
+        .then(({ data }) => setHoursList(data))
+        .catch((error) =>
+          setLoadError(error?.detail || error?.message || 'Please try again.')
+        ),
+    []
+  );
+  useEffect(() => {
+    loadHours();
+    const timer = setInterval(loadHours, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [loadHours]);
+
+  if (!hoursList) return <LoadError text={loadError} />;
+
+  const rows = [
+    {
+      id: ALWAYS_ID,
+      name: '24 x 7',
+      description: 'Every device without a monitoring hour of its own.',
+      device_count: hoursList.always_count,
+      is_open: true,
+    },
+    ...hoursList.items,
+  ].filter(({ name }) =>
+    name.toLowerCase().includes(search.trim().toLowerCase())
   );
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+  const handleOpenForm = async (hours) => {
+    const data = await run('devices', getMonitoringHoursDevicesApi);
+    if (data) setOpenForm({ hours, devices: data.items });
   };
 
-  const handleCreateMonitoringHour = (e) => {
-    e.preventDefault();
-    console.log('Creating Monitoring Hour:', formData);
-    setShowCreateModal(false);
-    setFormData({
-      name: '',
-      description: '',
-      timeSlots: [],
-    });
+  const handleSaved = () => {
+    setOpenForm(null);
+    loadHours();
   };
 
-  const handleEdit = (mh) => {
-    console.log('Editing:', mh.name);
-    setShowActionsMenu(null);
+  const handleDelete = async () => {
+    const { id } = hoursToDelete;
+    setHoursToDelete(null);
+    const answer = await run('delete', () => deleteMonitoringHoursApi(id));
+    if (answer) showSuccess(answer.message);
+    loadHours();
   };
 
-  const handleDelete = (mh) => {
-    console.log('Deleting:', mh.name);
-    setShowActionsMenu(null);
+  const getOtherNames = (hours) =>
+    Object.fromEntries(
+      hoursList.items
+        .filter(({ id }) => id !== hours?.id)
+        .map(({ id, name }) => [id, name])
+    );
+
+  const renderCell = (row, { key }) => {
+    switch (key) {
+      case 'name':
+        return (
+          <>
+            <span className={styles.table_name}>{row.name}</span>
+            {row.description && (
+              <p className={styles.pageDescription}>{row.description}</p>
+            )}
+          </>
+        );
+      case 'slots':
+        return row.id === ALWAYS_ID
+          ? 'Always'
+          : row.slots.map((slot, index) => (
+              <div key={index}>{formatSlot(slot)}</div>
+            ));
+      case 'is_open':
+        return row.is_open ? (
+          <Badge variant="success">On</Badge>
+        ) : (
+          <Badge>Paused</Badge>
+        );
+      case 'actions':
+        return row.id === ALWAYS_ID ? null : (
+          <ActionCell
+            actions={[
+              {
+                icon: 'mdi:pencil',
+                title: 'Edit',
+                variant: 'primary',
+                onClick: () => handleOpenForm(row),
+                disabled: !!busy || !isAdmin,
+              },
+              {
+                icon: 'mdi:trash-can-outline',
+                title: 'Delete',
+                variant: 'danger',
+                onClick: () => setHoursToDelete(row),
+                disabled: !!busy || !isAdmin,
+              },
+            ]}
+          />
+        );
+      default:
+        return row[key];
+    }
   };
 
   return (
-    <>
-      <div className={styles.mainContent} style={{marginLeft: 0, width: '100%'}}>
-        {/* Header */}
-        <div className={styles.mainContent_header}>
-          <div className={styles.searchBar}>
+    <div className={styles.mainContent}>
+      <div className={`${styles.contentArea} ${styles.formPageContent}`}>
+        <div className={styles.contentHeader}>
+          <div>
+            <h2 className={styles.pageTitle}>Monitoring Hour</h2>
+            <p className={styles.pageDescription}>
+              Outside its monitoring hours a device opens no new alert, and so
+              no ticket. Everything else goes on 24 x 7: ping, readings, device
+              status, SLA, and the closing of open alerts. A fault that is still
+              there when the hours start opens its alert then.
+            </p>
+          </div>
+        </div>
+
+        <div className={styles.toolbar}>
+          <div className={styles.searchBox}>
             <Icon icon="mdi:magnify" width={18} height={18} />
             <input
               type="text"
-              placeholder="search"
-              value={tableSearchTerm}
-              onChange={(e) => setTableSearchTerm(e.target.value)}
+              placeholder="Search"
+              aria-label="Search monitoring hours"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <button
-            className={styles.createBtn}
-            onClick={() => setShowCreateModal(true)}
+          <Button
+            variant="cyan"
+            onClick={() => handleOpenForm(null)}
+            disabled={!!busy || !isAdmin}
           >
             Create Monitoring Hour
-          </button>
+          </Button>
         </div>
 
-        {/* Table */}
-        <div className={styles.tableContainer}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>
-                  MONITORING HOUR NAME{' '}
-                  <span className={styles.sortIcon}>↑</span>
-                </th>
-                <th>USED COUNT</th>
-                <th>ACTIONS</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredMonitoringHours.map((mh) => (
-                <tr key={mh.id}>
-                  <td className={styles.nameCell}>{mh.name}</td>
-                  <td>
-                    <span className={styles.usedCountBadge}>
-                      {mh.usedCount}
-                    </span>
-                  </td>
-                  <td>
-                    <div className={styles.actionsCell}>
-                      <button
-                        className={styles.actionBtn}
-                        onClick={() =>
-                          setShowActionsMenu(
-                            showActionsMenu === mh.id ? null : mh.id
-                          )
-                        }
-                      >
-                        <Icon icon="mdi:dots-vertical" width={18} height={18} />
-                      </button>
-                      {showActionsMenu === mh.id && (
-                        <div className={styles.actionsMenu}>
-                          <div
-                            className={styles.actionItem}
-                            onClick={() => handleEdit(mh)}
-                          >
-                            <Icon icon="mdi:pencil" width={16} height={16} />
-                            Edit
-                          </div>
-                          <div
-                            className={styles.actionItem}
-                            onClick={() => handleDelete(mh)}
-                          >
-                            <Icon icon="mdi:trash-can" width={16} height={16} />
-                            Delete
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        <div className={styles.pagination}>
-          <button className={styles.paginationBtn}>«</button>
-          <button className={styles.paginationBtn}>‹</button>
-          <button
-            className={`${styles.paginationBtn} ${styles.paginationBtnActive}`}
-          >
-            1
-          </button>
-          <button className={styles.paginationBtn}>›</button>
-          <button className={styles.paginationBtn}>»</button>
-          <SelectComponent
-            className={styles.paginationSelect}
-            value={50}
-            onChange={() => {}}
-            options={[
-              { value: 50, label: '50' },
-              { value: 100, label: '100' },
-              { value: 200, label: '200' },
-            ]}
-            placeholder="50"
-            isSearchable={false}
+        <div className={styles.settingsSection}>
+          <Table
+            className={localStyles.table}
+            columns={COLUMNS}
+            data={rows}
+            keyExtractor={(row) => row.id}
+            renderCell={renderCell}
+            emptyTitle="Nothing found"
+            emptyMessage="No monitoring hour has this name."
+            emptyIcon="mdi:magnify"
           />
-          <span className={styles.paginationInfo}>items per page</span>
-          <span className={styles.paginationCount}>1 - 1 of 1 items</span>
+          <p className={`${styles.pageDescription} ${localStyles.note}`}>
+            Alerts of vCenters and of the disks of the NMS server always open.
+          </p>
         </div>
       </div>
 
-      {/* Create Monitoring Hour Modal */}
-      {showCreateModal && (
-        <div
-          className={styles.modalOverlay}
-          onClick={() => setShowCreateModal(false)}
-        >
-          <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.modalHeader}>
-              <h3>Create Monitoring Hour</h3>
-              <Icon
-                icon="mdi:close"
-                width={20}
-                height={20}
-                className={styles.closeButton}
-                onClick={() => setShowCreateModal(false)}
-              />
-            </div>
-            <form
-              onSubmit={handleCreateMonitoringHour}
-              className={styles.modalBody}
-            >
-              <div className={styles.formGroup}>
-                <label>
-                  Monitoring Hour Name{' '}
-                  <span className={styles.required}>*</span>
-                </label>
-                <input
-                  type="text"
-                  name="name"
-                  placeholder="Enter monitoring hour name (e.g., 24*7, Business Hours)"
-                  value={formData.name}
-                  onChange={handleInputChange}
-                  required
-                />
-              </div>
-              <div className={styles.formGroup}>
-                <label>Description</label>
-                <textarea
-                  name="description"
-                  placeholder="Enter description"
-                  value={formData.description}
-                  onChange={handleInputChange}
-                  rows={4}
-                />
-              </div>
-              <div className={styles.modalFooter}>
-                <p className={styles.mandatoryNote}>
-                  <span className={styles.required}>*</span> fields are
-                  mandatory
-                </p>
-                <div className={styles.modalActions}>
-                  <button
-                    type="button"
-                    className={styles.resetBtn}
-                    onClick={() =>
-                      setFormData({ name: '', description: '', timeSlots: [] })
-                    }
-                  >
-                    Reset
-                  </button>
-                  <button type="submit" className={styles.createBtnModal}>
-                    Create Monitoring Hour
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
+      {openForm && (
+        <HoursForm
+          hours={openForm.hours}
+          devices={openForm.devices}
+          hoursNames={getOtherNames(openForm.hours)}
+          onSaved={handleSaved}
+          onClose={() => setOpenForm(null)}
+        />
       )}
-    </>
+
+      {hoursToDelete && (
+        <DeleteConfirmationModal
+          isOpen
+          onClose={() => setHoursToDelete(null)}
+          onConfirm={handleDelete}
+          itemName={hoursToDelete.name}
+          itemType="Monitoring Hour"
+          warningText={`Its devices (${hoursToDelete.device_count}) are then monitored 24 x 7. It can be restored from the Recycle Bin, with the devices that have no other monitoring hour by then.`}
+        />
+      )}
+    </div>
   );
 };
 

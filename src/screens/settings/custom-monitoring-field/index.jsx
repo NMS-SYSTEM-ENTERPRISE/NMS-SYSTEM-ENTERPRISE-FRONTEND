@@ -1,148 +1,168 @@
-"use client";
-import { SelectComponent } from '@/components/ui/select';
-import { Icon } from '@iconify/react';
-import { useState } from 'react';
-import styles from './styles.module.css';
+'use client';
 
-import { toast } from 'sonner';
-// Mock custom field data
-const MOCK_CUSTOM_FIELDS = [
-  { id: 1, name: 'abc' },
-  { id: 2, name: 'Environment' },
-  { id: 3, name: 'Field 10' },
-  { id: 4, name: 'Field 6' },
-  { id: 5, name: 'Field 7' },
-  { id: 6, name: 'Field 8' },
-  { id: 7, name: 'Field 9' },
-  { id: 8, name: 'Floor' },
-  { id: 9, name: 'Location' },
-  { id: 10, name: 'Serial Number' },
+import { LoadError } from '@/components/features/settings/shared/load-error';
+import { ActionCell } from '@/components/ui/action-cell';
+import { Button } from '@/components/ui/button';
+import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
+import { Input } from '@/components/ui/input';
+import { Table } from '@/components/ui/table';
+import { useIsAdmin } from '@/hooks/settings/useIsAdmin';
+import { useRequest } from '@/hooks/settings/useRequest';
+import { useToast } from '@/hooks/useToast';
+import {
+  deleteCustomFieldApi,
+  getCustomFieldsApi,
+} from '@/networking/settings/monitor/custom-fields-apis';
+import { useCallback, useEffect, useState } from 'react';
+import styles from '../shared-settings-styles.module.css';
+import { FieldForm } from './field-form';
+import localStyles from './styles.module.css';
+
+const COLUMNS = [
+  { key: 'name', label: 'Field Name' },
+  { key: 'description', label: 'Description' },
+  { key: 'device_count', label: 'Devices with a value' },
+  { key: 'actions', label: 'Actions', align: 'right', width: '110px' },
 ];
 
 const CustomMonitoringField = () => {
-  const [tableSearchTerm, setTableSearchTerm] = useState('');
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showActionsMenu, setShowActionsMenu] = useState(null);
-  const [formData, setFormData] = useState({ fieldName: '', description: '' });
+  const [fields, setFields] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [search, setSearch] = useState('');
+  const [openForm, setOpenForm] = useState(null); // { field }, null for a new one
+  const [fieldToDelete, setFieldToDelete] = useState(null);
+  const isAdmin = useIsAdmin();
+  const { busy, run } = useRequest();
+  const { showSuccess } = useToast();
 
-  const filteredFields = MOCK_CUSTOM_FIELDS.filter((field) =>
-    field.name.toLowerCase().includes(tableSearchTerm.toLowerCase())
+  const loadFields = useCallback(
+    () =>
+      getCustomFieldsApi()
+        .then(({ data }) => setFields(data.items))
+        .catch((error) =>
+          setLoadError(error?.detail || error?.message || 'Please try again.')
+        ),
+    []
+  );
+  useEffect(() => {
+    loadFields();
+  }, [loadFields]);
+
+  if (!fields) return <LoadError text={loadError} />;
+
+  const wanted = search.trim().toLowerCase();
+  const shownFields = fields.filter(({ name, description }) =>
+    `${name} ${description || ''}`.toLowerCase().includes(wanted)
   );
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+  const handleSaved = () => {
+    setOpenForm(null);
+    loadFields();
   };
 
-  const handleCreateField = (e) => {
-    e.preventDefault();
-    toast.success('Custom field created successfully!');
-    setShowCreateModal(false);
-    setFormData({ fieldName: '', description: '' });
+  const handleDelete = async (field) => {
+    setFieldToDelete(null);
+    const answer = await run('delete', () => deleteCustomFieldApi(field.id));
+    if (answer) showSuccess(answer.message);
+    loadFields();
+  };
+
+  const renderCell = (field, { key }) => {
+    switch (key) {
+      case 'name':
+        return <span className={styles.table_name}>{field.name}</span>;
+      case 'actions':
+        return (
+          <ActionCell
+            actions={[
+              {
+                icon: 'mdi:pencil',
+                title: 'Edit',
+                variant: 'primary',
+                onClick: () => setOpenForm({ field }),
+                disabled: !!busy || !isAdmin,
+              },
+              {
+                icon: 'mdi:trash-can-outline',
+                title: 'Delete',
+                variant: 'danger',
+                onClick: () => setFieldToDelete(field),
+                disabled: !!busy || !isAdmin,
+              },
+            ]}
+          />
+        );
+      default:
+        return field[key] ?? '-';
+    }
   };
 
   return (
-    <>
-      <div className={styles.mainContent} style={{marginLeft: 0, width: '100%'}}>
-        {/* Toolbar */}
-        <div className={styles.mainContent_header}>
-          <div className={styles.searchBar}>
-            <Icon icon="mdi:magnify" width={18} height={18} />
-            <input
-              type="text"
-              placeholder="Search"
-              value={tableSearchTerm}
-              onChange={(e) => setTableSearchTerm(e.target.value)}
-            />
+    <div className={styles.mainContent}>
+      <div className={`${styles.contentArea} ${styles.formPageContent}`}>
+        <div className={styles.contentHeader}>
+          <div>
+            <h2 className={styles.pageTitle}>Custom Monitoring Field</h2>
+            <p className={styles.pageDescription}>
+              Own fields for the devices. The values are set with Edit in Device
+              Monitoring and appear on the device page, in its download and in
+              the inventory report.
+            </p>
           </div>
-          <button className={styles.createBtn} onClick={() => setShowCreateModal(true)}>
-            Create Custom Field
-          </button>
+          <div className={styles.headerActions}>
+            <Input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search"
+            />
+            <Button
+              variant="cyan"
+              className={localStyles.createButton}
+              onClick={() => setOpenForm({ field: null })}
+              disabled={!isAdmin}
+            >
+              Create Field
+            </Button>
+          </div>
         </div>
 
-        {/* Table */}
-        <div className={styles.tableContainer}>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>FIELD NAME <span className={styles.sortIcon}>↑</span></th>
-                <th>ACTIONS</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredFields.map((field) => (
-                <tr key={field.id}>
-                  <td className={styles.fieldNameCell}>{field.name}</td>
-                  <td>
-                    <div className={styles.actionsCell}>
-                      <button
-                        className={styles.actionBtn}
-                        onClick={() => setShowActionsMenu(showActionsMenu === field.id ? null : field.id)}
-                      >
-                        <Icon icon="mdi:dots-vertical" width={18} height={18} />
-                      </button>
-                      {showActionsMenu === field.id && (
-                        <div className={styles.actionsMenu}>
-                          <div className={styles.actionItem} onClick={() => toast.info('Editing...')}><Icon icon="mdi:pencil" width={16} height={16} /> Edit</div>
-                          <div className={styles.actionItem} onClick={() => toast.info('Deleting...')}><Icon icon="mdi:trash-can" width={16} height={16} /> Delete</div>
-                        </div>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        <div className={styles.pagination}>
-          <button className={styles.paginationBtn}>«</button>
-          <button className={styles.paginationBtn}>‹</button>
-          <button className={`${styles.paginationBtn} ${styles.paginationBtnActive}`}>1</button>
-          <button className={styles.paginationBtn}>›</button>
-          <button className={styles.paginationBtn}>»</button>
-          <SelectComponent
-            className={styles.paginationSelect}
-            value={50}
-            onChange={() => {}}
-            options={[{ value: 50, label: '50' }]}
-            placeholder="50"
-            isSearchable={false}
+        <div className={styles.settingsSection}>
+          <Table
+            columns={COLUMNS}
+            data={shownFields}
+            keyExtractor={(field) => field.id}
+            renderCell={renderCell}
+            emptyTitle={wanted ? 'No field found' : 'No custom fields yet'}
+            emptyMessage={
+              wanted
+                ? 'Try another search.'
+                : 'Create a field, such as Floor or Location.'
+            }
+            emptyIcon="mdi:form-textbox"
           />
-          <span className={styles.paginationInfo}>items per page</span>
-          <span className={styles.paginationCount}>1 - {filteredFields.length} of {filteredFields.length} items</span>
         </div>
       </div>
 
-      {/* Create Custom Field Modal */}
-      {showCreateModal && (
-        <div className={styles.modalOverlay} onClick={() => setShowCreateModal(false)}>
-          <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.modalHeader}>
-              <h3>Create Custom Monitoring Field</h3>
-              <Icon icon="mdi:close" width={20} height={20} className={styles.closeButton} onClick={() => setShowCreateModal(false)} />
-            </div>
-            <form onSubmit={handleCreateField} className={styles.modalBody}>
-              <div className={styles.formGroup}>
-                <label>Field Name <span className={styles.required}>*</span></label>
-                <input type="text" name="fieldName" placeholder="e.g., Location, Environment" value={formData.fieldName} onChange={handleInputChange} required />
-              </div>
-              <div className={styles.formGroup}>
-                <label>Description</label>
-                <textarea name="description" placeholder="Enter field description" value={formData.description} onChange={handleInputChange} rows={4} />
-              </div>
-              <div className={styles.modalFooter}>
-                <div className={styles.modalActions}>
-                  <button type="button" className={styles.resetBtn} onClick={() => setFormData({ fieldName: '', description: '' })}>Reset</button>
-                  <button type="submit" className={styles.createBtnModal}>Create Field</button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
+      {openForm && (
+        <FieldForm
+          field={openForm.field}
+          onSaved={handleSaved}
+          onClose={() => setOpenForm(null)}
+        />
       )}
-    </>
+
+      {fieldToDelete && (
+        <DeleteConfirmationModal
+          isOpen
+          onClose={() => setFieldToDelete(null)}
+          onConfirm={() => handleDelete(fieldToDelete)}
+          itemName={fieldToDelete.name}
+          itemType="Custom Field"
+          warningText={`Its values on ${fieldToDelete.device_count} devices are removed too. The field can be restored with them from the Recycle Bin.`}
+        />
+      )}
+    </div>
   );
 };
 

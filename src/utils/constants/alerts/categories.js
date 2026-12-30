@@ -18,11 +18,19 @@ export const ALERT_CATEGORIES = [
   },
   {
     id: 'netroute', name: 'NetRoute', icon: 'mdi:routes', title: 'NetRoute Alerts',
-    empty: 'The hourly traceroute reaches the devices.',
+    empty: 'The traceroutes reach the devices and the destinations of Settings > NetRoute.',
   },
   {
     id: 'virtualization', name: 'Virtualization', icon: 'lucide:boxes', title: 'Virtualization Alerts',
     empty: 'Every vCenter is read, its hosts are connected, its datastores have space and no critical alarm waits for someone.',
+  },
+  {
+    id: 'server', name: 'Server', icon: 'mdi:server', title: 'Server Alerts',
+    empty: 'Every watched process and service runs, and every watched file and directory is as expected.',
+  },
+  {
+    id: 'service', name: 'Service', icon: 'mdi:check-circle', title: 'Service Alerts',
+    empty: 'Every service check answers, and no checked certificate ends soon.',
   },
   {
     id: 'flap', name: 'Flap View', icon: 'mdi:swap-vertical', title: 'Flapping Alerts',

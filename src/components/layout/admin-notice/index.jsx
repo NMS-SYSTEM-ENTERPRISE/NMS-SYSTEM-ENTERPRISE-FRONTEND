@@ -8,6 +8,10 @@ import styles from './styles.module.css';
 const ADMIN_PAGES = [
   '/audit',
   '/settings/discovery/credential',
+  '/settings/monitor/file-directory',
+  '/settings/monitor/process',
+  '/settings/monitor/service',
+  '/settings/monitor/service-check',
   '/settings/system/backup-profile',
   '/settings/system/dns-server',
   '/settings/system/proxy-server',

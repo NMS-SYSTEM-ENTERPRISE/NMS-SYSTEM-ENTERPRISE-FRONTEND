@@ -26,7 +26,7 @@ const formatInterval = (seconds) => {
 };
 
 /**
- * Edit one monitored device: name, type, group, tags and (SNMP devices) polling interval.
+ * Edit one monitored device: name, type, group, tags, custom fields and (SNMP devices) polling interval.
  * Values and choices come from GET /network-monitoring/devices/{ip}/settings; only changed
  * fields are sent. Rediscovery keeps what is set here.
  */
@@ -50,6 +50,7 @@ export const DeviceEditModal = ({ deviceIp, isOpen, onClose, onSaved }) => {
           device_type: data.device_type || '',
           device_group: data.device_group || '',
           tags: data.tags,
+          custom_values: Object.fromEntries(data.custom_fields.map(({ id, value }) => [id, value])),
           polling_interval: data.polling_interval ?? '',
         });
       })
@@ -76,6 +77,10 @@ export const DeviceEditModal = ({ deviceIp, isOpen, onClose, onSaved }) => {
     if (form.device_type && form.device_type !== (settings.device_type || '')) changes.device_type = form.device_type;
     if (form.device_group.trim() !== (settings.device_group || '')) changes.device_group = form.device_group.trim();
     if (JSON.stringify(form.tags) !== JSON.stringify(settings.tags)) changes.tags = form.tags;
+    const customValues = settings.custom_fields
+      .filter(({ id, value }) => form.custom_values[id].trim() !== value)
+      .map(({ id }) => [id, form.custom_values[id].trim()]);
+    if (customValues.length > 0) changes.custom_values = Object.fromEntries(customValues);
     if (settings.snmp && interval !== null && interval !== settings.polling_interval) changes.polling_interval = interval;
   }
   const hasChanges = Object.keys(changes).length > 0;
@@ -131,6 +136,13 @@ export const DeviceEditModal = ({ deviceIp, isOpen, onClose, onSaved }) => {
             <SelectComponent options={tagOptions} value={form.tags} onChange={handleChange('tags')}
               isMulti isCreatable placeholder="No tags" error={tagError} />
           </FormField>
+
+          {settings.custom_fields.map(({ id, name, description }) => (
+            <FormField key={id} label={name} helpText={description}>
+              <Input value={form.custom_values[id]} maxLength={255} onChange={(e) =>
+                handleChange('custom_values')({ ...form.custom_values, [id]: e.target.value })} />
+            </FormField>
+          ))}
 
           {settings.snmp ? (
             <FormField label="SNMP polling interval (seconds)"

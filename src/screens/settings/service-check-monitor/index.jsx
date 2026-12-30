@@ -24,13 +24,13 @@ import localStyles from './styles.module.css';
 
 const REFRESH_MS = 15000; // as often as the worker looks for due checks
 const COLUMNS = [
-  { key: 'name', label: 'Monitor' },
-  { key: 'kind', label: 'Type', width: '150px' },
-  { key: 'device_name', label: 'Host' },
-  { key: 'target', label: 'Target', width: '22%' },
-  { key: 'last_checked_at', label: 'Last check', width: '125px' },
-  { key: 'response_ms', label: 'Response', width: '110px' },
-  { key: 'status', label: 'Status', width: '22%' },
+  { key: 'name', label: 'Monitor', width: '17%' },
+  { key: 'status', label: 'Status', width: '17%' },
+  { key: 'kind', label: 'Type', width: '135px' },
+  { key: 'target', label: 'Target' },
+  { key: 'device_name', label: 'Host', width: '14%' },
+  { key: 'response_ms', label: 'Response', width: '105px' },
+  { key: 'last_checked_at', label: 'Last check', width: '110px' },
   { key: 'actions', label: 'Actions', align: 'right', width: '110px' },
 ];
 const STATUS_BADGES = {
@@ -38,6 +38,11 @@ const STATUS_BADGES = {
   warning: { variant: 'warning', label: 'Ends soon' },
   failed: { variant: 'danger', label: 'Failed' },
 };
+
+// What needs attention comes first; the others stay in the order of their names
+const STATUS_ORDER = { failed: 0, warning: 1 };
+const getOrder = ({ is_enabled, status }) =>
+  is_enabled ? (STATUS_ORDER[status] ?? 2) : 2;
 
 const formatResponse = (ms) => {
   if (ms === null) return '-';
@@ -73,14 +78,17 @@ const ServiceCheckMonitorSettings = () => {
   if (!checks) return <LoadError text={loadError} />;
 
   const text = search.trim().toLowerCase();
-  const foundChecks = checks.filter((check) =>
-    [
-      check.name,
-      check.device_name,
-      CHECK_KINDS[check.kind].label,
-      formatTarget(check),
-    ].some((value) => value?.toLowerCase().includes(text))
-  );
+  const foundChecks = checks
+    .filter((check) =>
+      [
+        check.name,
+        check.is_enabled ? STATUS_BADGES[check.status]?.label : 'Off',
+        check.device_name,
+        CHECK_KINDS[check.kind].label,
+        formatTarget(check),
+      ].some((value) => value?.toLowerCase().includes(text))
+    )
+    .sort((a, b) => getOrder(a) - getOrder(b));
   const lastPage = Math.max(1, Math.ceil(foundChecks.length / pageSize));
   const shownPage = Math.min(page, lastPage);
 
@@ -123,9 +131,7 @@ const ServiceCheckMonitorSettings = () => {
       case 'kind':
         return <Badge variant="cyan">{CHECK_KINDS[check.kind].label}</Badge>;
       case 'target':
-        return (
-          <span className={localStyles.target}>{formatTarget(check)}</span>
-        );
+        return formatTarget(check);
       case 'last_checked_at':
         return check.last_checked_at
           ? formatDayTime(check.last_checked_at)
@@ -165,7 +171,7 @@ const ServiceCheckMonitorSettings = () => {
       <div className={`${styles.contentArea} ${styles.formPageContent}`}>
         <div className={styles.contentHeader}>
           <div>
-            <h2 className={styles.pageTitle}>Service Check Monitor</h2>
+            <h2 className={styles.pageTitle}>Network Service Check</h2>
             <p className={styles.pageDescription}>
               The NMS server tests whether these services answer. A service that
               keeps failing opens an alert in the Alert Center.
@@ -184,7 +190,7 @@ const ServiceCheckMonitorSettings = () => {
               <Icon icon="mdi:magnify" width={18} height={18} />
               <input
                 type="text"
-                placeholder="Search"
+                placeholder="Search name, status, type or host"
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
@@ -194,7 +200,7 @@ const ServiceCheckMonitorSettings = () => {
             </div>
           </div>
           <Table
-            className={localStyles.table}
+            className={clsx(styles.wideTable, localStyles.table)}
             columns={COLUMNS}
             data={foundChecks.slice(
               (shownPage - 1) * pageSize,

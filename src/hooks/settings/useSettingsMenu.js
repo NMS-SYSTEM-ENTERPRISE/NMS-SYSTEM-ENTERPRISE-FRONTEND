@@ -99,9 +99,9 @@ const settingsMenuGroups = [
         subItems: [
           { label: 'Cloud Monitor Settings', path: '/settings/monitor/cloud' },
           { label: 'Agent Monitor Settings', path: '/settings/monitor/agent' },
-          { label: 'Service Check Monitor Settings', path: '/settings/monitor/service-check' },
+          { label: 'Network Service Check', path: '/settings/monitor/service-check' },
           { label: 'Process Monitor Settings', path: '/settings/monitor/process' },
-          { label: 'Service Monitor Settings', path: '/settings/monitor/service' },
+          { label: 'NMS Server Services', path: '/settings/monitor/service' },
           { label: 'File/Directory Settings', path: '/settings/monitor/file-directory' },
           { label: 'SNMP Device Catalog', path: '/settings/monitor/snmp-catalog' },
           { label: 'NetRoute Settings', path: '/settings/monitor/netroute' },

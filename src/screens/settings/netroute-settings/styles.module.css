@@ -6,17 +6,8 @@
   width: min(640px, 90vw);
 }
 
-.table {
-  overflow-x: auto;
-}
-
 .table table {
   min-width: 1180px;
-}
-
-/* A long host name stays in its column */
-.target {
-  overflow-wrap: anywhere;
 }
 
 .detail {
@@ -49,6 +40,11 @@
   justify-content: flex-end;
   gap: var(--gap-md);
   margin-top: var(--margin-lg);
+}
+
+/* Below the pagination */
+.pageNote {
+  padding-top: var(--padding-md);
 }
 
 /* Its line is the bottom edge of the table, which has none */

@@ -819,3 +819,23 @@
 .actionsMenu button.scheduleMenuBtn:hover {
   background-color: rgba(255, 165, 2, 0.1);
 }
+
+/* A wide table: it scrolls sideways, and its last column with the buttons stays visible */
+.wideTable {
+  overflow-x: auto;
+}
+
+.wideTable td {
+  overflow-wrap: anywhere;
+}
+
+.wideTable th:last-child,
+.wideTable td:last-child {
+  position: sticky;
+  right: 0;
+  background-color: var(--color-bg-secondary);
+}
+
+.wideTable th:last-child {
+  background-color: var(--color-bg-tertiary);
+}

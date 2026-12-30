@@ -19,3 +19,7 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+.table table {
+  min-width: 690px;
+}

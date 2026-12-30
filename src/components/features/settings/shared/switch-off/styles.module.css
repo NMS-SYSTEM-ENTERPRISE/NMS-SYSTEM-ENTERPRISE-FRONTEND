@@ -1,0 +1,9 @@
+.warning {
+  display: flex;
+  gap: var(--gap-sm);
+  color: var(--color-warning);
+}
+
+.warning svg {
+  flex-shrink: 0;
+}

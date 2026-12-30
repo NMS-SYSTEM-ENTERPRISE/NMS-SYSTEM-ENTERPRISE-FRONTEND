@@ -5,6 +5,7 @@ import { ActionCell } from '@/components/ui/action-cell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
+import { Pagination } from '@/components/ui/pagination';
 import { Table } from '@/components/ui/table';
 import { useIsAdmin } from '@/hooks/settings/useIsAdmin';
 import { useRequest } from '@/hooks/settings/useRequest';
@@ -15,6 +16,7 @@ import {
   getMonitoringHoursDevicesApi,
 } from '@/networking/settings/monitor/monitoring-hours-apis';
 import { Icon } from '@iconify/react';
+import clsx from 'clsx';
 import { useCallback, useEffect, useState } from 'react';
 import styles from '../shared-settings-styles.module.css';
 import { HoursForm } from './hours-form';
@@ -31,11 +33,14 @@ const COLUMNS = [
 ];
 // Not in the database: it is what a device without monitoring hours has
 const ALWAYS_ID = 'always';
+const getStatusText = ({ is_open }) => (is_open ? 'On' : 'Paused');
 
 const MonitoringHour = () => {
   const [hoursList, setHoursList] = useState(null); // { items, always_count }
   const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [openForm, setOpenForm] = useState(null); // { hours, devices }, hours: null for new ones
   const [hoursToDelete, setHoursToDelete] = useState(null);
   const isAdmin = useIsAdmin();
@@ -59,6 +64,7 @@ const MonitoringHour = () => {
 
   if (!hoursList) return <LoadError text={loadError} />;
 
+  const text = search.trim().toLowerCase();
   const rows = [
     {
       id: ALWAYS_ID,
@@ -68,9 +74,13 @@ const MonitoringHour = () => {
       is_open: true,
     },
     ...hoursList.items,
-  ].filter(({ name }) =>
-    name.toLowerCase().includes(search.trim().toLowerCase())
+  ].filter((row) =>
+    [row.name, row.description, getStatusText(row)].some((value) =>
+      value?.toLowerCase().includes(text)
+    )
   );
+  const lastPage = Math.max(1, Math.ceil(rows.length / pageSize));
+  const shownPage = Math.min(page, lastPage);
 
   const handleOpenForm = async (hours) => {
     const data = await run('devices', getMonitoringHoursDevicesApi);
@@ -115,32 +125,34 @@ const MonitoringHour = () => {
               <div key={index}>{formatSlot(slot)}</div>
             ));
       case 'is_open':
-        return row.is_open ? (
-          <Badge variant="success">On</Badge>
-        ) : (
-          <Badge>Paused</Badge>
+        return (
+          <Badge variant={row.is_open ? 'success' : undefined}>
+            {getStatusText(row)}
+          </Badge>
         );
-      case 'actions':
-        return row.id === ALWAYS_ID ? null : (
+      case 'actions': {
+        const isBuiltIn = row.id === ALWAYS_ID;
+        return (
           <ActionCell
             actions={[
               {
                 icon: 'mdi:pencil',
-                title: 'Edit',
+                title: isBuiltIn ? 'Built in: cannot be changed' : 'Edit',
                 variant: 'primary',
                 onClick: () => handleOpenForm(row),
-                disabled: !!busy || !isAdmin,
+                disabled: !!busy || !isAdmin || isBuiltIn,
               },
               {
                 icon: 'mdi:trash-can-outline',
-                title: 'Delete',
+                title: isBuiltIn ? 'Built in: cannot be deleted' : 'Delete',
                 variant: 'danger',
                 onClick: () => setHoursToDelete(row),
-                disabled: !!busy || !isAdmin,
+                disabled: !!busy || !isAdmin || isBuiltIn,
               },
             ]}
           />
         );
+      }
       default:
         return row[key];
     }
@@ -166,10 +178,13 @@ const MonitoringHour = () => {
             <Icon icon="mdi:magnify" width={18} height={18} />
             <input
               type="text"
-              placeholder="Search"
+              placeholder="Search name, description or status"
               aria-label="Search monitoring hours"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
             />
           </div>
           <Button
@@ -183,14 +198,21 @@ const MonitoringHour = () => {
 
         <div className={styles.settingsSection}>
           <Table
-            className={localStyles.table}
+            className={clsx(styles.wideTable, localStyles.table)}
             columns={COLUMNS}
-            data={rows}
+            data={rows.slice((shownPage - 1) * pageSize, shownPage * pageSize)}
             keyExtractor={(row) => row.id}
             renderCell={renderCell}
             emptyTitle="Nothing found"
-            emptyMessage="No monitoring hour has this name."
+            emptyMessage="No monitoring hour fits this search."
             emptyIcon="mdi:magnify"
+          />
+          <Pagination
+            currentPage={shownPage}
+            totalItems={rows.length}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
           />
           <p className={`${styles.pageDescription} ${localStyles.note}`}>
             Alerts of vCenters and of the disks of the NMS server always open.

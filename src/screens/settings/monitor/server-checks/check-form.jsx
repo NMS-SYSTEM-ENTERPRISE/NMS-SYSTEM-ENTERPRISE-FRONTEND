@@ -1,3 +1,4 @@
+import { EnabledField } from '@/components/features/settings/shared/switch-off';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
@@ -177,14 +178,11 @@ export const CheckForm = ({
             noOptionsMessage={() => 'No server can be read'}
           />
         </FormField>
-        <FormField label="Enabled">
-          <ToggleSwitch
-            checked={form.is_enabled}
-            onChange={(value) => updateField('is_enabled', value)}
-            disabled={!!busy}
-            showInlineLabel
-          />
-        </FormField>
+        <EnabledField
+          checked={form.is_enabled}
+          onChange={(value) => updateField('is_enabled', value)}
+          disabled={!!busy}
+        />
 
         {kinds.length > 1 && (
           <FormField label="Type" required>

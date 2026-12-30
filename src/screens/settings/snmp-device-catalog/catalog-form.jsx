@@ -13,7 +13,7 @@ import { useState } from 'react';
 import styles from '../shared-settings-styles.module.css';
 import localStyles from './styles.module.css';
 
-/** entry: null for a new one */
+/** entry: null for a new one, without an id for a built-in one (saved as an own entry) */
 const mapEntryToForm = (entry) => ({
   system_oid: entry?.system_oid || '',
   name: entry?.name || '',
@@ -46,6 +46,7 @@ export const CatalogForm = ({
   const isComplete =
     isOidValid && form.name.trim() && form.vendor.trim() && form.device_type;
   const hasChanges =
+    !entryId ||
     JSON.stringify(form) !== JSON.stringify(mapEntryToForm(entry));
 
   const updateField = (key) => (e) =>

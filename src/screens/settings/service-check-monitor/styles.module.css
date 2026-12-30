@@ -2,22 +2,13 @@
   width: min(760px, 90vw);
 }
 
-.table {
-  overflow-x: auto;
-}
-
 .table table {
-  min-width: 1200px;
+  min-width: 1100px;
 }
 
 .name {
   color: var(--color-chart-cyan);
   font-weight: var(--font-weight-medium);
-}
-
-/* A long path must not push the other columns out */
-.target {
-  overflow-wrap: anywhere;
 }
 
 .message {

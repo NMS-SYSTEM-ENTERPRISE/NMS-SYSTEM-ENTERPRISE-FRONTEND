@@ -1,3 +1,4 @@
+import { EnabledField } from '@/components/features/settings/shared/switch-off';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -232,14 +233,11 @@ export const CheckForm = ({ check, onSaved, onClose }) => {
             placeholder: 'e.g. Office portal',
           })}
         </FormField>
-        <FormField label="Enabled">
-          <ToggleSwitch
-            checked={form.is_enabled}
-            onChange={(value) => updateField('is_enabled', value)}
-            disabled={!!busy}
-            showInlineLabel
-          />
-        </FormField>
+        <EnabledField
+          checked={form.is_enabled}
+          onChange={(value) => updateField('is_enabled', value)}
+          disabled={!!busy}
+        />
         <FormField label="Type" required>
           <SelectComponent
             value={form.kind}

@@ -4,7 +4,7 @@ import { LoadError } from '@/components/features/settings/shared/load-error';
 import { ActionCell } from '@/components/ui/action-cell';
 import { Button } from '@/components/ui/button';
 import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
-import { Input } from '@/components/ui/input';
+import { Pagination } from '@/components/ui/pagination';
 import { Table } from '@/components/ui/table';
 import { useIsAdmin } from '@/hooks/settings/useIsAdmin';
 import { useRequest } from '@/hooks/settings/useRequest';
@@ -13,6 +13,8 @@ import {
   deleteCatalogEntryApi,
   getSnmpCatalogApi,
 } from '@/networking/settings/monitor/snmp-catalog-apis';
+import { Icon } from '@iconify/react';
+import clsx from 'clsx';
 import { useCallback, useEffect, useState } from 'react';
 import styles from '../shared-settings-styles.module.css';
 import { CatalogForm } from './catalog-form';
@@ -21,17 +23,30 @@ import localStyles from './styles.module.css';
 const COLUMNS = [
   { key: 'name', label: 'Name' },
   { key: 'vendor', label: 'Vendor' },
-  { key: 'device_type', label: 'Type' },
-  { key: 'device_count', label: 'Used count' },
-  { key: 'system_oid', label: 'System OID', width: '240px' },
-  { key: 'created_by', label: 'Created by' },
+  { key: 'device_type', label: 'Type', width: '11%' },
+  { key: 'device_count', label: 'Used count', width: '17%' },
+  { key: 'system_oid', label: 'System OID', width: '20%' },
+  { key: 'created_by', label: 'Created by', width: '15%' },
   { key: 'actions', label: 'Actions', align: 'right', width: '110px' },
 ];
+
+/** The vendors its devices have, when they are not all of the vendor of the entry */
+const getOtherVendors = ({ vendor, device_vendors }) => {
+  const vendors = Object.entries(device_vendors);
+  return vendors.every(([name]) => name === vendor)
+    ? ''
+    : vendors
+        .sort(([, a], [, b]) => b - a)
+        .map(([name, count]) => `${name || 'No vendor'}: ${count}`)
+        .join(', ');
+};
 
 const SNMPDeviceCatalog = () => {
   const [catalog, setCatalog] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [openForm, setOpenForm] = useState(null); // { entry }, null for a new one
   const [entryToDelete, setEntryToDelete] = useState(null);
   const isAdmin = useIsAdmin();
@@ -54,9 +69,13 @@ const SNMPDeviceCatalog = () => {
   if (!catalog) return <LoadError text={loadError} />;
 
   const wanted = search.trim().toLowerCase();
-  const shownEntries = catalog.items.filter(({ name, vendor, system_oid }) =>
-    `${name} ${vendor} ${system_oid}`.toLowerCase().includes(wanted)
+  const foundEntries = catalog.items.filter((entry) =>
+    [entry.name, entry.vendor, entry.system_oid, getOtherVendors(entry)].some(
+      (value) => value.toLowerCase().includes(wanted)
+    )
   );
+  const lastPage = Math.max(1, Math.ceil(foundEntries.length / pageSize));
+  const shownPage = Math.min(page, lastPage);
 
   const handleSaved = () => {
     setOpenForm(null);
@@ -75,9 +94,19 @@ const SNMPDeviceCatalog = () => {
       case 'name':
         return <span className={styles.table_name}>{entry.name}</span>;
       case 'device_type':
-        return entry.device_type || 'From its description';
+        return entry.device_type || 'No device yet';
+      case 'device_count': {
+        const otherVendors = getOtherVendors(entry);
+        return (
+          <>
+            {entry.device_count}
+            {otherVendors && (
+              <p className={styles.pageDescription}>{otherVendors}</p>
+            )}
+          </>
+        );
+      }
       case 'actions':
-        if (!entry.id) return null; // built in
         return (
           <ActionCell
             actions={[
@@ -90,10 +119,10 @@ const SNMPDeviceCatalog = () => {
               },
               {
                 icon: 'mdi:trash-can-outline',
-                title: 'Delete',
+                title: entry.id ? 'Delete' : 'Built in: cannot be deleted',
                 variant: 'danger',
                 onClick: () => setEntryToDelete(entry),
-                disabled: !!busy || !isAdmin,
+                disabled: !!busy || !isAdmin || !entry.id,
               },
             ]}
           />
@@ -110,17 +139,11 @@ const SNMPDeviceCatalog = () => {
           <div>
             <h2 className={styles.pageTitle}>SNMP Device Catalog</h2>
             <p className={styles.pageDescription}>
-              How discovery knows the vendor of a device from its system OID.
-              Your own entries win over those of the system.
+              How discovery knows the vendor of a device from its system OID. Edit a built-in
+              entry to make it your own: yours is used first.
             </p>
           </div>
           <div className={styles.headerActions}>
-            <Input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search"
-            />
             <Button
               variant="cyan"
               className={localStyles.createButton}
@@ -133,16 +156,46 @@ const SNMPDeviceCatalog = () => {
         </div>
 
         <div className={styles.settingsSection}>
+          <div className={styles.toolbar}>
+            <div className={styles.searchBox}>
+              <Icon icon="mdi:magnify" width={18} height={18} />
+              <input
+                type="text"
+                placeholder="Search name, vendor or system OID"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </div>
+          </div>
           <Table
-            className={localStyles.table}
+            className={clsx(styles.wideTable, localStyles.table)}
             columns={COLUMNS}
-            data={shownEntries}
+            data={foundEntries.slice(
+              (shownPage - 1) * pageSize,
+              shownPage * pageSize
+            )}
             keyExtractor={(entry) => entry.id ?? entry.system_oid}
             renderCell={renderCell}
             emptyTitle="No entry found"
             emptyMessage="Try another search."
             emptyIcon="mdi:magnify"
           />
+          <Pagination
+            currentPage={shownPage}
+            totalItems={foundEntries.length}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
+          <p className={`${styles.pageDescription} ${localStyles.note}`}>
+            Below the used count: the vendors these devices have now, where they
+            differ from the entry. Monitored devices that no entry applies to:{' '}
+            {catalog.other_device_count}. They have no system OID, or one that
+            does not tell the maker.
+          </p>
         </div>
       </div>
 

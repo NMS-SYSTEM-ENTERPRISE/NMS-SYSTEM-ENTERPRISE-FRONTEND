@@ -1,8 +1,8 @@
+import { EnabledField } from '@/components/features/settings/shared/switch-off';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
-import { ToggleSwitch } from '@/components/ui/toggle-switch';
 import { useRequest } from '@/hooks/settings/useRequest';
 import { useToast } from '@/hooks/useToast';
 import {
@@ -125,14 +125,11 @@ export const RouteForm = ({ route, onSaved, onClose }) => {
         >
           {renderInput('failures_for_alert')}
         </FormField>
-        <FormField label="Enabled">
-          <ToggleSwitch
-            checked={form.is_enabled}
-            onChange={(value) => updateField('is_enabled', value)}
-            disabled={!!busy}
-            showInlineLabel
-          />
-        </FormField>
+        <EnabledField
+          checked={form.is_enabled}
+          onChange={(value) => updateField('is_enabled', value)}
+          disabled={!!busy}
+        />
       </div>
       <div className={localStyles.buttons}>
         <Button variant="secondary" onClick={onClose} disabled={!!busy}>

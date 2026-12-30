@@ -1,8 +1,10 @@
 'use client';
 
 import { LoadError } from '@/components/features/settings/shared/load-error';
+import { SwitchOffModal } from '@/components/features/settings/shared/switch-off';
 import { ActionCell } from '@/components/ui/action-cell';
 import { Badge } from '@/components/ui/badge';
+import { Pagination } from '@/components/ui/pagination';
 import { Table } from '@/components/ui/table';
 import { useIsAdmin } from '@/hooks/settings/useIsAdmin';
 import { useRequest } from '@/hooks/settings/useRequest';
@@ -13,6 +15,7 @@ import {
   updateTopologyScannerApi,
 } from '@/networking/settings/monitor/topology-scanner-apis';
 import { formatDayTime } from '@/utils/time';
+import clsx from 'clsx';
 import { useCallback, useEffect, useState } from 'react';
 import styles from '../shared-settings-styles.module.css';
 import { formatInterval, ScheduleForm } from './schedule-form';
@@ -34,11 +37,11 @@ const SCAN_COLUMNS = [
   { key: 'started_at', label: 'Started' },
   { key: 'requested_by', label: 'Started by' },
   { key: 'runtime', label: 'Total runtime' },
-  { key: 'switches', label: 'Switches' },
-  { key: 'lldp_links', label: 'Links reported' },
-  { key: 'mac_links', label: 'Found by MAC' },
+  { key: 'switches', label: 'Switches', width: '120px' },
+  { key: 'lldp_links', label: 'Switch links (LLDP)', width: '185px' },
+  { key: 'mac_links', label: 'Other devices (MAC)', width: '190px' },
   { key: 'links_removed', label: 'Links removed' },
-  { key: 'status', label: 'Status', width: '220px' },
+  { key: 'status', label: 'Status', width: '190px' },
 ];
 
 const formatRuntime = (scan) => {
@@ -61,7 +64,10 @@ const SCAN_BADGES = {
 const TopologyScanner = () => {
   const [scanner, setScanner] = useState(null);
   const [loadError, setLoadError] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isSwitchingOff, setIsSwitchingOff] = useState(false);
   const isAdmin = useIsAdmin();
   const { busy, run } = useRequest();
   const { showSuccess } = useToast();
@@ -88,9 +94,12 @@ const TopologyScanner = () => {
 
   if (!scanner) return <LoadError text={loadError} />;
 
+  const lastPage = Math.max(1, Math.ceil(scanner.scans.length / pageSize));
+  const shownPage = Math.min(page, lastPage);
   const lastScan = scanner.scans.find(({ finished_at }) => finished_at);
 
   const handleSave = async (isEnabled, intervalHours) => {
+    setIsSwitchingOff(false);
     const saved = await run('save', () =>
       updateTopologyScannerApi({
         is_enabled: isEnabled,
@@ -155,7 +164,9 @@ const TopologyScanner = () => {
                   : 'mdi:check-circle-outline',
                 title: scanner.is_enabled ? 'Switch off' : 'Switch on',
                 onClick: () =>
-                  handleSave(!scanner.is_enabled, scanner.interval_hours),
+                  scanner.is_enabled
+                    ? setIsSwitchingOff(true)
+                    : handleSave(true, scanner.interval_hours),
                 disabled: !!busy || !isAdmin,
               },
               {
@@ -203,15 +214,20 @@ const TopologyScanner = () => {
           <div>
             <h2 className={styles.pageTitle}>Topology Scanner</h2>
             <p className={styles.pageDescription}>
-              Finds the cables between the devices for the Topology Map and Path
-              Analysis.
+              Finds the cables for the Topology Map and Path Analysis. The
+              switches report each other by LLDP. Cameras, UPS, servers and other
+              devices are found in the MAC tables of the switches.
             </p>
           </div>
         </div>
 
         <div className={styles.settingsSection}>
           <Table
-            className={localStyles.table}
+            className={clsx(
+              styles.wideTable,
+              localStyles.table,
+              localStyles.schedule
+            )}
             columns={SCHEDULE_COLUMNS}
             data={[scanner]}
             keyExtractor={() => 'schedule'}
@@ -227,17 +243,40 @@ const TopologyScanner = () => {
         <div className={styles.settingsSection}>
           <h3 className={localStyles.sectionTitle}>Last scans</h3>
           <Table
-            className={localStyles.table}
+            className={clsx(styles.wideTable, localStyles.table)}
             columns={SCAN_COLUMNS}
-            data={scanner.scans}
+            data={scanner.scans.slice(
+              (shownPage - 1) * pageSize,
+              shownPage * pageSize
+            )}
             keyExtractor={(scan) => scan.id}
             renderCell={renderScanCell}
             emptyTitle="No scans yet"
             emptyMessage="The first scan starts by itself when the NMS worker runs."
             emptyIcon="mdi:lan"
           />
+          <Pagination
+            currentPage={shownPage}
+            totalItems={scanner.scans.length}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+          />
+          <p className={`${styles.pageDescription} ${localStyles.note}`}>
+            A cable between two switches counts twice when both report it. A
+            device that a scan does not find keeps its last known link.
+          </p>
         </div>
       </div>
+
+      {isSwitchingOff && (
+        <SwitchOffModal
+          itemName="the scheduled topology scan"
+          effect="The scan does not start by itself any more: new, moved and removed cables are not noticed. You can still start one with Scan now."
+          onConfirm={() => handleSave(false, scanner.interval_hours)}
+          onClose={() => setIsSwitchingOff(false)}
+        />
+      )}
 
       {isFormOpen && (
         <ScheduleForm

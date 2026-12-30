@@ -2,10 +2,6 @@
   width: min(720px, 90vw);
 }
 
-.table {
-  overflow-x: auto;
-}
-
 .table table {
   min-width: 980px;
 }

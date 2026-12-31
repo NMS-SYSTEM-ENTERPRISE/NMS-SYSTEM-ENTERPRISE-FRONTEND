@@ -1,30 +1,23 @@
 'use client';
 
 import { useAuthContext } from '@/hooks/useauth';
+import { isOpenPage } from '@/services/axios';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
 export const AuthGuard = ({ children }) => {
   const { isInitialized, isLoggedIn } = useAuthContext();
   const router = useRouter();
-  const pathname = usePathname();
-
-  // Routes that are accessible to unauthenticated users
-  const publicRoutes = ['/', '/manual'];
+  const isOpen = isOpenPage(usePathname());
 
   useEffect(() => {
-    if (isInitialized && !isLoggedIn && !publicRoutes.includes(pathname)) {
+    if (isInitialized && !isLoggedIn && !isOpen) {
       router.replace('/');
     }
-  }, [isInitialized, isLoggedIn, pathname, router]);
+  }, [isInitialized, isLoggedIn, isOpen, router]);
 
-  if (!isInitialized) {
-    return null; // Render nothing while auth context initializes
-  }
-
-  // If not logged in and not on a public route, don't render children
-  // (Prevents a brief flash of protected content before the redirect happens)
-  if (!isLoggedIn && !publicRoutes.includes(pathname)) {
+  // Nothing while it is not known yet, and no flash of the page before the redirect
+  if (!isOpen && !(isInitialized && isLoggedIn)) {
     return null;
   }
 

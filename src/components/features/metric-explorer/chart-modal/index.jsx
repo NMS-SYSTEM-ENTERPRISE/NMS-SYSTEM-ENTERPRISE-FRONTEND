@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import styles from './styles.module.css';
 import { formatDayTime } from '@/utils/time';
 
+const { encodeHTML } = echarts.format;
+
 export const ChartModal = ({ metric, hasDateRange, onClose, onSaveAsWidget }) => {
   const chartRef = useRef(null);
   const chartInstance = useRef(null);
@@ -78,7 +80,7 @@ export const ChartModal = ({ metric, hasDateRange, onClose, onSaveAsWidget }) =>
         trigger: 'axis',
         formatter: (params) => {
           const point = data[params[0].dataIndex];
-          return `${formatDayTime(point.timestamp, { seconds: true })}<br/>${name}: <strong>${formatValue(point.value)}</strong>`;
+          return `${formatDayTime(point.timestamp, { seconds: true })}<br/>${encodeHTML(name)}: <strong>${encodeHTML(formatValue(point.value))}</strong>`;
         },
       },
     };

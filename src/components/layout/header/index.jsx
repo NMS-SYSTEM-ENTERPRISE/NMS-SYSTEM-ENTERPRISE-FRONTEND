@@ -141,8 +141,7 @@ export const Header = () => {
     closeUserProfile();
     await signOut();
     localStorage.clear();
-    router.push('/');
-    setShowLogoutConfirm(false);
+    window.location.replace('/'); // a new page load: nothing the user has seen stays in memory
   };
 
   return (

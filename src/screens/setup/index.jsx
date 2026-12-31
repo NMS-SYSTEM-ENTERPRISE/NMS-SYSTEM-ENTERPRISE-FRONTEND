@@ -8,6 +8,8 @@ import clsx from 'clsx';
 import { toast } from 'sonner';
 import { snrLogo } from '@/resources/images/logo';
 import { licenseInfoApiService } from '@/services/license-info-api';
+import { useAuthContext } from '@/hooks/useauth';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
 import { apiError, copyToClipboard, formatDate, formatDateTime, formatLicenseDay } from '@/components/features/settings/license-info/utils';
 import { formatTimesInText } from '@/utils/time';
@@ -76,6 +78,11 @@ const saveText = (text, name) => {
 const SetupScreen = () => {
   const router = useRouter();
   const { status, loading, isCentral, refresh } = useDeploymentMode();
+  const { isLoggedIn } = useAuthContext();
+  const { isAdmin } = usePermissions();
+  // Like the API: open until a license works here, then only for administrators
+  const isLicenseInstalled = Boolean(status?.active && status?.activated);
+  const canChange = !isLicenseInstalled || isAdmin;
   const [step, setStep] = useState(null);
   // "Renew / change license" on a licensed server: show the request / import steps instead of "licensed"
   const [renewing, setRenewing] = useState(false);
@@ -500,7 +507,7 @@ const SetupScreen = () => {
         </div>
       );
     }
-    if (loading || step === null) {
+    if (loading || step === null || (isLicenseInstalled && isLoggedIn && isAdmin === null)) {
       return (
         <div className={styles.center}>
           <Icon icon="mdi:loading" className={styles.spin} width={28} />
@@ -542,11 +549,39 @@ const SetupScreen = () => {
             {status.valid_until ? <> until <b>{formatLicenseDay(status.valid_until)}</b></> : null}.
           </p>
           <div className={styles.actions}>
-            <button type="button" className={styles.secondary} onClick={() => { setRenewing(true); setStep(2); }}>
-              Renew / change license
-            </button>
+            {canChange ? (
+              <button type="button" className={styles.secondary} onClick={() => { setRenewing(true); setStep(2); }}>
+                Renew / change license
+              </button>
+            ) : (
+              <span />
+            )}
             <button type="button" className={styles.primary} onClick={goToApp}>
               Continue <Icon icon="mdi:arrow-right" />
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // The license has expired (GRACE, READ_ONLY)
+    if (!canChange && !result) {
+      return (
+        <div className={styles.panel}>
+          <h2 className={styles.title}>Renew the license</h2>
+          {status?.message && (
+            <div className={styles.alertWarn}>
+              <Icon icon="mdi:alert-outline" width={18} />
+              <span>{formatTimesInText(status.message)}</span>
+            </div>
+          )}
+          <p className={styles.lead}>
+            {isLoggedIn ? 'Only administrators can change the license. Ask your administrator.' : 'Sign in as an administrator and open this page again.'}
+          </p>
+          <div className={styles.actions}>
+            <span />
+            <button type="button" className={styles.primary} onClick={goToApp}>
+              {isLoggedIn ? 'Continue' : 'Go to sign in'} <Icon icon="mdi:arrow-right" />
             </button>
           </div>
         </div>
@@ -1101,7 +1136,7 @@ const SetupScreen = () => {
           </>
         )}
         <p className={styles.note}>
-          First sign in: <b>admin</b> / <b>admin@123</b> — change the password after signing in.
+          First sign in: <b>admin</b> / <b>admin@123</b> — then the login page asks for your own password.
         </p>
         <div className={styles.actions}>
           <span />

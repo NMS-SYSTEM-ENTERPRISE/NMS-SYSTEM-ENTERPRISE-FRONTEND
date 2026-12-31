@@ -338,19 +338,6 @@
   border-color: #3b82f6;
 }
 
-.footerText {
-  text-align: center;
-  font-size: 13px;
-  color: #64748b;
-  margin-top: 24px;
-}
-
-.footerText a {
-  color: #1e3a8a;
-  font-weight: 600;
-  text-decoration: none;
-}
-
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }

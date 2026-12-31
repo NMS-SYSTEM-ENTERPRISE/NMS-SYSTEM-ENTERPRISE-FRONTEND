@@ -40,6 +40,7 @@ const mapServerToForm = (server) => ({
   oauth2_client_id: server.oauth2_client_id || '',
   oauth2_client_secret: '',
   use_proxy_server: server.use_proxy_server,
+  verify_certificate: server.verify_certificate,
 });
 
 const MailServerSettings = () => {
@@ -194,6 +195,19 @@ const MailServerSettings = () => {
                   showInlineLabel
                 />
               </FormField>
+              {form.security_type !== 'None' && (
+                <FormField
+                  label="Check Certificate"
+                  helpText="Keep it on. Switch it off only for a mail server with its own (self-signed) certificate."
+                >
+                  <ToggleSwitch
+                    checked={form.verify_certificate}
+                    onChange={(value) => updateField('verify_certificate', value)}
+                    disabled={!isAdmin}
+                    showInlineLabel
+                  />
+                </FormField>
+              )}
               <FormField label="The server needs a login">
                 <ToggleSwitch
                   checked={form.authentication_requires}

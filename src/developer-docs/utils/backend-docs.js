@@ -1869,7 +1869,7 @@ sudo apt-get install postgresql postgresql-contrib
 brew install postgresql
 
 # Or use Docker
-docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=nms@123 postgres:14
+docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=<your-password> postgres:14
 \`\`\`
 
 ##### Create Database
@@ -1884,7 +1884,7 @@ CREATE DATABASE nms_management;
 ##### Create User
 \`\`\`bash
 createuser -P nms_user
-# Enter password: nms@123
+# Enter password: <your-password>
 \`\`\`
 
 ##### Grant Permissions
@@ -1920,7 +1920,7 @@ REFRESH_TOKEN_EXPIRE_DAYS=30
 POSTGRES_HOST=localhost
 POSTGRES_PORT=5432
 POSTGRES_USER=nms_user
-POSTGRES_PASSWORD=nms@123
+POSTGRES_PASSWORD=<your-password>
 POSTGRES_DB=nms_management
 
 # Optional: LDAP, MSAL, SAML configuration

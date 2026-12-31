@@ -2,6 +2,7 @@ import { useToast } from '@/hooks/useToast';
 import { logoutApi } from '@/networking/auth/auth-apis';
 import { getMyAccountApi } from '@/networking/settings/user/users/my-account-apis';
 import { setAxiosSession } from '@/services/auth';
+import { clearUserData } from '@/services/axios';
 import { getDataFromToken, isTokenExpired } from '@/services/jwt';
 import { ROUTE_PATHS } from '@/utils/constants/route-paths';
 import { useRouter } from 'next/navigation';
@@ -32,9 +33,7 @@ const AuthProvider = (props) => {
 
   //  Logout
   const logOut = useCallback(() => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('loggedIn');
-    localStorage.removeItem('userData');
+    clearUserData();
     setUserData(null);
     setAxiosSession(null);
     setIsLoggedIn(false);

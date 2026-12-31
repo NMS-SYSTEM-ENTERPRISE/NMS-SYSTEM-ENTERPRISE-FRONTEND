@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { isAdminPage } from '@/components/layout/admin-notice';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
 import { usePermissions } from '@/hooks/usePermissions';
 import { NCM_SETTINGS } from '@/screens/ncm/shared/nav';
@@ -193,11 +194,12 @@ const settingsMenuGroups = [
 /** The settings this user can open, in the order of the menu. */
 export const useSettingsMenu = () => {
   const { modules, isPathAllowed } = useDeploymentMode();
-  const { canOpen } = usePermissions();
+  const { canOpen, isAdmin } = usePermissions();
 
   return useMemo(() => {
-    // Hide settings of modules the license or the role does not include
-    const isShown = ({ path }) => isPathAllowed(path) && canOpen(path) !== false;
+    // Hide settings of modules the license or the role does not include, and the pages for administrators only
+    const isShown = ({ path }) =>
+      isPathAllowed(path) && canOpen(path) !== false && !(isAdmin === false && isAdminPage(path));
     const getShownItem = (item) => {
       if (!item.subItems) return isShown(item) ? item : null;
       const subItems = item.subItems.filter(isShown);
@@ -205,5 +207,5 @@ export const useSettingsMenu = () => {
     };
     return settingsMenuGroups.map((group) => ({ ...group, items: group.items.map(getShownItem).filter(Boolean) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modules, canOpen]);
+  }, [modules, canOpen, isAdmin]);
 };

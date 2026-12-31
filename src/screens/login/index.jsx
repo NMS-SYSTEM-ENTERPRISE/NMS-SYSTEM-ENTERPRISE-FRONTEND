@@ -20,7 +20,6 @@ import Image from 'next/image';
 import NetworkBackground from './NetworkBackground';
 import { useLogos } from '@/hooks/settings/useLogos';
 import { snrLogo } from '@/resources/images/logo';
-import Link from 'next/link';
 import { useAuthContext } from '@/hooks/useauth';
 import { useToast } from '@/hooks/useToast';
 import styles from './styles.module.css';
@@ -335,10 +334,6 @@ const LoginScreen = () => {
               </button>
             )}
           </form>
-
-          <div className={styles.footerText}>
-            Need assistance? <Link href="/manual">Read the User Manual</Link>
-          </div>
         </div>
       </div>
     </div>

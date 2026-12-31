@@ -10,14 +10,21 @@ const getAuthToken = () => {
   }
 };
 
-// Pages that work without a login
-const OPEN_PAGES = ['/', '/setup', '/manual', '/developer-documentation'];
+// Pages that work without a login. The manual and the developer documentation need one
+const OPEN_PAGES = ['/', '/setup'];
+
+export const isOpenPage = (pathname) => OPEN_PAGES.includes(pathname);
+
+/** Everything the browser keeps about the user; the display choices of NCM stay */
+export const clearUserData = () => {
+  ['accessToken', 'loggedIn', 'userData', 'userType', 'ncm.recent'].forEach((key) => localStorage.removeItem(key));
+  sessionStorage.clear();
+};
 
 /** The API says nobody is signed in (no token, expired, or signed out elsewhere): go to the login page. */
 const goToLogin = () => {
-  const { pathname } = window.location;
-  if (OPEN_PAGES.some((page) => pathname === page || (page !== '/' && pathname.startsWith(`${page}/`)))) return;
-  ['accessToken', 'loggedIn', 'userData', 'userType'].forEach((key) => localStorage.removeItem(key));
+  if (isOpenPage(window.location.pathname)) return;
+  clearUserData();
   window.location.replace('/');
 };
 

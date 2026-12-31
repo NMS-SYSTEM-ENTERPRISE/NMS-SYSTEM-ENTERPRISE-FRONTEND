@@ -12,6 +12,7 @@ import { ApmSkeleton } from '@/components/ui/skeleton-loaders/apm-skeleton';
 import { useApm } from '@/hooks/apm';
 import { SIDEBAR_ITEMS } from '@/utils/constants/apm/sidebar-items';
 import { getServiceStatusColor } from '@/utils/constants/apm/status-colors';
+import { formatCsvCell } from '@/utils/csv';
 import { dayKey, formatDayTime } from '@/utils/time';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
@@ -173,7 +174,7 @@ export const ApmContent = () => {
       ];
     }
     const csv = rows
-      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .map((r) => r.map(formatCsvCell).join(','))
       .join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);

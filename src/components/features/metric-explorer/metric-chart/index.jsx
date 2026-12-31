@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { MetricChartSkeleton } from '@/components/ui/skeleton-loaders/metric-explorer-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
 import styles from './styles.module.css';
+import { formatCsvCell } from '@/utils/csv';
 import { formatDay, formatShortDayTime, formatTime } from '@/utils/time';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -130,7 +131,7 @@ export const MetricChart = ({
                 <span style="width: 8px; height: 8px; border-radius: 50%; background-color: #0ea5e9; box-shadow: 0 0 5px rgba(14, 165, 233, 0.5);"></span>
                 <span style="color: #e5e7eb;">${echarts.format.encodeHTML(displayTitle)}</span>
               </span>
-              <span style="font-weight: 600; font-feature-settings: 'tnum'; color: #fff;">${formatValue(point.value)}</span>
+              <span style="font-weight: 600; font-feature-settings: 'tnum'; color: #fff;">${echarts.format.encodeHTML(formatValue(point.value))}</span>
             </div>
           `;
         },
@@ -163,7 +164,7 @@ export const MetricChart = ({
         displayTitle,
         d.value,
         unit
-      ].map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',');
+      ].map(formatCsvCell).join(',');
     });
     const csvContent = [header.join(','), ...rows].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

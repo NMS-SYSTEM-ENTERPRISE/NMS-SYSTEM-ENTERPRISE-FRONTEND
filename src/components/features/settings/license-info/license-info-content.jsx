@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Icon } from '@iconify/react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { useIsAdmin } from '@/hooks/settings/useIsAdmin';
 import { licenseInfoApiService } from '@/services/license-info-api';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
 import { formatTimesInText } from '@/utils/time';
@@ -38,6 +39,7 @@ const Detail = ({ label, children }) => (
 /** Settings › License on a client server: this server's license, limits with usage, and modules. */
 export const LicenseInfoContent = () => {
   const { status, isCentral, refresh: refreshStatus } = useDeploymentMode();
+  const isAdmin = useIsAdmin();
   const [info, setInfo] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -82,6 +84,7 @@ export const LicenseInfoContent = () => {
   };
 
   const active = info ? info.active : status?.active;
+  const canChange = isAdmin || !(active && status?.activated); // like the API: once licensed, only administrators
   const message = formatTimesInText(info?.message || status?.message);
   const daysLeft = info?.days_remaining ?? status?.days_remaining;
   const licStatus = info?.status || status?.status;
@@ -151,9 +154,11 @@ export const LicenseInfoContent = () => {
           {(!active || expired || isTrial || info?.warning) && message && (
             <div className={!active || expired ? styles.formError : styles.infoNote}>
               {message}{' '}
-              <Link href="/setup" className={styles.link}>
-                {isTrial || !active ? 'Activate' : 'Request a renewal'}
-              </Link>
+              {canChange && (
+                <Link href="/setup" className={styles.link}>
+                  {isTrial || !active ? 'Activate' : 'Request a renewal'}
+                </Link>
+              )}
             </div>
           )}
           <div className={styles.detailGrid}>
@@ -191,50 +196,52 @@ export const LicenseInfoContent = () => {
         {error && <div className={styles.formError}>{error}</div>}
 
         {/* Renewal: install a new key from SNR (same server) */}
-        <div className={styles.card}>
-          <div className={styles.cardHeader}>
-            <h4 className={styles.sectionTitle}>Import license</h4>
-            <Link href="/setup" className={styles.link}>
-              Request a new license / renewal
-            </Link>
-          </div>
-          <p className={styles.cellMuted} style={{ margin: 0 }}>
-            For a renewal, more devices/users/client PCs or other modules, send a new request; SNR emails a new license.lic
-            for this server ({info?.hardware_id || '—'}). Import it here.
-          </p>
-          <label className={styles.keyRow} style={{ cursor: 'pointer', gap: 8 }}>
-            <Icon icon="mdi:file-upload-outline" width={18} />
-            <span className={styles.link}>{newKeyName || 'Choose license.lic…'}</span>
-            <input
-              type="file"
-              accept=".lic,text/plain"
-              hidden
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                if (!file || file.size > 50000) return;
-                setNewKeyName(file.name);
-                setNewKey(await file.text());
+        {canChange && (
+          <div className={styles.card}>
+            <div className={styles.cardHeader}>
+              <h4 className={styles.sectionTitle}>Import license</h4>
+              <Link href="/setup" className={styles.link}>
+                Request a new license / renewal
+              </Link>
+            </div>
+            <p className={styles.cellMuted} style={{ margin: 0 }}>
+              For a renewal, more devices/users/client PCs or other modules, send a new request; SNR emails a new license.lic
+              for this server ({info?.hardware_id || '—'}). Import it here.
+            </p>
+            <label className={styles.keyRow} style={{ cursor: 'pointer', gap: 8 }}>
+              <Icon icon="mdi:file-upload-outline" width={18} />
+              <span className={styles.link}>{newKeyName || 'Choose license.lic…'}</span>
+              <input
+                type="file"
+                accept=".lic,text/plain"
+                hidden
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file || file.size > 50000) return;
+                  setNewKeyName(file.name);
+                  setNewKey(await file.text());
+                }}
+              />
+            </label>
+            <textarea
+              className={clsx(styles.textarea, styles.code)}
+              rows={3}
+              spellCheck={false}
+              placeholder="…or paste the content of license.lic"
+              value={newKey}
+              onChange={(e) => {
+                setNewKey(e.target.value);
+                setNewKeyName('');
               }}
             />
-          </label>
-          <textarea
-            className={clsx(styles.textarea, styles.code)}
-            rows={3}
-            spellCheck={false}
-            placeholder="…or paste the content of license.lic"
-            value={newKey}
-            onChange={(e) => {
-              setNewKey(e.target.value);
-              setNewKeyName('');
-            }}
-          />
-          <div className={styles.formFooter}>
-            <Button variant="primary" onClick={installNewKey} disabled={installing || newKey.trim().length < 20}>
-              {installing ? 'Checking…' : 'Import license'}
-            </Button>
+            <div className={styles.formFooter}>
+              <Button variant="primary" onClick={installNewKey} disabled={installing || newKey.trim().length < 20}>
+                {installing ? 'Checking…' : 'Import license'}
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Usage */}
         {info?.usage && (

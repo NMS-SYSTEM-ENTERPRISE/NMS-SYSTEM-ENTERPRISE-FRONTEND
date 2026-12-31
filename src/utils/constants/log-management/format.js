@@ -1,12 +1,7 @@
+import { formatCsvCell } from '@/utils/csv';
 import { formatDayTime } from '@/utils/time';
 
 export const formatLogTime = (timestamp) => formatDayTime(timestamp, { seconds: true });
-
-// A cell that starts with one of these is run as a formula by Excel
-const formatCsvCell = (value) => {
-  const text = String(value ?? '');
-  return `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replace(/"/g, '""')}"`;
-};
 
 export const logsToCsv = (logs, names) =>
   [

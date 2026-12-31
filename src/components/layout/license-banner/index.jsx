@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Icon } from '@iconify/react';
+import { useIsAdmin } from '@/hooks/settings/useIsAdmin';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
 import { formatTimesInText } from '@/utils/time';
 
@@ -15,6 +16,7 @@ import { formatTimesInText } from '@/utils/time';
  */
 export const LicenseBanner = () => {
   const { isClient, status } = useDeploymentMode();
+  const isAdmin = useIsAdmin();
   if (!isClient || !status) return null;
 
   const licenseStatus = status.status;
@@ -25,7 +27,9 @@ export const LicenseBanner = () => {
   let text = formatTimesInText(status.message);
   if (!text && licenseStatus === 'TRIAL') text = `Free trial: ${status.trial?.days_remaining} day(s) left.`;
   if (!text && isInvalid) text = 'The license of this server is not valid.';
-  const action = licenseStatus === 'TRIAL' || isInvalid || licenseStatus === 'GRACE' || licenseStatus === 'READ_ONLY' ? 'Activate / import license' : 'License details';
+  // Once licensed, only administrators can change the license
+  const canChange = isAdmin !== false || isInvalid || !status.activated;
+  const action = canChange && (licenseStatus === 'TRIAL' || isInvalid || licenseStatus === 'GRACE' || licenseStatus === 'READ_ONLY') ? 'Activate / import license' : 'License details';
   const href = action === 'License details' ? '/settings/license-info' : '/setup';
 
   const color = isDanger ? 'var(--color-danger)' : 'var(--color-warning)';

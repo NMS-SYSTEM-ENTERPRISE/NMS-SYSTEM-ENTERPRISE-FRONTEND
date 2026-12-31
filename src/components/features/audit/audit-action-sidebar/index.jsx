@@ -10,6 +10,7 @@ import styles from './styles.module.css';
 import { toast } from 'sonner';
 import { useAudit } from '@/hooks/audit';
 import { copyToClipboard } from '@/utils/copyToClipboard';
+import { formatCsvCell } from '@/utils/csv';
 import { formatDayTime } from '@/utils/time';
 
 const REFRESH_INTERVALS = [
@@ -28,9 +29,6 @@ const COLUMNS = [
   { label: 'Message', key: 'message' },
   { label: 'Status', key: 'status' },
 ];
-
-// A text that starts like a formula must not run when the file is opened in Excel
-const formatCsvCell = (value) => `"${String(value ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
 
 const buildCsv = (events) =>
   [COLUMNS.map((c) => c.label).join(','), ...events.map((e) => COLUMNS.map((c) => formatCsvCell(e[c.key])).join(','))].join('\n');

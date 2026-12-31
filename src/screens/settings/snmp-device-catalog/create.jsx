@@ -116,7 +116,6 @@ const CreateSNMPDeviceCatalog = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    console.log('Form data:', formData, metricGroups);
     // Handle form submission
   };
 

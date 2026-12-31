@@ -37,10 +37,12 @@ const isUnder = (pathname, pages) => pages.some((page) => pathname === page || p
 export const isAdminArea = (pathname = '') =>
   isUnder(pathname, ['/settings', ...ADMIN_PAGES]) && !isUnder(pathname, OPEN_PAGES);
 
+export const isAdminPage = (pathname = '') => isUnder(pathname, ADMIN_PAGES);
+
 /** Non-admins: a line above settings they can only read, and no page where they cannot read either. */
 export const AdminNotice = ({ pathname, children }) => {
   const isAdmin = useIsAdmin();
-  const isAdminOnly = isUnder(pathname, ADMIN_PAGES);
+  const isAdminOnly = isAdminPage(pathname);
 
   if (isAdminOnly && isAdmin === null) return null;
   return (

@@ -871,7 +871,7 @@ services:
     environment:
       POSTGRES_DB: nms_management
       POSTGRES_USER: nms_user
-      POSTGRES_PASSWORD: nms@123
+      POSTGRES_PASSWORD: <your-password>
     volumes:
       - postgres_data:/var/lib/postgresql/data
 

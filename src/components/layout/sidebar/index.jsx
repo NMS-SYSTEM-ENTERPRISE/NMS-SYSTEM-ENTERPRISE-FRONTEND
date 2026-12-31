@@ -168,6 +168,7 @@ const menuGroups = [
         label: 'Dev Docs',
         path: '/developer-documentation',
         badge: null,
+        centralOnly: true, // client packages are built without this page
       },
     ],
   },
@@ -181,7 +182,7 @@ export const Sidebar = () => {
   const [alertCount, setAlertCount] = useState(0);
   const [ticketCount, setTicketCount] = useState(0);
   // Only the screens the role may open and, on client servers, the license includes
-  const { isModuleEnabled, isPathAllowed } = useDeploymentMode();
+  const { isModuleEnabled, isPathAllowed, isCentral } = useDeploymentMode();
   const { isAdmin, can, canOpen } = usePermissions();
   const isAlertsEnabled = isModuleEnabled('alerts') && !!can('alerts');
   const isTicketingEnabled = isModuleEnabled('ticketing') && !!can('tickets');
@@ -208,7 +209,8 @@ export const Sidebar = () => {
 
   const getDynamicMenuGroups = () => {
     const isShown = (item) =>
-      isPathAllowed(item.path) && canOpen(item.path) !== false && !(item.adminOnly && isAdmin === false);
+      isPathAllowed(item.path) && canOpen(item.path) !== false && !(item.adminOnly && isAdmin === false)
+      && !(item.centralOnly && !isCentral);
     const shownGroups = menuGroups
       .map((group) => ({ ...group, items: group.items.filter(isShown) }))
       .filter((group) => group.items.length > 0);

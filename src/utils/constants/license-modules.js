@@ -1,5 +1,5 @@
 /**
- * UI routes → license module keys (backend catalog: app/core/licensing/catalog.py).
+ * UI routes → license module keys (backend catalog: app/core/licensing/rules/catalog.py).
  * On a client server, routes of a module the license does not include are hidden
  * from the menus and show a "not included in your license" page.
  * Routes not listed here (settings, audit, help, ...) are always available.

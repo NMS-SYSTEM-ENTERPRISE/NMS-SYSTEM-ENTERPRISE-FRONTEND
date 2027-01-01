@@ -298,7 +298,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  /* Removed background and border as per user request to clean up UI */
+  /* No background and no border */
 }
 
 .filterLabel {

@@ -8,7 +8,7 @@
   font-size: var(--font-sm);
   font-weight: var(--font-weight-medium);
   color: var(--color-text-primary);
-  margin-bottom: var(--gap-xs); /* Small gap under label as requested */
+  margin-bottom: var(--gap-xs); /* Small gap under label */
 }
 
 .typeGrid {

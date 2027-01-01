@@ -514,7 +514,7 @@
 }
 
 /* Timeline Vertical Line */
-/* Timeline Vertical Line - REMOVED per user request */
+/* Timeline without a vertical line */
 .accordionGroup::before {
   display: none;
 }

@@ -32,11 +32,12 @@ const PROFILE_LIST = {
     role: profile.role_id || '',
     groups: profile.groups[0]?.id || '',
   }),
-  buildPayload: (form) => ({
+  buildPayload: (form, row) => ({
     name: form.name,
     description: form.description,
     role_id: Number(form.role),
-    group_ids: [Number(form.groups)],
+    // The form shows one group: others of the profile stay when it was not changed
+    ...(form.groups !== row?.groups && { group_ids: [Number(form.groups)] }),
     user_id: Number(form.user),
   }),
 };

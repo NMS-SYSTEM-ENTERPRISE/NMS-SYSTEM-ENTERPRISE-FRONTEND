@@ -57,6 +57,9 @@ export const MetricExplorerProvider = ({ children }) => {
 
   const latestTabs = useRef(metricTabs);
   const latestRequests = useRef({}); // chart id -> number of its newest request
+  const savedAt = useRef({}); // workspace id -> its updated_at, sent with a save
+  const lastSave = useRef(Promise.resolve()); // saves run one after the other, each with the time of the one before
+  const loadCount = useRef(0); // a save that waited while the workspaces were loaded again is dropped
 
   useEffect(() => {
     latestTabs.current = metricTabs;
@@ -68,16 +71,78 @@ export const MetricExplorerProvider = ({ children }) => {
   );
   const expandedChart = activeTab?.selectedMetrics.find((metric) => metric.id === expandedChartId) || null;
 
-  const persistWorkspace = useCallback(async (tabId, updates) => {
-    // Without the right to change workspaces the charts can still be chosen, for this visit only
-    if (!canChange || !tabId || String(tabId).startsWith('local-')) return;
+  const loadWorkspaces = useCallback(async () => {
+    loadCount.current += 1;
+    setIsLoading(true);
+    setErrorMessage('');
     try {
-      await updateMetricExplorerWorkspace(tabId, updates);
+      const response = await getMetricExplorerBootstrap();
+      const loadedMonitors = response.monitors || [];
+      setMonitors(loadedMonitors);
+      setMetricsCatalog(response.metrics || []);
+      setInstanceTypes(response.instance_types || []);
+
+      const tabs = (response.workspaces || []).map((workspace) => {
+        savedAt.current[workspace.id] = workspace.updated_at;
+        const selectedMetrics = (workspace.selected_metrics || []).map((metric, index) => ({
+          ...metric,
+          id: metric.id || `${workspace.id}-${metric.name}-${index}`,
+          timeRange: metric.timeRange || '6h',
+          data: [],
+          isLoading: true,
+          message: '',
+        }));
+        const firstMetric = selectedMetrics[0];
+        return {
+          id: String(workspace.id),
+          name: workspace.name,
+          monitor: firstMetric?.monitorIp || null,
+          instanceType: firstMetric?.instanceType || null,
+          instance: firstMetric?.instance || null,
+          selectedMetrics,
+        };
+      });
+
+      const nextTabs = tabs.length ? tabs : [buildEmptyWorkspace()];
+      setMetricTabs(nextTabs);
+      setActiveTabId((id) => (nextTabs.some((tab) => tab.id === id) ? id : nextTabs[0].id));
     } catch (error) {
-      console.error('Failed to save metric workspace:', error);
-      setErrorMessage('Unable to save workspace changes right now.');
+      console.error('Failed to load metric explorer metadata:', error);
+      setErrorMessage('Unable to load metric explorer data right now.');
+    } finally {
+      setIsLoading(false);
     }
-  }, [canChange]);
+  }, []);
+
+  useEffect(() => {
+    loadWorkspaces();
+  }, [loadWorkspaces]);
+
+  /** Resolves to false when the change was not saved */
+  const persistWorkspace = useCallback((tabId, updates) => {
+    // Without the right to change workspaces the charts can still be chosen, for this visit only
+    if (!canChange || !tabId || String(tabId).startsWith('local-')) return undefined;
+    const load = loadCount.current;
+    lastSave.current = lastSave.current.then(async () => {
+      if (load !== loadCount.current) return false;
+      try {
+        const saved = await updateMetricExplorerWorkspace(tabId, { ...updates, updated_at: savedAt.current[tabId] });
+        savedAt.current[tabId] = saved.updated_at;
+        return true;
+      } catch (error) {
+        console.error('Failed to save metric workspace:', error);
+        if (typeof error?.detail === 'string') {
+          // Another user changed or deleted the workspace: show what is stored now
+          showError(error.detail);
+          await loadWorkspaces();
+        } else {
+          setErrorMessage('Unable to save workspace changes right now.');
+        }
+        return false;
+      }
+    });
+    return lastSave.current;
+  }, [canChange, loadWorkspaces, showError]);
 
   const loadMetricSeries = useCallback(async (tabId, metricConfig) => {
     if (!metricConfig.monitorIp || !metricConfig.name) return;
@@ -146,51 +211,6 @@ export const MetricExplorerProvider = ({ children }) => {
     }
   }, [timeParams]);
 
-  useEffect(() => {
-    const fetchBootstrap = async () => {
-      setIsLoading(true);
-      setErrorMessage('');
-      try {
-        const response = await getMetricExplorerBootstrap();
-        const loadedMonitors = response.monitors || [];
-        setMonitors(loadedMonitors);
-        setMetricsCatalog(response.metrics || []);
-        setInstanceTypes(response.instance_types || []);
-
-        const tabs = (response.workspaces || []).map((workspace) => {
-          const selectedMetrics = (workspace.selected_metrics || []).map((metric, index) => ({
-            ...metric,
-            id: metric.id || `${workspace.id}-${metric.name}-${index}`,
-            timeRange: metric.timeRange || '6h',
-            data: [],
-            isLoading: true,
-            message: '',
-          }));
-          const firstMetric = selectedMetrics[0];
-          return {
-            id: String(workspace.id),
-            name: workspace.name,
-            monitor: firstMetric?.monitorIp || null,
-            instanceType: firstMetric?.instanceType || null,
-            instance: firstMetric?.instance || null,
-            selectedMetrics,
-          };
-        });
-
-        const nextTabs = tabs.length ? tabs : [buildEmptyWorkspace()];
-        setMetricTabs(nextTabs);
-        setActiveTabId(nextTabs[0].id);
-      } catch (error) {
-        console.error('Failed to load metric explorer metadata:', error);
-        setErrorMessage('Unable to load metric explorer data right now.');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchBootstrap();
-  }, []);
-
   // All charts: after the workspaces are loaded and when the range of the top bar changes
   useEffect(() => {
     if (isLoading) return;
@@ -213,6 +233,7 @@ export const MetricExplorerProvider = ({ children }) => {
         instance: null,
         selectedMetrics: [],
       };
+      savedAt.current[tab.id] = created.updated_at;
       setMetricTabs((prev) => [...prev, tab]);
       setActiveTabId(tab.id);
       showSuccess(`Workspace "${created.name}" created successfully.`);
@@ -326,9 +347,9 @@ export const MetricExplorerProvider = ({ children }) => {
       setMetricTabs((prev) =>
         prev.map((tab) => (tab.id === renamingTab.id ? { ...tab, name } : tab))
       );
-      await persistWorkspace(renamingTab.id, { name });
+      const isSaved = await persistWorkspace(renamingTab.id, { name });
       setRenamingTab(null);
-      showSuccess(`Workspace renamed to "${name}".`);
+      if (isSaved !== false) showSuccess(`Workspace renamed to "${name}".`);
     }
   }, [newTabName, persistWorkspace, renamingTab, showSuccess]);
 

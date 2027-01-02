@@ -107,7 +107,7 @@ const TraceDetail = () => {
             <div className={styles.metricLabel}>Method</div>
             <div className={styles.metricValue}>
               <span className={styles.methodBadge}>{trace.method}</span>
-              {trace.url}
+              {trace.resource}
             </div>
           </div>
 

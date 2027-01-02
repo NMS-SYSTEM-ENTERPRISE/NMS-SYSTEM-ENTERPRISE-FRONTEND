@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TARGET = join(ROOT, 'src/assets/icons/icons.json');
-// The API sends some icon names too. This folder is absent in the Docker build
+// The API sends some icon names too. This folder can be absent, e.g. when only the website is checked out
 const BACKEND = join(ROOT, '../NMS-SYSTEM-ENTERPRISE-BACKEND-UPDATED/app');
 const SETS = ['mdi', 'lucide', 'ph', 'line-md', 'eos-icons'];
 const NAME = new RegExp(`['"\`](${SETS.join('|')}):([a-z0-9]+(?:-[a-z0-9]+)*)['"\`]`, 'g');

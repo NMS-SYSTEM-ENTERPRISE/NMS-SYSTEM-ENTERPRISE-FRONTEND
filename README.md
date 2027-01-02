@@ -1,117 +1,66 @@
-# NMS Enterprise Frontend - Docker Deployment Guide
+# NMS website
 
-## Overview
-This repository contains the enterprise-grade Dockerized setup for the NMS Frontend application. It is optimized for Linux deployments and designed with strict security, minimal image size, and performance best practices. End users are **not required** to install Node.js, manage npm dependencies, or possess prior Docker experience.
+The web interface of the NMS. It is built with Next.js 16 and React 19 and talks to the NMS API
+(repository `NMS-SYSTEM-ENTERPRISE-BACKEND-UPDATED`).
 
 ## Requirements
-To run this application, the host machine must have the following installed:
-- **Docker Engine** (or Docker Desktop)
-- **Docker Compose** plugin (usually bundled with modern Docker installations)
 
-No Node.js, npm, or local development tools are required.
+- Node.js 20.9 or newer (22 is used on the development server)
+- A running NMS API on port 8005
 
-## Folder Structure
-```text
-project/
-├── Dockerfile          # Multi-stage production build configuration
-├── docker-compose.yml  # Container orchestration and runtime settings
-├── .dockerignore       # Optimizes build context and ensures security
-├── .env.example        # Template for production environment variables
-├── start.sh            # Automated startup script (Linux/Mac)
-├── stop.sh             # Automated teardown script (Linux/Mac)
-├── package.json        # Node.js dependencies configuration
-├── next.config.mjs     # Next.js standalone output configuration
-└── src/                # Application source code
-```
+## Start for development
 
-## Installation
-1. Obtain the project source code (via Git, USB, Network Share, etc.).
-2. Navigate to the project directory in your terminal:
-   ```bash
-   cd /path/to/project
-   ```
-3. Grant execution permissions to the scripts (if not already set):
-   ```bash
-   chmod +x start.sh stop.sh
-   ```
-
-## Start
-To automatically build the image, install dependencies inside the container, and start the application in the background, run:
 ```bash
-./start.sh
+npm ci --legacy-peer-deps
+npm run dev
 ```
-*Alternatively, you can manually run `docker compose up -d`.*
 
-Upon success, the application will be accessible at **http://localhost:3000** (or your configured port).
+Open `http://<server-ip>:3000`. A saved file is visible at once.
 
-## Stop
-To stop the application and clean up running containers gracefully, run:
+If you open the website from another PC, the address of the server has to be listed in `allowedDevOrigins` in
+`next.config.mjs`. Otherwise the page stays blank.
+
+## Start with the server
+
 ```bash
-./stop.sh
-```
-*Alternatively, you can manually run `docker compose down`.*
-
-## Restart
-If you need to restart the application to apply configuration changes, simply run the stop command followed by the start command:
-```bash
-./stop.sh && ./start.sh
+sudo scripts/autostart/install.sh          # install the service nms-web and start it
+sudo scripts/autostart/install.sh remove   # remove it again
+journalctl -u nms-web -n 50                # show the log
 ```
 
-## Logs
-To monitor the live output from the container, run:
-```bash
-docker compose logs -f
-```
-Press `Ctrl+C` to exit the log view.
+The paths and the user in `scripts/autostart/nms-web.service` are those of the development server. Change them first
+on another server.
 
-## Update
-When receiving new source code, overwrite your local files and execute the start script. The script automatically rebuilds the Docker image with your latest changes:
-```bash
-./start.sh
-```
+## Address of the API
 
-## Environment Variables
-The application ships with an `.env.example` file. The `start.sh` script automatically copies this to `.env` if one does not exist.
-To customize settings (such as `PORT`), edit the `.env` file before starting the application:
-```env
-PORT=3000
-NODE_ENV=production
-NEXT_TELEMETRY_DISABLED=1
-```
+The website uses port 8005 of the server it is opened from. Two optional settings change this. They are read when the
+website is built:
 
-## Container Health Status
-The Docker setup includes a built-in healthcheck. Docker will automatically poll the application to ensure it is responding. You can check the health status via:
-```bash
-docker ps
-```
-Look for `(healthy)` or `(starting)` in the STATUS column.
+| Setting | Meaning |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | Full address, e.g. `http://192.168.1.10:8005/api/v1/` |
+| `NEXT_PUBLIC_API_PORT` | Only another port |
 
-## Common Errors
-- **Address already in use (Port 3000)**: Another application is using port 3000. Edit your `.env` file and change `PORT=8080`, then restart the application.
-- **Permission Denied executing start.sh**: Run `chmod +x start.sh` to make the script executable.
-- **Docker daemon is not running**: Ensure Docker is started on your system before executing the scripts.
+## Packages for clients
 
-## FAQ
-**Q: Do I need to run `npm install`?**
-A: No, the `Dockerfile` automatically installs dependencies and builds the application inside the isolated container environment.
+Clients do not install this repository. The script `client_deployment/scripts/create_package.sh` in the backend
+repository builds the website and adds it to the client package, together with Node.js.
 
-**Q: Where are my node_modules?**
-A: They exist exclusively inside the Docker image. This keeps your local filesystem clean and guarantees identical environments across all machines.
+## Folders
 
-**Q: Can I use Docker commands directly?**
-A: Yes, you can freely substitute the `start.sh` and `stop.sh` scripts with standard `docker compose up -d` and `docker compose down` commands.
+| Folder | Content |
+|---|---|
+| `src/app` | Addresses of the pages |
+| `src/screens` | The screens behind the pages |
+| `src/components` | Parts of the screens (`features`), general parts (`ui`) and the frame of the page (`layout`) |
+| `src/contexts`, `src/hooks` | Data and logic of the screens |
+| `src/networking`, `src/services` | Requests to the API, sign-in and session |
+| `src/utils` | Helpers and fixed values |
+| `src/manual` | User manual inside the website |
+| `src/developer-docs` | Developer pages, left out of client packages |
+| `scripts` | Start with the server, and the list of icons for use without internet |
 
-## Docker Commands
-For advanced users, here are equivalent standard Docker commands:
-- Start and build: `docker compose up -d --build`
-- Stop and remove: `docker compose down`
-- View logs: `docker compose logs -f`
-- Check status: `docker ps`
-- Enter container shell: `docker exec -it nms_frontend_app /bin/sh`
+## Icons
 
-## Build and Share
-./docker-setup/export-release.sh
-
-## OTHER Machine Starts & Stop the App
-./start.sh
-./stop.sh
+The icons work without internet. `npm run dev` and `npm run build` collect them into `src/assets/icons/icons.json`.
+Write icon names in full, e.g. `'mdi:server'`, otherwise they are not found.

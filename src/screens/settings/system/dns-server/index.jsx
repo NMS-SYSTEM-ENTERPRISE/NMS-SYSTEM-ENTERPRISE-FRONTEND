@@ -1,6 +1,6 @@
 'use client';
 
-import { LoadError } from '@/components/features/settings/shared/load-error';
+import { LoadError, RefreshError } from '@/components/features/settings/shared/load-error';
 import { ActionCell } from '@/components/ui/action-cell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -40,7 +40,10 @@ const DnsServerProfile = () => {
   const loadServers = useCallback(
     () =>
       getDnsServersApi()
-        .then(({ data }) => setServers(data.items))
+        .then(({ data }) => {
+          setServers(data.items);
+          setLoadError('');
+        })
         .catch((error) =>
           setLoadError(error?.detail || error?.message || 'Please try again.')
         ),
@@ -150,6 +153,7 @@ const DnsServerProfile = () => {
             </Button>
           </div>
         </div>
+        <RefreshError text={loadError} />
 
         <div className={styles.settingsSection}>
           <Table

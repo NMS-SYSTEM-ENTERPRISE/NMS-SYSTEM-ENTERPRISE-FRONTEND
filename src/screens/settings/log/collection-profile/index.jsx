@@ -103,6 +103,7 @@ const CollectionProfile = () => {
 
   return (
     <LogListPage
+      loadError={loadError}
       title="Collection Profile"
       description="Which log messages are stored, for each group of devices. Most messages are informational: leaving them out saves a lot of space."
       labels={LABELS}

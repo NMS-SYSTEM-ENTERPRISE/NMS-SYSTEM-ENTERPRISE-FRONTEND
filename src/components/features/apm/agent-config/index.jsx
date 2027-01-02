@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import styles from './styles.module.css';
 
+const NOT_AVAILABLE = 'Not available: this version of the NMS has no APM agent';
+
 const AgentConfig = () => {
   const router = useRouter();
   const [selectedLanguage, setSelectedLanguage] = useState('java');
@@ -41,8 +43,8 @@ const AgentConfig = () => {
       {/* Tabs */}
       <div className={styles.tabs}>
         <button className={`${styles.tab} ${styles.tabActive}`}>Metric</button>
-        <button className={styles.tab}>Log</button>
-        <button className={styles.tab}>Trace</button>
+        <button className={styles.tab} disabled title={NOT_AVAILABLE} style={{ opacity: 0.5, cursor: 'not-allowed' }}>Log</button>
+        <button className={styles.tab} disabled title={NOT_AVAILABLE} style={{ opacity: 0.5, cursor: 'not-allowed' }}>Trace</button>
       </div>
 
       {/* Content */}
@@ -138,7 +140,7 @@ const AgentConfig = () => {
           {/* Service Attributes */}
           <div className={styles.formGroup}>
             <label>Service Attributes</label>
-            <button className={styles.addBtn}>
+            <button className={styles.addBtn} disabled title={NOT_AVAILABLE} style={{ opacity: 0.5, cursor: 'not-allowed' }}>
               <Icon icon="mdi:plus-circle" width={18} height={18} />
               Add Service Attributes
             </button>
@@ -147,7 +149,7 @@ const AgentConfig = () => {
           {/* Custom Parameters */}
           <div className={styles.formGroup}>
             <label>Custom Parameters</label>
-            <button className={styles.addBtn}>
+            <button className={styles.addBtn} disabled title={NOT_AVAILABLE} style={{ opacity: 0.5, cursor: 'not-allowed' }}>
               <Icon icon="mdi:plus-circle" width={18} height={18} />
               Add Custom Parameters
             </button>
@@ -155,7 +157,7 @@ const AgentConfig = () => {
 
           {/* Apply Configuration Button */}
           <div className={styles.formActions}>
-            <Button disabled title="Not available: this version of the NMS has no APM agent">
+            <Button disabled title={NOT_AVAILABLE}>
               Apply Configuration
             </Button>
           </div>

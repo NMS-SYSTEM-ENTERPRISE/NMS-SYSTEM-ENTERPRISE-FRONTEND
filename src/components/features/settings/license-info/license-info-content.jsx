@@ -218,7 +218,11 @@ export const LicenseInfoContent = () => {
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   e.target.value = '';
-                  if (!file || file.size > 50000) return;
+                  if (!file) return;
+                  if (file.size > 50000) {
+                    toast.error('This file is too large for a license.lic (more than 50 KB). Choose the file from SNR.');
+                    return;
+                  }
                   setNewKeyName(file.name);
                   setNewKey(await file.text());
                 }}

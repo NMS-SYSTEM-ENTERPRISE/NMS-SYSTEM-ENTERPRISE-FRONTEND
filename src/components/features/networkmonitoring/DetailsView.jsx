@@ -371,9 +371,7 @@ const AccordionRow = ({
         {/* Col 7+: Voltage (UPS) | Disk or Uptime (CCTV), Traffic */}
         {category === 'UPS' ? (
           <div className={styles.metricSlot}>
-            {item.upsMetrics &&
-              item.upsMetrics.input_voltage !== undefined &&
-              item.upsMetrics.output_voltage !== undefined ? (
+            {item.upsMetrics?.input_voltage != null || item.upsMetrics?.output_voltage != null ? (
               <span
                 className={styles.rowSub}
                 style={{
@@ -382,11 +380,11 @@ const AccordionRow = ({
                 }}
               >
                 <strong style={{ color: 'var(--color-text-primary)' }}>
-                  {item.upsMetrics.input_voltage}V
+                  {item.upsMetrics.input_voltage != null ? `${item.upsMetrics.input_voltage}V` : '—'}
                 </strong>{' '}
                 /{' '}
                 <strong style={{ color: 'var(--color-text-primary)' }}>
-                  {item.upsMetrics.output_voltage}V
+                  {item.upsMetrics.output_voltage != null ? `${item.upsMetrics.output_voltage}V` : '—'}
                 </strong>
               </span>
             ) : (
@@ -488,31 +486,29 @@ const AccordionRow = ({
                   icon="mdi:clock-outline"
                 />
               </div>
-              {item.description && (
-                <div
+              <div
+                style={{
+                  marginTop: '12px',
+                  padding: '12px',
+                  background: 'var(--color-bg-tertiary)',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  color: 'var(--color-text-secondary)',
+                  border: '1px solid var(--color-border)',
+                }}
+              >
+                <span
                   style={{
-                    marginTop: '12px',
-                    padding: '12px',
-                    background: 'var(--color-bg-tertiary)',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    color: 'var(--color-text-secondary)',
-                    border: '1px solid var(--color-border)',
+                    fontWeight: 600,
+                    color: 'var(--color-text-primary)',
+                    display: 'block',
+                    marginBottom: '4px',
                   }}
                 >
-                  <span
-                    style={{
-                      fontWeight: 600,
-                      color: 'var(--color-text-primary)',
-                      display: 'block',
-                      marginBottom: '4px',
-                    }}
-                  >
-                    Hardware Description
-                  </span>
-                  {item.description}
-                </div>
-              )}
+                  Hardware Description
+                </span>
+                {item.osInfo || '—'}
+              </div>
             </div>
 
             {/* Section 2: Performance & Resources */}

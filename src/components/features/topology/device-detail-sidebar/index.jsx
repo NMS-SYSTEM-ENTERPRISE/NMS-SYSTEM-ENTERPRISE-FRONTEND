@@ -1,3 +1,4 @@
+import { getPortStatus, PORT_STATUS_COLORS } from '@/utils/network-monitoring/port-format';
 import { getDeviceKindName, getDeviceDashboardPath, getDeviceIconName } from '@/utils/network-topology/utils';
 import { LIST_URL_KEY } from '@/utils/constants/network-monitoring';
 import { Button } from '@/components/ui/button';
@@ -291,10 +292,7 @@ export const DeviceDetailSidebar = ({
                         <span
                           className={styles.interfaceStatus}
                           style={{
-                            backgroundColor:
-                              iface.status === 'up'
-                                ? 'var(--color-success)'
-                                : 'var(--color-danger)',
+                            backgroundColor: PORT_STATUS_COLORS[getPortStatus(iface.status)],
                           }}
                         >
                           {String(iface.status || 'unknown').toUpperCase()}

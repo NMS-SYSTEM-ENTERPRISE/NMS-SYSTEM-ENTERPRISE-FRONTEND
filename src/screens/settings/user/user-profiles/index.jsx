@@ -37,7 +37,7 @@ const PROFILE_LIST = {
     description: form.description,
     role_id: Number(form.role),
     // The form shows one group: others of the profile stay when it was not changed
-    ...(form.groups !== row?.groups && { group_ids: [Number(form.groups)] }),
+    ...(form.groups !== row?.groups && { group_ids: form.groups ? [Number(form.groups)] : [] }),
     user_id: Number(form.user),
   }),
 };

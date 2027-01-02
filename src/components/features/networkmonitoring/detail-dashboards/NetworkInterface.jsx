@@ -11,10 +11,12 @@ import {
 } from 'react-icons/fi';
 import { Tooltip } from 'react-tooltip';
 import 'react-tooltip/dist/react-tooltip.css';
-import { addPortCounts, formatPortLoad, formatPortSpeed, getPortTypeName } from '@/utils/network-monitoring/port-format';
+import { addPortCounts, formatPortLoad, formatPortSpeed, getPortStatus, getPortTypeName, PORT_STATUS_COLORS } from '@/utils/network-monitoring/port-format';
 
 // The names come from the device: they must not be read as HTML
 const { encodeHTML } = echarts.format;
+
+const PORT_LED_CLASSES = { Up: styles.ledGreen, Down: styles.ledRed };
 
 const NetworkInterface = ({ data }) => {
   const [searchInput, setSearchInput] = useState('');
@@ -64,7 +66,7 @@ const NetworkInterface = ({ data }) => {
         </div>
         <div style="margin: 6px 0;">
           <span style="color: #9ca3af; min-width: 50px; display: inline-block;">Status:</span>
-          <span style="color: ${port.status === 'up' ? '#22c55e' : '#ef4444'}; font-weight: 600;">${port.status.toUpperCase()}</span>
+          <span style="color: ${PORT_STATUS_COLORS[port.status]}; font-weight: 600;">${port.status.toUpperCase()}</span>
         </div>
         ${portData.ip_address
         ? `<div style="margin: 6px 0;">
@@ -83,7 +85,7 @@ const NetworkInterface = ({ data }) => {
         ${portData.port_type
         ? `<div style="margin: 6px 0;">
           <span style="color: #9ca3af; min-width: 50px; display: inline-block;">Type:</span>
-          <span style="color: #fff;">${getPortTypeName(portData.port_type)}</span>
+          <span style="color: #fff;">${encodeHTML(getPortTypeName(portData.port_type))}</span>
         </div>`
         : ''
       }
@@ -121,28 +123,22 @@ const NetworkInterface = ({ data }) => {
         .toLowerCase()
         .includes(searchQuery.toLowerCase()) ||
       (item.ip_address || '').includes(searchQuery);
-    const matchesStatus =
-      statusFilter === 'All' ||
-      (statusFilter === 'Up' && (item.oper_status?.toLowerCase() === 'up' || item.status?.toLowerCase() === 'up')) ||
-      (statusFilter === 'Down' && (item.oper_status?.toLowerCase() !== 'up' && item.status?.toLowerCase() !== 'up'));
+    const matchesStatus = statusFilter === 'All' || statusFilter === getPortStatus(item.oper_status);
     return matchesSearch && matchesStatus;
   });
 
   // Generate visual rack ports for ALL available interfaces
   const visualPorts = interfaces.map((iface, i) => {
-    const isUp = iface.oper_status?.toLowerCase() === 'up' || iface.status?.toLowerCase() === 'up';
+    const status = getPortStatus(iface.oper_status);
     const matchesSearch =
       (iface.description || '')
         .toLowerCase()
         .includes(searchQuery.toLowerCase()) ||
       (iface.ip_address || '').includes(searchQuery);
-    const matchesStatus =
-      statusFilter === 'All' ||
-      (statusFilter === 'Up' && isUp) ||
-      (statusFilter === 'Down' && !isUp);
+    const matchesStatus = statusFilter === 'All' || statusFilter === status;
     return {
       id: iface.index || i,
-      status: isUp ? 'up' : 'down',
+      status,
       isVisible: matchesSearch && matchesStatus,
       data: iface, // Include full interface data for tooltip
     };
@@ -224,7 +220,8 @@ const NetworkInterface = ({ data }) => {
                     title={`${portData.description || `Port ${port.id}`} - ${port.status.toUpperCase()}`}
                   >
                     <div
-                      className={`${styles.portLed} ${port.status === 'up' ? styles.ledGreen : styles.ledRed}`}
+                      className={`${styles.portLed} ${PORT_LED_CLASSES[port.status] || ''}`}
+                      style={port.status === 'Unknown' ? { backgroundColor: PORT_STATUS_COLORS.Unknown } : undefined}
                     ></div>
                     <div className={styles.portIcon}>
                       <div className={styles.portSocket}></div>
@@ -288,6 +285,14 @@ const NetworkInterface = ({ data }) => {
             >
               Down
             </button>
+            {(statusFilter === 'Unknown' || visualPorts.some((port) => port.status === 'Unknown')) && (
+              <button
+                className={`${styles.tabButton} ${statusFilter === 'Unknown' ? styles.tabButtonActive : ''}`}
+                onClick={() => setStatusFilter('Unknown')}
+              >
+                Unknown
+              </button>
+            )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -366,8 +371,7 @@ const NetworkInterface = ({ data }) => {
             </thead>
             <tbody>
               {filteredData.map((row, idx) => {
-                const operStatus = row.oper_status || row.admin_status || row.status || 'DOWN';
-                const isUp = operStatus.toLowerCase() === 'up';
+                const status = getPortStatus(row.oper_status);
                 const errors = addPortCounts(row.in_errors, row.out_errors);
                 const discards = addPortCounts(row.in_discards, row.out_discards);
                 return (
@@ -377,14 +381,10 @@ const NetworkInterface = ({ data }) => {
                     </td>
                     <td>
                       <div className={styles.statusCell}>
-                        {isUp ? (
-                          <FiCheckCircle className={styles.iconGreen} />
-                        ) : (
-                          <FiXCircle className={styles.iconRed} />
-                        )}
-                        <span className={isUp ? styles.textGreen : styles.textRed}>
-                          {isUp ? 'Up' : 'Down'}
-                        </span>
+                        {status === 'Up' && <FiCheckCircle className={styles.iconGreen} />}
+                        {status === 'Down' && <FiXCircle className={styles.iconRed} />}
+                        {status === 'Unknown' && <FiAlertCircle color={PORT_STATUS_COLORS.Unknown} />}
+                        <span style={{ color: PORT_STATUS_COLORS[status] }}>{status}</span>
                       </div>
                     </td>
                     {filteredData.some((r) => r.in_octets) && (

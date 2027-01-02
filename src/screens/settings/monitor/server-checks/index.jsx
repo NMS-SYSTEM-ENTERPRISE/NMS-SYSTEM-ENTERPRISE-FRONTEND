@@ -1,4 +1,4 @@
-import { LoadError } from '@/components/features/settings/shared/load-error';
+import { LoadError, RefreshError } from '@/components/features/settings/shared/load-error';
 import { SwitchOffModal } from '@/components/features/settings/shared/switch-off';
 import { ActionCell } from '@/components/ui/action-cell';
 import { Badge } from '@/components/ui/badge';
@@ -55,7 +55,10 @@ export const ServerChecks = ({
   const loadChecks = useCallback(
     () =>
       getServerChecksApi(kindList.split(','))
-        .then(({ data }) => setChecks(data.items))
+        .then(({ data }) => {
+          setChecks(data.items);
+          setLoadError('');
+        })
         .catch((error) =>
           setLoadError(error?.detail || error?.message || 'Please try again.')
         ),
@@ -201,6 +204,7 @@ export const ServerChecks = ({
             </Button>
           </div>
         </div>
+        <RefreshError text={loadError} />
 
         <div className={styles.settingsSection}>
           <div className={styles.toolbar}>

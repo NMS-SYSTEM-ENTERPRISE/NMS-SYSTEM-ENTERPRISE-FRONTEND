@@ -23,6 +23,7 @@ import {
   AppliedDiff,
   CANCELLABLE,
   ChangeCell,
+  ChangeSummary,
   DurationCell,
   ErrorBox,
   JobStatusCell,
@@ -62,6 +63,7 @@ import {
   JOB_TERMINAL,
   errorMessage,
   formatDateTime,
+  formatStatus,
   timeAgo,
 } from '../shared/ncm-utils';
 import styles from '../shared/ncm.module.css';
@@ -96,6 +98,11 @@ const RollbackRecovery = () => {
         ? {}
         : null
   );
+  // ?new=1 also works when this screen is already open (command palette)
+  const isNewRequested = Boolean(searchParams.get('new'));
+  useEffect(() => {
+    if (isNewRequested) setWizard((w) => w || {});
+  }, [isNewRequested]);
   const [filters, setFilters] = useState({
     search: '',
     source_type: '',
@@ -135,7 +142,8 @@ const RollbackRecovery = () => {
     async () => {
       try {
         const updatedJob = await getRollbackApi(detail.job_id);
-        setDetail(updatedJob);
+        // Another job may have been opened, or the window closed, in the meantime
+        setDetail((cur) => (cur?.job_id === updatedJob.job_id ? updatedJob : cur));
         if (JOB_TERMINAL.includes(updatedJob.status)) {
           reloadVersions(updatedJob.device_id);
           history.refresh(true);
@@ -163,8 +171,13 @@ const RollbackRecovery = () => {
       onConfirm: async () => {
         try {
           const res = await cancelRollbackApi(job.job_id);
-          toast.success(`Rollback #${job.job_id} cancelled`);
-          if (detail?.job_id === job.job_id) setDetail(res);
+          if (res.status === 'CANCELLED')
+            toast.success(`Rollback #${job.job_id} cancelled`);
+          else
+            toast.warning(
+              `Rollback #${job.job_id} was not cancelled: ${res.error_message || formatStatus(res.status)}`
+            );
+          setDetail((cur) => (cur?.job_id === job.job_id ? res : cur));
           history.refresh(true);
         } catch (e) {
           toast.error(errorMessage(e));
@@ -530,7 +543,9 @@ const RollbackDetail = ({
           )}
         </dd>
         <dt>Change</dt>
-        <dd>{job.change_summary || <ChangeCell job={job} />}</dd>
+        <dd>
+          <ChangeSummary job={job} />
+        </dd>
         {job.change_reason && (
           <>
             <dt>Reason / ticket</dt>
@@ -605,22 +620,33 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
   const [changeReason, setChangeReason] = useState('');
   const requestNumber = useRef(0);
 
+  // forId: backups and deployments of the device chosen before are not offered for this one
   const versionsState = useLoader(
-    () => (deviceId ? listConfigVersionsApi(deviceId) : Promise.resolve([])),
+    () =>
+      deviceId
+        ? listConfigVersionsApi(deviceId).then((items) => ({ items, forId: deviceId }))
+        : Promise.resolve(null),
     [deviceId]
   );
-  const versions = versionsState.data || [];
+  const versionsReady = versionsState.data?.forId === deviceId;
+  const versions = versionsReady ? versionsState.data.items || [] : [];
   // Same rule as the backend preview / pipeline: "current" = newest successful backup
   const current = versions.find((v) => v.status === 'SUCCESS') || null;
 
   const deploymentsState = useLoader(
     () =>
       deviceId
-        ? listDeploymentsApi({ device_id: deviceId, page_size: 200 })
-        : Promise.resolve({ items: [] }),
+        ? listDeploymentsApi({ device_id: deviceId, page_size: 200 }).then(
+            (res) => ({ ...res, forId: deviceId })
+          )
+        : Promise.resolve(null),
     [deviceId]
   );
-  const deployments = (deploymentsState.data?.items || []).filter(
+  const deploymentsReady = deploymentsState.data?.forId === deviceId;
+  const deployments = (
+    (deploymentsReady && deploymentsState.data.items) ||
+    []
+  ).filter(
     (d) => d.pre_backup_config_version_id && JOB_TERMINAL.includes(d.status)
   );
   const { data: templatesData } = useLoader(
@@ -639,7 +665,7 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
   const targetVersion = versions.find((v) => v.id === targetId) || null;
   // A deployment can be picked before its device's deployment list arrives (URL prefill)
   const isDeploymentMissing =
-    mode === 'DEPLOYMENT' && deploymentJobId && !deploymentsState.loading && !selectedDeployment;
+    mode === 'DEPLOYMENT' && deploymentJobId && deploymentsReady && !selectedDeployment;
 
   // Read-only diff vs the current backup, re-run whenever the selection changes
   useEffect(() => {
@@ -664,6 +690,8 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
     preview &&
     preview.device_id === deviceId &&
     preview.target_config_version_id === targetId;
+  // Devices without a "no" command keep the lines that were added later
+  const linesStay = Boolean(previewValid && preview.removes_added_lines === false);
   // Also without a difference: the job reads the device itself, which may have been changed by hand
   const canRestore = Boolean(previewValid && !busy);
 
@@ -756,10 +784,22 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
 
           {deviceId && mode === 'VERSION' && (
             <div className={jobStyles.pickList}>
-              {versionsState.loading && !versions.length && (
+              {!versionsReady && versionsState.loading && (
                 <span className={styles.muted}>Loading backups…</span>
               )}
-              {!versionsState.loading && !versions.length && (
+              {!versionsReady && !versionsState.loading && versionsState.error && (
+                <span className={styles.bad}>
+                  Could not load the backups: {errorMessage(versionsState.error)}{' '}
+                  <button
+                    type="button"
+                    className={styles.linkButton}
+                    onClick={() => versionsState.reload()}
+                  >
+                    Try again
+                  </button>
+                </span>
+              )}
+              {versionsReady && !versions.length && (
                 <span className={styles.muted}>
                   No backups for this device yet — take one in{' '}
                   <Link
@@ -827,10 +867,22 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
 
           {deviceId && mode === 'DEPLOYMENT' && (
             <div className={jobStyles.pickList}>
-              {deploymentsState.loading && !deployments.length && (
+              {!deploymentsReady && deploymentsState.loading && (
                 <span className={styles.muted}>Loading deployments…</span>
               )}
-              {!deploymentsState.loading && !deployments.length && (
+              {!deploymentsReady && !deploymentsState.loading && deploymentsState.error && (
+                <span className={styles.bad}>
+                  Could not load the deployments: {errorMessage(deploymentsState.error)}{' '}
+                  <button
+                    type="button"
+                    className={styles.linkButton}
+                    onClick={() => deploymentsState.reload()}
+                  >
+                    Try again
+                  </button>
+                </span>
+              )}
+              {deploymentsReady && !deployments.length && (
                 <span className={styles.muted}>
                   No finished deployment with a pre-deployment backup on this
                   device.
@@ -928,12 +980,21 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
                       onChange={(e) => setChangeReason(e.target.value)}
                     />
                   </FormRow>
-                  <div className={styles.notice}>
-                    Lines added after {targetLabel} are removed and {targetLabel} is re-applied,
-                    then a new backup verifies the result. Removal works on Aruba,
-                    Cisco, Arista and HP; login / SSH / management lines are never
-                    removed (their old values are re-applied instead).
-                  </div>
+                  {linesStay ? (
+                    <div className={styles.notice}>
+                      {targetLabel} is re-applied, but lines added after {targetLabel} stay:
+                      the NMS cannot remove lines on this type of device. When such
+                      lines are left, the job ends as failed (not verified) and you
+                      remove them on the device by hand. Removal works on Aruba, HP,
+                      Cisco, Arista and Dell OS10.
+                    </div>
+                  ) : (
+                    <div className={styles.notice}>
+                      Lines added after {targetLabel} are removed and {targetLabel} is re-applied,
+                      then a new backup verifies the result. Login / SSH / management lines
+                      are never removed (their old values are re-applied instead).
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -969,7 +1030,11 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
         isOpen={confirming}
         title={`Restore ${targetLabel} on ${deviceNames[deviceId]?.name || `device #${deviceId}`}`}
         message={`Roll the configuration of ${deviceLabel} back to ${targetLabel}${targetVersion ? ` (${formatDateTime(targetVersion.collected_at)})` : ''}.`}
-        warning={`This changes the configuration of ${deviceLabel} and saves it: lines added after ${targetLabel} are removed and ${targetLabel} is re-applied.`}
+        warning={`This changes the configuration of ${deviceLabel} and saves it: ${
+          linesStay
+            ? `${targetLabel} is re-applied, but lines added after ${targetLabel} stay on this type of device`
+            : `lines added after ${targetLabel} are removed and ${targetLabel} is re-applied`
+        }.`}
         changes={[
           mode === 'DEPLOYMENT'
             ? `Restore point: pre-deployment backup of deployment #${deploymentJobId} (${targetLabel})`

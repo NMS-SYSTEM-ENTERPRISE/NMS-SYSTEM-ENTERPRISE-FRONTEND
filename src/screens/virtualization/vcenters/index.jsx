@@ -27,7 +27,7 @@ import styles from '../shared/virtualization.module.css';
 
 const EMPTY_FORM = { name: '', host: '', port: 443, username: '', password: '', verify_ssl: false, enabled: true };
 
-const VCenterForm = ({ vcenter, onClose, onSaved }) => {
+const VCenterForm = ({ vcenter, onClose, onSaved, onFailed }) => {
   const [form, setForm] = useState({ ...EMPTY_FORM, ...vcenter });
   const [busyAction, setBusyAction] = useState(null); // test | save
   const [testResult, setTestResult] = useState(null);
@@ -67,6 +67,8 @@ const VCenterForm = ({ vcenter, onClose, onSaved }) => {
     } catch (e) {
       setTestResult({ ok: false, text: errorMessage(e, 'The vCenter could not be saved') });
       setBusyAction(null);
+      // It may be stored already, only the first reading failed: the message and the list say so
+      onFailed();
     }
   };
 
@@ -234,6 +236,7 @@ const VCenters = () => {
             setForm(null);
             reload(true);
           }}
+          onFailed={() => reload(true)}
         />
       )}
       {dialog}

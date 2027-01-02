@@ -1,6 +1,6 @@
 'use client';
 
-import { LoadError } from '@/components/features/settings/shared/load-error';
+import { LoadError, RefreshError } from '@/components/features/settings/shared/load-error';
 import { ActionCell } from '@/components/ui/action-cell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -63,7 +63,10 @@ const ServiceCheckMonitorSettings = () => {
   const loadChecks = useCallback(
     () =>
       getServiceChecksApi()
-        .then(({ data }) => setChecks(data.items))
+        .then(({ data }) => {
+          setChecks(data.items);
+          setLoadError('');
+        })
         .catch((error) =>
           setLoadError(error?.detail || error?.message || 'Please try again.')
         ),
@@ -183,6 +186,7 @@ const ServiceCheckMonitorSettings = () => {
             </Button>
           </div>
         </div>
+        <RefreshError text={loadError} />
 
         <div className={styles.settingsSection}>
           <div className={styles.toolbar}>

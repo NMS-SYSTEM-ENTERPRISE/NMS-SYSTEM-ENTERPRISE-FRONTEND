@@ -44,8 +44,8 @@ export const timeAgo = (value) => {
 
 /* ── Staleness ─────────────────────────────────────────────────────── */
 
-/** One stale threshold for all NCM (one missed nightly run). */
-export const NCM_STALE_HOURS = 26;
+/** One stale threshold for all NCM (two days without a backup). */
+export const NCM_STALE_HOURS = 48;
 
 /* ── Status semantics ────────────────────────────────────── */
 
@@ -88,7 +88,7 @@ export const NCM_STATUS = {
   STALE: createStatus(
     'medium',
     'Stale',
-    `The latest backup is older than ${NCM_STALE_HOURS} h (one missed nightly run).`,
+    `The latest backup is older than ${NCM_STALE_HOURS} h.`,
     'lucide:clock-alert'
   ),
   // Drift
@@ -249,7 +249,7 @@ export const NCM_GLOSSARY = {
     definition: `A copy of the running configuration read from the device. "Stale" when older than ${NCM_STALE_HOURS} h.`,
   },
   Stale: {
-    definition: `The latest backup is older than ${NCM_STALE_HOURS} hours (one missed nightly run).`,
+    definition: `The latest backup is older than ${NCM_STALE_HOURS} hours.`,
   },
   Version: {
     definition:
@@ -290,7 +290,7 @@ export const NCM_GLOSSARY = {
   },
   Restore: {
     definition:
-      'Sending a stored version back to a device. Lines are merged: lines added since that version are NOT removed.',
+      'Sending a stored version back to a device. Lines added since that version are removed on Aruba, HP, Cisco, Arista and Dell OS10; on other devices they stay.',
   },
   Compliance: {
     definition:

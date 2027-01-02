@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDateRange } from '@/contexts/date-range';
 import { getFlowFilters } from '@/networking/network-monitoring/network-monitoring-apis';
 
@@ -40,9 +40,12 @@ export const FlowProvider = ({ children }) => {
   }, [filterOptions]);
   const refresh = useCallback(() => setRefreshCount((count) => count + 1), []);
 
+  const lastRefresh = useRef(0);
   useEffect(() => {
     let isCurrent = true;
-    getFlowFilters({ eventSource: selectedEventSource, ...timeParams })
+    const fresh = lastRefresh.current !== refreshCount;
+    lastRefresh.current = refreshCount;
+    getFlowFilters({ eventSource: selectedEventSource, ...timeParams }, { fresh })
       .then((options) => isCurrent && setLoadedOptions(options))
       .catch((error) => console.error('Failed to load the flow filters', error));
     return () => { isCurrent = false; };

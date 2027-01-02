@@ -34,9 +34,12 @@ export const CompressedFiles = ({ initialArchive, labels, isAdmin }) => {
 
   useEffect(() => {
     if (!isRunning) return undefined;
+    let isCurrent = true; // the end is told once, also when two answers come together
     const timer = setInterval(() => {
       getArchiveApi()
         .then(({ data }) => {
+          if (!isCurrent) return;
+          isCurrent = !!data.restore?.is_running;
           setArchive(data);
           if (!data.restore)
             showError(
@@ -49,7 +52,10 @@ export const CompressedFiles = ({ initialArchive, labels, isAdmin }) => {
           console.error('The compressed files could not be refreshed:', error)
         );
     }, REFRESH_MS);
-    return () => clearInterval(timer);
+    return () => {
+      isCurrent = false;
+      clearInterval(timer);
+    };
   }, [isRunning, showError, showSuccess]);
 
   const handleRestore = async () => {

@@ -94,6 +94,7 @@ const LogParserLibrary = () => {
 
   return (
     <LogListPage
+      loadError={loadError}
       title="Log Parser Library"
       description="A parser finds the readable part and the event number in the message of a device. Log Management, alerts and reports show that part."
       labels={LABELS}

@@ -11,12 +11,15 @@ import { getDeviceById } from '@/networking/network-monitoring/network-monitorin
 import { LIST_URL_KEY, NETWORK_DETAIL_TABS } from '@/utils/constants/network-monitoring';
 import { ROUTE_PATHS } from '@/utils/constants/route-paths';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiArrowLeft, FiDownload, FiMaximize, FiRefreshCw } from 'react-icons/fi';
 import * as XLSX from 'xlsx';
 import styles from './styles.module.css';
-import { addPortCounts, getPortTypeName } from '@/utils/network-monitoring/port-format';
+import { addPortCounts, getPortStatus, getPortTypeName } from '@/utils/network-monitoring/port-format';
 import { dayKey, formatDayTime } from '@/utils/time';
+
+const getErrorText = (error) =>
+  (typeof error?.detail === 'string' ? error.detail : 'The device data could not be loaded.');
 
 const NetworkMonitoringDetail = () => {
   const router = useRouter();
@@ -27,6 +30,9 @@ const NetworkMonitoringDetail = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [loadError, setLoadError] = useState('');
+
+  const latestDevice = useRef(null); // an answer for a device already left is dropped
 
   let decodedCategory = decodeURIComponent(category);
   if (decodedCategory === 'ServerApps') {
@@ -91,10 +97,13 @@ const NetworkMonitoringDetail = () => {
   const fetchDeviceData = async () => {
     try {
       setIsRefreshing(true);
-      const data = await getDeviceById(decodedDeviceId);
+      const data = await getDeviceById(decodedDeviceId, { fresh: true });
+      if (latestDevice.current !== decodedDeviceId) return;
       setDeviceData(data);
+      setLoadError('');
     } catch (err) {
       console.error('Error fetching device details:', err);
+      if (latestDevice.current === decodedDeviceId) setLoadError(getErrorText(err));
     } finally {
       setIsRefreshing(false);
     }
@@ -105,15 +114,24 @@ const NetworkMonitoringDetail = () => {
   useEffect(() => {
     let active = true;
     let inFlight = false;
+    latestDevice.current = decodedDeviceId;
+    setDeviceData(null);
+    setLoadError('');
     const load = async (background) => {
       if (inFlight) return;
       inFlight = true;
       try {
         if (!background) setIsLoading(true);
         const data = await getDeviceById(decodedDeviceId);
-        if (active) setDeviceData(data);
+        if (active) {
+          setDeviceData(data);
+          setLoadError('');
+        }
       } catch (err) {
-        if (active) console.error('Error fetching device details:', err);
+        if (active) {
+          console.error('Error fetching device details:', err);
+          setLoadError(getErrorText(err));
+        }
       } finally {
         inFlight = false;
         if (active && !background) setIsLoading(false);
@@ -190,21 +208,17 @@ const NetworkMonitoringDetail = () => {
             'Error',
             'Discarded',
             'MAC Address',
-            'IP Address',
-            'VLAN',
           ],
           ...interfaces.map((iface, idx) => [
-            iface.description || `Port ${idx + 1}`,
-            iface.description || `Interface ${idx + 1}`,
-            iface.oper_status?.toLowerCase() === 'up' ? 'Up' : 'Down',
+            iface.name || iface.description || `Port ${idx + 1}`,
+            iface.alias || 'N/A',
+            getPortStatus(iface.oper_status),
             iface.in_percent ?? 'N/A',
             iface.out_percent ?? 'N/A',
             getPortTypeName(iface.port_type) || 'Unknown',
             addPortCounts(iface.in_errors, iface.out_errors) ?? 'N/A',
             addPortCounts(iface.in_discards, iface.out_discards) ?? 'N/A',
             iface.mac_address || 'N/A',
-            iface.ip_address || 'N/A',
-            iface.assigned_vlan || 'N/A',
           ]),
         ];
 
@@ -219,8 +233,6 @@ const NetworkMonitoringDetail = () => {
           { wch: 10 },
           { wch: 12 },
           { wch: 18 },
-          { wch: 15 },
-          { wch: 12 },
         ];
         XLSX.utils.book_append_sheet(workbook, interfaceSheet, 'Interfaces');
       }
@@ -258,8 +270,8 @@ const NetworkMonitoringDetail = () => {
     if (!deviceData || Object.keys(deviceData).length === 0) {
       return (
         <NoDataFound
-          title="No Device Data Found"
-          description={`Unable to retrieve telemetry data for the device at ${decodedDeviceId}.`}
+          title={loadError ? 'Device data could not be loaded' : 'No Device Data Found'}
+          description={loadError || `Unable to retrieve telemetry data for the device at ${decodedDeviceId}.`}
           icon="lucide:server-crash"
         />
       );
@@ -333,6 +345,11 @@ const NetworkMonitoringDetail = () => {
         </div>
 
         <div className={styles.headerRightWrapper}>
+          {loadError && deviceData && (
+            <span className={styles.pollText} style={{ color: 'var(--color-danger)' }} role="alert">
+              Refresh failed, the last data is shown
+            </span>
+          )}
           <span className={styles.pollText}>Last Poll : {lastPollTime}</span>
           <div className={styles.actionsWrapper}>
             <button

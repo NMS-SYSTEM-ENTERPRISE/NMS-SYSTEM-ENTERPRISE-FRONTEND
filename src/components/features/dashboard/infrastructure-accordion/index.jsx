@@ -12,6 +12,8 @@ import {
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import CountUp from 'react-countup';
+import { LIST_URL_KEY } from '@/utils/constants/network-monitoring';
+import { getDeviceDashboardPath } from '@/utils/network-topology/utils';
 import { formatDayTime } from '@/utils/time';
 import styles from './styles.module.css';
 
@@ -195,15 +197,6 @@ const getTypeVisuals = (type) => {
   };
 };
 
-// Map device type to route category
-const getRouteCategoryFromType = (type) => {
-  const t = (type || '').toLowerCase();
-  if (t.includes('ups') || t.includes('battery')) return 'UPS';
-  if (t.includes('switch') || t.includes('router') || t.includes('network'))
-    return 'Network';
-  return 'Server';
-};
-
 const DeviceTable = ({ devices, category, onRowClick }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -217,7 +210,8 @@ const DeviceTable = ({ devices, category, onRowClick }) => {
   }
 
   const totalPages = Math.ceil(devices.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
+  const page = Math.min(currentPage, totalPages); // another tab or type can have fewer pages
+  const startIndex = (page - 1) * itemsPerPage;
   const currentDevices = devices.slice(startIndex, startIndex + itemsPerPage);
 
   return (
@@ -316,15 +310,15 @@ const DeviceTable = ({ devices, category, onRowClick }) => {
           <div className={styles.pageControls}>
             <button
               className={styles.pageButton}
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => p - 1)}
+              disabled={page === 1}
+              onClick={() => setCurrentPage(page - 1)}
             >
               Previous
             </button>
             <button
               className={styles.pageButton}
-              disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((p) => p + 1)}
+              disabled={page === totalPages}
+              onClick={() => setCurrentPage(page + 1)}
             >
               Next
             </button>
@@ -346,13 +340,11 @@ export const InfrastructureAccordion = ({ statistics, statusTime }) => {
   if (!statistics) return null;
 
   const handleNavigateToDevice = (device) => {
-    try {
-      const routeCategory = getRouteCategoryFromType(device.type);
-      const path = `/network-monitoring/${encodeURIComponent(routeCategory)}/${encodeURIComponent(device.ip)}`;
-      router.push(path);
-    } catch (error) {
-      console.error('Navigation error:', error);
-    }
+    const path = getDeviceDashboardPath(device);
+    if (!path) return;
+    // Back on the device page opens the list of its own category
+    sessionStorage.removeItem(LIST_URL_KEY);
+    router.push(path);
   };
 
   const tabs = [

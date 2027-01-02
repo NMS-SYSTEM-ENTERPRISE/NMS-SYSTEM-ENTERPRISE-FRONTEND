@@ -9,14 +9,14 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { getTrapSeverity } from '@/utils/constants/trap-explorer';
 import { getTrapSourceName } from '@/utils/network-monitoring/trap-format';
 import styles from './styles.module.css';
-import { formatTime } from '@/utils/time';
+import { formatDayTime } from '@/utils/time';
 
 const LATEST_QUERY = { limit: 50 };
 
 export const TrapLiveStream = () => {
   const { refresh, refreshKey, isLive, handleAcknowledge } = useTrapExplorer();
   const { can } = usePermissions();
-  const { items, summary, isRefreshing } = useTrapQuery(LATEST_QUERY, refreshKey);
+  const { items, summary, isLoading, isRefreshing, hasFailed } = useTrapQuery(LATEST_QUERY, refreshKey);
 
   return (
     <div className={styles.liveViewer}>
@@ -68,8 +68,10 @@ export const TrapLiveStream = () => {
       <div className={styles.trapStream}>
         {items.length === 0 ? (
           <div className={styles.emptyState}>
-            <Icon icon="mdi:inbox-outline" width={36} />
-            <span>No traps to display.<br />Waiting for incoming events…</span>
+            <Icon icon={hasFailed ? 'mdi:alert-circle' : 'mdi:inbox-outline'} width={36} />
+            {isLoading && <span>Loading the traps…</span>}
+            {hasFailed && <span>The traps could not be loaded.<br />Use the refresh button to try again.</span>}
+            {!isLoading && !hasFailed && <span>No traps to display.<br />Waiting for incoming events…</span>}
           </div>
         ) : (
           items.map((trap) => (
@@ -79,7 +81,7 @@ export const TrapLiveStream = () => {
                   <div className={styles.trapHeader}>
                     <div className={styles.trapTime}>
                       <Icon icon="mdi:clock-outline" width={12} />
-                      {formatTime(trap.timestamp, { seconds: true })}
+                      {formatDayTime(trap.timestamp, { seconds: true })}
                     </div>
                     <div className={styles.trapSource}>
                       <Icon icon="mdi:server" width={12} />

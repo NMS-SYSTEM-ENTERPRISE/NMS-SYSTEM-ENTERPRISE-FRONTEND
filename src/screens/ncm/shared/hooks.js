@@ -46,13 +46,17 @@ export const useLoader = (loader, deps = []) => {
   // Only the newest request may write state: when deps change quickly (e.g. switching
   // device), an older, slower response must not overwrite the newer one.
   const requestNumber = useRef(0);
+  // A reload kept by a running action must ask for what is selected now, not for the
+  // selection of the moment the action started.
+  const latestLoader = useRef(loader);
+  latestLoader.current = loader;
   const reload = useCallback(
     (silent = false) => {
       const id = ++requestNumber.current;
       setState((s) =>
         silent ? { ...s, refreshing: true } : { ...s, loading: true }
       );
-      return loader()
+      return latestLoader.current()
         .then(
           (data) =>
             id === requestNumber.current &&

@@ -104,7 +104,10 @@ const VmDetail = () => {
   const loader = useLoader(() => getVm(id), [id]);
   usePolling(() => loader.reload(true), REFRESH_MS, true);
   const { data: vm } = loader;
-  const eventFilters = useMemo(() => ({ object_type: 'VM', object_name: vm?.name }), [vm?.name]);
+  const eventFilters = useMemo(
+    () => ({ object_type: 'VM', object_name: vm?.name, vcenter_id: vm?.vcenter_id }),
+    [vm?.name, vm?.vcenter_id]
+  );
   const snapshots = useMemo(() => {
     const names = Object.fromEntries((vm?.snapshots || []).map((s) => [s.moid, s.name]));
     return vm?.snapshots.map((s) => ({ ...s, parent: names[s.parent_moid] }));

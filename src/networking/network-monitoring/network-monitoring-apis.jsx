@@ -24,8 +24,8 @@ export const updateDeviceSettings = async (deviceIp, changes) => {
   return response.data;
 };
 
-export const getDeviceById = async (deviceIp) => {
-  const response = await authApi.get(`${BASE_URL}/devices/${deviceIp}`);
+export const getDeviceById = async (deviceIp, { fresh = false } = {}) => {
+  const response = await authApi.get(`${BASE_URL}/devices/${deviceIp}`, { headers: fresh ? FRESH : undefined });
   return response.data;
 };
 
@@ -145,8 +145,8 @@ export const analyzeNetPath = async (sourceIp, targetIp, filters = {}) => {
   return response.data;
 };
 
-export const getOverallFlowAnalysis = async (params = {}) => {
-  const response = await authApi.get(`${BASE_URL}/flow/overall-analysis`, { params });
+export const getOverallFlowAnalysis = async (params = {}, { fresh = false } = {}) => {
+  const response = await authApi.get(`${BASE_URL}/flow/overall-analysis`, { params, headers: fresh ? FRESH : undefined });
   return response.data;
 };
 
@@ -225,23 +225,23 @@ export const TRAPS_WEBSOCKET_URL =
 // FLOW (TRAFFIC ANALYSIS) APIS
 // ==========================================
 
-export const getFlowDashboard = async (params = {}) => {
-  const response = await authApi.get(`${BASE_URL}/flow/dashboard`, { params });
+export const getFlowDashboard = async (params = {}, { fresh = false } = {}) => {
+  const response = await authApi.get(`${BASE_URL}/flow/dashboard`, { params, headers: fresh ? FRESH : undefined });
   return response.data;
 };
 
-export const getFlowAnalytics = async (params = {}) => {
-  const response = await authApi.get(`${BASE_URL}/flow/analytics`, { params });
+export const getFlowAnalytics = async (params = {}, { fresh = false } = {}) => {
+  const response = await authApi.get(`${BASE_URL}/flow/analytics`, { params, headers: fresh ? FRESH : undefined });
   return response.data;
 };
 
-export const getFlowExplorer = async (params = {}) => {
-  const response = await authApi.get(`${BASE_URL}/flow/explorer`, { params });
+export const getFlowExplorer = async (params = {}, { fresh = false } = {}) => {
+  const response = await authApi.get(`${BASE_URL}/flow/explorer`, { params, headers: fresh ? FRESH : undefined });
   return response.data;
 };
 
-export const getFlowFilters = async (params = {}) => {
-  const response = await authApi.get(`${BASE_URL}/flow/filters`, { params });
+export const getFlowFilters = async (params = {}, { fresh = false } = {}) => {
+  const response = await authApi.get(`${BASE_URL}/flow/filters`, { params, headers: fresh ? FRESH : undefined });
   return response.data;
 };
 

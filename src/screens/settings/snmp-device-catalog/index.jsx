@@ -1,6 +1,6 @@
 'use client';
 
-import { LoadError } from '@/components/features/settings/shared/load-error';
+import { LoadError, RefreshError } from '@/components/features/settings/shared/load-error';
 import { ActionCell } from '@/components/ui/action-cell';
 import { Button } from '@/components/ui/button';
 import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
@@ -56,7 +56,10 @@ const SNMPDeviceCatalog = () => {
   const loadCatalog = useCallback(
     () =>
       getSnmpCatalogApi()
-        .then(({ data }) => setCatalog(data))
+        .then(({ data }) => {
+          setCatalog(data);
+          setLoadError('');
+        })
         .catch((error) =>
           setLoadError(error?.detail || error?.message || 'Please try again.')
         ),
@@ -154,6 +157,7 @@ const SNMPDeviceCatalog = () => {
             </Button>
           </div>
         </div>
+        <RefreshError text={loadError} />
 
         <div className={styles.settingsSection}>
           <div className={styles.toolbar}>

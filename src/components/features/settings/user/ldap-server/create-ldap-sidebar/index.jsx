@@ -22,7 +22,7 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, isEditing, onChange
     () => ({
       primary_host: required('The host is required'),
       domain_name: required('The domain name is required'),
-      port: (value) => (Number(value) >= 1 && Number(value) <= 65535 ? null : 'A number from 1 to 65535'),
+      port: (value) => (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535 ? null : 'A number from 1 to 65535'),
       user_name: required('The user name is required'),
       password: (value) => (!isEditing && !value ? 'The password is required' : null),
     }),
@@ -99,6 +99,7 @@ export const CreateLdapSidebar = ({ isOpen, onClose, server, isEditing, onChange
             onChange={(e) => onChange('server_type', e.target.value)}
             options={SERVER_TYPE_OPTIONS}
             placeholder="Select"
+            isClearable={false}
           />
         </FormField>
 

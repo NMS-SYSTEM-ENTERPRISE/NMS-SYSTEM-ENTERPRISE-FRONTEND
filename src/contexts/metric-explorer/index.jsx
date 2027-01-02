@@ -54,6 +54,7 @@ export const MetricExplorerProvider = ({ children }) => {
   const [renamingTab, setRenamingTab] = useState(null);
   const [deletingTab, setDeletingTab] = useState(null);
   const [newTabName, setNewTabName] = useState('');
+  const [monitorChange, setMonitorChange] = useState(null); // { tabId, updates } waiting for the user's yes
 
   const latestTabs = useRef(metricTabs);
   const latestRequests = useRef({}); // chart id -> number of its newest request
@@ -244,10 +245,15 @@ export const MetricExplorerProvider = ({ children }) => {
     }
   }, [metricTabs.length, showSuccess, showError]);
 
-  const handleUpdateTab = useCallback((tabId, updates) => {
+  const handleUpdateTab = useCallback((tabId, updates, isConfirmed = false) => {
     const currentTab = latestTabs.current.find((tab) => tab.id === tabId);
     const monitorChanged = Object.prototype.hasOwnProperty.call(updates, 'monitor')
       && updates.monitor !== currentTab?.monitor;
+    // Another monitor removes the charts of the workspace
+    if (monitorChanged && currentTab?.selectedMetrics.length && !isConfirmed) {
+      setMonitorChange({ tabId, updates });
+      return;
+    }
     setMetricTabs((prev) =>
       prev.map((tab) =>
         tab.id === tabId ? { ...tab, ...updates, ...(monitorChanged && { selectedMetrics: [] }) } : tab
@@ -255,6 +261,11 @@ export const MetricExplorerProvider = ({ children }) => {
     );
     if (monitorChanged) persistWorkspace(tabId, { selected_metrics: [] });
   }, [persistWorkspace]);
+
+  const confirmMonitorChange = useCallback(() => {
+    handleUpdateTab(monitorChange.tabId, monitorChange.updates, true);
+    setMonitorChange(null);
+  }, [handleUpdateTab, monitorChange]);
 
   const handleAddMetric = useCallback(
     async (metric) => {
@@ -370,8 +381,9 @@ export const MetricExplorerProvider = ({ children }) => {
       showSuccess(`Workspace "${deletingTab.name}" deleted successfully.`);
     } catch (error) {
       console.error('Failed to delete metric workspace:', error);
-      showError('Unable to delete workspace right now.');
-      setErrorMessage('Unable to delete workspace right now.');
+      const message = typeof error?.detail === 'string' ? error.detail : 'Unable to delete workspace right now.';
+      showError(message);
+      setErrorMessage(message);
     } finally {
       setDeletingTab(null);
     }
@@ -393,6 +405,9 @@ export const MetricExplorerProvider = ({ children }) => {
     setDeletingTab,
     newTabName,
     setNewTabName,
+    monitorChange,
+    setMonitorChange,
+    confirmMonitorChange,
     monitors,
     metricsCatalog,
     instanceTypes,

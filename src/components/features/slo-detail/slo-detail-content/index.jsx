@@ -47,6 +47,8 @@ export const SloDetailContent = () => {
     );
   }
 
+  const hasNoData = sloData.status === 'No Data';
+
   return (
     <div className={sharedStyles.sloDetail}>
       <SloDetailHeader sloData={sloData} />
@@ -72,9 +74,10 @@ export const SloDetailContent = () => {
             icon={SLO_DETAIL_SECTIONS.metrics.icon}
             isOpen={openSections.metrics}
             onToggle={() => toggleSection('metrics')}
-            badge={`${formatPercent(sloData.achieved)} achieved`}
+            badge={hasNoData ? 'No data' : `${formatPercent(sloData.achieved)} achieved`}
             badgeClassName={clsx(
-              sloData.status !== 'Breached' ? sharedStyles.badgeSuccess : sharedStyles.badgeDanger
+              hasNoData && sharedStyles.badgeMuted,
+              !hasNoData && (sloData.status !== 'Breached' ? sharedStyles.badgeSuccess : sharedStyles.badgeDanger)
             )}
           >
             <SloMetricsSection

@@ -1,7 +1,7 @@
 import { Icon } from '@iconify/react';
 import * as echarts from '@/lib/echarts';
 import { useEffect, useRef } from 'react';
-import { getTimeLabels, getUnitText } from '../metric-chart';
+import { getAverage, getTimeLabels, getUnitText } from '../metric-chart';
 import { TIME_RANGES } from '../time-range-selector';
 import { Button } from '@/components/ui/button';
 import styles from './styles.module.css';
@@ -9,11 +9,12 @@ import { formatDayTime } from '@/utils/time';
 
 const { encodeHTML } = echarts.format;
 
-export const ChartModal = ({ metric, hasDateRange, onClose, onSaveAsWidget }) => {
+export const ChartModal = ({ metric, hasDateRange, onClose }) => {
   const chartRef = useRef(null);
   const chartInstance = useRef(null);
 
-  const { data = [], name, monitor, unit = '%', timeRange } = metric;
+  const { data = [], name, displayName, monitor, unit = '%', timeRange } = metric;
+  const displayTitle = displayName || name;
   const selectedRange = TIME_RANGES.find((range) => range.value === timeRange);
 
   // Calculate statistics
@@ -23,7 +24,7 @@ export const ChartModal = ({ metric, hasDateRange, onClose, onSaveAsWidget }) =>
   // A point is an average: its lowest and highest measured value come with it
   const min = hasData ? Math.min(...data.map((d) => d.min_value ?? d.value)) : null;
   const max = hasData ? Math.max(...data.map((d) => d.max_value ?? d.value)) : null;
-  const avg = hasData ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  const avg = getAverage(name, data);
   const formatValue = (value) => (value == null ? '—' : `${Number(value).toFixed(2)}${getUnitText(unit)}`);
 
   useEffect(() => {
@@ -80,7 +81,7 @@ export const ChartModal = ({ metric, hasDateRange, onClose, onSaveAsWidget }) =>
         trigger: 'axis',
         formatter: (params) => {
           const point = data[params[0].dataIndex];
-          return `${formatDayTime(point.timestamp, { seconds: true })}<br/>${encodeHTML(name)}: <strong>${encodeHTML(formatValue(point.value))}</strong>`;
+          return `${formatDayTime(point.timestamp, { seconds: true })}<br/>${encodeHTML(displayTitle)}: <strong>${encodeHTML(formatValue(point.value))}</strong>`;
         },
       },
     };
@@ -91,7 +92,7 @@ export const ChartModal = ({ metric, hasDateRange, onClose, onSaveAsWidget }) =>
         chartInstance.current.dispose();
       }
     };
-  }, [data, name, hasData, unit]);
+  }, [data, displayTitle, hasData, unit]);
 
   // Resize chart when modal opens
   useEffect(() => {
@@ -127,7 +128,7 @@ export const ChartModal = ({ metric, hasDateRange, onClose, onSaveAsWidget }) =>
         <div className={styles.modalHeader}>
           <div className={styles.modalTitle}>
             <h3>
-              {name} of {monitor?.split('(')[0] || 'Monitor'}
+              {displayTitle} of {monitor?.split('(')[0] || 'Monitor'}
             </h3>
           </div>
           <div className={styles.modalActions}>
@@ -146,8 +147,8 @@ export const ChartModal = ({ metric, hasDateRange, onClose, onSaveAsWidget }) =>
                   ))}
               </div>
             </div>
-            <Button variant="primary" className={styles.saveBtn} onClick={onSaveAsWidget}>
-              Save as Widget
+            <Button variant="primary" className={styles.saveBtn} title="Save as Widget" disabled>
+              Not available yet
             </Button>
             <Button variant="ghost" className={styles.closeBtn} onClick={onClose}>
               <Icon icon="mdi:close" width={20} height={20} />

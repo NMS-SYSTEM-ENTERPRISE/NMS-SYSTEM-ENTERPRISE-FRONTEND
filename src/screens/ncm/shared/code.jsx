@@ -1,8 +1,10 @@
 'use client';
 
+import { copyToClipboard } from '@/utils/copyToClipboard';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { saveText } from './ncm-utils';
 import styles from './ncm.module.css';
 
@@ -263,7 +265,11 @@ export const CodeView = ({ text }) => {
           <button
             type="button"
             className={clsx(styles.toolBtn, styles.toolBtnSm)}
-            onClick={() => navigator.clipboard?.writeText(text || '')}
+            disabled={!text}
+            onClick={async () => {
+              if (await copyToClipboard(text)) toast.success('Copied');
+              else toast.error('Could not copy');
+            }}
             title="Copy"
           >
             <Icon icon="lucide:copy" width={13} /> Copy

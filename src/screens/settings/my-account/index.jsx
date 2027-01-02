@@ -3,6 +3,7 @@
 import { PasswordForm } from '@/components/features/settings/my-account/password-form';
 import { ProfileForm } from '@/components/features/settings/my-account/profile-form';
 import { SignedInDevices } from '@/components/features/settings/my-account/signed-in-devices';
+import { LoadError } from '@/components/features/settings/shared/load-error';
 import { TwoFactorStatus } from '@/components/features/settings/my-account/two-factor-status';
 import { useToast } from '@/hooks/useToast';
 import { getMyAccountApi } from '@/networking/settings/user/users/my-account-apis';
@@ -12,15 +13,19 @@ import styles from '../shared-settings-styles.module.css';
 const MyAccount = () => {
   const [account, setAccount] = useState(null);
   const [passwordChanges, setPasswordChanges] = useState(0); // a new password empties the form and reloads the rest
+  const [loadError, setLoadError] = useState('');
   const { showError } = useToast();
 
   useEffect(() => {
     getMyAccountApi()
       .then(({ data }) => setAccount(data))
-      .catch((error) => showError(error?.detail || 'Your account could not be loaded.'));
+      .catch((error) => {
+        setLoadError(error?.detail || error?.message || 'Please try again.');
+        showError(error?.detail || 'Your account could not be loaded.');
+      });
   }, [showError, passwordChanges]);
 
-  if (!account) return null;
+  if (!account) return <LoadError text={loadError} />;
 
   // The dates below are written again after a new password or a new date or time format
   const version = `${passwordChanges} ${account.date_format} ${account.time_format}`;

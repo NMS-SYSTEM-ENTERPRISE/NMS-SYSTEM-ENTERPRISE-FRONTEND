@@ -279,6 +279,11 @@ export const OverallFlowAnalysis = () => {
                   {' '}· {data.destinations.length} of {formatNumber(data.receivers)} receivers ({formatPercent(data.receivedPercent)})</>
               )}
             </p>
+            {error && data && (
+              <p role="alert" className={styles.subtitle} style={{ color: 'var(--color-danger)' }}>
+                The last refresh failed, the last data is shown: {error}
+              </p>
+            )}
           </div>
         </div>
         

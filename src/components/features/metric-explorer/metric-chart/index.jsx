@@ -17,6 +17,19 @@ const DAY = 24 * 60 * 60 * 1000;
 /** The unit as it is written behind a value: "%", " ms", " GB"; nothing for a plain number */
 export const getUnitText = (unit) => ({ '%': '%', bytes: ' B', count: '' })[unit] ?? ` ${unit}`;
 
+// Totals since the device started (and the uptime itself): an average of them says nothing
+const RUNNING_TOTALS = [
+  'system.network.bandwidth.in.bytes', 'system.network.bandwidth.out.bytes', 'interface.in.bytes', 'interface.out.bytes',
+  'interface.errors.count', 'interface.discards.count', 'system.uptime.days',
+];
+
+/** The average of all measured values: a point counts as often as it was measured. null for running totals */
+export const getAverage = (name, data) => {
+  if (!data.length || RUNNING_TOTALS.includes(name)) return null;
+  const getCount = (point) => point.sample_count || 1;
+  return data.reduce((sum, point) => sum + point.value * getCount(point), 0) / data.reduce((sum, point) => sum + getCount(point), 0);
+};
+
 /** The texts of the time axis, about `count` of them, with the day when the points cover more than a day */
 export const getTimeLabels = (data, count) => {
   const isLongerThanDay = data.length > 0 && data[data.length - 1].timestamp - data[0].timestamp > DAY;
@@ -48,7 +61,7 @@ export const MetricChart = ({
   // A point is an average: its lowest and highest measured value come with it
   const min = hasData ? Math.min(...data.map((d) => d.min_value ?? d.value)) : null;
   const max = hasData ? Math.max(...data.map((d) => d.max_value ?? d.value)) : null;
-  const avg = hasData ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  const avg = getAverage(name, data);
   const formatValue = (value) => (value == null ? '—' : `${Number(value).toFixed(2)}${getUnitText(unit)}`);
 
   useEffect(() => {

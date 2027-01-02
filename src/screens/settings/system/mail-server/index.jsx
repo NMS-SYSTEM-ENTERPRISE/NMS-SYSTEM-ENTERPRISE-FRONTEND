@@ -79,7 +79,7 @@ const MailServerSettings = () => {
   const rules = useMemo(
     () => ({
       smtp_server: required('The SMTP server is required'),
-      smtp_server_port: (value) => (Number(value) >= 1 && Number(value) <= 65535 ? null : 'A number from 1 to 65535'),
+      smtp_server_port: (value) => (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535 ? null : 'A number from 1 to 65535'),
       from_email: (value) => (isEmail(value) ? null : 'Enter an e-mail address'),
       password: (value) => (usesPassword && !hasSavedPassword && !value ? 'The password is required' : null),
       oauth2_tenant_id: (value) => (usesOAuth && !value?.trim() ? 'The tenant ID is required' : null),

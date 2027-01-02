@@ -53,7 +53,7 @@ export const AdminNotice = ({ pathname, children }) => {
         </p>
       )}
       {isAdmin !== null && !isAdminOnly && isUnder(pathname, NOT_CONNECTED) && (
-        <p className={styles.notice}>Not connected yet: this page shows sample data and saves nothing.</p>
+        <p className={styles.notice}>Not connected yet: this page shows no data and saves nothing.</p>
       )}
       {!(isAdminOnly && isAdmin === false) && children}
     </>

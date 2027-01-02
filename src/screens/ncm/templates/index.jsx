@@ -1859,6 +1859,14 @@ const TestPanel = ({
   const [problems, setProblems] = useState(null);
   const [view, setView] = useState('rendered'); // 'rendered' | 'diff'
   const [busy, setBusy] = useState(false);
+  // A result belongs to the version, device and values it was rendered with
+  const requestNumber = useRef(0);
+  useEffect(() => {
+    requestNumber.current += 1;
+    setResult(null);
+    setProblems(null);
+    setBusy(false);
+  }, [versionId, deviceId, values]);
   const activeVersion = versions.find((v) => v.status === 'ACTIVE');
   const missing = variables.filter(
     (v) =>
@@ -1868,6 +1876,7 @@ const TestPanel = ({
   );
 
   const run = async () => {
+    const id = ++requestNumber.current;
     setBusy(true);
     setResult(null);
     setProblems(null);
@@ -1878,14 +1887,16 @@ const TestPanel = ({
         device_id: deviceId || undefined,
         version_id: versionId ? Number(versionId) : undefined,
       });
+      if (id !== requestNumber.current) return;
       setResult(res);
       setView(res.diff?.unified_diff !== undefined ? 'diff' : 'rendered');
       onTested(res.template_version_id);
     } catch (e) {
+      if (id !== requestNumber.current) return;
       const validationErrors = e?.detail?.validation_errors;
       setProblems(validationErrors?.length ? validationErrors : [errorMessage(e, 'Rendering failed')]);
     } finally {
-      setBusy(false);
+      if (id === requestNumber.current) setBusy(false);
     }
   };
 

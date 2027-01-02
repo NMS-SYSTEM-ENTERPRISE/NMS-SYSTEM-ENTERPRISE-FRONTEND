@@ -11,6 +11,9 @@ export const DashboardCustomCanvas = () => {
 
   return (
     <div className={sharedStyles.canvas}>
+      <p className={sharedStyles.notConnected}>
+        Sample page, not connected yet: the widgets show no data, and nothing is saved.
+      </p>
       {widgets.length === 0 ? (
         <div className={sharedStyles.emptyState}>
           <Icon icon="mdi:widgets-outline" width={80} />
@@ -36,7 +39,7 @@ export const DashboardCustomCanvas = () => {
                 </div>
               </div>
               <div className={sharedStyles.widgetBody}>
-                <DashboardCustomWidgetPreview activeTab={widget.type} widgetForm={widget.config} />
+                <DashboardCustomWidgetPreview />
               </div>
             </div>
           ))}

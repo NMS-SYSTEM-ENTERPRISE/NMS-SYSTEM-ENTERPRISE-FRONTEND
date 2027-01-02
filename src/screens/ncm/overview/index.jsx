@@ -161,7 +161,7 @@ const JobSection = ({ title, icon, data, names, href, empty, openPage }) => {
                   >
                     {device?.ip || ''}
                     {j.lines_added || j.lines_removed
-                      ? ` · +${j.lines_added || 0}/-${j.lines_removed || 0}`
+                      ? ` · +${j.lines_added || 0}/-${j.lines_removed || 0}${j.status === 'COMPLETED' ? '' : ' planned'}`
                       : ''}
                   </div>
                 </span>
@@ -215,6 +215,10 @@ const NcmOverview = () => {
   const failedDeploys = failedJobs(d.recent_deployments);
   const failedRollbacks = failedJobs(d.recent_rollbacks);
 
+  // 0: not evaluated yet
+  const complianceTotal =
+    (compliance?.COMPLIANT || 0) + (compliance?.NON_COMPLIANT || 0) + (compliance?.ERROR || 0);
+
   // ── What needs attention now (only shown when > 0; the rest is listed as "all clear") ──
   const checks = [
     devices && {
@@ -226,7 +230,21 @@ const NcmOverview = () => {
       sub: `${errorCount} cannot log in · ${backupFailedCount} backup failed`,
       hint: 'ERROR: NCM could not log in (unreachable, port closed, wrong credentials).\nBACKUP FAILED: login worked but fetching the configuration failed.\nClick to open these devices in Devices.',
       href: '/ncm/devices?ncm_status=BACKUP_FAILED,ERROR',
-      okText: 'Every enrolled device is reachable',
+      okText: 'No device failed its enrollment',
+    },
+    backups?.last_backup_failed != null && {
+      key: 'lastBackupFailed',
+      tone: 'bad',
+      icon: 'lucide:archive-x',
+      count: backups.last_backup_failed,
+      label: 'Last backup failed',
+      sub: 'Enrolled devices whose newest backup attempt failed',
+      hint: 'The device is enrolled, but its newest backup did not work (unreachable, login refused, command failed). The stored versions may be old.',
+      href: '/ncm/backups?state=FAILED',
+      okText:
+        backups.devices > backups.no_backup
+          ? 'The newest backup of every enrolled device worked'
+          : 'No failed backup',
     },
     backups && {
       key: 'drift',
@@ -239,7 +257,17 @@ const NcmOverview = () => {
       href: '/ncm/changes?status=DRIFT_DETECTED',
       okText: 'All configurations match their baseline',
     },
-    compliance && {
+    compliance?.ERROR > 0 && {
+      key: 'complianceErrors',
+      tone: 'warn',
+      icon: 'lucide:shield-alert',
+      count: compliance.ERROR,
+      label: 'Compliance checks with an error',
+      sub: 'These rules could not be evaluated',
+      hint: 'Checks that could not be evaluated, for example because of an invalid pattern. Click to see them.',
+      href: '/ncm/compliance?status=ERROR',
+    },
+    (compliance?.COMPLIANT || compliance?.NON_COMPLIANT) > 0 && {
       key: 'compliance',
       tone: 'bad',
       icon: 'lucide:shield-alert',
@@ -359,13 +387,12 @@ const NcmOverview = () => {
       path: '/ncm/templates',
       icon: 'lucide:file-code',
       title: 'Templates & deploy',
-      text: 'Render validated templates and push them with pre-backup and verification.',
+      text: 'Render validated templates and push them, with a backup before and after.',
       done: (d.recent_deployments?.total || 0) > 0,
     },
   ];
   const nextStep = steps.findIndex((s) => !s.done);
 
-  const complianceTotal = (compliance?.COMPLIANT || 0) + (compliance?.NON_COMPLIANT || 0);
   const loadingText = <div className={overviewStyles.empty}>Loading…</div>;
 
   return (
@@ -693,6 +720,18 @@ const NcmOverview = () => {
                             hint: 'Device × rule results failing',
                             href: '/ncm/compliance?status=NON_COMPLIANT',
                           },
+                          ...(compliance.ERROR
+                            ? [
+                                {
+                                  key: 'e',
+                                  label: '⚠ Error',
+                                  value: compliance.ERROR,
+                                  tone: 'warn',
+                                  hint: 'Device × rule checks that could not be evaluated',
+                                  href: '/ncm/compliance?status=ERROR',
+                                },
+                              ]
+                            : []),
                         ]}
                       />
                     ) : (

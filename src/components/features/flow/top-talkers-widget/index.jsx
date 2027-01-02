@@ -49,7 +49,7 @@ export const TopTalkersWidget = ({ data, total }) => {
           </ResponsiveContainer>
 
           <div className={styles.centerStats}>
-            <div className={styles.totalValue}>{Math.round(total).toLocaleString()}</div>
+            <div className={styles.totalValue}>{total.toLocaleString()}</div>
             <div className={styles.totalLabel}>Mbps Total</div>
           </div>
         </div>

@@ -17,7 +17,6 @@ export const DashboardCustomCreateModal = () => {
     setActiveTab,
     configTab,
     setConfigTab,
-    widgetForm,
     handleCloseModal,
     handleCreateWidget,
     resetForm,
@@ -59,7 +58,7 @@ export const DashboardCustomCreateModal = () => {
         <div className={sharedStyles.modalBody}>
           <div className={sharedStyles.previewSection}>
             <div className={sharedStyles.chartPreview}>
-              <DashboardCustomWidgetPreview activeTab={activeTab} widgetForm={widgetForm} />
+              <DashboardCustomWidgetPreview />
             </div>
           </div>
 

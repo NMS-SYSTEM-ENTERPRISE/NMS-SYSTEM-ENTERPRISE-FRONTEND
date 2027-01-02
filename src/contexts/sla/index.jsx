@@ -21,6 +21,12 @@ export const SlaProvider = ({ children }) => {
   useDateRange(); // shows the date button of the top bar
   const { dateRange, setDateRange } = useDateRangeContext();
   const [baseQuery, setBaseQuery] = useState(FIRST_PAGE);
+  // Another date range starts at page 1
+  const [pageDateRange, setPageDateRange] = useState(dateRange);
+  if (pageDateRange !== dateRange) {
+    setPageDateRange(dateRange);
+    setBaseQuery((prev) => ({ ...prev, page: 1 }));
+  }
   // The custom dates are those of the top bar
   const query = useMemo(() => {
     if (!dateRange) return baseQuery;
@@ -62,11 +68,6 @@ export const SlaProvider = ({ children }) => {
   useEffect(() => {
     getSlaOptions().then(setOptions).catch((error) => console.error('Failed to load the device types:', error));
   }, []);
-
-  // Any other question starts at the first page
-  useEffect(() => {
-    setBaseQuery((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
-  }, [dateRange]);
 
   const setSearch = useCallback((search) => setBaseQuery((prev) => ({ ...prev, search, page: 1 })), []);
   const setFilters = useCallback((filters) => {

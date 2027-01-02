@@ -197,6 +197,11 @@ export const FlowDashboard = () => {
 
   return (
     <div className={styles.dashboard}>
+      {error && (
+        <p role="alert" style={{ margin: 0, padding: '8px 16px', fontSize: '12px', color: 'var(--color-danger)' }}>
+          The last refresh failed, the last data is shown: {error}
+        </p>
+      )}
       {/* Accordion Container */}
       <div className={styles.accordionContainer}>
         {/* Section 0: Real-time Live Analytics */}

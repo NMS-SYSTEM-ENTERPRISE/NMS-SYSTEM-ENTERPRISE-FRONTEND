@@ -23,6 +23,7 @@ export const NetworkMonitoringContent = () => {
     currentConfig,
     filteredData,
     isLoading,
+    loadError,
     getProgressBarColor,
     filters,
     setFilters,
@@ -30,6 +31,7 @@ export const NetworkMonitoringContent = () => {
     handleCloseFilterSidebar,
     groupCounts,
     searchQuery,
+    setSearchQuery,
   } = useNetworkMonitoring();
 
   const hasData = filteredData && filteredData.length > 0;
@@ -50,6 +52,7 @@ export const NetworkMonitoringContent = () => {
         showFilterSidebar={showFilterSidebar}
         filteredData={filteredData}
         setFilters={setFilters}
+        setSearchQuery={setSearchQuery}
         groupCounts={groupCounts}
       />
 
@@ -59,6 +62,8 @@ export const NetworkMonitoringContent = () => {
         <div className={clsx(sharedStyles.contentArea, sharedStyles.contentAreaNoPadding)}>
           {isLoading ? (
             <NetworkMonitoringSkeleton />
+          ) : !hasData && loadError ? (
+            <NoDataFound title="Devices could not be loaded" description={loadError} icon="mdi:alert-circle-outline" />
           ) : !hasData && !hasActiveFilters ? (
             <NoDataFound
               title="No Telemetry Data Found"
@@ -66,15 +71,22 @@ export const NetworkMonitoringContent = () => {
               icon="lucide:activity"
             />
           ) : (
-            <DetailsView
-              category={activeCategory}
-              config={currentConfig}
-              data={filteredData}
-              getProgressBarColor={getProgressBarColor}
-              metadata={metadata}
-              filters={filters}
-              setFilters={setFilters}
-            />
+            <>
+              {loadError && (
+                <p role="alert" style={{ margin: 0, padding: '8px 16px', fontSize: '12px', color: 'var(--color-danger)' }}>
+                  The list could not be refreshed. The last data is shown.
+                </p>
+              )}
+              <DetailsView
+                category={activeCategory}
+                config={currentConfig}
+                data={filteredData}
+                getProgressBarColor={getProgressBarColor}
+                metadata={metadata}
+                filters={filters}
+                setFilters={setFilters}
+              />
+            </>
           )}
         </div>
       </div>

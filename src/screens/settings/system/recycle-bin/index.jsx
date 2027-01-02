@@ -1,7 +1,7 @@
 'use client';
 
 import { ConfirmModal } from '@/components/features/settings/shared/confirm-modal';
-import { LoadError } from '@/components/features/settings/shared/load-error';
+import { LoadError, RefreshError } from '@/components/features/settings/shared/load-error';
 import { ActionCell } from '@/components/ui/action-cell';
 import { Button } from '@/components/ui/button';
 import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
@@ -48,7 +48,10 @@ const RecycleBin = () => {
   const loadBin = useCallback(
     () =>
       getRecycleBinApi()
-        .then(({ data }) => setBin(data))
+        .then(({ data }) => {
+          setBin(data);
+          setLoadError('');
+        })
         .catch((error) =>
           setLoadError(error?.detail || error?.message || 'Please try again.')
         ),
@@ -134,6 +137,7 @@ const RecycleBin = () => {
             </p>
           </div>
         </div>
+        <RefreshError text={loadError} />
 
         <div className={localStyles.stack}>
           <div className={styles.settingsSection}>

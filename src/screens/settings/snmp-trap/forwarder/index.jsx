@@ -1,6 +1,6 @@
 'use client';
 
-import { LoadError } from '@/components/features/settings/shared/load-error';
+import { LoadError, RefreshError } from '@/components/features/settings/shared/load-error';
 import { SwitchOffModal } from '@/components/features/settings/shared/switch-off';
 import { ActionCell } from '@/components/ui/action-cell';
 import { Badge } from '@/components/ui/badge';
@@ -51,7 +51,10 @@ const SNMPTrapForwarder = () => {
   const loadForwarders = useCallback(
     () =>
       getTrapForwardersApi()
-        .then(({ data }) => setForwarders(data.items))
+        .then(({ data }) => {
+          setForwarders(data.items);
+          setLoadError('');
+        })
         .catch((error) =>
           setLoadError(error?.detail || error?.message || 'Please try again.')
         ),
@@ -211,6 +214,7 @@ const SNMPTrapForwarder = () => {
             </Button>
           </div>
         </div>
+        <RefreshError text={loadError} />
 
         <div className={styles.settingsSection}>
           <div className={styles.toolbar}>

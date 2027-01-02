@@ -126,7 +126,7 @@ export const SsoForm = ({ config, onChange, onMetadataFile, onSave, onReset, bus
           className={localStyles.certificateField}
           label="Identity Provider X.509 Certificate"
           required={config.is_active}
-          helpText="Only answers signed with this certificate are accepted."
+          helpText="Only answers signed with this certificate are accepted. An uploaded file must be in PEM format: text that starts with -----BEGIN CERTIFICATE-----."
         >
           <textarea
             className={`${mainStyles.formTextarea} ${localStyles.certificate}`}

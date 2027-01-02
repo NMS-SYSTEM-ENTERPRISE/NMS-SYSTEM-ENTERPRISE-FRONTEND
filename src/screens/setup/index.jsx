@@ -25,8 +25,14 @@ import styles from './styles.module.css';
  *   3. Import license      import license.lic from SNR (verified on this server)
  *   4. Ready
  */
-// Shown while the request has not reached SNR because this server cannot send mail yet
-const NO_MAIL_SERVER = 'This server could not email SNR by itself: it has no mail server yet. Set one in Settings › Mail Server (sign in, the trial is running) and request.req goes to SNR automatically. Or send it yourself now: ';
+// Shown while the request has not reached SNR because this server cannot send mail yet.
+// Settings can be changed only during the trial or with a license that is not read-only.
+const getNoMailServerText = (status) =>
+  `This server could not email SNR by itself: it has no mail server yet. ${
+    status?.active && !status.read_only
+      ? `Set one in Settings › Mail Server${status.status === 'TRIAL' ? ' (sign in, the trial is running)' : ''} and request.req goes to SNR automatically. Or send it yourself now: `
+      : 'Send it yourself: '
+  }`;
 
 const STEPS = [
   { key: 'agreement', label: 'License agreement', icon: 'mdi:file-document-check-outline' },
@@ -97,6 +103,7 @@ const SetupScreen = () => {
 
   // Request
   const [catalog, setCatalog] = useState([]);
+  const [catalogError, setCatalogError] = useState('');
   const [org, setOrg] = useState({ name: '', site: '', contact_person: '', email: '', phone: '', address: '' });
   const [modules, setModules] = useState({});
   const [needs, setNeeds] = useState({ max_devices: '', max_users: '', max_client_pcs: '' });
@@ -116,6 +123,7 @@ const SetupScreen = () => {
   const [installing, setInstalling] = useState(false);
   const [keyError, setKeyError] = useState('');
   const [result, setResult] = useState(null);
+  const [isFirstActivation, setIsFirstActivation] = useState(null); // null: not known
   const fileRef = useRef(null);
 
   const request = status?.request;
@@ -154,16 +162,31 @@ const SetupScreen = () => {
     }
   }, []);
 
+  const loadModules = useCallback(async () => {
+    setCatalogError('');
+    try {
+      const list = await licenseInfoApiService.getModules();
+      setCatalog(list);
+      // Keep what is chosen already (the modules of the stored request)
+      setModules((chosen) =>
+        Object.keys(chosen).length ? chosen : Object.fromEntries(list.map((m) => [m.key, Boolean(m.default)]))
+      );
+    } catch (err) {
+      setCatalogError(apiError(err, 'Could not load the modules'));
+    }
+  }, []);
+
   useEffect(() => {
     loadAgreement();
-    licenseInfoApiService
-      .getModules()
-      .then((list) => {
-        setCatalog(list);
-        setModules(Object.fromEntries(list.map((m) => [m.key, Boolean(m.default)])));
-      })
-      .catch(() => {});
-  }, [loadAgreement]);
+    loadModules();
+  }, [loadAgreement, loadModules]);
+
+  // A license was installed. `status` is still the one from before: without a license until now, and not taken
+  // off a license by SNR, this is the first activation.
+  const showActivated = (license) => {
+    setIsFirstActivation(typeof status?.activated === 'boolean' ? !status.activated && status.status !== 'REMOVED' : null);
+    setResult(license);
+  };
 
   useEffect(() => {
     const el = textRef.current;
@@ -202,11 +225,12 @@ const SetupScreen = () => {
   const [autoActivating, setAutoActivating] = useState(false);
   const [autoDone, setAutoDone] = useState(false);
   const autoActivate = async () => {
+    resumed.current = true; // not once more by itself when it fails
     setAutoActivating(true);
     try {
       const res = await licenseInfoApiService.createProjectRequest({});
       if (res.online?.activated) {
-        setResult(res.online.state || null);
+        showActivated(res.online.state || null);
         await refresh();
         setAutoDone(true);
         setStep(4);
@@ -239,7 +263,6 @@ const SetupScreen = () => {
   useEffect(() => {
     if (resumed.current || step === null || !status || !project?.online || status.activated) return;
     if (stage === 'setup' && step === 1) {
-      resumed.current = true;
       autoActivate();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -255,7 +278,7 @@ const SetupScreen = () => {
       try {
         const res = await licenseInfoApiService.activateOnline();
         if (res.activated) {
-          setResult(res.online?.state || res.state || null);
+          showActivated(res.online?.state || res.state || null);
           await refresh();
           setAutoDone(true);
           setStep(4);
@@ -294,15 +317,11 @@ const SetupScreen = () => {
     selectedModules.length > 0 &&
     !sending;
 
-  const canSendProject =
-    (project?.code ? !org.email.trim() || EMAIL_RE.test(org.email.trim())
-      : projectCodeValid(projectCode) && (!org.email.trim() || EMAIL_RE.test(org.email.trim()))) && !sending;
+  // Only the project code is asked for; what was typed on the Subscription tab does not count here
+  const canSendProject = (project?.code || projectCodeValid(projectCode)) && !sending;
 
   // Tells the client why "Request license" is still disabled
-  const projectMissing = project?.code || sending ? ''
-    : !projectCodeValid(projectCode) ? 'Enter a valid project code'
-    : org.email.trim() && !EMAIL_RE.test(org.email.trim()) ? 'Check the email address (or leave it empty)'
-    : '';
+  const projectMissing = project?.code || sending || projectCodeValid(projectCode) ? '' : 'Enter a valid project code';
 
   const sendProjectRequest = async (e) => {
     e?.preventDefault();
@@ -312,16 +331,11 @@ const SetupScreen = () => {
     try {
       const res = await licenseInfoApiService.createProjectRequest({
         project_code: project?.code ? null : projectCode.trim(),
-        site: org.site.trim() || null,
-        contact_person: org.contact_person.trim() || null,
-        email: org.email.trim() || null,
-        phone: org.phone.trim() || null,
-        notes: notes.trim() || null,
       });
       if (res.online?.activated) {
         // The server reached SNR: the license was made and installed automatically
         toast.success('Activated: the license from SNR is installed');
-        setResult(res.online?.state || res.state || null);
+        showActivated(res.online?.state || res.state || null);
         await refresh();
         setStep(4);
         return;
@@ -333,7 +347,11 @@ const SetupScreen = () => {
         return;
       }
       if (res.online?.reachable) {
-        toast.success('Request received by SNR: the license is installed here as soon as SNR issues it');
+        toast.success(
+          status?.activated
+            ? 'Request received by SNR. This server asks SNR once a day for the new license'
+            : 'Request received by SNR: the license is installed here as soon as SNR issues it'
+        );
         await refresh();
         setStep(3);
         return;
@@ -370,7 +388,7 @@ const SetupScreen = () => {
       const res = await licenseInfoApiService.activateOnline();
       if (res.activated) {
         toast.success('Activated: the license from SNR is installed');
-        setResult(res.online?.state || res.state || null);
+        showActivated(res.online?.state || res.state || null);
         await refresh();
         setStep(4);
       } else {
@@ -481,7 +499,7 @@ const SetupScreen = () => {
     setKeyError('');
     try {
       const res = await licenseInfoApiService.installKey(licenseText);
-      setResult(res);
+      showActivated(res);
       setStep(4);
       refresh();
     } catch (err) {
@@ -875,7 +893,16 @@ const SetupScreen = () => {
             {need('max_users', 'Users / logins *')}
             {need('max_client_pcs', 'Client PCs *')}
           </div>
-          <span className={styles.sectionLabel}>Modules ({selectedModules.length} selected)</span>
+          <span className={styles.sectionLabel}>Modules{catalog.length ? ` (${selectedModules.length} selected)` : ''}</span>
+          {catalogError && (
+            <div className={styles.alertError}>
+              <Icon icon="mdi:alert-circle-outline" width={18} />
+              <span>{catalogError}</span>
+              <button type="button" className={styles.link} onClick={loadModules}>
+                Retry
+              </button>
+            </div>
+          )}
           <div className={styles.moduleGrid}>
             {catalog.map((m) => (
               <label key={m.key} className={clsx(styles.moduleOption, modules[m.key] && styles.moduleOptionOn)}>
@@ -960,7 +987,7 @@ const SetupScreen = () => {
                   </span>
                 ) : onlineHere && request.project_code ? (
                   <span className={styles.badgeWarn}>
-                    <Icon icon="mdi:shield-sync-outline" width={14} /> Retrying automatically
+                    <Icon icon="mdi:shield-sync-outline" width={14} /> {status?.activated ? 'SNR is asked once a day' : 'Retrying automatically'}
                   </span>
                 ) : email?.sent ? (
                   <span className={styles.badgeOk}>
@@ -981,6 +1008,8 @@ const SetupScreen = () => {
                   ? `Sent to ${email.to} on ${formatDateTime(email.at)}. SNR sends license.lic back${request.organization?.email ? ` to ${request.organization.email}` : ''}.`
                   : notFound
                     ? 'SNR has no project with this code, so nothing was issued.'
+                  : request.project_code && onlineHere && status?.activated
+                    ? `${status.online_result?.reachable === false ? 'SNR could not be reached from this server yet.' : 'The license of this server stays as it is until SNR issues the new one.'} This server asks SNR once a day and installs the new license by itself. Click Activate online to ask now, or import the license.lic you get from SNR below.`
                   : request.project_code && onlineHere
                     ? status?.online_result?.reachable
                       ? 'SNR received this request. The license is installed here by itself as soon as SNR issues it (this page checks every minute), then the login screen opens.'
@@ -989,11 +1018,11 @@ const SetupScreen = () => {
                     ? `${email?.error ? `Not sent yet (${email.error}). ` : ''}Click Send to SNR to email it from this server. Without internet: download request.req and email it to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''} from any PC, or hand it over on USB. SNR returns license.lic: import it below.`
                   : request.project_code
                     ? project?.organization?.email
-                      ? `${NO_MAIL_SERVER}reply to SNR's installation email (sent to ${project.organization.email}) with this request.req attached; it was saved to your Downloads folder (use the button to save it again). The license is made automatically and license.lic comes back to that address within a few minutes: import it below. No email on this computer? Send it from any PC, or hand it to SNR on USB.`
-                      : `${NO_MAIL_SERVER}email request.req (saved in your Downloads folder) to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''} from your own email, from any PC, or hand it over on USB. The license is made automatically and license.lic comes back to your email within a few minutes: import it below.`
+                      ? `${getNoMailServerText(status)}reply to SNR's installation email (sent to ${project.organization.email}) with this request.req attached; it was saved to your Downloads folder (use the button to save it again). The license is made automatically and license.lic comes back to that address within a few minutes: import it below. No email on this computer? Send it from any PC, or hand it to SNR on USB.`
+                      : `${getNoMailServerText(status)}email request.req (saved in your Downloads folder) to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''} from your own email, from any PC, or hand it over on USB. The license is made automatically and license.lic comes back to your email within a few minutes: import it below.`
                     : status?.request_mail_configured
                       ? `${email?.error || 'The request has not been sent.'} Send it again, or download request.req and email it to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''}.`
-                      : `${NO_MAIL_SERVER}email request.req (saved in your Downloads folder) to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''} from your own email. SNR checks it and license.lic comes back to your email: import it below.`}
+                      : `${getNoMailServerText(status)}email request.req (saved in your Downloads folder) to SNR${status?.snr_email ? ` at ${status.snr_email}` : ''} from your own email. SNR checks it and license.lic comes back to your email: import it below.`}
               </p>
               <div className={styles.requestActions}>
                 {onlineHere && !notFound && (
@@ -1082,6 +1111,11 @@ const SetupScreen = () => {
             <span className={styles.note}>
               Hardware ID: <span className={styles.mono}>{status?.hardware_id}</span>
             </span>
+            {inTrial && (
+              <button type="button" className={styles.secondary} style={{ marginLeft: 'auto' }} onClick={goToApp}>
+                Continue the trial
+              </button>
+            )}
             <button type="submit" className={styles.primary} disabled={installing || licenseText.trim().length < 20}>
               {installing ? (
                 <>
@@ -1136,7 +1170,15 @@ const SetupScreen = () => {
           </>
         )}
         <p className={styles.note}>
-          First sign in: <b>admin</b> / <b>admin@123</b> — then the login page asks for your own password.
+          {isFirstActivation ? (
+            <>
+              If nobody has signed in on this server yet: <b>admin</b> / <b>admin@123</b>. The login page then asks for your own password.
+            </>
+          ) : isFirstActivation === false ? (
+            'Sign in with your own user name and password, as before.'
+          ) : (
+            'Sign in with your user name and password. The first sign-in is described in the installation guide.'
+          )}
         </p>
         <div className={styles.actions}>
           <span />

@@ -13,6 +13,10 @@ const STATUS_LABELS = { UP: 'Up', DOWN: 'Down', UNKNOWN: 'Unknown' };
 
 const DEFAULT_CATEGORY = 'Network';
 
+// Category of the list -> category of the API, where the names differ
+const API_CATEGORIES = { 'Server & Apps': 'Server', Network: 'Network Switch' };
+const getApiCategory = (category) => API_CATEGORIES[category] || category;
+
 export const NetworkMonitoringProvider = ({ children }) => {
   // Category and group live in the URL (?category=CCTV&group=...), so the browser's back
   // from a device page, a reload or a shared link reopens the same list
@@ -47,9 +51,32 @@ export const NetworkMonitoringProvider = ({ children }) => {
   const [groupCounts, setGroupCounts] = useState({});
   const [isLoading, setIsLoading] = useState(true);
   const [metadata, setMetadata] = useState(null);
+  const [loadError, setLoadError] = useState('');
 
   const categories = useMemo(() => Object.keys(CATEGORY_CONFIGS), []);
   const currentConfig = CATEGORY_CONFIGS[activeCategory];
+
+  const saveGroupStats = useCallback((category, groupStats) => {
+    const counts = {};
+    groupStats.forEach((g) => {
+      if (g.device_group) counts[g.device_group] = g.total;
+    });
+    setAvailableGroups((prev) => ({ ...prev, [category]: Object.keys(counts) }));
+    setGroupCounts(counts);
+  }, []);
+
+  // A page opened with a group: the list only counts that group, so the groups are loaded on their own
+  const needsGroups = Boolean(activeGroup) && !availableGroups[activeCategory];
+  useEffect(() => {
+    if (!needsGroups) return undefined;
+    let active = true;
+    getAllDevices({ category: getApiCategory(activeCategory), paginated: true, limit: 1 })
+      .then((res) => active && res.stats?.by_device_group && saveGroupStats(activeCategory, res.stats.by_device_group))
+      .catch((error) => console.error('Failed to fetch the device groups:', error));
+    return () => {
+      active = false;
+    };
+  }, [needsGroups, activeCategory, saveGroupStats]);
 
   useEffect(() => {
     // A new view (category, group, search, filters) shows the loader once; the 60 s refresh
@@ -64,14 +91,10 @@ export const NetworkMonitoringProvider = ({ children }) => {
       freshReload.current = false;
       if (!fresh && !background) setIsLoading(true);
       try {
-        let apiCategory = activeCategory;
-        if (activeCategory === 'Server & Apps') apiCategory = 'Server';
-        else if (activeCategory === 'Network') apiCategory = 'Network Switch';
-
         const params = {
-          category: apiCategory,
+          category: getApiCategory(activeCategory),
           device_group: activeGroup || undefined,
-          search: searchQuery || filters?.search || undefined,
+          search: searchQuery || undefined,
           status: filters?.status || undefined,
           tag: filters?.tag || undefined,
           paginated: true,
@@ -106,6 +129,7 @@ export const NetworkMonitoringProvider = ({ children }) => {
             type: s.device_type,
             category: s.device_category,
             nmsHost: Boolean(s.nms_host),
+            osInfo: s.os_info,
             uptime: s.uptime_days,
             latency: i.latency_ms,
             group: i.group || [],
@@ -124,19 +148,7 @@ export const NetworkMonitoringProvider = ({ children }) => {
         // Extract available groups if activeGroup is not set (so we have all groups for the category)
         if (!activeGroup) {
           if (devicesRes.stats && devicesRes.stats.by_device_group) {
-            const uniqueGroups = new Set();
-            const counts = {};
-            devicesRes.stats.by_device_group.forEach(g => {
-              if (g.device_group) {
-                uniqueGroups.add(g.device_group);
-                counts[g.device_group] = g.total;
-              }
-            });
-            setAvailableGroups(prev => ({
-              ...prev,
-              [activeCategory]: Array.from(uniqueGroups).filter(Boolean)
-            }));
-            setGroupCounts(counts);
+            saveGroupStats(activeCategory, devicesRes.stats.by_device_group);
           } else {
             // Fallback to manual extraction from current page if stats are missing
             const uniqueGroups = new Set();
@@ -163,9 +175,16 @@ export const NetworkMonitoringProvider = ({ children }) => {
         }
 
         setDevicesData(mappedDevices);
+        setLoadError('');
       } catch (error) {
-        // A failed refresh keeps the rows on screen
-        if (active) console.error("Failed to fetch network monitoring data:", error);
+        if (!active) return;
+        console.error("Failed to fetch network monitoring data:", error);
+        // A failed refresh keeps the rows on screen; the rows of another view must not stay
+        if (!fresh && !background) {
+          setDevicesData([]);
+          setMetadata(null);
+        }
+        setLoadError(typeof error?.detail === 'string' ? error.detail : 'The devices could not be loaded.');
       } finally {
         inFlight = false;
         if (active) setIsLoading(false);
@@ -179,7 +198,7 @@ export const NetworkMonitoringProvider = ({ children }) => {
       active = false;
       clearInterval(interval);
     };
-  }, [activeCategory, activeGroup, searchQuery, filters, reloadKey]);
+  }, [activeCategory, activeGroup, searchQuery, filters, reloadKey, saveGroupStats]);
 
   const refreshDevices = useCallback(() => {
     freshReload.current = true;
@@ -203,13 +222,13 @@ export const NetworkMonitoringProvider = ({ children }) => {
   const handleCategoryChange = useCallback((newCategory) => {
     setListView(newCategory, null);
     setSearchQuery('');
-    setFilters(prev => ({ ...prev, search: undefined, skip: 0 }));
+    setFilters(prev => ({ ...prev, skip: 0 }));
   }, [setListView]);
 
   const handleGroupChange = useCallback((newGroup) => {
     setListView(activeCategory, newGroup);
     setSearchQuery('');
-    setFilters(prev => ({ ...prev, search: undefined, skip: 0 }));
+    setFilters(prev => ({ ...prev, skip: 0 }));
   }, [setListView, activeCategory]);
 
   const dynamicMetadata = useMemo(() => {
@@ -243,6 +262,7 @@ export const NetworkMonitoringProvider = ({ children }) => {
     filteredData,
     metadata: dynamicMetadata,
     isLoading,
+    loadError,
     groupCounts,
     getProgressBarColor,
     handleCloseFilterSidebar,

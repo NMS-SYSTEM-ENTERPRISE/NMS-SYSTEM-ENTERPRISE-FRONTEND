@@ -1,7 +1,7 @@
 'use client';
 
 import { ConfirmModal } from '@/components/features/settings/shared/confirm-modal';
-import { LoadError } from '@/components/features/settings/shared/load-error';
+import { LoadError, RefreshError } from '@/components/features/settings/shared/load-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
@@ -71,6 +71,7 @@ const SNMPTrapListener = () => {
     () =>
       getTrapListenerApi()
         .then(({ data }) => {
+          setLoadError('');
           setListener(data);
           setForm((prev) => prev || mapListenerToForm(data)); // a refresh keeps what is being typed
         })
@@ -118,15 +119,24 @@ const SNMPTrapListener = () => {
   const setField = (key, value) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
+  /** A switched-off part must not stop the save: what is incomplete there is left out, and the saved values stay */
+  const buildPayload = () => {
+    const communities = splitCommunities(form.community_strings);
+    const isCommunityMissing = !communities.length && !listener.community_count;
+    const getPassword = (value, isShown) => (!isShown && value.length < 8 ? '' : value);
+    return {
+      ...form,
+      checks_community: form.checks_community && (form.is_v1_v2c_enabled || !isCommunityMissing),
+      community_strings: communities,
+      v3_user: form.v3_user.trim(),
+      v3_auth_password: getPassword(form.v3_auth_password, form.is_v3_enabled && needsAuth),
+      v3_priv_password: getPassword(form.v3_priv_password, form.is_v3_enabled && needsPriv),
+    };
+  };
+
   const handleSave = async () => {
     setIsConfirming(false);
-    const saved = await run('save', () =>
-      updateTrapListenerApi({
-        ...form,
-        community_strings: splitCommunities(form.community_strings),
-        v3_user: form.v3_user.trim(),
-      })
-    );
+    const saved = await run('save', () => updateTrapListenerApi(buildPayload()));
     if (!saved) return;
     setListener(saved);
     setForm(mapListenerToForm(saved));
@@ -187,6 +197,7 @@ const SNMPTrapListener = () => {
             </p>
           </div>
         </div>
+        <RefreshError text={loadError} />
 
         <div className={styles.settingsFormPanel}>
           <div className={styles.settingsSection}>

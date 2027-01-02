@@ -9,12 +9,12 @@ import { Icon } from '@iconify/react';
 import { buildReportParams } from '@/contexts/sla';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
-import { format } from 'date-fns';
 import { SlaPdfTemplate } from '../sla-pdf-template';
 import watermarkSrc from '@/assets/images/snr-edatas-favicon.png';
 import { getSlaReport } from '@/networking/network-monitoring/network-monitoring-apis';
 import styles from './styles.module.css';
 import { formatSlaPeriod } from '@/utils/constants/sla';
+import { dayKey } from '@/utils/time';
 import { toast } from 'sonner';
 
 const loadImageDataUrl = (src) =>
@@ -56,10 +56,10 @@ export const SlaHeader = () => {
     try {
       // 1. All devices that match the filters, not only the page on screen
       const params = { ...buildReportParams(query), limit: 500 };
-      const first = await getSlaReport({ ...params, page: 1 });
+      const first = await getSlaReport({ ...params, page: 1 }, { fresh: true });
       const items = [...first.items];
       for (let page = 2; page <= first.total_pages; page++) {
-        items.push(...(await getSlaReport({ ...params, page })).items);
+        items.push(...(await getSlaReport({ ...params, page }, { fresh: true })).items);
       }
       if (items.length === 0) {
         toast.info('There are no devices to export');
@@ -107,7 +107,7 @@ export const SlaHeader = () => {
         }
       }
 
-      pdf.save(`SLA_Report_${format(new Date(), 'yyyyMMdd')}.pdf`);
+      pdf.save(`SLA_Report_${dayKey(Date.now()).replaceAll('-', '')}.pdf`);
     } catch (err) {
       console.error('PDF generation failed', err);
       toast.error(typeof err?.detail === 'string' ? err.detail : 'The PDF could not be created');

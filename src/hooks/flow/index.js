@@ -1,5 +1,5 @@
 'use client';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { FlowContext } from '@/contexts/flow';
 
 const REFRESH_MS = 60000;
@@ -15,39 +15,46 @@ export const useFlow = () => {
 
 /**
  * Data of a flow view for the selected device, interface and period; the last hour is loaded again every minute.
- * The last data stays on the screen while new data of the same period loads. `load` and `filters` must be stable.
+ * The last data stays on the screen while it is loaded again; `error` with data: the last refresh failed. `load` and `filters` must be stable.
  */
 export const useFlowData = (load, filters) => {
   const { selectedEventSource, selectedInterface, refreshCount, hasDateRange, timeParams } = useFlow();
-  const [state, setState] = useState({ ...LOADING, timeParams });
+  const selection = useMemo(
+    () => ({ eventSource: selectedEventSource, interface: selectedInterface, ...filters, ...timeParams }),
+    [selectedEventSource, selectedInterface, filters, timeParams]
+  );
+  const [state, setState] = useState({ ...LOADING, selection });
+  const lastRefresh = useRef(refreshCount);
 
   useEffect(() => {
     let isCurrent = true;
-    const fetchData = async () => {
+    const fetchData = async ({ fresh = false } = {}) => {
       try {
-        const data = await load({ eventSource: selectedEventSource, interface: selectedInterface, ...filters, ...timeParams });
-        if (isCurrent) setState({ data, error: null, isLoading: false, timeParams });
+        const data = await load(selection, { fresh });
+        if (isCurrent) setState({ data, error: null, isLoading: false, selection });
       } catch (error) {
         console.error('Failed to load the flow data', error);
         const detail = error?.detail || error?.message; // the reason given by the server
         const message = typeof detail === 'string' ? detail : 'The flow data could not be loaded.';
         if (isCurrent) {
           setState((prev) => ({
-            data: prev.timeParams === timeParams ? prev.data : null,
+            data: prev.selection === selection ? prev.data : null,
             error: message,
             isLoading: false,
-            timeParams,
+            selection,
           }));
         }
       }
     };
-    fetchData();
+    // Only a click on Refresh goes past the cache of the API
+    fetchData({ fresh: lastRefresh.current !== refreshCount });
+    lastRefresh.current = refreshCount;
     const timer = hasDateRange ? null : setInterval(fetchData, REFRESH_MS);
     return () => {
       isCurrent = false;
       clearInterval(timer);
     };
-  }, [load, filters, selectedEventSource, selectedInterface, refreshCount, hasDateRange, timeParams]);
+  }, [load, selection, refreshCount, hasDateRange]);
 
-  return state.timeParams === timeParams ? state : LOADING;
+  return state.selection === selection ? state : LOADING;
 };

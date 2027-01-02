@@ -151,6 +151,7 @@ const RunbookPlugin = () => {
 
   return (
     <LogListPage
+      loadError={loadError}
       title="Runbook"
       description="Reads the same things from many devices at once: saved commands such as show version, sent by hand or on a schedule. What each device answers is kept."
       labels={LABELS}

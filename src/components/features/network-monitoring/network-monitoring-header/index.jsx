@@ -32,6 +32,7 @@ export const NetworkMonitoringHeader = () => {
     filters,
     setFilters,
     handleResetFilters,
+    setShowFilterSidebar,
   } = useNetworkMonitoring();
 
   const [localSearch, setLocalSearch] = useState(searchQuery || '');
@@ -43,9 +44,15 @@ export const NetworkMonitoringHeader = () => {
   const trimmedSearch = localSearch.trim();
   const canSubmitSearch = trimmedSearch.length > 0;
 
+  // Another search starts on the first page
+  const applySearch = (text) => {
+    setSearchQuery(text);
+    setFilters((prev) => ({ ...prev, skip: 0 }));
+  };
+
   const handleSearchSubmit = () => {
     if (!canSubmitSearch) return;
-    setSearchQuery(trimmedSearch);
+    applySearch(trimmedSearch);
   };
 
   const handleKeyDown = (e) => {
@@ -57,19 +64,19 @@ export const NetworkMonitoringHeader = () => {
 
   const handleClearInput = () => {
     setLocalSearch('');
-    if (searchQuery) setSearchQuery('');
+    if (searchQuery) applySearch('');
   };
 
   const removeFilter = (key) => {
     setFilters((prev) => {
-      const next = { ...prev };
+      const next = { ...prev, skip: 0 };
       delete next[key];
       return next;
     });
   };
 
   const removeSearchFilter = () => {
-    setSearchQuery('');
+    applySearch('');
     setLocalSearch('');
   };
 
@@ -130,7 +137,15 @@ export const NetworkMonitoringHeader = () => {
               <Icon icon="mdi:arrow-right" width={16} />
             </button>
           </div>
-
+          <button
+            type="button"
+            className={sharedStyles.actionBtn}
+            onClick={() => setShowFilterSidebar(true)}
+            aria-label="Filters"
+            title="Filters"
+          >
+            <Icon icon="mdi:filter-variant" width={18} />
+          </button>
         </div>
       </div>
 

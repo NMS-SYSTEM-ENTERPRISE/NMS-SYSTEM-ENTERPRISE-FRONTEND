@@ -185,6 +185,7 @@ const CompliancePolicies = () => {
   const [ruleForm, setRuleForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [disable, setDisable] = useState(null); // {policy} | {policy, rule}
+  const [isDisabling, setIsDisabling] = useState(false);
   const deviceNames = useDeviceNames();
 
   // All policies once; search / status filter locally (policies are few)
@@ -220,6 +221,8 @@ const CompliancePolicies = () => {
     [selectedId]
   );
   const rules = rulesState.data?.items || [];
+  // While they load or after an error `rules` can still be those of the policy chosen before
+  const activeRules = rulesState.loading || rulesState.error ? null : rules.filter((r) => r.active);
 
   const newPolicy = () =>
     setPolicyForm(
@@ -271,8 +274,13 @@ const CompliancePolicies = () => {
         : await createPolicyApi(body);
       toast.success(`Policy "${res.name}" saved`);
       setPolicyForm(null);
+      await policiesState.reload(true); // a policy that is not in the list yet cannot be selected
+      if (!policyForm.id) {
+        // The search or the Disabled filter would hide the new policy
+        setSearch('');
+        setActiveFilter('true');
+      }
       setSelectedId(res.id);
-      policiesState.reload(true);
     } catch (e) {
       toast.error(errorMessage(e, 'Saving the policy failed'));
     } finally {
@@ -320,6 +328,7 @@ const CompliancePolicies = () => {
   };
 
   const disableItem = async () => {
+    setIsDisabling(true);
     try {
       if (disable.rule)
         await disableRuleApi(disable.policy.id, disable.rule.id);
@@ -333,6 +342,7 @@ const CompliancePolicies = () => {
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
+      setIsDisabling(false);
       setDisable(null);
     }
   };
@@ -361,7 +371,9 @@ const CompliancePolicies = () => {
             onClick={() => setActiveFilter(v)}
           >
             {label}{' '}
-            {v === ''
+            {!policiesState.data
+              ? '—'
+              : v === ''
               ? allPolicies.length
               : allPolicies.filter((p) => String(p.active) === v).length}
           </button>
@@ -428,7 +440,7 @@ const CompliancePolicies = () => {
           <div className={styles.panelTitle}>
             <span>
               Policies{' '}
-              <span className={styles.cellSub}>({activeCount} active)</span>
+              <span className={styles.cellSub}>({policiesState.data ? activeCount : '—'} active)</span>
             </span>
           </div>
           <div className={styles.fillList}>
@@ -536,6 +548,14 @@ const CompliancePolicies = () => {
                   </AdminOnly>
                 </span>
               </div>
+              {rulesState.error && !rulesState.loading ? (
+                <div className={styles.notice}>
+                  Could not load the rules of this policy: {errorMessage(rulesState.error)}{' '}
+                  <button type="button" className={styles.linkButton} onClick={() => rulesState.reload()}>
+                    Retry
+                  </button>
+                </div>
+              ) : (
               <DataTable
                 className={clsx(styles.fillTable, styles.fitTable)}
                 columns={[
@@ -583,7 +603,8 @@ const CompliancePolicies = () => {
                   if (c.key === 'devices') {
                     const n = summary.by_rule?.[r.id] || {};
                     const failCount = n.NON_COMPLIANT || 0;
-                    const total = (n.COMPLIANT || 0) + failCount + (n.ERROR || 0);
+                    const errorCount = n.ERROR || 0;
+                    const total = (n.COMPLIANT || 0) + failCount + errorCount;
                     if (!total)
                       return (
                         <span
@@ -598,18 +619,22 @@ const CompliancePolicies = () => {
                         type="button"
                         className={clsx(
                           styles.linkButton,
-                          failCount ? styles.bad : styles.ok
+                          failCount ? styles.bad : errorCount ? styles.warn : styles.ok
                         )}
-                        title={`${failCount} of ${total} devices fail this rule. Click to see them in Compliance.`}
+                        title={`${failCount} of ${total} devices fail this rule${errorCount ? `, ${errorCount} could not be checked` : ''}. Click to see them in Compliance.`}
                         onClick={() =>
                           openResults({
                             policy_id: selected.id,
                             rule_id: r.id,
-                            status: failCount ? 'NON_COMPLIANT' : '',
+                            status: failCount ? 'NON_COMPLIANT' : errorCount ? 'ERROR' : '',
                           })
                         }
                       >
-                        {failCount ? `✕ ${failCount} failing` : `✓ all ${total} pass`}
+                        {failCount
+                          ? `✕ ${failCount} failing`
+                          : errorCount
+                            ? `⚠ ${errorCount} not checked`
+                            : `✓ all ${total} pass`}
                       </button>
                     );
                   }
@@ -641,12 +666,13 @@ const CompliancePolicies = () => {
                   );
                 }}
               />
+              )}
             </>
           ) : (
             <span className={styles.muted}>
               {allPolicies.length
                 ? 'Select a policy to see its rules.'
-                : 'No policies yet.'}
+                : policiesState.data && 'No policies yet.'}
             </span>
           )}
         </div>
@@ -925,15 +951,16 @@ const CompliancePolicies = () => {
                 ]
               : [
                   `Policy "${disable.policy.name}" (${targetName(disable.policy)}): active → disabled`,
-                  `Its ${rules.filter((r) => r.active).length} active rule(s) are disabled too${
-                    rules.filter((r) => r.active).length
-                      ? `: ${rules
-                          .filter((r) => r.active)
+                  !activeRules
+                    ? 'Its active rules are disabled too'
+                    : `Its ${activeRules.length} active rule(s) are disabled too${
+                    activeRules.length
+                      ? `: ${activeRules
                           .slice(0, 6)
                           .map((r) => r.name)
                           .join(
                             ', '
-                          )}${rules.filter((r) => r.active).length > 6 ? ', …' : ''}`
+                          )}${activeRules.length > 6 ? ', …' : ''}`
                       : ''
                   }`,
                   'Past results are kept in the history',
@@ -942,6 +969,7 @@ const CompliancePolicies = () => {
         }
         confirmLabel="Disable"
         danger
+        busy={isDisabling}
         onConfirm={disableItem}
         onClose={() => setDisable(null)}
       />

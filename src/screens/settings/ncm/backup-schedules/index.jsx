@@ -45,7 +45,7 @@ import {
 } from '@/screens/ncm/shared/ncm-utils';
 import styles from '@/screens/ncm/shared/ncm.module.css';
 import local from './schedules.module.css';
-import { formatTimeOfDay } from '@/utils/time';
+import { dayKey, formatDay, formatTimeOfDay } from '@/utils/time';
 
 const DAYS = [
   'Sunday',
@@ -80,6 +80,7 @@ const EMPTY_FORM = {
   schedule_interval: 6,
   schedule_time: '02:00',
   schedule_day: 0,
+  month_day: 1,
   is_active: true,
 };
 
@@ -263,6 +264,10 @@ const TargetPreview = ({ form }) => {
   );
 };
 
+/** Day of a monthly schedule. Schedules saved before the day could be chosen keep the day they are planned for. */
+const getMonthDay = (s) =>
+  s.schedule_day || Number(dayKey(s.next_run_at).slice(8)) || 1;
+
 const describeTiming = (s) => {
   switch (s.schedule_type) {
     case 'HOURLY':
@@ -272,7 +277,7 @@ const describeTiming = (s) => {
     case 'WEEKLY':
       return `${DAYS[s.schedule_day ?? 0]}s at ${formatTimeOfDay(s.schedule_time || '00:00')}`;
     case 'MONTHLY':
-      return `Monthly at ${formatTimeOfDay(s.schedule_time || '00:00')}`;
+      return `Monthly on day ${getMonthDay(s)} at ${formatTimeOfDay(s.schedule_time || '00:00')}`;
     default:
       return s.schedule_type;
   }
@@ -418,7 +423,11 @@ const BackupSchedules = () => {
       schedule_time:
         form.schedule_type === 'HOURLY' ? null : form.schedule_time,
       schedule_day:
-        form.schedule_type === 'WEEKLY' ? Number(form.schedule_day) : null,
+        form.schedule_type === 'WEEKLY'
+          ? Number(form.schedule_day)
+          : form.schedule_type === 'MONTHLY'
+            ? Number(form.month_day)
+            : null,
       is_active: form.is_active,
     };
     setSaving(true);
@@ -480,7 +489,7 @@ const BackupSchedules = () => {
   const confirmDelete = (s) =>
     ask({
       title: 'Delete backup schedule',
-      message: `Schedule "${s.name}" (${describeTiming(s).toLowerCase()}) is deleted.`,
+      message: `Schedule "${s.name}" (${describeTiming(s).toLowerCase()}) moves to Settings > Recycle Bin and can be restored there.`,
       changes: [
         `No more automatic backups from this schedule${s.matched_ncm_active != null ? ` for its ${s.matched_ncm_active} enrolled device(s)` : ''}`,
         'Existing backups and configuration versions are kept',
@@ -507,7 +516,12 @@ const BackupSchedules = () => {
       // keep the defaults for fields this schedule type does not use (switching type stays valid)
       schedule_interval: s.schedule_interval ?? EMPTY_FORM.schedule_interval,
       schedule_time: s.schedule_time || EMPTY_FORM.schedule_time,
-      schedule_day: s.schedule_day ?? EMPTY_FORM.schedule_day,
+      schedule_day:
+        s.schedule_type === 'WEEKLY'
+          ? (s.schedule_day ?? EMPTY_FORM.schedule_day)
+          : EMPTY_FORM.schedule_day,
+      month_day:
+        s.schedule_type === 'MONTHLY' ? getMonthDay(s) : EMPTY_FORM.month_day,
       ...filtersToForm(s.target_filters),
     });
 
@@ -572,7 +586,11 @@ const BackupSchedules = () => {
                   : undefined
               }
             >
-              {s.is_active ? `Next ${timeUntil(s.next_run_at)}` : 'paused'}
+              {!s.is_active
+                ? 'paused'
+                : s.schedule_type === 'MONTHLY' && s.next_run_at
+                  ? `Next on ${formatDay(s.next_run_at)}`
+                  : `Next ${timeUntil(s.next_run_at)}`}
             </div>
           </div>
         );
@@ -696,7 +714,7 @@ const BackupSchedules = () => {
               onClick={() => setStatus(c.key)}
             >
               {c.label}
-              {c.key && ` ${statusCounts[c.key] ?? 0}`}
+              {c.key && ` ${data ? statusCounts[c.key] : '—'}`}
             </button>
           ))}
         </div>
@@ -728,7 +746,7 @@ const BackupSchedules = () => {
       <>
         <FooterStat
           label={all.length === 1 ? 'schedule' : 'schedules'}
-          value={all.length}
+          value={data ? all.length : null}
           hint="Times are IST. The scheduler checks every 5 minutes and catches up on runs missed while the server was down."
           onClick={hasFilters ? clearFilters : undefined}
         />
@@ -738,12 +756,12 @@ const BackupSchedules = () => {
           hint={
             nextRun
               ? `${formatDateTime(nextRun.next_run_at)} (IST)`
-              : 'No active schedule'
+              : data ? 'No active schedule' : undefined
           }
         />
         <FooterStat
           label={lastRun ? `last: ${lastRun.name}` : 'last run'}
-          value={lastRun ? timeAgo(lastRun.last_run_at) : 'never'}
+          value={lastRun ? timeAgo(lastRun.last_run_at) : data ? 'never' : '—'}
           tone={lastRun ? (lastRun.devices_failed ? 'bad' : 'ok') : undefined}
           hint={
             lastRun
@@ -820,9 +838,11 @@ const BackupSchedules = () => {
           renderCell={renderCell}
           onRowClick={isAdmin ? openEdit : undefined}
           isLoading={loading && !data}
-          emptyTitle={hasFilters ? 'No schedule matches' : 'No backup schedules'}
+          emptyTitle={!data ? 'Schedules could not be loaded' : hasFilters ? 'No schedule matches' : 'No backup schedules'}
           emptyMessage={
-            hasFilters
+            !data
+              ? 'Use Refresh to try again.'
+              : hasFilters
               ? 'Clear the filters to see all schedules.'
               : 'Click "New schedule" to back up enrolled devices automatically.'
           }
@@ -885,6 +905,29 @@ const BackupSchedules = () => {
                     {DAYS.map((d, i) => (
                       <option key={d} value={i}>
                         {d}
+                      </option>
+                    ))}
+                  </select>
+                </FormRow>
+              )}
+              {form.schedule_type === 'MONTHLY' && (
+                <FormRow
+                  label="Day of the month"
+                  required
+                  hint={
+                    form.month_day > 28
+                      ? 'Shorter months: the last day is used'
+                      : undefined
+                  }
+                >
+                  <select
+                    className={styles.nativeSelect}
+                    value={form.month_day}
+                    onChange={(e) => set('month_day', e.target.value)}
+                  >
+                    {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
+                      <option key={day} value={day}>
+                        {day}
                       </option>
                     ))}
                   </select>

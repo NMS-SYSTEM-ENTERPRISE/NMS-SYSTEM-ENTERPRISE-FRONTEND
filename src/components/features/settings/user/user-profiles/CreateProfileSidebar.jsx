@@ -32,8 +32,6 @@ export const CreateProfileSidebar = ({
     () => ({
       name: required('Profile Name is required'),
       user: selectRequired('User selection is required'),
-      role: selectRequired('Role selection is required'),
-      groups: selectRequired('Group selection is required'),
     }),
     []
   );
@@ -99,7 +97,7 @@ export const CreateProfileSidebar = ({
         </Link>
       </FormField>
 
-      <FormField label="Role" required>
+      <FormField label="Role">
         <SelectComponent
           className={mainStyles.formSelect}
           value={profile.role}
@@ -114,7 +112,7 @@ export const CreateProfileSidebar = ({
         </Link>
       </FormField>
 
-      <FormField label="Group" required>
+      <FormField label="Group">
         <SelectComponent
           className={mainStyles.formSelect}
           value={profile.groups}
@@ -130,7 +128,7 @@ export const CreateProfileSidebar = ({
       </FormField>
 
       <p className={classNames(mainStyles.helpText, localStyles.helpTextMain)}>
-        The user gets this role and group, in place of the present ones.
+        The user gets this role and group, in place of the present ones. If one is left empty, the user keeps the present one.
       </p>
       <p className={classNames(mainStyles.helpText, localStyles.helpTextMain)}>
         For more information:{' '}

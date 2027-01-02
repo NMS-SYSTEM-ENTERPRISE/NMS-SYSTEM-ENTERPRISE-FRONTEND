@@ -1,8 +1,10 @@
 'use client';
 
+import { copyToClipboard } from '@/utils/copyToClipboard';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { bpAtLeast, useHotkeys, useLocalStorage, useNcmLayout } from './hooks';
 import { saveText, getSectionLine } from './ncm-utils';
 import styles from './ncm.module.css';
@@ -492,7 +494,11 @@ export const DiffView = ({ diff = '', emptyText = 'No differences.' }) => {
             type="button"
             className={clsx(styles.toolBtn, styles.toolBtnSm)}
             title="Copy diff"
-            onClick={() => navigator.clipboard?.writeText(diff)}
+            disabled={!diff}
+            onClick={async () => {
+              if (await copyToClipboard(diff)) toast.success('Copied');
+              else toast.error('Could not copy');
+            }}
           >
             <Icon icon="lucide:copy" width={13} /> Copy
           </button>

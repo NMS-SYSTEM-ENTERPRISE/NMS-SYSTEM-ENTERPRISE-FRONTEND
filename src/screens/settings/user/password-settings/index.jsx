@@ -85,8 +85,14 @@ const PasswordSettings = () => {
 
   const updateField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
+  const handleToggle = (key, value) => {
+    updateField(key, value);
+    // The days are hidden while the expiry is off: a wrong number there would block the save
+    if (key === 'password_expiry' && !value) updateField('expiry_days', String(savedPolicy.expiry_days));
+  };
+
   const renderToggle = (key) => (
-    <ToggleSwitch checked={form[key]} onChange={(value) => updateField(key, value)} disabled={!isAdmin} showInlineLabel />
+    <ToggleSwitch checked={form[key]} onChange={(value) => handleToggle(key, value)} disabled={!isAdmin} showInlineLabel />
   );
 
   const renderNumberInput = (key, unit) => (

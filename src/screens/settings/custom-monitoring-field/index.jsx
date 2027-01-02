@@ -1,6 +1,6 @@
 'use client';
 
-import { LoadError } from '@/components/features/settings/shared/load-error';
+import { LoadError, RefreshError } from '@/components/features/settings/shared/load-error';
 import { ActionCell } from '@/components/ui/action-cell';
 import { Button } from '@/components/ui/button';
 import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
@@ -42,7 +42,10 @@ const CustomMonitoringField = () => {
   const loadFields = useCallback(
     () =>
       getCustomFieldsApi()
-        .then(({ data }) => setFields(data.items))
+        .then(({ data }) => {
+          setFields(data.items);
+          setLoadError('');
+        })
         .catch((error) =>
           setLoadError(error?.detail || error?.message || 'Please try again.')
         ),
@@ -126,6 +129,7 @@ const CustomMonitoringField = () => {
             </Button>
           </div>
         </div>
+        <RefreshError text={loadError} />
 
         <div className={styles.settingsSection}>
           <div className={styles.toolbar}>

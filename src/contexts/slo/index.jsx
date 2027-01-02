@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { getSloPortfolio } from '@/networking/network-monitoring/network-monitoring-apis';
 import { PAGE_SIZE_OPTIONS } from '@/utils/constants/service-level';
 import { DEFAULT_SLO_FILTERS } from '@/utils/constants/slo';
@@ -41,6 +42,7 @@ export const SloProvider = ({ children }) => {
     } catch (error) {
       console.error('Failed to load the SLOs:', error);
       setErrorMessage('The SLOs could not be loaded.');
+      if (fresh) toast.error('The SLOs could not be loaded');
     } finally {
       setIsLoading(false);
     }

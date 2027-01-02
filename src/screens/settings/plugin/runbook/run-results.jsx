@@ -1,4 +1,4 @@
-import { LoadError } from '@/components/features/settings/shared/load-error';
+import { LoadError, RefreshError } from '@/components/features/settings/shared/load-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,7 +12,7 @@ import {
   getRunbookRunsApi,
 } from '@/networking/settings/runbook-apis';
 import { formatDayTime } from '@/utils/time';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import styles from '../../shared-settings-styles.module.css';
 import { describeRun, RunBadge } from './run-status';
 import localStyles from './styles.module.css';
@@ -78,17 +78,23 @@ export const RunResults = ({ runbook, onClose }) => {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
+  const latestLoad = useRef(0); // an answer that comes after a newer request is not shown
+
   const load = useCallback(async () => {
+    latestLoad.current += 1;
+    const number = latestLoad.current;
     try {
       const { items } = (await getRunbookRunsApi(runbook.id)).data;
+      if (number !== latestLoad.current) return;
       setRuns(items);
       const shownId = runId || items[0]?.id;
       if (!shownId) return;
       const answer = await getRunbookResultsApi(shownId);
+      if (number !== latestLoad.current) return;
       setResults({ runId: shownId, items: answer.data.items });
       setLoadError('');
     } catch (error) {
-      setLoadError(getErrorText(error));
+      if (number === latestLoad.current) setLoadError(getErrorText(error));
     }
   }, [runbook.id, runId]);
 
@@ -98,7 +104,8 @@ export const RunResults = ({ runbook, onClose }) => {
   const run = runs?.find(({ id }) => id === runId) || runs?.[0];
   useRefresh(load, run && !run.finished_at ? REFRESH_WHILE_RUNNING_MS : 0);
 
-  const items = run && results.runId === run.id ? results.items : [];
+  const isLoaded = !!run && results.runId === run.id;
+  const items = isLoaded ? results.items : [];
   const wanted = search.trim().toLowerCase();
   const found = items.filter(({ device_name, device_ip, error }) =>
     [device_name, device_ip, error].some((text) => (text || '').toLowerCase().includes(wanted))
@@ -145,6 +152,7 @@ export const RunResults = ({ runbook, onClose }) => {
           value={run.id}
           onChange={(e) => {
             setRunId(e.target.value);
+            setLoadError('');
             setPage(1);
           }}
           options={runs.map((item) => ({
@@ -167,13 +175,15 @@ export const RunResults = ({ runbook, onClose }) => {
       <p className={localStyles.runText}>
         <RunBadge run={run} /> {describeRun(run)}
       </p>
+      <RefreshError text={isLoaded ? loadError : ''} />
       <Table
         className={styles.wideTable}
         columns={COLUMNS}
         data={found.slice((shownPage - 1) * pageSize, shownPage * pageSize)}
         keyExtractor={(result) => result.id}
         renderCell={renderCell}
-        emptyTitle={items.length ? 'Nothing found' : 'No results'}
+        isLoading={!isLoaded && !loadError}
+        emptyTitle={loadError ? 'Could not be loaded' : items.length ? 'Nothing found' : 'No results'}
         emptyMessage={
           loadError ||
           (run.finished_at ? 'Nothing was read in this run.' : 'The devices appear here one by one.')

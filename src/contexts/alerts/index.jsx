@@ -83,6 +83,12 @@ export const AlertsProvider = ({ children }) => {
     }
   }, [key, overviewKey, activeTab, timeParams, isFlap, search, severity, status, currentPage, itemsPerPage]);
 
+  // For after a save: the user can have changed the tab or the filters meanwhile
+  const latestRefresh = useRef(refresh);
+  useEffect(() => {
+    latestRefresh.current = refresh;
+  }, [refresh]);
+
   useEffect(() => {
     if (!isListOpen) return undefined;
     refresh();
@@ -113,13 +119,13 @@ export const AlertsProvider = ({ children }) => {
     async (alertId, acknowledged) => {
       try {
         await acknowledgeAlert(alertId, acknowledged);
-        await refresh();
+        await latestRefresh.current();
       } catch (error) {
         console.error('Failed to acknowledge the alert:', error);
         toast.error('The alert could not be acknowledged');
       }
     },
-    [refresh]
+    []
   );
 
   const toggleSection = useCallback((section) => {

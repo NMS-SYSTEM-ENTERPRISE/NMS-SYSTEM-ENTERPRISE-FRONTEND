@@ -1,6 +1,6 @@
 'use client';
 
-import { LoadError } from '@/components/features/settings/shared/load-error';
+import { LoadError, RefreshError } from '@/components/features/settings/shared/load-error';
 import { SwitchOffModal } from '@/components/features/settings/shared/switch-off';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -44,6 +44,7 @@ const LogSettings = () => {
     () =>
       getLogGeneralApi()
         .then(({ data }) => {
+          setLoadError('');
           setSettings(data);
           setForm((prev) => prev || mapSettingsToForm(data)); // a refresh keeps what is being typed
         })
@@ -64,6 +65,12 @@ const LogSettings = () => {
     JSON.stringify(form) !== JSON.stringify(mapSettingsToForm(settings));
   const setField = (key, value) =>
     setForm((prev) => ({ ...prev, [key]: value }));
+
+  const handleAlertSwitch = (isOn) => {
+    setField('is_alert_enabled', isOn);
+    // The number is hidden while the alerts are off: a wrong one there would block the save
+    if (!isOn) setField('alert_count', String(settings.alert_count));
+  };
 
   const handleSave = async () => {
     setIsConfirming(false);
@@ -88,6 +95,7 @@ const LogSettings = () => {
             </p>
           </div>
         </div>
+        <RefreshError text={loadError} />
 
         <div className={styles.settingsFormPanel}>
           <div className={styles.settingsSection}>
@@ -145,7 +153,7 @@ const LogSettings = () => {
               <FormField label="Open alerts for log messages">
                 <ToggleSwitch
                   checked={form.is_alert_enabled}
-                  onChange={(value) => setField('is_alert_enabled', value)}
+                  onChange={handleAlertSwitch}
                   disabled={!!busy}
                   showInlineLabel
                 />

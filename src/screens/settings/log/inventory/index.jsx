@@ -116,6 +116,7 @@ const LogInventory = () => {
 
   return (
     <LogListPage
+      loadError={loadError}
       title="Log Inventory"
       description="Every device and server that sends its log to this NMS, and the switches and servers that do not."
       labels={LABELS}

@@ -150,6 +150,11 @@ export const FlowAnalytics = () => {
 
   return (
     <div className={styles.analytics}>
+      {error && (
+        <p role="alert" style={{ margin: 0, padding: '8px 16px', fontSize: '12px', color: 'var(--color-danger)' }}>
+          The last refresh failed, the last data is shown: {error}
+        </p>
+      )}
       <div className={styles.accordionContainer}>
         {/* Section 0: Summary Analytics */}
         <div className={styles.accordion}>

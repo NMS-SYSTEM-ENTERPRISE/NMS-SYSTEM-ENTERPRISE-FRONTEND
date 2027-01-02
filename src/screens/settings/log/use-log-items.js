@@ -12,7 +12,10 @@ export const useLogItems = (loadApi, refreshMs) => {
   const load = useCallback(
     () =>
       loadApi()
-        .then((answer) => setData(answer.data))
+        .then((answer) => {
+          setData(answer.data);
+          setLoadError('');
+        })
         .catch((error) =>
           setLoadError(error?.detail || error?.message || 'Please try again.')
         ),

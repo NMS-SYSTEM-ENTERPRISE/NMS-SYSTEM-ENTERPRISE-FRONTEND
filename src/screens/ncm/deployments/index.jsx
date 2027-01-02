@@ -83,6 +83,9 @@ const STEP_LABEL = {
   APPLYING: 'Apply & save',
   VERIFYING: 'Verify',
 };
+/** A deployment is read back and stored; only a rollback is compared with its target. */
+const READ_BACK_LABEL = 'Read back';
+const READ_BACK_HINT = 'The configuration is read from the device again and stored as a new backup';
 const STEP_HINT = {
   PENDING: 'Job created, waiting for a worker',
   VALIDATING:
@@ -91,7 +94,7 @@ const STEP_HINT = {
     'The current configuration is backed up (this is the rollback point)',
   LOCKING: 'The device is locked so no other job can change it',
   APPLYING: 'Configuration is pushed to the device and saved',
-  VERIFYING: 'A new backup is taken and compared with the expected result',
+  VERIFYING: 'A new backup is taken and compared with the restore point',
 };
 // error_code → stage the job failed in (codes from deployments_service / rollback_service)
 const FAIL_STAGE = {
@@ -106,6 +109,7 @@ const FAIL_STAGE = {
   TRANSPORT_SELECTION_FAILED: 'PRE_BACKUP',
   PRE_BACKUP_FAILED: 'PRE_BACKUP',
   LOCK_TIMEOUT: 'LOCKING',
+  LOCK_UNAVAILABLE: 'LOCKING',
   APPLY_FAILED: 'APPLYING',
   SAVE_FAILED: 'APPLYING',
   VERIFICATION_FAILED: 'VERIFYING',
@@ -154,29 +158,41 @@ export const useJobHistory = (listApi, filters, chip) => {
   const [pageSize, setPageSize] = useState(25);
   const { hasDateRange, timeParams } = useDateRange();
   useEffect(() => setPage(1), [timeParams]);
-  const list = useLoader(
-    () =>
-      listApi({
-        ...filters,
-        ...timeParams,
-        status: STATUS_CHIPS.find((c) => c.key === chip)?.statuses?.join(','),
-        page,
-        page_size: pageSize,
-      }),
+  // The list keeps what it was asked for: rows of another filter, period or page are
+  // not shown when the newest request failed
+  const request = useMemo(
+    () => ({
+      ...filters,
+      ...timeParams,
+      status: STATUS_CHIPS.find((c) => c.key === chip)?.statuses?.join(','),
+      page,
+      page_size: pageSize,
+    }),
     [filters, timeParams, chip, page, pageSize]
   );
-  const counts = useMemo(
-    () => countByChip(list.data?.status_counts),
-    [list.data]
+  const list = useLoader(
+    () => listApi(request).then((res) => ({ ...res, request })),
+    [request]
   );
-  const jobs = list.data?.items || [];
+  const isCurrent = list.data?.request === request;
+  const data = list.error && !isCurrent ? null : list.data;
+  const counts = useMemo(
+    () => countByChip(data?.status_counts),
+    [data]
+  );
+  const jobs = data?.items || [];
+  // The last row of the last page was deleted: go to the page that is now the last one
+  useEffect(() => {
+    if (isCurrent && page > 1 && !list.data.items?.length)
+      setPage(Math.min(page - 1, Math.max(1, Math.ceil(list.data.total / pageSize))));
+  }, [isCurrent, list.data, page, pageSize]);
   const hasRunningJobs =
     jobs.some((j) => !JOB_TERMINAL.includes(j.status)) || counts?.RUNNING > 0;
   const refresh = list.reload;
   usePolling(() => refresh(true), 4000, hasRunningJobs);
   return {
     jobs,
-    total: list.data?.total || 0,
+    total: data?.total || 0,
     loading: list.loading,
     error: list.error,
     counts,
@@ -249,6 +265,11 @@ export const buildJobFooter = ({ history, chip, setChip, noun }) => {
     ),
     actions: (
       <>
+        {history.error && (
+          <span className={styles.bad} title={errorMessage(history.error)}>
+            ✕ could not refresh
+          </span>
+        )}
         <span
           className={styles.muted}
           title={
@@ -312,6 +333,20 @@ export const RequestedCell = ({ job, inPeriod }) => (
   </div>
 );
 
+/** The line counts are calculated before the change is sent; only a completed job applied them. */
+const isPlannedChange = (job) => !['COMPLETED', 'NO_CHANGE'].includes(job.status);
+
+/** The change in words, for the details of a job. */
+export const ChangeSummary = ({ job }) =>
+  job.change_summary ? (
+    <>
+      {isPlannedChange(job) && <span className={styles.muted}>Planned: </span>}
+      {job.change_summary}
+    </>
+  ) : (
+    <ChangeCell job={job} />
+  );
+
 export const ChangeCell = ({ job }) => {
   if (job.status === 'NO_CHANGE')
     return <span className={styles.muted}>identical</span>;
@@ -321,6 +356,7 @@ export const ChangeCell = ({ job }) => {
     <span className={styles.mono} title={job.change_summary || undefined}>
       <span className={styles.ok}>+{job.lines_added}</span>{' '}
       <span className={styles.bad}>−{job.lines_removed}</span>
+      {isPlannedChange(job) && <span className={styles.muted}> planned</span>}
     </span>
   );
 };
@@ -330,17 +366,23 @@ const VERIFY_TEXT = {
   NOT_VERIFIED: ['⚠ not verified', 'warn'],
   SKIPPED: ['verification skipped', 'muted'],
 };
+const READ_BACK_TEXT = ['✓ read back and stored', 'ok'];
+const getVerifyText = (job) =>
+  job.template_id && job.verification_status === 'VERIFIED'
+    ? READ_BACK_TEXT
+    : VERIFY_TEXT[job.verification_status];
 
 export const JobStatusCell = ({ job }) => {
   const running = !JOB_TERMINAL.includes(job.status);
   const idx = STAGES.indexOf(job.status);
-  const verify = VERIFY_TEXT[job.verification_status];
+  const verify = getVerifyText(job);
   return (
     <div title={job.error_message || undefined}>
       <StatusBadge status={job.status} />
       {running && idx >= 0 && (
         <div className={styles.cellSub}>
-          step {idx + 1}/{STAGES.length} · {STEP_LABEL[job.status]}
+          step {idx + 1}/{STAGES.length} ·{' '}
+          {job.template_id && job.status === 'VERIFYING' ? READ_BACK_LABEL : STEP_LABEL[job.status]}
         </div>
       )}
       {!running && job.error_code && job.status !== 'NO_CHANGE' && (
@@ -357,8 +399,11 @@ export const JobStatusCell = ({ job }) => {
   );
 };
 
-/** Pipeline stepper: ✓ done, current stage, ✕ the stage a job failed in. */
-export const StageProgress = ({ status, errorCode, isBackupDone }) => {
+/**
+ * Pipeline stepper: ✓ done, current stage, ✕ the stage a job failed in.
+ * isDeployment: the last step only reads the configuration back.
+ */
+export const StageProgress = ({ status, errorCode, isBackupDone, isDeployment = false }) => {
   const terminal = JOB_TERMINAL.includes(status);
   const failedStageIndex =
     ['FAILED', 'TIMEOUT'].includes(status) && FAIL_STAGE[errorCode]
@@ -389,8 +434,13 @@ export const StageProgress = ({ status, errorCode, isBackupDone }) => {
     <div className={jobStyles.steps}>
       {STAGES.map((s, i) => {
         const st = getStageState(i);
+        const isReadBack = isDeployment && s === 'VERIFYING';
         return (
-          <div key={s} className={clsx(jobStyles.step, stateClasses[st])} title={STEP_HINT[s]}>
+          <div
+            key={s}
+            className={clsx(jobStyles.step, stateClasses[st])}
+            title={isReadBack ? READ_BACK_HINT : STEP_HINT[s]}
+          >
             <div className={jobStyles.stepBar} />
             <span className={jobStyles.stepLabel}>
               {icon[st] && (
@@ -400,7 +450,7 @@ export const StageProgress = ({ status, errorCode, isBackupDone }) => {
                   className={st === 'now' ? 'spin' : undefined}
                 />
               )}
-              {STEP_LABEL[s]}
+              {isReadBack ? READ_BACK_LABEL : STEP_LABEL[s]}
             </span>
           </div>
         );
@@ -562,6 +612,25 @@ export const getDeviceLabel = (id, names) => {
 
 const MAX_DEVICES = 25;
 
+/** The devices of a deployment whose job could not be created, with the reason. */
+const NotStartedDevices = ({ devices, onClose }) => (
+  <div className={jobStyles.errorBox}>
+    <strong>
+      Not started on {devices.length} device{devices.length === 1 ? '' : 's'}
+    </strong>
+    {devices.map((d) => (
+      <div key={d.id}>
+        {d.label}: {d.error}
+      </div>
+    ))}
+    {onClose && (
+      <button type="button" className={styles.linkButton} onClick={onClose}>
+        Dismiss
+      </button>
+    )}
+  </div>
+);
+
 const Deployments = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -585,11 +654,17 @@ const Deployments = () => {
         ? {}
         : null
   );
+  // ?new=1 also works when this screen is already open (command palette)
+  const isNewRequested = Boolean(searchParams.get('new'));
+  useEffect(() => {
+    if (isNewRequested) setWizard((w) => w || {});
+  }, [isNewRequested]);
+  const [notStarted, setNotStarted] = useState([]);
   const [detail, setDetail] = useState(null);
   const [ask, confirmDialog] = useConfirm();
 
   const deviceNames = useDeviceNames();
-  const { data: templatesData } = useLoader(
+  const { data: templatesData, error: templatesError } = useLoader(
     () => listTemplatesApi({ page_size: 500 }),
     []
   );
@@ -624,7 +699,8 @@ const Deployments = () => {
     async () => {
       try {
         const updatedJob = await getDeploymentApi(detail.job_id);
-        setDetail(updatedJob);
+        // Another job may have been opened, or the window closed, in the meantime
+        setDetail((cur) => (cur?.job_id === updatedJob.job_id ? updatedJob : cur));
         if (JOB_TERMINAL.includes(updatedJob.status)) {
           reloadVersions(updatedJob.device_id); // new pre/post backups exist now
           history.refresh(true);
@@ -649,7 +725,7 @@ const Deployments = () => {
       changes: [
         `The job is marked CANCELLED before any configuration is applied (now: ${STEP_LABEL[job.status] || job.status})`,
         'The device configuration is not changed',
-        'Jobs that already reached Apply / Verify cannot be cancelled — the server refuses',
+        'Jobs that already reached Apply / Read back cannot be cancelled — the server refuses',
       ],
       danger: true,
       warning: 'Cancelling stops a configuration change in progress.',
@@ -657,8 +733,13 @@ const Deployments = () => {
       onConfirm: async () => {
         try {
           const res = await cancelDeploymentApi(job.job_id);
-          toast.success(`Deployment #${job.job_id} cancelled`);
-          if (detail?.job_id === job.job_id) setDetail(res);
+          if (res.status === 'CANCELLED')
+            toast.success(`Deployment #${job.job_id} cancelled`);
+          else
+            toast.warning(
+              `Deployment #${job.job_id} was not cancelled: ${res.error_message || formatStatus(res.status)}`
+            );
+          setDetail((cur) => (cur?.job_id === job.job_id ? res : cur));
           history.refresh(true);
         } catch (e) {
           toast.error(errorMessage(e));
@@ -789,7 +870,7 @@ const Deployments = () => {
       adminNote="Only administrators can start, cancel or delete deployments."
       icon="lucide:list-checks"
       tabs={<PageTabs tabs={JOB_TABS} value="deployments" />}
-      description="Send a template to devices. Every job backs up the device first, applies and saves the change, then verifies it."
+      description="Send a template to devices. Every job backs up the device first, applies and saves the change, then reads the configuration back and stores it."
       actions={
         <AdminOnly>
           <Button variant="primary" onClick={() => setWizard({})}>
@@ -833,6 +914,9 @@ const Deployments = () => {
       }
       footer={buildJobFooter({ history, chip, setChip, noun: 'deployments' })}
     >
+      {notStarted.length > 0 && (
+        <NotStartedDevices devices={notStarted} onClose={() => setNotStarted([])} />
+      )}
       <div className={clsx(styles.panel, styles.fillPanel, jobStyles.tableArea)}>
         <DataTable
           className={styles.fillTable}
@@ -878,17 +962,20 @@ const Deployments = () => {
           <DeploymentWizard
             initial={wizard}
             templates={templates}
+            templatesError={templatesError}
             deviceNames={deviceNames}
             onClose={() => {
               setWizard(null);
               if (searchParams.toString()) router.replace('/ncm/jobs');
             }}
-            onDone={(created) => {
+            onDone={(created, failed) => {
               setWizard(null);
               if (searchParams.toString()) router.replace('/ncm/jobs');
               history.refresh(true);
+              setNotStarted(failed);
               if (created.length === 1) setDetail(created[0]);
-              else if (created.length > 1) setChip('RUNNING');
+              // All statuses: a job that fails at once must stay in sight
+              else setChip('');
             }}
           />
         </AdminOnly>
@@ -915,11 +1002,15 @@ const Deployments = () => {
                   ([, v]) => !String(v).includes('REDACTED')
                 )
               );
+              const secrets = Object.keys(detail.variables || {}).filter(
+                (name) => !(name in values)
+              );
               setDetail(null);
               setWizard({
                 template_id: detail.template_id,
                 device_ids: [detail.device_id],
                 values,
+                secrets,
                 description: detail.description || '',
                 change_reason: detail.change_reason || '',
               });
@@ -946,7 +1037,7 @@ const DeploymentDetail = ({
   const router = useRouter();
   const terminal = JOB_TERMINAL.includes(job.status);
   const vars = Object.entries(job.variables || {});
-  const verify = VERIFY_TEXT[job.verification_status];
+  const verify = getVerifyText(job);
   return (
     <div className={styles.form}>
       <div className={jobStyles.detailHead}>
@@ -996,7 +1087,7 @@ const DeploymentDetail = ({
         </div>
       </div>
 
-      <StageProgress status={job.status} errorCode={job.error_code} />
+      <StageProgress status={job.status} errorCode={job.error_code} isDeployment />
       <ErrorBox job={job} />
 
       <dl className={styles.kv}>
@@ -1010,7 +1101,9 @@ const DeploymentDetail = ({
           <span className={styles.muted}>{formatTemplateVersion(job)}</span>
         </dd>
         <dt>Change</dt>
-        <dd>{job.change_summary || <ChangeCell job={job} />}</dd>
+        <dd>
+          <ChangeSummary job={job} />
+        </dd>
         <dt>Requested</dt>
         <dd>
           {job.requested_by} · {formatDateTime(job.created_at)}
@@ -1118,6 +1211,7 @@ const WIZARD_STEPS = ['Template', 'Devices', 'Values', 'Preview & deploy'];
 const DeploymentWizard = ({
   initial,
   templates,
+  templatesError,
   deviceNames,
   onClose,
   onDone,
@@ -1134,31 +1228,42 @@ const DeploymentWizard = ({
   const [focus, setFocus] = useState(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [notStarted, setNotStarted] = useState([]);
   const previewSeq = useRef(0);
 
   const template = templates.find((t) => String(t.id) === String(templateId));
   const activeTemplates = templates.filter((t) => t.active);
 
-  const { data: activeData, loading: activeLoading } = useLoader(
+  // forId: version and variables of the template chosen before are not used for this one
+  const activeState = useLoader(
     () =>
       templateId
         ? listTemplateVersionsApi(templateId, {
             status: 'ACTIVE',
             page_size: 1,
-          })
+          }).then((res) => ({ ...res, forId: templateId }))
         : Promise.resolve(null),
     [templateId]
   );
-  const activeVersion = activeData?.items?.[0] || null;
+  const activeReady = activeState.data?.forId === templateId;
+  const activeVersion = (activeReady && activeState.data.items?.[0]) || null;
 
-  const { data: varData } = useLoader(
+  const variablesState = useLoader(
     () =>
       templateId
-        ? listTemplateVariablesApi(templateId, { page_size: 500 })
-        : Promise.resolve({ items: [] }),
+        ? listTemplateVariablesApi(templateId, { page_size: 500 }).then(
+            (res) => ({ ...res, forId: templateId })
+          )
+        : Promise.resolve(null),
     [templateId]
   );
-  const variables = varData?.items || [];
+  const variablesReady = variablesState.data?.forId === templateId;
+  const variables = variablesReady ? variablesState.data.items || [] : [];
+  const loadFailed =
+    (!activeReady && !activeState.loading && activeState.error) ||
+    (!variablesReady && !variablesState.loading && variablesState.error);
+  const templateLoading =
+    Boolean(templateId) && !loadFailed && (!activeReady || !variablesReady);
   const missingVars = variables
     .filter(
       (v) =>
@@ -1167,6 +1272,13 @@ const DeploymentWizard = ({
         !String(values[v.name] ?? '').trim()
     )
     .map((v) => v.name);
+  // "Deploy again": secret values are not stored with a job, so they must be typed again
+  const missingSecrets =
+    String(templateId) === String(initial.template_id)
+      ? (initial.secrets || []).filter(
+          (name) => !String(values[name] ?? '').trim()
+        )
+      : [];
 
   // Any change to the inputs invalidates the preview
   const invalidate = () => {
@@ -1178,9 +1290,13 @@ const DeploymentWizard = ({
     ? 'Choose a template'
     : template && !template.active
       ? 'This template is disabled'
-      : !activeLoading && !activeVersion
-        ? 'This template has no ACTIVE version — promote one in Templates first'
-        : null;
+      : loadFailed
+        ? 'The template could not be loaded'
+        : templateLoading
+          ? 'Loading the template…'
+          : !activeVersion
+            ? 'This template has no ACTIVE version — promote one in Templates first'
+            : null;
   const deviceProblem = !deviceIds.length
     ? 'Choose at least one device'
     : deviceIds.length > MAX_DEVICES
@@ -1241,6 +1357,7 @@ const DeploymentWizard = ({
 
   const deploy = async () => {
     setBusy(true);
+    setNotStarted([]);
     const vars = removeEmptyValues(values);
     const created = [];
     const failed = [];
@@ -1258,7 +1375,11 @@ const DeploymentWizard = ({
         });
         created.push(job);
       } catch (e) {
-        failed.push(`${getDeviceLabel(id, deviceNames)}: ${errorMessage(e)}`);
+        failed.push({
+          id,
+          label: getDeviceLabel(id, deviceNames),
+          error: errorMessage(e),
+        });
       }
     }
     setBusy(false);
@@ -1269,8 +1390,12 @@ const DeploymentWizard = ({
           ? `Deployment #${created[0].job_id} started`
           : `${created.length} deployments started`
       );
-    failed.forEach((f) => toast.error(`Not started — ${f}`));
-    if (created.length) onDone(created);
+    if (failed.length)
+      toast.error(
+        `Not started on ${failed.length} device${failed.length === 1 ? '' : 's'}`
+      );
+    if (created.length) onDone(created, failed);
+    else setNotStarted(failed);
   };
 
   const steps = [
@@ -1320,6 +1445,30 @@ const DeploymentWizard = ({
         <WizardSteps steps={steps} active={step} onPick={goto} />
 
         <div className={jobStyles.wizardBody}>
+          {notStarted.length > 0 && <NotStartedDevices devices={notStarted} />}
+          {loadFailed && (
+            <div className={jobStyles.errorBox}>
+              <strong>Could not load the template</strong>
+              {errorMessage(loadFailed)}{' '}
+              <button
+                type="button"
+                className={styles.linkButton}
+                onClick={() => {
+                  activeState.reload();
+                  variablesState.reload();
+                }}
+              >
+                Try again
+              </button>
+            </div>
+          )}
+          {missingSecrets.length > 0 && (
+            <div className={styles.notice}>
+              Secret values are not kept with a job. Enter them again in the
+              Values step: {missingSecrets.join(', ')}. Without a value the default
+              of the template is used.
+            </div>
+          )}
           {step === 0 && (
             <>
               <FormRow
@@ -1333,7 +1482,7 @@ const DeploymentWizard = ({
                     label: `${t.name}${t.vendor ? ` · ${t.vendor}` : ''}${t.platform ? ` / ${t.platform}` : ''}`,
                   }))}
                   value={templateId}
-                  placeholder="Select template…"
+                  placeholder={templatesError ? 'Could not load the templates' : 'Select template…'}
                   onChange={(e) => {
                     setTemplateId(e.target.value);
                     setValues({});
@@ -1354,7 +1503,7 @@ const DeploymentWizard = ({
                       ✓ ACTIVE v{activeVersion.version_number}
                     </span>
                   ) : (
-                    !activeLoading && (
+                    activeReady && (
                       <span className={clsx(styles.pill, styles.pillBad)}>
                         ✕ no ACTIVE version
                       </span>
@@ -1439,9 +1588,11 @@ const DeploymentWizard = ({
                   }}
                 />
               ) : (
-                <span className={styles.muted}>
-                  This template has no variables.
-                </span>
+                variablesReady && (
+                  <span className={styles.muted}>
+                    This template has no variables.
+                  </span>
+                )
               )}
               <div className={styles.formGrid}>
                 <FormRow label="Description">
@@ -1545,6 +1696,12 @@ const DeploymentWizard = ({
                             </span>
                           </span>
                         </div>
+                        {focusedDiff.lines_removed > 0 && (
+                          <div className={clsx(styles.notice, styles.noticeInfo)}>
+                            Lines marked − are only on the device. They are not
+                            removed: only the lines of the template are sent.
+                          </div>
+                        )}
                         <DiffView
                           diff={focusedDiff.unified_diff}
                           emptyText="Identical to the latest backup — the job will end as “No change”."
@@ -1606,7 +1763,7 @@ const DeploymentWizard = ({
             <Button
               variant="primary"
               onClick={() => goto(step + 1)}
-              disabled={Boolean(stepProblem) || (step === 0 && activeLoading)}
+              disabled={Boolean(stepProblem)}
             >
               {step === 2 ? (
                 <>
@@ -1647,7 +1804,7 @@ const DeploymentWizard = ({
         warning={`This changes the running and saved configuration of ${deviceIds.length} device${deviceIds.length === 1 ? '' : 's'}.`}
         changes={[
           `Template: ${template?.name} v${activeVersion?.version_number} (ACTIVE · ${template?.template_type !== 'FULL' ? 'partial, lines appended' : 'full, other lines on the device stay'}) — exactly the version you previewed`,
-          'On each device: validate → pre-deployment backup (rollback point) → lock → apply & save → verify with a post-deployment backup',
+          'On each device: validate → pre-deployment backup (rollback point) → lock → apply & save → read the configuration back and store it',
           meta.change_reason && `Reason / ticket: ${meta.change_reason}`,
         ]}
         danger

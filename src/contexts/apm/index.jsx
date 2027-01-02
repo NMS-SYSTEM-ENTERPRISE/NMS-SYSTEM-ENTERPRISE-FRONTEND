@@ -6,11 +6,18 @@ import { getApmServices, getApmTraces, getApmAnalytics, getApmFilterOptions } fr
 export const ApmContext = createContext(null);
 
 const DEFAULT_FILTERS = {
-  search: '',
   status_filter: '',
   service: '',
   status_code: '',
   user: '',
+};
+
+const NO_ERRORS = { services: '', explorer: '', analytics: '' };
+
+// Why the request of a view failed; empty when it did not
+const getErrorText = ({ status, reason }) => {
+  if (status === 'fulfilled') return '';
+  return typeof reason?.detail === 'string' ? reason.detail : 'The data could not be loaded.';
 };
 
 const SEARCH_DELAY_MS = 400;
@@ -31,6 +38,7 @@ export const ApmProvider = ({ children }) => {
   const [analyticsData, setAnalyticsData] = useState(null);
   const [filterOptions, setFilterOptions] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadErrors, setLoadErrors] = useState(NO_ERRORS); // per view
 
   const [pagination, setPagination] = useState({
     page: 1,
@@ -91,8 +99,13 @@ export const ApmProvider = ({ children }) => {
       ]);
       // An older, slower answer must not replace a newer one
       if (request !== latestRequest.current) return;
-      if (hasDateRange) {
-        // Data of another period must not stay under this one when a request failed
+      setLoadErrors({
+        services: getErrorText(results[0]),
+        explorer: getErrorText(results[1]),
+        analytics: getErrorText(results[2]),
+      });
+      if (!isBackground) {
+        // Data of another period, filter or page must not stay under this one when a request failed
         if (results[0].status === 'rejected') setServicesData([]);
         if (results[1].status === 'rejected') {
           setTracesData([]);
@@ -132,7 +145,7 @@ export const ApmProvider = ({ children }) => {
     } finally {
       if (request === latestRequest.current) setIsLoading(false);
     }
-  }, [filters, traceSearch, pagination.page, pagination.limit, hasDateRange, timeParams]);
+  }, [filters, traceSearch, pagination.page, pagination.limit, timeParams]);
 
   useEffect(() => {
     loadData();
@@ -141,16 +154,17 @@ export const ApmProvider = ({ children }) => {
   }, [loadData]);
 
   const filteredServices = useMemo(() => {
-    const searchText = (filters.search || searchQuery || '').toLowerCase();
+    const searchText = searchQuery.toLowerCase();
     return servicesData.filter((service) =>
       (service.name || '').toLowerCase().includes(searchText) ||
       (service.framework || '').toLowerCase().includes(searchText)
     );
-  }, [servicesData, filters, searchQuery]);
+  }, [servicesData, searchQuery]);
 
   const handleFilterChange = useCallback((key, value) => {
     if (key === 'start_date') setDays(value, to);
     else if (key === 'end_date') setDays(from, value);
+    else if (key === 'search') setSearchQuery(value); // the same search as in the header
     else {
       setFilters((prev) => ({ ...prev, [key]: value }));
       setPagination((prev) => ({ ...prev, page: 1 }));
@@ -173,10 +187,11 @@ export const ApmProvider = ({ children }) => {
     setShowFilterSidebar,
     isSidebarOpen,
     setIsSidebarOpen,
-    filters: { ...filters, start_date: from, end_date: to },
+    filters: { ...filters, search: searchQuery, start_date: from, end_date: to },
     handleFilterChange,
     hasDateRange,
     startTime,
+    hasServices: servicesData.length > 0,
     filteredServices,
     tracesData,
     traceSummary,
@@ -185,6 +200,7 @@ export const ApmProvider = ({ children }) => {
     pagination,
     setPagination,
     isLoading,
+    loadErrors,
     loadData,
     handleResetFilters,
   };

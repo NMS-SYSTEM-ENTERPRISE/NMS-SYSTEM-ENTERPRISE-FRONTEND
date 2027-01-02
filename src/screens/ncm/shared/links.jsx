@@ -26,6 +26,7 @@ export const DevicePicker = ({
   placeholder = 'Select device…',
 }) => {
   const [options, setOptions] = useState([]);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let alive = true;
     listNcmDevicesApi({
@@ -36,6 +37,7 @@ export const DevicePicker = ({
     })
       .then((res) => {
         if (!alive) return;
+        setFailed(false);
         setOptions(
           (res?.devices || []).map((d) => ({
             value: d.device_id,
@@ -43,7 +45,11 @@ export const DevicePicker = ({
           }))
         );
       })
-      .catch(() => setOptions([]));
+      .catch(() => {
+        if (!alive) return;
+        setOptions([]);
+        setFailed(true);
+      });
     return () => {
       alive = false;
     };
@@ -53,7 +59,7 @@ export const DevicePicker = ({
       options={options}
       value={value}
       isMulti={isMulti}
-      placeholder={placeholder}
+      placeholder={failed ? 'Could not load the devices' : placeholder}
       onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
       menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
     />

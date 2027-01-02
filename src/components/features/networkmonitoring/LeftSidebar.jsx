@@ -23,13 +23,12 @@ const formatGroupName = (name) => {
     .join(' ');
 };
 
-const LeftSidebar = ({ activeCategory, setActiveCategory, activeGroup, setActiveGroup, availableGroups, isCollapsed, setIsCollapsed, showFilterSidebar, filteredData, setFilters, groupCounts }) => {
+const LeftSidebar = ({ activeCategory, setActiveCategory, activeGroup, setActiveGroup, availableGroups, isCollapsed, setIsCollapsed, showFilterSidebar, filteredData, setFilters, setSearchQuery, groupCounts }) => {
   const categories = Object.keys(CATEGORY_CONFIGS);
 
   const handleDeviceClick = (deviceName) => {
-    if (setFilters) {
-      setFilters(prev => ({ ...prev, search: deviceName, skip: 0 }));
-    }
+    setSearchQuery(deviceName);
+    setFilters(prev => ({ ...prev, skip: 0 }));
   };
 
   return (

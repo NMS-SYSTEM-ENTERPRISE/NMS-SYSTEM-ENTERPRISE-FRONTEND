@@ -1,14 +1,7 @@
 import { FilterSidebar } from '@/components/ui/filter-sidebar';
 
-// The filters GET /network-monitoring/devices applies: search (IP, name, hostname) and
-// status (the latest ping; Unknown: never pinged)
-const getFilters = (category) => [
-  {
-    key: 'search',
-    type: 'search',
-    label: 'Search',
-    placeholder: `Search ${category}...`,
-  },
+// The status is the latest ping (Unknown: never pinged); the search box is in the header
+const FILTERS = [
   {
     key: 'status',
     type: 'select',
@@ -28,7 +21,7 @@ const CategoryFilterSidebar = ({ isOpen, onClose, category, filters, onFilterCha
     isOpen={isOpen}
     onClose={onClose}
     title={`${category} Filters`}
-    filters={getFilters(category)}
+    filters={FILTERS}
     filterValues={filters}
     // A changed filter goes back to the first page
     onFilterChange={(key, value) => onFilterChange({ ...filters, [key]: value, skip: 0 })}

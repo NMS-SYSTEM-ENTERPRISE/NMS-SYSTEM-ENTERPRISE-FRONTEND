@@ -312,6 +312,12 @@
   scrollbar-gutter: stable;
 }
 
+.notConnected {
+  margin: 0 0 var(--margin-lg);
+  font-size: var(--font-sm);
+  color: var(--color-text-secondary);
+}
+
 .emptyState {
   display: flex;
   flex-direction: column;

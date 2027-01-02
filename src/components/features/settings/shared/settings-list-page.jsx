@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadError, RefreshError } from '@/components/features/settings/shared/load-error';
 import { ActionCell } from '@/components/ui/action-cell';
 import { Button } from '@/components/ui/button';
 import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
@@ -28,6 +29,8 @@ export const SettingsListPage = ({ list, columns, renderCell, labels, renderForm
     () => (isAdmin ? columns : columns.filter((col) => col.key !== 'actions')),
     [isAdmin, columns]
   );
+
+  const isMissing = !!list.loadError && !list.hasOwnRows && !list.isLoading;
 
   const renderTableCell = (row, col) =>
     col.key === 'actions' ? (
@@ -58,25 +61,34 @@ export const SettingsListPage = ({ list, columns, renderCell, labels, renderForm
           </div>
 
           <div className={sharedStyles.listPageBody}>
-            <Table
-              className={sharedStyles.settingsListTable}
-              columns={shownColumns}
-              data={list.rows}
-              keyExtractor={(row) => row.id}
-              renderCell={renderTableCell}
-              emptyTitle={labels.emptyTitle}
-              emptyMessage={list.query.tags.length ? 'Nothing matches your search.' : 'Nothing has been added yet.'}
-              emptyIcon={labels.emptyIcon}
-              isLoading={list.isLoading}
-            />
-            <Pagination
-              className={sharedStyles.settingsListPagination}
-              currentPage={list.query.page}
-              totalItems={list.total}
-              pageSize={list.query.limit}
-              onPageChange={list.setPage}
-              onPageSizeChange={list.setLimit}
-            />
+            {isMissing ? (
+              <LoadError text={list.loadError} />
+            ) : (
+              <>
+                <RefreshError text={list.isLoading ? '' : list.loadError} />
+                <Table
+                  className={sharedStyles.settingsListTable}
+                  columns={shownColumns}
+                  data={list.rows}
+                  keyExtractor={(row) => row.id}
+                  renderCell={renderTableCell}
+                  emptyTitle={labels.emptyTitle}
+                  emptyMessage={list.query.tags.length ? 'Nothing matches your search.' : 'Nothing has been added yet.'}
+                  emptyIcon={labels.emptyIcon}
+                  isLoading={list.isLoading}
+                />
+              </>
+            )}
+            {(!isMissing || list.total > 0) && (
+              <Pagination
+                className={sharedStyles.settingsListPagination}
+                currentPage={list.query.page}
+                totalItems={list.total}
+                pageSize={list.query.limit}
+                onPageChange={list.setPage}
+                onPageSizeChange={list.setLimit}
+              />
+            )}
           </div>
         </div>
       </div>

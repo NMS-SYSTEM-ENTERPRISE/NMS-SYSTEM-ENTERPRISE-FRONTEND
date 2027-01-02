@@ -18,7 +18,7 @@ import { getTrapDashboard } from '@/networking/network-monitoring/network-monito
 import styles from './styles.module.css';
 import { TrapDashboardSkeleton } from '@/components/ui/skeleton-loaders/trap-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
-import { formatDayTime, formatTime } from '@/utils/time';
+import { formatDayTime } from '@/utils/time';
 
 const LATEST_TRAPS = 5;
 
@@ -31,6 +31,7 @@ export const TrapDashboard = () => {
   const stats = isLoading ? null : answer.stats;
   const latestQuery = useMemo(() => ({ limit: LATEST_TRAPS, ...timeParams }), [timeParams]);
   const latest = useTrapQuery(latestQuery, refreshKey);
+  const latestTraps = latest.query === latestQuery ? latest.items : []; // not those of another period
   const { volumeChartRef, severityChartRef } = useTrapDashboardCharts(expandedSections.trends, stats);
 
   useEffect(() => {
@@ -67,7 +68,17 @@ export const TrapDashboard = () => {
 
   const periodBadge = hasDateRange ? 'SELECTED PERIOD' : 'LAST 24 HOURS';
   const periodText = hasDateRange ? 'in the selected period' : 'in the last 24 hours';
-  const formatTrapTime = hasDateRange ? formatDayTime : formatTime;
+
+  let latestMessage = {
+    title: 'No Incident Stream',
+    description: hasDateRange ? `No traps were received ${periodText}.` : 'No traps are stored.',
+    icon: 'mdi:bell-off-outline',
+  };
+  if (latest.query !== latestQuery) {
+    latestMessage = latest.hasFailed && !latest.isRefreshing
+      ? { title: 'Traps Not Available', description: 'The latest traps could not be loaded.', icon: 'mdi:alert-circle' }
+      : { title: 'Loading', description: 'The latest traps are being loaded.', icon: 'mdi:timer-sand' };
+  }
 
   const metrics = [
     { label: 'CRITICAL TRAPS', value: stats.severities.critical, color: TRAP_SEVERITY.critical.color },
@@ -180,23 +191,19 @@ export const TrapDashboard = () => {
           isOpen={expandedSections.activity}
           onToggle={() => toggleSection('activity')}
         >
-          {latest.items.length === 0 ? (
+          {latestTraps.length === 0 ? (
             <div style={{ display: 'flex', justifyContent: 'center' }}>
-              <NoDataFound
-                title="No Incident Stream"
-                description={hasDateRange ? `No traps were received ${periodText}.` : 'No traps are stored.'}
-                icon="mdi:bell-off-outline"
-              />
+              <NoDataFound {...latestMessage} />
             </div>
           ) : (
             <div className={styles.timeline}>
-              {latest.items.map((trap) => (
+              {latestTraps.map((trap) => (
                 <div key={trap.id} className={styles.timelineItem}>
                   <div className={styles.timelineNode} style={{ borderColor: getTrapSeverity(trap).color }} />
                   <div className={styles.timelineContent}>
                     <div className={styles.timelineHeader}>
                       <span className={styles.timelineTitle}>{trap.name}</span>
-                      <span className={styles.timelineTime}>{formatTrapTime(trap.timestamp, { seconds: true })}</span>
+                      <span className={styles.timelineTime}>{formatDayTime(trap.timestamp, { seconds: true })}</span>
                     </div>
                     <div className={styles.timelineDesc}>{trap.message}</div>
                     <div className={styles.timelineMeta}>

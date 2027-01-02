@@ -73,7 +73,9 @@ export const ReportsCreateCustomProvider = ({ children }) => {
     } catch (err) {
       console.error('Failed to create the report:', err);
       const detail = err?.detail;
-      toast.error(Array.isArray(detail) ? detail[0].msg : 'The report could not be created');
+      let message = typeof detail === 'string' ? detail : 'The report could not be created';
+      if (Array.isArray(detail)) message = detail[0].msg;
+      toast.error(message);
       setIsSaving(false);
     }
   }, [reportConfig, router, selectedReportType]);

@@ -91,10 +91,12 @@ export const TicketingProvider = ({ children, initialCategory = DEFAULT_TICKETIN
   const [assignees, setAssignees] = useState([]);
 
   const lastRequest = useRef(0);
+  const shownTickets = useRef(null); // the filters and the page of the tickets on the screen
 
   /** quiet: keep the screen as it is while loading. */
   const loadTickets = useCallback(async ({ quiet = false } = {}) => {
     const request = ++lastRequest.current; // an older, slower answer must not replace a newer one
+    const selection = JSON.stringify([filters, searchQuery, startTime, endTime, activeCategory, currentPage, itemsPerPage]);
     if (!quiet) setIsLoading(true);
     try {
       // The dashboard is about all tickets (of the date range), the list about what is searched and filtered
@@ -110,6 +112,7 @@ export const TicketingProvider = ({ children, initialCategory = DEFAULT_TICKETIN
 
       const loaded = data.tickets.map(mapTicket);
       setTickets(loaded);
+      shownTickets.current = selection;
       setLoadError(null);
       // Unchanged numbers keep the same object, so the charts are not drawn again at every refresh
       setSummary((prev) => (JSON.stringify(prev) === JSON.stringify(data.summary) ? prev : data.summary));
@@ -123,9 +126,10 @@ export const TicketingProvider = ({ children, initialCategory = DEFAULT_TICKETIN
     } catch (error) {
       if (request !== lastRequest.current) return;
       console.error('Error fetching tickets:', error);
-      if (!quiet) {
+      if (!quiet || shownTickets.current !== selection) {
         // The tickets on the screen can belong to another period or filter
         setTickets([]);
+        shownTickets.current = null;
         setSummary(null);
         setTotalTickets(0);
         setLoadError(error?.detail ? getErrorMessage(error) : NO_ANSWER_MESSAGE);
@@ -134,6 +138,12 @@ export const TicketingProvider = ({ children, initialCategory = DEFAULT_TICKETIN
       if (request === lastRequest.current) setIsLoading(false);
     }
   }, [filters, searchQuery, dateRange, startTime, endTime, activeCategory, currentPage, itemsPerPage]);
+
+  // For after a save: the user can have changed the category or the filters meanwhile
+  const latestLoad = useRef(loadTickets);
+  useEffect(() => {
+    latestLoad.current = loadTickets;
+  }, [loadTickets]);
 
   useEffect(() => {
     const timer = setTimeout(loadTickets, SEARCH_DELAY);
@@ -217,9 +227,9 @@ export const TicketingProvider = ({ children, initialCategory = DEFAULT_TICKETIN
     } catch (error) {
       toast.error(getErrorMessage(error));
     }
-    loadTickets({ quiet: true });
+    latestLoad.current({ quiet: true });
     return saved;
-  }, [loadTickets]);
+  }, []);
 
   const loadOpenTickets = useCallback(async () => {
     const { data } = await fetchTicketsApi({ status: 'open', limit: 10, created_from: startTime, created_to: endTime });

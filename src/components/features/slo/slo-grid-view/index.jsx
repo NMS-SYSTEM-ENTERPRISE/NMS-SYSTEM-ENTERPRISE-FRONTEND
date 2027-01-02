@@ -1,9 +1,10 @@
 'use client';
 
 import { Badge } from '@/components/ui/badge';
+import { Pagination } from '@/components/ui/pagination';
 import { useRouter } from 'next/navigation';
 import { useSlo } from '@/hooks/slo';
-import { STATUS_LABEL, STATUS_VARIANT, formatPercent } from '@/utils/constants/service-level';
+import { PAGE_SIZE_OPTIONS, STATUS_LABEL, STATUS_VARIANT, formatPercent } from '@/utils/constants/service-level';
 import styles from './styles.module.css';
 import { SloGridSkeleton } from '@/components/ui/skeleton-loaders/slo-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';
@@ -12,7 +13,16 @@ const STATUS_CLASS = { Ok: 'metricValueAchieved', Warning: 'metricValueWarning',
 
 export const SloGridView = () => {
   const router = useRouter();
-  const { pageSlos, isFirstLoad, errorMessage } = useSlo();
+  const {
+    pageSlos,
+    filteredSlos,
+    currentPage,
+    setCurrentPage,
+    itemsPerPage,
+    setItemsPerPage,
+    isFirstLoad,
+    errorMessage,
+  } = useSlo();
 
   const handleCardClick = (slo) => {
     router.push(`/slo/${slo.id}`);
@@ -26,7 +36,7 @@ export const SloGridView = () => {
     return (
       <div className={styles.gridWrapper} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, height: '100%', minHeight: '400px', padding: 'var(--padding-xl)' }}>
         <NoDataFound 
-          title="No SLOs Found" 
+          title={errorMessage ? 'SLOs Unavailable' : 'No SLOs Found'} 
           description={errorMessage || "No SLO matches the filters."}
           icon="mdi:target-variant"
         />
@@ -85,6 +95,14 @@ export const SloGridView = () => {
           </div>
         ))}
       </div>
+      <Pagination
+        currentPage={currentPage}
+        totalItems={filteredSlos.length}
+        pageSize={itemsPerPage}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setItemsPerPage}
+        pageSizeOptions={PAGE_SIZE_OPTIONS}
+      />
     </div>
   );
 };

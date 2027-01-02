@@ -2,6 +2,7 @@ import { DatePickerInput } from '@/components/ui/date-picker-input';
 import { SelectComponent } from '@/components/ui/select';
 import { dayKey } from '@/utils/time';
 import { Icon } from '@iconify/react';
+import { useState } from 'react';
 import styles from './styles.module.css';
 
 /**
@@ -28,6 +29,8 @@ export const FilterSidebar = ({
   resetButtonText,
   customFooterButtons,
 }) => {
+  const [isApplying, setIsApplying] = useState(false); // one click sends one request
+
   if (!isOpen) return null;
 
   const handleFilterChange = (filterKey, value) => {
@@ -38,9 +41,14 @@ export const FilterSidebar = ({
 
   const handleApply = async () => {
     if (onApply) {
-      const result = await onApply(filterValues);
-      if (result === false) {
-        return; // Prevent closing if validation fails
+      setIsApplying(true);
+      try {
+        const result = await onApply(filterValues);
+        if (result === false) {
+          return; // Prevent closing if validation fails
+        }
+      } finally {
+        setIsApplying(false);
       }
     }
     onClose();
@@ -203,7 +211,7 @@ export const FilterSidebar = ({
             <Icon icon="mdi:refresh" width={18} />
             {resetButtonText || 'Reset'}
           </button>
-          <button className={styles.applyBtn} onClick={handleApply}>
+          <button className={styles.applyBtn} onClick={handleApply} disabled={isApplying}>
             <Icon icon="mdi:check" width={18} />
             {applyButtonText || 'Apply Filters'}
           </button>

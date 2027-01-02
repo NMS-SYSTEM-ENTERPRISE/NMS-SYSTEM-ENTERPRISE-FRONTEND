@@ -139,6 +139,7 @@ const LogForwarder = () => {
 
   return (
     <LogListPage
+      loadError={loadError}
       title="Log Forwarder"
       description="Sends the log messages of the devices on to another syslog server, such as a security system. They are stored here too."
       labels={LABELS}

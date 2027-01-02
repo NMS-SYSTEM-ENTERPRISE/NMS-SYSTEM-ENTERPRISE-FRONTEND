@@ -4,7 +4,7 @@ import ncm from '@/screens/ncm/shared/ncm.module.css';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
 import { createContext, Fragment, useContext, useEffect, useRef, useState } from 'react';
-import { formatBytes, formatCount, formatMhz, formatSpeed, formatSpeedShort } from '../shared/format';
+import { formatBytes, formatCount, formatMhz, formatSpeed, formatSpeedShort, POWER } from '../shared/format';
 import { Meter } from '../shared/parts';
 import { getItemAlarms, getItemStatus, getLinkId, getNodeId, KIND_ICONS, STATUS_LABELS, VIEWS } from './status';
 import styles from './topology.module.css';
@@ -94,7 +94,7 @@ const Vm = ({ vm }) => (
     <StatusMark status={getItemStatus('vm', vm)} />
     <span className={styles.vmName}>{vm.name}</span>
     <span className={styles.vmLoad}>
-      {vm.power_state === 'poweredOn' ? <Traffic vm={vm} /> : 'Switched off'}
+      {vm.power_state === 'poweredOn' ? <Traffic vm={vm} /> : POWER[vm.power_state]?.label || 'State unknown'}
     </span>
   </Item>
 );

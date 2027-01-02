@@ -41,7 +41,8 @@ export const LogManagementHeader = () => {
         toast.error('No logs match the filters');
         return;
       }
-      const url = URL.createObjectURL(new Blob([logsToCsv(logs, getSourceNames(sources))], { type: 'text/csv' }));
+      // The mark at the start tells Excel that it is UTF-8
+      const url = URL.createObjectURL(new Blob(['\uFEFF', logsToCsv(logs, getSourceNames(sources))], { type: 'text/csv' }));
       const link = document.createElement('a');
       link.href = url;
       link.download = 'logs-export.csv';

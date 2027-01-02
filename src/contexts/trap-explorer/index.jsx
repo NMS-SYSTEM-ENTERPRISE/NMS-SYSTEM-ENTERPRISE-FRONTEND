@@ -13,6 +13,7 @@ export const TrapExplorerContext = createContext(null);
 const MAX_LIVE_TRAPS = 100;
 const REFRESH_DELAY = 1000; // a burst of traps reloads the lists once
 const RECONNECT_DELAY = 5000;
+const LOGIN_ENDED = 1008; // the close code of the server
 
 export const TrapExplorerProvider = ({ children }) => {
   const { hasDateRange, timeParams } = useDateRange();
@@ -58,22 +59,33 @@ export const TrapExplorerProvider = ({ children }) => {
     let stream;
     let retry;
     let closed = false;
+    let failures = 0; // closed or refused connections since the last good one
+    const reload = () => {
+      refreshPanels();
+      if (isFirstPage.current) refreshList(); // on the other pages the rows would move while the user reads
+    };
     const connect = () => {
       stream = openStream(TRAPS_WEBSOCKET_URL);
-      stream.onopen = () => setIsLive(true);
+      stream.onopen = () => {
+        setIsLive(true);
+        if (failures) reload(); // the traps that came without a connection
+        failures = 0;
+      };
       stream.onmessage = (event) => {
         const trap = JSON.parse(event.data);
         if (trap.event !== 'trap_received') return;
         setLiveTraps((traps) => [...traps.slice(1 - MAX_LIVE_TRAPS), { ...trap, key: `${trap.id}-${trap.count}` }]);
         refreshTimer.current ??= setTimeout(() => {
           refreshTimer.current = null;
-          refreshPanels();
-          if (isFirstPage.current) refreshList(); // on the other pages the rows would move while the user reads
+          reload();
         }, REFRESH_DELAY);
       };
-      stream.onclose = () => {
+      stream.onclose = ({ code }) => {
         if (closed) return;
         setIsLive(false);
+        failures += 1;
+        // The login can have ended: then the answer to this request opens the login page. Not at every try
+        if (code === LOGIN_ENDED || failures === 2) refresh();
         retry = setTimeout(connect, RECONNECT_DELAY);
       };
     };
@@ -85,7 +97,7 @@ export const TrapExplorerProvider = ({ children }) => {
       refreshTimer.current = null;
       stream.close();
     };
-  }, [refreshPanels, refreshList]);
+  }, [refreshPanels, refreshList, refresh]);
 
   // A new filter or search starts at the first page
   const changeFilters = useCallback((changes) => {

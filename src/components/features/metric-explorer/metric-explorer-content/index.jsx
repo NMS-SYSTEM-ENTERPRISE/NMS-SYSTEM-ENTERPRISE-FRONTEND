@@ -32,6 +32,9 @@ export const MetricExplorerContent = () => {
     setDeletingTab,
     newTabName,
     setNewTabName,
+    monitorChange,
+    setMonitorChange,
+    confirmMonitorChange,
     monitors,
     metricsCatalog,
     isLoading,
@@ -177,7 +180,6 @@ export const MetricExplorerContent = () => {
           metric={expandedChart}
           hasDateRange={hasDateRange}
           onClose={() => setExpandedChartId(null)}
-          onSaveAsWidget={() => setExpandedChartId(null)}
         />
       )}
 
@@ -224,6 +226,27 @@ export const MetricExplorerContent = () => {
             </Button>
             <Button type="button" variant="danger" onClick={confirmDelete}>
               Delete Workspace
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={!!monitorChange}
+        onClose={() => setMonitorChange(null)}
+        title="Change Monitor"
+        className={sharedStyles.modalContent}
+      >
+        <div className={sharedStyles.modalBody}>
+          <p className={sharedStyles.modalText}>
+            Another monitor removes all charts of this workspace. This action cannot be undone.
+          </p>
+          <div className={sharedStyles.modalActions}>
+            <Button type="button" variant="secondary" onClick={() => setMonitorChange(null)}>
+              Cancel
+            </Button>
+            <Button type="button" variant="danger" onClick={confirmMonitorChange}>
+              Change Monitor
             </Button>
           </div>
         </div>

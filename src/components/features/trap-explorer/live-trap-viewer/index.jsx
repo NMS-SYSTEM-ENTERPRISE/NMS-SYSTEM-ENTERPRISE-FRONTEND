@@ -71,7 +71,7 @@ const Viewer = ({ onClose }) => {
               <Icon icon={paused ? 'mdi:play' : 'mdi:pause'} width={18} height={18} />
               {paused ? 'Resume' : 'Pause'}
             </Button>
-            <Button variant="ghost" className={styles.controlBtn} onClick={() => setCleared(liveTraps.map((trap) => trap.key))}>
+            <Button variant="ghost" className={styles.controlBtn} onClick={() => setCleared((paused || liveTraps).map((trap) => trap.key))}>
               <Icon icon="mdi:delete-sweep" width={18} height={18} />
               Clear
             </Button>

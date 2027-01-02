@@ -99,7 +99,7 @@ export const DiscoveredDevicesModal = ({ profile, onClose }) => {
       setDevices(data.items || []);
       setTotalRecords(data.total_records || 0);
       setStatusCounts(data.status_counts || null);
-    }
+    } else setDevices([]); // no devices of another page or filter
     setHasLoadError(!data);
     setIsFetching(false);
   }, [profile, currentPage, pageSize, searchTags, statusFilter, getProfileDevices]);

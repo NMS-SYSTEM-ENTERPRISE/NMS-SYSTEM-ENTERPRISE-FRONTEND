@@ -73,7 +73,9 @@ const Compliance = () => {
 
   const openResults = (f) => setResultsFilter({ ...f, key: Date.now() });
 
-  const failingDevices = summary.devices_failing || 0;
+  // Before the first answer the numbers are unknown, not 0
+  const isLoaded = Boolean(summaryState.data);
+  const failingDevices = isLoaded ? summary.devices_failing || 0 : null;
   const page = {
     title: 'Compliance',
     icon: 'lucide:shield-check',
@@ -95,7 +97,7 @@ const Compliance = () => {
     ) : (
       <>
         <FooterStat
-          value={summary.devices_evaluated ?? 0}
+          value={isLoaded ? (summary.devices_evaluated ?? 0) : null}
           label="checked"
           hint={
             hasDateRange
@@ -107,15 +109,19 @@ const Compliance = () => {
         <FooterStat
           value={failingDevices}
           label="failing"
-          tone={failingDevices ? 'bad' : 'ok'}
+          tone={failingDevices ? 'bad' : isLoaded ? 'ok' : undefined}
           hint="Devices that fail at least one rule. Click to list them."
           onClick={() => openResults({ status: 'NON_COMPLIANT' })}
         />
         <FooterStat
-          value={statusCounts.NON_COMPLIANT || 0}
+          value={isLoaded ? statusCounts.NON_COMPLIANT || 0 : null}
           label="failing checks"
           tone={statusCounts.NON_COMPLIANT ? 'bad' : undefined}
-          hint={`Device × rule checks: ${statusCounts.NON_COMPLIANT || 0} failing, ${statusCounts.COMPLIANT || 0} passing${statusCounts.ERROR ? `, ${statusCounts.ERROR} errored` : ''}`}
+          hint={
+            isLoaded
+              ? `Device × rule checks: ${statusCounts.NON_COMPLIANT || 0} failing, ${statusCounts.COMPLIANT || 0} passing${statusCounts.ERROR ? `, ${statusCounts.ERROR} errored` : ''}`
+              : 'Loading…'
+          }
         />
         {statusCounts.ERROR ? (
           <FooterStat
@@ -126,7 +132,7 @@ const Compliance = () => {
             onClick={() => openResults({ status: 'ERROR' })}
           />
         ) : null}
-        {hasDateRange ? (
+        {!isLoaded ? null : hasDateRange ? (
           <span>in the selected period</span>
         ) : (
           <span
@@ -184,10 +190,11 @@ const MAX_GROUP_PAGES = 10; // "By device" loads up to 10 × 500 checks
 /** Short, readable outcome of one check (the full message / pattern is in the hover). */
 const getResultDetail = (r) => {
   const found =
-    r.actual_value && r.actual_value !== 'Not found' ? r.actual_value : null;
+    r.actual_value && !['Not found', 'No match'].includes(r.actual_value) ? r.actual_value : null;
   if (r.status === 'ERROR') return 'Could not evaluate (see hover)';
-  // MUST_EXIST / MUST_NOT_EXIST results carry "Must (NOT) match: <regex>" as expected_value
-  if (r.expected_value && !/^Must (NOT )?match:/.test(r.expected_value))
+  // Without a value to compare, expected_value holds the pattern: "Must match: …",
+  // "Must NOT match: …" or "Regex pattern: …"
+  if (r.expected_value && !/^(Must (NOT )?match|Regex pattern):/.test(r.expected_value))
     return r.status === 'COMPLIANT'
       ? `${r.expected_value} as expected`
       : `Expected ${r.expected_value}, found ${found || 'nothing'}`;

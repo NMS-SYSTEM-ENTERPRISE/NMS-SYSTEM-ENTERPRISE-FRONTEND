@@ -305,7 +305,7 @@ const UPSDetail = ({ data }) => {
           </div>
         ))}
       </ResponsiveGridLayout>
-      {range && !trends.length && (
+      {(range || error) && !trends.length && (
         <p style={{ color: '#9ca3af', fontSize: '0.85rem', textAlign: 'center', padding: '32px' }}>
           {error || 'No UPS values in the selected period'}
         </p>

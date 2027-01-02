@@ -81,7 +81,7 @@ const getJobOutcome = (job) => {
   if (job.status === 'COMPLETED' && job.dry_run) return { label: 'Previewed', tone: 'neutral', commands: [] };
   if (job.status === 'COMPLETED') return { label: 'Applied & verified', tone: 'ok', commands: configResult.commands_applied || [] };
   if (job.status === 'UNSUPPORTED') return { label: 'Unsupported', tone: 'medium', error: job.error_message };
-  if (job.status === 'FAILED') return { label: 'Failed', tone: 'critical', error: job.error_message || job.error_code };
+  if (job.status === 'FAILED') return { label: 'Failed', tone: 'critical', error: job.error_message || job.error_code, commands: configResult.commands_applied || [] };
   return { label: job.status, tone: 'active' };
 };
 
@@ -187,7 +187,7 @@ const ConfigureModal = ({ devices, onClose, onDone, ask }) => {
   return (
     <Modal
       isOpen
-      onClose={busy ? undefined : () => onClose(phase === 'done')}
+      onClose={busy ? undefined : () => onClose(phase === 'done' ? counts : null)}
       title={single ? `Configure sFlow · ${single.display_name || single.ip_address}` : `Configure sFlow · ${devices.length} switches`}
       className={styles.wideModal}
     >
@@ -240,6 +240,9 @@ const ConfigureModal = ({ devices, onClose, onDone, ask }) => {
                       <>
                         <StatusBadge label={o.label} tone={o.tone} />
                         {o.error && <div className={clsx(styles.cellSub, styles.bad)}>{o.error}</div>}
+                        {o.error && o.commands?.length > 0 && (
+                          <div className={styles.cellSub}>These commands were already sent to the switch:</div>
+                        )}
                         {o.commands?.length > 0 && <pre className={local.cmds}>{o.commands.join('\n')}</pre>}
                       </>
                     ) : (
@@ -263,7 +266,7 @@ const ConfigureModal = ({ devices, onClose, onDone, ask }) => {
         )}
 
         <div className={styles.formActions}>
-          <Button variant="secondary" onClick={() => onClose(phase === 'done')} disabled={busy}>
+          <Button variant="secondary" onClick={() => onClose(phase === 'done' ? counts : null)} disabled={busy}>
             {phase === 'done' ? 'Close' : 'Cancel'}
           </Button>
           {phase !== 'done' && (
@@ -310,17 +313,20 @@ const DevicesTab = ({ state, ask, setFooter }) => {
   }, [devices, search, chip]);
 
   const check = async (list) => {
+    let failedCount = 0;
     for (const d of list) {
       setChecking((c) => ({ ...c, [d.device_id]: true }));
       try {
         const r = await discoverSflowApi(d.device_id);
         setChecking((c) => ({ ...c, [d.device_id]: r.supports_sflow ? false : r.unsupported_reason || 'Not supported' }));
       } catch (e) {
+        failedCount += 1;
         setChecking((c) => ({ ...c, [d.device_id]: errorMessage(e, 'Check failed') }));
       }
     }
     reload(true);
-    if (list.length > 1) toast.success(`Checked ${list.length} switches`);
+    if (failedCount && list.length > 1) toast.warning(`Checked ${list.length - failedCount} of ${list.length} switches, ${failedCount} failed`);
+    else if (list.length > 1) toast.success(`Checked ${list.length} switches`);
   };
 
   useEffect(() => {
@@ -494,11 +500,12 @@ const DevicesTab = ({ state, ask, setFooter }) => {
           devices={configuring}
           ask={ask}
           onDone={() => reload(true)}
-          onClose={(changed) => {
+          onClose={(counts) => {
             setConfiguring(null);
             setSelected([]);
             reload(true);
-            if (changed) toast.success('sFlow configure finished — see the results in History');
+            if (counts?.bad) toast.warning(`sFlow configure finished: ${counts.ok} correct, ${counts.bad} failed or not supported — see the results in History`);
+            else if (counts) toast.success('sFlow configure finished — see the results in History');
           }}
         />
       )}

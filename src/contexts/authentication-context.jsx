@@ -3,7 +3,7 @@ import { logoutApi } from '@/networking/auth/auth-apis';
 import { getSsoLogoutUrl } from '@/networking/settings/user/single-sign-on/sso-apis';
 import { getMyAccountApi } from '@/networking/settings/user/users/my-account-apis';
 import { setAxiosSession } from '@/services/auth';
-import { clearUserData } from '@/services/axios';
+import { clearUserData, startSignOut } from '@/services/axios';
 import { getDataFromToken, isTokenExpired } from '@/services/jwt';
 import { ROUTE_PATHS } from '@/utils/constants/route-paths';
 import { useRouter } from 'next/navigation';
@@ -84,7 +84,8 @@ const AuthProvider = (props) => {
   }, []);
 
   //  Sign Out: the server ends the session too, which frees the licensed seat. Users of single sign-on
-  //  are also signed out at the company login, which then opens the login page again
+  //  are also signed out at the company login, which then opens the login page again.
+  //  Both are a new page load: nothing the user has seen stays in memory
   const signOut = useCallback(async () => {
     let hasCompanyLogout = false;
     try {
@@ -93,9 +94,11 @@ const AuthProvider = (props) => {
     } catch (error) {
       console.error('The server could not end the session:', error);
     }
-    logOut();
-    if (hasCompanyLogout) window.location.assign(getSsoLogoutUrl());
-  }, [logOut]);
+    startSignOut();
+    clearUserData();
+    setAxiosSession(null);
+    window.location.replace(hasCompanyLogout ? getSsoLogoutUrl() : '/');
+  }, []);
 
   //  Login: `request` is the password, the two-factor code or the new password after an expired one.
   //  Returns the answer when one more step is needed, otherwise opens the dashboard.

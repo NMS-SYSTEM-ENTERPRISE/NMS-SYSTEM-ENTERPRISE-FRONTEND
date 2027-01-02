@@ -13,27 +13,34 @@ import { useCallback, useEffect, useState } from 'react';
  */
 export const useSettingsList = ({ itemType, api, emptyForm, mapRow, buildPayload }) => {
   const [query, setQuery] = useState({ page: 1, limit: 10, tags: [] });
-  const [result, setResult] = useState({ rows: [], total: 0 });
+  const [result, setResult] = useState({ rows: [], total: 0, query: null }); // query: what the rows belong to
+  const [loadError, setLoadError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [form, setForm] = useState(emptyForm);
   const [editedRow, setEditedRow] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [rowToDelete, setRowToDelete] = useState(null);
-  const { run } = useRequest();
-  const { showSuccess, showError } = useToast();
+  const { busy, run } = useRequest();
+  const { showSuccess } = useToast();
 
   useEffect(() => {
     let isCurrent = true; // a slow answer must not replace a newer one
     setIsLoading(true);
     api
       .list({ page: query.page, limit: query.limit, search: query.tags.join(' ') || undefined })
-      .then(({ data }) => isCurrent && setResult({ rows: data.items.map(mapRow), total: data.total_records }))
-      .catch((error) => isCurrent && showError(error?.detail || error?.message))
+      .then(({ data }) => {
+        if (!isCurrent) return;
+        setResult({ rows: data.items.map(mapRow), total: data.total_records, query });
+        setLoadError('');
+      })
+      .catch((error) => isCurrent && setLoadError(error?.detail || error?.message || 'Please try again.'))
       .finally(() => isCurrent && setIsLoading(false));
     return () => {
       isCurrent = false;
     };
-  }, [query, api, mapRow, showError]);
+  }, [query, api, mapRow]);
+
+  const isSameSearch = result.query?.tags.join(' ') === query.tags.join(' ');
 
   const openForm = (row = null) => {
     setEditedRow(row);
@@ -56,6 +63,7 @@ export const useSettingsList = ({ itemType, api, emptyForm, mapRow, buildPayload
   };
 
   const confirmDelete = async () => {
+    if (busy === 'delete') return;
     const deleted = await run('delete', () => api.remove(rowToDelete.id));
     if (!deleted) return;
     showSuccess(`${itemType} deleted.`);
@@ -67,8 +75,11 @@ export const useSettingsList = ({ itemType, api, emptyForm, mapRow, buildPayload
   return {
     itemType,
     rows: result.rows,
-    total: result.total,
+    total: loadError && !isSameSearch ? 0 : result.total,
     isLoading,
+    loadError,
+    // The rows are those of the page and search shown now, also when the newest refresh failed
+    hasOwnRows: isSameSearch && result.query?.page === query.page && result.query?.limit === query.limit,
     query,
     setTags: (tags) => setQuery((prev) => ({ ...prev, tags, page: 1 })),
     setPage: (page) => setQuery((prev) => ({ ...prev, page })),

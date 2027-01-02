@@ -1,7 +1,7 @@
 'use client';
 
 import { ConfirmModal } from '@/components/features/settings/shared/confirm-modal';
-import { LoadError } from '@/components/features/settings/shared/load-error';
+import { LoadError, RefreshError } from '@/components/features/settings/shared/load-error';
 import { ActionCell } from '@/components/ui/action-cell';
 import { Button } from '@/components/ui/button';
 import { DeleteConfirmationModal } from '@/components/ui/delete-modal';
@@ -107,8 +107,11 @@ const BackupProfile = () => {
   const refreshList = useCallback(
     () =>
       getBackupsApi()
-        .then(({ data }) => setBackups(data))
-        .catch((error) => console.error('The backups could not be refreshed:', error)),
+        .then(({ data }) => {
+          setBackups(data);
+          setLoadError('');
+        })
+        .catch((error) => setLoadError(error?.detail || error?.message || 'Please try again.')),
     []
   );
   useEffect(() => {
@@ -223,6 +226,7 @@ const BackupProfile = () => {
             </p>
           </div>
         </div>
+        <RefreshError text={loadError} />
 
         <div className={styles.settingsFormPanel}>
           <div className={styles.settingsSection}>

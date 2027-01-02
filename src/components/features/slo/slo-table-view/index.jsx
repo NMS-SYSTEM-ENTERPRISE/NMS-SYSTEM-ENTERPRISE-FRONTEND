@@ -101,7 +101,7 @@ export const SloTableView = () => {
     return (
       <div className={styles.listContainer} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, height: '100%', minHeight: '400px', padding: 'var(--padding-xl)' }}>
         <NoDataFound
-          title="No SLOs Found"
+          title={errorMessage ? 'SLOs Unavailable' : 'No SLOs Found'}
           description={errorMessage || "No SLO matches the filters."}
           icon="mdi:target-variant"
         />

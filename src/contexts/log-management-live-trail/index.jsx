@@ -48,7 +48,7 @@ export const LogManagementLiveTrailProvider = ({ children }) => {
           ...(current?.time && { timestamp_from: new Date(current.time - POLL_OVERLAP).toISOString() }),
           page: 1,
           size: current ? MAX_NEW_LOGS : INITIAL_LINES,
-        });
+        }, { fresh: true });
         if (!isActive) return;
         const isNew = ({ id }) => !current || (id > current.startId && !current.shownIds.has(id));
         const newLogs = data.filter(isNew).reverse(); // the newest last

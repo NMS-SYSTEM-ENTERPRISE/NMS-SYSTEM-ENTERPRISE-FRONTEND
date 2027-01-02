@@ -5,15 +5,12 @@ import { Icon } from '@iconify/react';
 import sharedStyles from '@/components/features/log-management/shared/styles.module.css';
 import { useLogManagement } from '@/hooks/log-management';
 import { formatLogTime, getSeverityIcon, getSeverityStyle, getSourceOptions } from '@/utils/constants/log-management';
+import { copyToClipboard } from '@/utils/copyToClipboard';
 import { toast } from 'sonner';
 
 const copyText = async (text, successMessage) => {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast.success(successMessage);
-  } catch {
-    toast.error('The browser did not allow copying'); // only possible on https or localhost
-  }
+  if (await copyToClipboard(text)) toast.success(successMessage);
+  else toast.error('The browser did not allow copying');
 };
 
 export const LogManagementEventDetail = () => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { RefreshError } from '@/components/features/settings/shared/load-error';
 import { Badge } from '@/components/ui/badge';
 import { Table } from '@/components/ui/table';
 import { useToast } from '@/hooks/useToast';
@@ -54,10 +55,11 @@ const DeploymentSettings = () => {
         .then((response) => {
           isLoaded = true;
           setData(response.data);
+          setHasFailed(false);
         })
         .catch((error) => {
-          if (isLoaded) return;
           setHasFailed(true);
+          if (isLoaded) return;
           showError(error?.detail || 'The server details could not be loaded.');
         });
     loadDeployment();
@@ -74,6 +76,8 @@ const DeploymentSettings = () => {
             <p className={styles.pageDescription}>This server and the parts of the NMS that run on it.</p>
           </div>
         </div>
+
+        <RefreshError text={data && hasFailed ? 'The next try is in 30 seconds.' : ''} />
 
         <div className={styles.settingsFormPanel}>
           {data && (

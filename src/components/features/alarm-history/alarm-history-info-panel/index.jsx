@@ -2,19 +2,20 @@
 
 import { Badge } from '@/components/ui/badge';
 import sharedStyles from '@/components/features/alarm-history/shared/styles.module.css';
-import { ALARM_HISTORY_DATA } from '@/utils/dummy-data/alarm-history';
+import { useAlarmHistory } from '@/hooks/alarm-history';
+import { formatDayTime } from '@/utils/time';
 
 export const AlarmHistoryInfoPanel = () => {
-  const data = ALARM_HISTORY_DATA;
+  const { alert, history } = useAlarmHistory();
 
   const rows = [
-    { label: 'Monitor', value: data.monitor },
-    { label: 'IP', value: data.ip },
-    { label: 'Alert ID', value: data.alertId },
-    { label: 'Host', value: data.host },
-    { label: 'Correlated Alerts', value: data.correlatedAlerts },
-    { label: 'Alert Policy', value: data.alertPolicy },
-    { label: 'First seen', value: data.firstSeen },
+    { label: 'Device', value: alert.deviceName || alert.deviceIp },
+    { label: 'IP', value: alert.deviceIp },
+    { label: 'Alert ID', value: alert.id },
+    { label: 'Alert', value: alert.alert },
+    { label: 'Checked by', value: alert.metric },
+    { label: `Times opened in ${history.days} days`, value: history.occurrences },
+    { label: 'First seen', value: formatDayTime(alert.firstSeen, { seconds: true }) },
   ];
 
   return (
@@ -28,9 +29,13 @@ export const AlarmHistoryInfoPanel = () => {
         ))}
         <div className={sharedStyles.infoRow}>
           <span className={sharedStyles.infoLabel}>Severity</span>
-          <Badge variant="danger" className={sharedStyles.severityBadge}>
-            {data.severity}
-          </Badge>
+          {alert.isActive ? (
+            <Badge variant="danger" className={sharedStyles.severityBadge}>
+              {alert.severity}
+            </Badge>
+          ) : (
+            <Badge variant="success">cleared</Badge>
+          )}
         </div>
       </div>
     </div>

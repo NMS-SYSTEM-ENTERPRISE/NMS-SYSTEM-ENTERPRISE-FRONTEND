@@ -161,6 +161,7 @@ const IntegrationSettings = () => {
 
   return (
     <LogListPage
+      loadError={loadError}
       title="Integration"
       description="Sends the alerts of this NMS to another system when they open, get worse and close."
       labels={LABELS}

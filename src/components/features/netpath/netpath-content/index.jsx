@@ -72,7 +72,7 @@ export const NetPathContent = () => {
         setAnalysis(result);
         setError('');
       } catch {
-        if (current === request.current) setError('The path could not be loaded. The last data is shown.');
+        if (current === request.current) setError('The path could not be loaded.');
       } finally {
         if (current === request.current) setIsLoading(false);
       }
@@ -195,8 +195,10 @@ export const NetPathContent = () => {
         </div>
       </div>
 
-      {error && <div className={styles.error}>{error}</div>}
-      {!shown && <div className={`${styles.panel} ${styles.center}`}>{isLoading ? 'Loading…' : 'Choose a source device.'}</div>}
+      {error && <div className={styles.error}>{error}{shown ? ' The last data is shown.' : ''}</div>}
+      {!shown && (isLoading || !error) && (
+        <div className={`${styles.panel} ${styles.center}`}>{isLoading ? 'Loading…' : 'Choose a source device.'}</div>
+      )}
       {shown && target && <PathView analysis={shown} />}
       {shown && !target && (
         <DestinationList

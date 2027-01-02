@@ -85,7 +85,10 @@ const HostDetail = () => {
   usePolling(() => loader.reload(true), REFRESH_MS, true);
   const { data: host } = loader;
   const vmFilters = useMemo(() => ({ host_id: id }), [id]);
-  const eventFilters = useMemo(() => ({ object_type: 'Host', object_name: host?.name }), [host?.name]);
+  const eventFilters = useMemo(
+    () => ({ object_type: 'Host', object_name: host?.name, vcenter_id: host?.vcenter_id }),
+    [host?.name, host?.vcenter_id]
+  );
 
   return (
     <Page

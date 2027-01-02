@@ -21,9 +21,16 @@ export const clearUserData = () => {
   sessionStorage.clear();
 };
 
+let isSigningOut = false;
+
+/** The page is left for the sign-out: a late 401 must not open the login page instead of the company logout */
+export const startSignOut = () => {
+  isSigningOut = true;
+};
+
 /** The API says nobody is signed in (no token, expired, or signed out elsewhere): go to the login page. */
 const goToLogin = () => {
-  if (isOpenPage(window.location.pathname)) return;
+  if (isSigningOut || isOpenPage(window.location.pathname)) return;
   clearUserData();
   window.location.replace('/');
 };

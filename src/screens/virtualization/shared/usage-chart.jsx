@@ -114,6 +114,9 @@ export const UsageCharts = ({ kind, objectId }) => {
   const { data, loading, error, reload } = useLoader(
     () => getVirtualizationUsage({ kind, object_id: objectId, ...(hasDateRange ? timeParams : { hours }) }).then((usage) => ({
       ...usage,
+      kind,
+      objectId,
+      chosenHours: hours,
       hours: hasDateRange ? (new Date(endTime) - new Date(startTime)) / HOUR_MS : hours,
       start: startTime,
       end: endTime,
@@ -122,7 +125,8 @@ export const UsageCharts = ({ kind, objectId }) => {
   );
   usePolling(() => reload(true), REFRESH_MS * 5, true);
 
-  const isOtherPeriod = data && (data.start !== startTime || data.end !== endTime);
+  const isOtherPeriod = data && (data.start !== startTime || data.end !== endTime || data.kind !== kind
+    || data.objectId !== objectId || (!hasDateRange && data.chosenHours !== hours));
   const charts = useMemo(() => {
     if (error && isOtherPeriod) return [];
     const hasValues = ({ key }) => data?.points.some((p) => p[key] != null);

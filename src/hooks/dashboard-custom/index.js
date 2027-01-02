@@ -10,5 +10,3 @@ export const useDashboardCustom = () => {
   }
   return context;
 };
-
-export { useDashboardCustomWidgetPreview } from './useDashboardCustomWidgetPreview';

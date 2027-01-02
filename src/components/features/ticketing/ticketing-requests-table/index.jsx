@@ -20,6 +20,7 @@ export const TicketingRequestsTable = () => {
   const {
     totalTickets,
     tickets,
+    isLoading,
     loadError,
     handleOpenSidebar,
     currentPage,
@@ -112,7 +113,8 @@ export const TicketingRequestsTable = () => {
             </div>
           </div>
         ))}
-        {tickets.length === 0 && (
+        {tickets.length === 0 && isLoading && <div className={sharedStyles.emptyState}>Loading the tickets…</div>}
+        {tickets.length === 0 && !isLoading && (
           <div className={sharedStyles.emptyState}>
             {loadError ? `Tickets could not be loaded: ${loadError}` : 'No tickets found matching your criteria.'}
           </div>

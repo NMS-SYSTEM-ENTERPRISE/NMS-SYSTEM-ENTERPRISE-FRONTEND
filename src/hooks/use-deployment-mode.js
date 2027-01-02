@@ -15,6 +15,7 @@ let statusCache = null; // { data, at }
 let pendingRequest = null;
 const listeners = new Set();
 const CACHE_TTL_MS = 60_000;
+const RETRY_MS = 5_000;
 
 const loadStatus = (force = false) => {
   if (!force && statusCache && Date.now() - statusCache.at < CACHE_TTL_MS) return Promise.resolve(statusCache.data);
@@ -40,8 +41,17 @@ export const useDeploymentMode = () => {
 
   useEffect(() => {
     listeners.add(setStatus);
-    loadStatus().then((d) => d && setStatus(d));
-    return () => listeners.delete(setStatus);
+    let retry;
+    const load = () =>
+      loadStatus().then((data) => {
+        if (data) setStatus(data);
+        else if (listeners.has(setStatus)) retry = setTimeout(load, RETRY_MS); // the API is still starting
+      });
+    load();
+    return () => {
+      listeners.delete(setStatus);
+      clearTimeout(retry);
+    };
   }, []);
 
   const mode = status?.deployment_mode || null;

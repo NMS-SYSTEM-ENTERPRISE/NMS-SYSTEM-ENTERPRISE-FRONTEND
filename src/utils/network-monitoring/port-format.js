@@ -15,6 +15,17 @@ export const getPortTypeName = (type) => {
   return PORT_TYPES[Number(type)] || `Type ${type}`;
 };
 
+const PORT_DOWN_STATES = ['down', 'lowerlayerdown', 'notpresent'];
+
+// Link state of a port: Up, Down, or Unknown for every other state (testing, dormant, ...) and for none
+export const getPortStatus = (status) => {
+  const state = String(status || '').toLowerCase();
+  if (state === 'up') return 'Up';
+  return PORT_DOWN_STATES.includes(state) ? 'Down' : 'Unknown';
+};
+
+export const PORT_STATUS_COLORS = { Up: '#22c55e', Down: '#ef4444', Unknown: '#6b7280' };
+
 // Errors or discards of a port, received and sent; null when the device reports neither
 export const addPortCounts = (countIn, countOut) =>
   countIn == null && countOut == null ? null : (countIn || 0) + (countOut || 0);

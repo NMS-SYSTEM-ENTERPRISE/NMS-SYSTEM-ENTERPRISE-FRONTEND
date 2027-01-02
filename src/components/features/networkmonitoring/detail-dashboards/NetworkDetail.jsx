@@ -13,7 +13,7 @@ import {
   GRID_COLS,
 } from '@/utils/network-monitoring/build-responsive-layouts';
 import { formatLatency } from '@/utils/network-monitoring/format-latency';
-import { formatPortLoad, formatPortSpeed, getPortTypeName } from '@/utils/network-monitoring/port-format';
+import { formatPortLoad, formatPortSpeed, getPortStatus, getPortTypeName, PORT_STATUS_COLORS } from '@/utils/network-monitoring/port-format';
 import { buildTimeAxis, buildTimePoints, buildTimeTooltip } from '@/utils/network-monitoring/history-chart';
 import { formatShortDayTime } from '@/utils/time';
 
@@ -71,8 +71,15 @@ const getOutages = (history, end) => {
   return outages;
 };
 
+// The order is the status number of the heatmap
+const PORT_STATUSES = ['Up', 'Down', 'Unknown'];
+
 const buildDowntimeRows = ({ history, range, error }, device) => {
-  if (!history.length) return range ? [{ device, window: error || 'No data in the selected period', time: '–' }] : [];
+  if (error) return [{ device, window: error, time: '–' }];
+  if (!history.length) return range ? [{ device, window: 'No data in the selected period', time: '–' }] : [];
+  if (!history.some((record) => record.status)) {
+    return [{ device, window: `No ping data in ${range ? 'the selected period' : 'last 24h'}`, time: '–' }];
+  }
   const outages = getOutages(history, range ? range.end : Date.now());
   if (!outages.length) {
     return [{ device, window: `No downtime in ${range ? 'the selected period' : 'last 24h'}`, time: '0 m' }];
@@ -136,16 +143,15 @@ const NetworkDetail = ({ data }) => {
     const interfaces = data?.frontend_data?.interfaces || [];
     const interfaceSummary = data?.frontend_data?.interface_summary || {};
     const totalIfaces = interfaceSummary.total_interfaces || interfaces.length;
-    const upIfaces = interfaceSummary.interfaces_up !== undefined ? interfaceSummary.interfaces_up : interfaces.filter(
-      (i) => (i.oper_status || i.admin_status || i.status || '').toLowerCase() === 'up'
-    ).length;
-    const downIfaces = interfaceSummary.interfaces_down !== undefined ? interfaceSummary.interfaces_down : interfaces.filter(
-      (i) => (i.oper_status || i.admin_status || i.status || '').toLowerCase() !== 'up'
-    ).length;
+    const countPorts = (status) => interfaces.filter((i) => getPortStatus(i.oper_status) === status).length;
+    const upIfaces = interfaceSummary.interfaces_up ?? countPorts('Up');
+    const downIfaces = interfaceSummary.interfaces_down ?? countPorts('Down');
+    const unknownIfaces = interfaceSummary.interfaces_unknown ?? countPorts('Unknown');
 
     const availabilityData = [
       { value: upIfaces, name: 'Up', itemStyle: { color: '#22c55e' } },
       { value: downIfaces, name: 'Down', itemStyle: { color: '#ef4444' } },
+      ...(unknownIfaces ? [{ value: unknownIfaces, name: 'Unknown', itemStyle: { color: PORT_STATUS_COLORS.Unknown } }] : []),
     ];
     const maxCols = 24;
     const numCols = Math.min(maxCols, totalIfaces || 1);
@@ -155,14 +161,13 @@ const NetworkDetail = ({ data }) => {
     interfaces.forEach((iface, idx) => {
       const col = idx % numCols;
       const row = Math.floor(idx / numCols);
-      const isUp = (iface.oper_status || iface.admin_status || iface.status || '').toLowerCase() === 'up';
-      const status = isUp ? 0 : 3;
-      heatmapData.push([col, row, status]);
+      heatmapData.push([col, row, PORT_STATUSES.indexOf(getPortStatus(iface.oper_status))]);
     });
 
     const interfaceAvailabilityData = [
       { label: 'Down', value: downIfaces, color: '#ef4444' },
       { label: 'Up', value: upIfaces, color: '#22c55e' },
+      ...(unknownIfaces ? [{ label: 'Unknown', value: unknownIfaces, color: PORT_STATUS_COLORS.Unknown }] : []),
     ];
 
 
@@ -285,9 +290,6 @@ const NetworkDetail = ({ data }) => {
           if (!params.value) return '';
           const col = params.value[0];
           const row = params.value[1];
-          const statusCode = params.value[2];
-          const statusMap = ['Up', 'Warning', 'Major', 'Down'];
-          const statusColors = ['#22c55e', '#eab308', '#f97316', '#ef4444'];
 
           // Calculate port index
           const portIdx = row * numCols + col;
@@ -297,8 +299,8 @@ const NetworkDetail = ({ data }) => {
             return `<div style="padding: 4px 0;">Port ${portIdx + 1}: No Data</div>`;
           }
 
-          const status = statusMap[statusCode] || 'Unknown';
-          const statusColor = statusColors[statusCode] || '#9ca3af';
+          const status = getPortStatus(iface.oper_status);
+          const statusColor = PORT_STATUS_COLORS[status];
 
           return `
             <div style="min-width: 200px;">
@@ -330,7 +332,7 @@ const NetworkDetail = ({ data }) => {
               ${iface.port_type
               ? `<div style="margin: 6px 0;">
                 <span style="color: #9ca3af; min-width: 50px; display: inline-block;">Type:</span>
-                <span style="color: #fff;">${getPortTypeName(iface.port_type)}</span>
+                <span style="color: #fff;">${encodeHTML(getPortTypeName(iface.port_type))}</span>
               </div>`
               : ''
             }
@@ -373,10 +375,10 @@ const NetworkDetail = ({ data }) => {
       },
       visualMap: {
         min: 0,
-        max: 3,
+        max: PORT_STATUSES.length - 1,
         calculable: false,
         show: false,
-        inRange: { color: ['#22c55e', '#eab308', '#f97316', '#ef4444'] },
+        inRange: { color: PORT_STATUSES.map((status) => PORT_STATUS_COLORS[status]) },
       },
       series: [
         {
@@ -534,7 +536,7 @@ const NetworkDetail = ({ data }) => {
 
     // Attach dynamic stats to refs so they can be read by render function if needed
     chartsRef.current.interfaceAvailabilityData = interfaceAvailabilityData;
-    chartsRef.current.heatmapStats = { up: upIfaces, down: downIfaces };
+    chartsRef.current.heatmapStats = { up: upIfaces, down: downIfaces, unknown: unknownIfaces };
 
     const handleResize = () => {
       Object.values(chartsRef.current).forEach((item) => {
@@ -624,6 +626,7 @@ const NetworkDetail = ({ data }) => {
   const totalIfacesCard = ifSummary.total_interfaces ?? (data?.frontend_data?.interfaces?.length || 0);
   const upIfacesCard = ifSummary.interfaces_up ?? 0;
   const downIfacesCard = ifSummary.interfaces_down ?? 0;
+  const unknownIfacesCard = ifSummary.interfaces_unknown ?? 0;
 
   const formatUptime = (days) => {
     if (days === null || days === undefined) return '—';
@@ -646,7 +649,7 @@ const NetworkDetail = ({ data }) => {
     { label: `Memory Usage${nowText}`, value: perf.memory_consumption_percent != null ? `${perf.memory_consumption_percent}%` : '—' },
     { label: `Bandwidth In${nowText}`, value: perf.total_bandwidth_in || '—' },
     { label: `Bandwidth Out${nowText}`, value: perf.total_bandwidth_out || '—' },
-    { label: `Interfaces${nowText}`, value: `${upIfacesCard} Up / ${downIfacesCard} Down (${totalIfacesCard})` },
+    { label: `Interfaces${nowText}`, value: `${upIfacesCard} Up / ${downIfacesCard} Down${unknownIfacesCard ? ` / ${unknownIfacesCard} Unknown` : ''} (${totalIfacesCard})` },
     { label: 'Location', value: sysInfo.location || '—' },
   ];
 
@@ -701,6 +704,12 @@ const NetworkDetail = ({ data }) => {
         </div>
       </div>
 
+      {error && (
+        <p role="alert" style={{ margin: '0 0 16px', fontSize: '12px', color: 'var(--color-danger)' }}>
+          The charts over time have no data: {error}
+        </p>
+      )}
+
       <ResponsiveGridLayout
       className="layout"
       layouts={layouts}
@@ -740,6 +749,11 @@ const NetworkDetail = ({ data }) => {
             <span style={{ color: '#22c55e' }}>
               {chartsRef.current?.heatmapStats?.up || 0} Up
             </span>
+            {chartsRef.current?.heatmapStats?.unknown > 0 && (
+              <span style={{ color: PORT_STATUS_COLORS.Unknown }}>
+                {chartsRef.current.heatmapStats.unknown} Unknown
+              </span>
+            )}
           </div>
         </div>
         <div ref={heatmapRef} className={styles.chartContainer}></div>

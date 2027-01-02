@@ -1,6 +1,6 @@
 'use client';
 
-import { LoadError } from '@/components/features/settings/shared/load-error';
+import { LoadError, RefreshError } from '@/components/features/settings/shared/load-error';
 import { SwitchOffModal } from '@/components/features/settings/shared/switch-off';
 import { ActionCell } from '@/components/ui/action-cell';
 import { Badge } from '@/components/ui/badge';
@@ -50,6 +50,7 @@ const DependencyMapper = () => {
     () =>
       getDependenciesApi()
         .then(({ data }) => {
+          setLoadError('');
           setDevices(data.items);
           setIsAlertRuleOn(data.is_alert_rule_enabled);
         })
@@ -175,6 +176,7 @@ const DependencyMapper = () => {
             </p>
           </div>
         </div>
+        <RefreshError text={loadError} />
 
         <div className={styles.settingsSection}>
           <div className={clsx(styles.toolbar, localStyles.toolbar)}>

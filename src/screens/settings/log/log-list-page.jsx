@@ -1,3 +1,4 @@
+import { RefreshError } from '@/components/features/settings/shared/load-error';
 import { Button } from '@/components/ui/button';
 import { Pagination } from '@/components/ui/pagination';
 import { SelectComponent } from '@/components/ui/select';
@@ -14,6 +15,7 @@ import localStyles from '../snmp-trap/styles.module.css';
  * @param {Array<{ value, label, test }>} [filters] - The first one is chosen at the start
  * @param {{ button, search, emptyTitle, emptyMessage }} labels - emptyTitle and emptyMessage: without any item
  * @param {node} [note] - Below the table
+ * @param {string} [loadError] - Why the newest refresh failed
  */
 export const LogListPage = ({
   title,
@@ -27,6 +29,7 @@ export const LogListPage = ({
   getSearchTexts,
   filters,
   note,
+  loadError,
   children,
 }) => {
   const [search, setSearch] = useState('');
@@ -62,6 +65,8 @@ export const LogListPage = ({
             </Button>
           </div>
         </div>
+
+        <RefreshError text={loadError} />
 
         <div className={styles.settingsSection}>
           <div className={clsx(styles.toolbar, localStyles.toolbar)}>

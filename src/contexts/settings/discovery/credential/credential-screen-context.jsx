@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCredentialProfile } from '@/hooks/discovery-settings/credential-profile/profile/useCredentialProfile';
 import { useMenuClose } from '@/hooks/useMenuClose';
 
@@ -27,16 +27,18 @@ export const CredentialScreenProvider = ({ children }) => {
   const [totalRecords, setTotalRecords] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [hasLoadError, setHasLoadError] = useState(false);
+  const latestLoad = useRef(0); // an answer that comes after a newer request is not shown
 
   const fetchCredentials = useCallback(async () => {
+    latestLoad.current += 1;
+    const load = latestLoad.current;
     setIsLoading(true);
     const params = { page: currentPage, limit: pageSize };
     if (searchTags.length > 0) params.search = searchTags.join(' ');
     const data = await getAllCredentialProfiles(params);
-    if (data) {
-      setCredentialsList(data.items || []);
-      setTotalRecords(data.total_records || 0);
-    }
+    if (load !== latestLoad.current) return;
+    setCredentialsList(data?.items || []); // not loaded: no rows of another page or search
+    if (data) setTotalRecords(data.total_records || 0);
     setHasLoadError(!data);
     setIsLoading(false);
   }, [currentPage, pageSize, searchTags, getAllCredentialProfiles]);

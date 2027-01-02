@@ -3,10 +3,11 @@
 import { useDateRange } from '@/contexts/date-range';
 import { getVmJobs } from '@/networking/network-monitoring/virtualization-apis';
 import { useLoader, usePolling } from '@/screens/ncm/shared/hooks';
+import ncm from '@/screens/ncm/shared/ncm.module.css';
 import { formatDateTime } from '@/screens/ncm/shared/ncm-utils';
 import { useEffect, useRef } from 'react';
 import { JOB_STATE } from '../shared/format';
-import { Badge, DateRangeNote, List, Panel } from '../shared/parts';
+import { Badge, DateRangeNote, List, LoadError, Panel } from '../shared/parts';
 import styles from '../shared/virtualization.module.css';
 
 const POLL_INTERVAL_MS = 4000;
@@ -29,7 +30,11 @@ const COLUMNS = [
 /** The machines created here in the period of the top bar, or in the last day. */
 export const VmJobs = ({ createdCount, onFinished }) => {
   const { hasDateRange, timeParams } = useDateRange();
-  const { data: jobs, reload } = useLoader(() => getVmJobs(timeParams), [createdCount, timeParams]);
+  const { data, error, reload } = useLoader(
+    () => getVmJobs(timeParams).then((jobs) => ({ jobs, timeParams })),
+    [createdCount, timeParams]
+  );
+  const jobs = data?.jobs;
   const runningCount = jobs?.filter((job) => job.state === 'running').length || 0;
   usePolling(() => reload(true), POLL_INTERVAL_MS, runningCount > 0);
 
@@ -39,6 +44,18 @@ export const VmJobs = ({ createdCount, onFinished }) => {
     previousCount.current = runningCount;
   }, [runningCount, onFinished]);
 
+  // While a machine is being created the last list of the same period stays
+  if (error && (!runningCount || data.timeParams !== timeParams))
+    return (
+      <LoadError
+        message={(
+          <>
+            The list of created machines could not be loaded.{' '}
+            <button type="button" className={ncm.linkButton} onClick={() => reload()}>Try again</button>
+          </>
+        )}
+      />
+    );
   if (!jobs) return null;
   return (
     <>

@@ -7,6 +7,7 @@ import sharedStyles from '@/components/features/apm/shared/styles.module.css';
 import { Button } from '@/components/ui/button';
 import { FilterSidebar } from '@/components/ui/filter-sidebar';
 import { Input } from '@/components/ui/input';
+import { NoDataFound } from '@/components/ui/no-data-found';
 import { Pagination } from '@/components/ui/pagination';
 import { ApmSkeleton } from '@/components/ui/skeleton-loaders/apm-skeleton';
 import { useApm } from '@/hooks/apm';
@@ -49,6 +50,7 @@ export const ApmContent = () => {
     handleFilterChange,
     hasDateRange,
     startTime,
+    hasServices,
     filteredServices,
     tracesData,
     traceSummary,
@@ -57,12 +59,19 @@ export const ApmContent = () => {
     pagination,
     setPagination,
     isLoading,
+    loadErrors,
     loadData,
     handleResetFilters,
   } = useApm();
 
   const traceHistory = traceSummary?.history || [];
   const analyticsHistory = analyticsData?.history || [];
+
+  // Requests per minute; the history counts them per hour or per day
+  const stepMinutes = analyticsHistory.length > 1 ? (analyticsHistory[1].timestamp - analyticsHistory[0].timestamp) / 60000 : 60;
+
+  const loadError = loadErrors[activeView];
+  const hasViewData = { services: hasServices, explorer: Boolean(traceSummary), analytics: Boolean(analyticsData) }[activeView];
 
   const getNote = () => {
     if (activeView === 'explorer') return 'Requests that create, change or delete something, from the activity logs.';
@@ -315,8 +324,15 @@ export const ApmContent = () => {
         <div className={sharedStyles.contentArea}>
           {isLoading ? (
             <ApmSkeleton />
+          ) : loadError && !hasViewData ? (
+            <NoDataFound title="Data could not be loaded" description={loadError} icon="mdi:alert-circle-outline" />
           ) : (
             <>
+              {loadError && (
+                <p role="alert" className={sharedStyles.note} style={{ color: 'var(--color-danger)' }}>
+                  The last refresh failed, the last data is shown: {loadError}
+                </p>
+              )}
               {note && <p className={sharedStyles.note}>{note}</p>}
               {activeView === 'services' && (
                 <ServiceAccordion
@@ -378,7 +394,7 @@ export const ApmContent = () => {
               {activeView === 'analytics' && (
                 <AnalyticsAccordion
                   performanceData={{
-                    requestRate: analyticsHistory.map((step) => step.requests),
+                    requestRate: analyticsHistory.map((step) => (step.requests == null ? null : step.requests / stepMinutes)),
                     responseTime: analyticsHistory.map((step) => step.avg_latency_ms),
                     errorRate: analyticsHistory.map((step) => step.error_rate),
                   }}
@@ -407,9 +423,6 @@ export const ApmContent = () => {
         filters={dynamicFilters}
         filterValues={filters}
         onFilterChange={handleFilterChange}
-        onApply={(appliedFilters) => {
-          setSearchQuery(appliedFilters.search || '');
-        }}
         onReset={handleResetFilters}
       />
     </div>

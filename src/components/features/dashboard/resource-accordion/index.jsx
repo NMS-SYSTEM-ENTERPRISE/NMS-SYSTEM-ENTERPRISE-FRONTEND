@@ -67,6 +67,7 @@ const AVAILABILITY_COLORS = {
 
 // asShare: values are counts; the progress bar and label show each count's share of the total
 const ResourceMonitorList = ({ data, title, type = 'bar', unit = '', colorOverride, spread = false, asShare = false }) => {
+  const gradientId = `grad-${title.replace(/\W+/g, '-')}`; // several lists are on one page
   const shareTotal = asShare ? data.reduce((sum, item) => sum + (parseFloat(item.value) || 0), 0) : 0;
   return (
     <div className={styles.column}>
@@ -90,7 +91,7 @@ const ResourceMonitorList = ({ data, title, type = 'bar', unit = '', colorOverri
            
            // Special Logic for specific types
            if (title.includes("Error") && numValue > 0) itemColor = '#ef4444';
-           if (title.includes("Low Disk")) itemColor = getSeverityColor(numValue, true); // Inverse logic
+           if (title.includes("Free Disk")) itemColor = getSeverityColor(numValue, true); // Inverse logic
 
            // Data for Charts
            const sparklineData = (item.sparkline || []).map((v, i) => ({ i, value: v }));
@@ -181,7 +182,7 @@ const ResourceMonitorList = ({ data, title, type = 'bar', unit = '', colorOverri
                       <ResponsiveContainer width="100%" height="100%">
                         <AreaChart data={sparklineData} margin={{top:5, bottom:5}}>
                            <defs>
-                              <linearGradient id={`grad-${idx}`} x1="0" y1="0" x2="0" y2="1">
+                              <linearGradient id={`${gradientId}-${idx}`} x1="0" y1="0" x2="0" y2="1">
                                 <stop offset="5%" stopColor={itemColor} stopOpacity={0.3}/>
                                 <stop offset="95%" stopColor={itemColor} stopOpacity={0}/>
                               </linearGradient>
@@ -190,7 +191,7 @@ const ResourceMonitorList = ({ data, title, type = 'bar', unit = '', colorOverri
                               type="monotone" 
                               dataKey="value" 
                               stroke={itemColor} 
-                              fill={`url(#grad-${idx})`} 
+                              fill={`url(#${gradientId}-${idx})`} 
                               strokeWidth={2} 
                               dot={false}
                               activeDot={false}
@@ -291,7 +292,7 @@ export const ResourceAccordion = ({
             unit="" 
          />
          <ResourceMonitorList 
-            title="Low Disk Space (Critical Volumes)"
+            title="Free Disk Space (Lowest First)"
             data={lowDiskSpaceData}
             type="progress" // Unique Progress Viz
             unit="%"

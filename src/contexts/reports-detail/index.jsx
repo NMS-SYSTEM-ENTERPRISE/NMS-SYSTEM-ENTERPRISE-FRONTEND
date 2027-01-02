@@ -4,10 +4,26 @@ import { createContext, useCallback, useEffect, useMemo, useRef, useState } from
 import { useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { useDateRange } from '@/contexts/date-range';
+import { formatCsvCell } from '@/utils/csv';
 import { formatDayTime } from '@/utils/time';
 import { downloadReport, getReportDetail } from '@/networking/network-monitoring/network-monitoring-apis';
 
 export const ReportsDetailContext = createContext(null);
+
+/** Saves the rows as a CSV file on this computer, like the file of the server. */
+const saveRowsAsCsv = (columns, rows, name) => {
+  const lines = [
+    columns.map(({ label }) => label),
+    ...rows.map((row) => columns.map(({ key }) => row[key])),
+  ].map((cells) => cells.map(formatCsvCell).join(','));
+  // The mark at the start tells Excel that it is UTF-8
+  const url = URL.createObjectURL(new Blob(['\uFEFF', lines.join('\n')], { type: 'text/csv' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${name.replace(/[\\/:*?"<>|]+/g, '-')}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+};
 
 export const ReportsDetailProvider = ({ children }) => {
   const { reportId } = useParams();
@@ -70,16 +86,23 @@ export const ReportsDetailProvider = ({ children }) => {
     ? `${formatDayTime(report.period_start)} - ${formatDayTime(report.period_end)}`
     : report?.timePeriod;
 
+  /** With a search: the rows that match it, as they are on the screen. Otherwise the whole report. */
   const handleDownload = useCallback(async () => {
+    const name = period ? `${report.title} ${periodText}` : report.title;
+    if (searchQuery.trim()) {
+      if (filteredData.length) saveRowsAsCsv(report.columns, filteredData, name);
+      else toast.error('No row matches your search');
+      return;
+    }
     setIsDownloading(true);
     try {
-      await downloadReport(reportId, period ? `${report.title} ${periodText}` : report.title, period);
+      await downloadReport(reportId, name, period);
     } catch (err) {
       console.error('Failed to download the report:', err);
       toast.error('The report could not be downloaded');
     }
     setIsDownloading(false);
-  }, [reportId, report, period, periodText]);
+  }, [reportId, report, period, periodText, searchQuery, filteredData]);
 
   const value = {
     report,

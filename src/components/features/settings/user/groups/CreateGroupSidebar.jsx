@@ -22,7 +22,6 @@ export const CreateGroupSidebar = ({
   const validationRules = useMemo(
     () => ({
       name: required('Group Name is required'),
-      description: required('Description is required'),
     }),
     []
   );
@@ -81,7 +80,7 @@ export const CreateGroupSidebar = ({
               error={getFieldError('name')}
             />
           </FormField>
-          <FormField label="Description" required>
+          <FormField label="Description">
             <Input
               value={group.description}
               onChange={(e) => updateField('description', e.target.value)}

@@ -6,7 +6,6 @@ import {
   DEFAULT_CONFIG_TAB,
   DEFAULT_WIDGET_FORM,
 } from '@/utils/constants/dashboard-custom';
-import { INITIAL_DASHBOARD_WIDGETS } from '@/utils/dummy-data/dashboard-custom';
 
 export const DashboardCustomContext = createContext(null);
 
@@ -16,7 +15,7 @@ export const DashboardCustomProvider = ({ children }) => {
   const [activeTab, setActiveTab] = useState(DEFAULT_ACTIVE_WIDGET_TAB);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
   const [configTab, setConfigTab] = useState(DEFAULT_CONFIG_TAB);
-  const [widgets, setWidgets] = useState(INITIAL_DASHBOARD_WIDGETS);
+  const [widgets, setWidgets] = useState([]);
   const [activeHeaderAction, setActiveHeaderAction] = useState(null);
   const [widgetForm, setWidgetForm] = useState(DEFAULT_WIDGET_FORM);
 

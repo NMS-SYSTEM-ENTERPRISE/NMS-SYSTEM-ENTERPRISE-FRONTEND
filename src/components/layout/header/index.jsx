@@ -26,10 +26,12 @@ const pageMap = {
   '/sla': { label: 'SLA Reports', icon: 'lucide:file-bar-chart' },
   '/trap-explorer': { label: 'Event Monitor', icon: 'lucide:layers' },
   '/alerts': { label: 'Alert Center', icon: 'lucide:bell' },
+  '/alarm-history': { label: 'Alarm History', icon: 'lucide:bell' },
   '/ticketing': { label: 'Support Desk', icon: 'lucide:ticket' },
   '/audit': { label: 'Activity Logs', icon: 'lucide:file-text' },
   '/log-management': { label: 'Log Explorer', icon: 'lucide:file-stack' },
   '/log-management/live-trail': { label: 'Live Trail', icon: 'lucide:file-stack' },
+  '/widgets-demo': { label: 'Widget Demo', icon: 'lucide:layout-dashboard' },
   '/reports': { label: 'Report Builder', icon: 'lucide:bar-chart-3' },
   '/settings': { label: 'Settings', icon: 'lucide:settings' },
   '/settings/service-level': { label: 'Service Level Settings', icon: 'lucide:target' },
@@ -91,14 +93,7 @@ export const Header = () => {
 
   useEffect(() => {
     const pageInfo = pageMap[pathname] ||
-      (/^\/ncm\/devices\/[^/]+$/.test(pathname || '') &&
-        pageMap['/ncm/devices/[id]']) ||
-      (pathname?.startsWith('/ncm/') && pageMap['/ncm']) ||
-      (pathname?.startsWith('/virtualization/') && pageMap['/virtualization']) ||
-      (pathname?.startsWith('/alerts/') && pageMap['/alerts']) ||
-      (pathname?.startsWith('/slo/') && pageMap['/slo']) ||
-      (pathname?.startsWith('/reports/') && pageMap['/reports']) ||
-      (pathname?.startsWith('/settings/') && pageMap['/settings']) || {
+      pageMap[`/${pathname?.split('/')[1]}`] || { // a page below it, e.g. one device
         label: 'Dashboard',
         icon: 'lucide:layout-dashboard',
       };
@@ -140,8 +135,6 @@ export const Header = () => {
   const confirmSignOut = async () => {
     closeUserProfile();
     await signOut();
-    localStorage.clear();
-    window.location.replace('/'); // a new page load: nothing the user has seen stays in memory
   };
 
   return (

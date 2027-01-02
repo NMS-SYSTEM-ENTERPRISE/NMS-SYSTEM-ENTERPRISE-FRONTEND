@@ -86,7 +86,7 @@ const CHIPS = [
   },
 ];
 
-/** Log in to one device with a profile (read-only: nothing is enrolled or changed). */
+/** Log in to one device with a profile. A device that is not enrolled keeps the profile when the login works. */
 const TestModal = ({ profile, onClose }) => {
   const [deviceId, setDeviceId] = useState(null);
   const [running, setRunning] = useState(false);
@@ -118,7 +118,9 @@ const TestModal = ({ profile, onClose }) => {
         <div className={clsx(styles.notice, styles.noticeInfo)}>
           Logs in with {profile.type}:{profile.port} as{' '}
           <span className={styles.mono}>{profile.username || '—'}</span> and
-          runs read-only commands. Nothing is enrolled or changed.
+          runs read-only commands. Nothing is changed on the device. If the
+          device is not enrolled and the login works, this profile is linked to
+          it with its protocol and port; the device is not enrolled by the test.
         </div>
         <FormRow label="Device" required>
           <DevicePicker
@@ -359,7 +361,7 @@ const CredentialProfiles = () => {
         `Delete profile ${p.name} (${p.type}:${p.port}, user ${p.username || '—'}) and its encrypted password${p.has_secret ? ' and enable secret' : ''}`,
         usedBy(p)
           ? `Blocked while ${usedBy(p)} use it`
-          : 'No active device uses it',
+          : 'No active device uses it. The delete is refused while a device that is not enrolled is linked to it',
         'Nothing is changed on any device',
       ],
       confirmLabel: 'Delete profile',
@@ -411,13 +413,15 @@ const CredentialProfiles = () => {
 
   const showDevices = async (p) => {
     setDeviceQuery('');
-    setDevicesFor({ profile: p, devices: null });
+    const opened = { profile: p, devices: null };
+    setDevicesFor(opened);
     try {
       const res = await getCredentialProfileApi(p.profile_id, true);
-      setDevicesFor({ profile: p, devices: res.devices || [] });
+      // Closed or opened for another profile meanwhile: leave it as it is
+      setDevicesFor((current) => (current === opened ? { profile: p, devices: res.devices || [] } : current));
     } catch (e) {
-      toast.error(errorMessage(e));
-      setDevicesFor(null);
+      toast.error(errorMessage(e, `Could not load the devices of "${p.name}"`));
+      setDevicesFor((current) => (current === opened ? null : current));
     }
   };
 
@@ -577,7 +581,7 @@ const CredentialProfiles = () => {
                 )}
                 onClick={() => setChip(c.key)}
               >
-                {c.label} {chipCounts[c.key] ?? 0}
+                {c.label} {data ? chipCounts[c.key] : '—'}
               </button>
             ))}
           </div>
@@ -641,10 +645,16 @@ const CredentialProfiles = () => {
         onRowClick={isAdmin ? openEdit : undefined}
         isLoading={loading}
         emptyTitle={
-          profiles.length ? 'No profile matches' : 'No login profiles'
+          !data
+            ? 'Login profiles could not be loaded'
+            : profiles.length
+              ? 'No profile matches'
+              : 'No login profiles'
         }
         emptyMessage={
-          profiles.length
+          !data
+            ? 'Use Refresh to try again.'
+            : profiles.length
             ? 'Clear the search or choose All.'
             : 'An administrator adds an SSH or Telnet login here, then devices can be enrolled with it.'
         }

@@ -103,7 +103,7 @@ const VmGroups = ({ node: { kind, item, data, host } }) => {
         <Link key={vm.id} href={getVmPath(vm)}>
           <StatusMark status={getItemStatus('vm', vm)} />
           {vm.name}
-          <span className={styles.sub}>{vm.power_state === 'poweredOn' ? vm.ip_address || 'No IP address' : 'Switched off'}</span>
+          <span className={styles.sub}>{vm.power_state === 'poweredOn' ? vm.ip_address || 'No IP address' : POWER[vm.power_state]?.label || 'State unknown'}</span>
         </Link>
       ))}
     </div>

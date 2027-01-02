@@ -1,6 +1,6 @@
 'use client';
 
-import { LoadError } from '@/components/features/settings/shared/load-error';
+import { LoadError, RefreshError } from '@/components/features/settings/shared/load-error';
 import { SeverityBadge } from '@/components/features/trap-explorer/severity-badge';
 import { ActionCell } from '@/components/ui/action-cell';
 import { Badge } from '@/components/ui/badge';
@@ -55,7 +55,10 @@ const SNMPTrapProfile = () => {
   const loadProfiles = useCallback(
     () =>
       getTrapProfilesApi()
-        .then(({ data }) => setProfiles(data.items))
+        .then(({ data }) => {
+          setProfiles(data.items);
+          setLoadError('');
+        })
         .catch((error) =>
           setLoadError(error?.detail || error?.message || 'Please try again.')
         ),
@@ -174,6 +177,7 @@ const SNMPTrapProfile = () => {
             </Button>
           </div>
         </div>
+        <RefreshError text={loadError} />
 
         <div className={styles.settingsSection}>
           <div className={clsx(styles.toolbar, localStyles.toolbar)}>

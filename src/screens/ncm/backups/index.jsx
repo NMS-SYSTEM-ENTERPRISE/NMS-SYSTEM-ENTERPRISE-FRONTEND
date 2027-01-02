@@ -46,6 +46,7 @@ import {
   formatDateTime,
   saveBlob,
   timeAgo,
+  NCM_STALE_HOURS,
 } from '../shared/ncm-utils';
 import styles from '../shared/ncm.module.css';
 import local from './backups.module.css';
@@ -95,10 +96,16 @@ const STATE_FILTERS = [
     label: 'No backup',
     hint: 'Enrolled but never backed up successfully',
   },
+  {
+    key: 'FAILED',
+    label: 'Last backup failed',
+    hint: 'The newest backup attempt failed: the stored versions may be old',
+  },
 ];
 
 const matchesState = (d, key, inPeriod) => {
   if (key === 'ALL') return true;
+  if (key === 'FAILED') return Boolean(d.is_active && d.last_backup_error);
   if (key === 'NO_BASELINE') return d.drift?.status === 'NO_BASELINE';
   if (key === 'CHANGED' && inPeriod) return d.versions_in_period > 0;
   if (key === 'CHANGED') return Boolean(d.last_change?.recent);
@@ -114,8 +121,6 @@ const RESULT_ORDER = {
   UNCHANGED: 4,
   SKIPPED: 5,
 };
-
-const STALE_HOURS = 48;
 
 /** Why the newest backup attempt failed (null: it worked). The versions stay as they were. */
 const getBackupErrorText = (d) =>
@@ -186,9 +191,9 @@ const ConfigBackups = () => {
     [allDevices, hasDateRange]
   );
 
-  // Devices whose last successful backup check is older than STALE_HOURS (or never)
+  // Devices whose last successful backup check is older than NCM_STALE_HOURS (or never)
   const staleCount = useMemo(() => {
-    const limit = Date.now() - STALE_HOURS * 3600 * 1000;
+    const limit = Date.now() - NCM_STALE_HOURS * 3600 * 1000;
     return allDevices.filter(
       (d) => !d.last_backup_at || new Date(d.last_backup_at).getTime() < limit
     ).length;
@@ -260,11 +265,13 @@ const ConfigBackups = () => {
           reloadAll();
         }
       } catch (e) {
-        setBulkJob((j) => ({
-          ...j,
-          status: 'failed',
-          error: errorMessage(e, 'Job lost (API restarted?)'),
-        }));
+        // Only a job the API no longer knows is over; any other error is tried again
+        if (/not found/i.test(errorMessage(e, '')))
+          setBulkJob((j) => ({
+            ...j,
+            status: 'failed',
+            error: 'The API restarted and lost this job. Devices backed up before the restart keep their new version.',
+          }));
       }
     }, 2500);
     return () => clearInterval(t);
@@ -711,10 +718,10 @@ const ConfigBackups = () => {
           hint="✓ Latest backup equals the baseline (uptime / clock lines ignored)"
         />
         <FooterStat
-          label={`not checked in ${STALE_HOURS} h`}
+          label={`not checked in ${NCM_STALE_HOURS} h`}
           value={staleCount}
           tone={staleCount ? 'warn' : undefined}
-          hint={`Devices whose last successful backup check is older than ${STALE_HOURS} hours (or never). Check their schedules / reachability.`}
+          hint={`Devices whose last successful backup check is older than ${NCM_STALE_HOURS} hours (or never). Check their schedules / reachability.`}
         />
         {jobStatus}
       </>

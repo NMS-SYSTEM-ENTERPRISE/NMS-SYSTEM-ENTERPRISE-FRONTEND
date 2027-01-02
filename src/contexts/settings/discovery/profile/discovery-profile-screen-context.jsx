@@ -58,6 +58,7 @@ export const DiscoveryProfileScreenProvider = ({ children }) => {
     const data = await getAllDiscoveryProfiles(listParams);
     if (load !== latestLoad.current) return;
     if (data) showProfiles(data);
+    else setProfilesList([]); // no rows of another page or search
     setHasLoadError(!data);
     setIsLoading(false);
   }, [listParams, getAllDiscoveryProfiles, showProfiles]);

@@ -61,17 +61,17 @@ export const LogManagementProvider = ({ children }) => {
 
   const filterKey = JSON.stringify([filters, searchQuery, activeView]);
   const pageKey = `${page}/${pageSize}`;
-  const loadedFilters = useRef(null);
+  const shownLogs = useRef(null); // the filters and the page of the logs on the screen
 
   /** Returns false when the logs could not be loaded. The logs on the screen stay until new ones arrive. */
-  const fetchLogs = useCallback(async () => {
+  const fetchLogs = useCallback(async ({ fresh = false } = {}) => {
     const request = ++lastRequest.current; // an older, slower answer must not replace a newer one
     setIsRefreshing(true);
     try {
       const params = buildLogFilterParams(filters, searchQuery, activeView);
       // Newer logs would move the rows to the next pages: these end where page 1 began
       if (page > 1 && newestTimestamp.current) params.timestamp_to = newestTimestamp.current;
-      const result = await fetchSyslogsApi({ ...params, page, size: pageSize });
+      const result = await fetchSyslogsApi({ ...params, page, size: pageSize }, { fresh });
       if (request !== lastRequest.current) return true;
       if (page > 1 && result.data.length === 0) {
         setPage(1); // the page no longer exists
@@ -86,21 +86,21 @@ export const LogManagementProvider = ({ children }) => {
       if (request !== lastRequest.current) return true;
       console.error('Failed to load logs', error);
       setHasFailed(true);
-      if (loadedFilters.current !== filterKey) setEvents([]); // they belong to other filters
+      if (shownLogs.current !== filterKey + pageKey) setEvents([]); // they belong to other filters or another page
       setLoaded({ filters: filterKey, page: pageKey });
       return false;
     } finally {
       if (request === lastRequest.current) setIsRefreshing(false);
     }
-    loadedFilters.current = filterKey;
+    shownLogs.current = filterKey + pageKey;
     setLoaded({ filters: filterKey, page: pageKey });
     return true;
   }, [filters, searchQuery, activeView, filterKey, page, pageSize, pageKey]);
 
   useEffect(() => {
-    const first = setTimeout(fetchLogs, fetchDelay.current);
+    const first = setTimeout(() => fetchLogs(), fetchDelay.current);
     fetchDelay.current = 0;
-    const refresh = setInterval(fetchLogs, REFRESH_INTERVAL);
+    const refresh = setInterval(() => fetchLogs(), REFRESH_INTERVAL);
     return () => {
       clearTimeout(first);
       clearInterval(refresh);
@@ -139,7 +139,7 @@ export const LogManagementProvider = ({ children }) => {
   }, []);
 
   const refreshLogs = useCallback(async () => {
-    if (!(await fetchLogs())) toast.error('The logs could not be loaded');
+    if (!(await fetchLogs({ fresh: true }))) toast.error('The logs could not be loaded');
   }, [fetchLogs]);
 
   /** Every log that matches the filters, not only this page. */

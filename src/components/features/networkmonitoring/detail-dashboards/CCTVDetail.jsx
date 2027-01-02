@@ -127,7 +127,7 @@ const CCTVDetail = ({ data }) => {
   const { history, range, error, periodText } = useDeviceHistory(data);
   // The values of the current state say so while the charts show an old period
   const nowText = range ? ' (now)' : '';
-  const emptyText = range ? error || 'No data in the selected period' : undefined;
+  const emptyText = error || (range ? 'No data in the selected period' : undefined);
 
   const frontendData = data?.frontend_data || {};
   const identity = frontendData.identity || {};

@@ -27,7 +27,7 @@ import {
 } from '@/networking/ncm/ncm-apis';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   AdminOnly,
@@ -102,7 +102,7 @@ const ModeBadge = ({ mode }) => {
 
 const PAGE_SIZE = 200;
 
-const SetRouteModal = ({ devices, policies, onClose, onDone, ask }) => {
+const SetRouteModal = ({ devices, policies, hasPolicies, onClose, onDone, ask }) => {
   const single = devices.length === 1 ? devices[0] : null;
   const [mode, setMode] = useState(single ? single.access_mode || 'AUTO' : 'AUTO');
   const [policyId, setPolicyId] = useState(single?.route_policy_id ? String(single.route_policy_id) : '');
@@ -172,7 +172,9 @@ const SetRouteModal = ({ devices, policies, onClose, onDone, ask }) => {
             label={mode === 'AUTO' ? 'Fallback route policy' : 'Route policy'}
             required={mode === 'JUMP_HOST'}
             hint={
-              usablePolicies.length
+              !hasPolicies
+                ? 'The route policies are not loaded, so only Direct can be set now'
+                : usablePolicies.length
                 ? mode === 'AUTO'
                   ? 'Optional: used only when the device cannot be reached directly'
                   : undefined
@@ -198,7 +200,7 @@ const SetRouteModal = ({ devices, policies, onClose, onDone, ask }) => {
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={submit} disabled={saving}>
+          <Button variant="primary" onClick={submit} disabled={saving || (mode !== 'DIRECT' && !hasPolicies)}>
             {saving ? 'Saving…' : 'Set route'}
           </Button>
         </div>
@@ -207,14 +209,14 @@ const SetRouteModal = ({ devices, policies, onClose, onDone, ask }) => {
   );
 };
 
-const DevicesTab = ({ policies, ask, setFooter, initialPolicy }) => {
+const DevicesTab = ({ policies, hasPolicies, ask, setFooter, initialPolicy }) => {
   const isAdmin = useNcmAdmin();
   const [search, setSearch] = useState('');
   const [mode, setMode] = useState('');
   const [policyFilter, setPolicyFilter] = useState(initialPolicy || '');
   const [enrolled, setEnrolled] = useState('');
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState([]);
+  const [selected, setSelected] = useState([]); // the devices themselves: a filter can take them out of the list
   const [editing, setEditing] = useState(null);
   const [preview, setPreview] = useState({});
 
@@ -236,12 +238,18 @@ const DevicesTab = ({ policies, ask, setFooter, initialPolicy }) => {
   const total = data?.total ?? 0;
   const allCount = (counts.DIRECT || 0) + (counts.JUMP_HOST || 0) + (counts.AUTO || 0);
 
-  const allOnPage = rows.length > 0 && rows.every((r) => selected.includes(r.device_id));
+  const isSelected = (id) => selected.some((d) => d.device_id === id);
+  const allOnPage = rows.length > 0 && rows.every((r) => isSelected(r.device_id));
   const toggleAll = () =>
     setSelected((s) =>
-      allOnPage ? s.filter((id) => !rows.some((r) => r.device_id === id)) : [...new Set([...s, ...rows.map((r) => r.device_id)])]
+      allOnPage
+        ? s.filter((d) => !rows.some((r) => r.device_id === d.device_id))
+        : [...s, ...rows.filter((r) => !s.some((d) => d.device_id === r.device_id))]
     );
-  const toggleDevice = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const toggleDevice = (device) =>
+    setSelected((s) =>
+      s.some((d) => d.device_id === device.device_id) ? s.filter((d) => d.device_id !== device.device_id) : [...s, device]
+    );
 
   const runPreview = async (d) => {
     setPreview((p) => ({ ...p, [d.device_id]: { loading: true } }));
@@ -272,9 +280,7 @@ const DevicesTab = ({ policies, ask, setFooter, initialPolicy }) => {
     });
   }, [data, loading, rows.length, total, search, mode, policyFilter, enrolled]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const selectedRows = selected
-    .map((id) => rows.find((r) => r.device_id === id) || { device_id: id })
-    .filter(Boolean);
+  const selectedRows = selected.map((d) => rows.find((r) => r.device_id === d.device_id) || d);
 
   const columns = [
     isAdmin && {
@@ -296,8 +302,8 @@ const DevicesTab = ({ policies, ask, setFooter, initialPolicy }) => {
         return (
           <input
             type="checkbox"
-            checked={selected.includes(d.device_id)}
-            onChange={() => toggleDevice(d.device_id)}
+            checked={isSelected(d.device_id)}
+            onChange={() => toggleDevice(d)}
             onClick={(e) => e.stopPropagation()}
             aria-label={`Select ${d.display_name}`}
           />
@@ -388,7 +394,7 @@ const DevicesTab = ({ policies, ask, setFooter, initialPolicy }) => {
               onClick={() => setMode(c.key)}
               title={c.key ? getModeInfo(c.key).hint : undefined}
             >
-              {c.label} {c.n}
+              {c.label} {data ? c.n : '—'}
             </button>
           ))}
         </div>
@@ -433,8 +439,8 @@ const DevicesTab = ({ policies, ask, setFooter, initialPolicy }) => {
         renderCell={renderCell}
         onRowClick={isAdmin ? (d) => setEditing([d]) : undefined}
         isLoading={loading && !data}
-        emptyTitle={search || mode || policyFilter ? 'No device matches' : 'No NCM devices'}
-        emptyMessage={search || mode || policyFilter ? 'Clear the filters.' : 'Enroll devices in NCM first.'}
+        emptyTitle={!data ? 'Devices could not be loaded' : search || mode || policyFilter || enrolled ? 'No device matches' : 'No NCM devices'}
+        emptyMessage={!data ? 'Use Refresh to try again.' : search || mode || policyFilter || enrolled ? 'Clear the filters.' : 'Enroll devices in NCM first.'}
       />
       {data && data.total_pages > 1 && (
         <div className={local.pager}>
@@ -454,6 +460,7 @@ const DevicesTab = ({ policies, ask, setFooter, initialPolicy }) => {
         <SetRouteModal
           devices={editing}
           policies={policies}
+          hasPolicies={hasPolicies}
           ask={ask}
           onClose={() => setEditing(null)}
           onDone={() => {
@@ -480,7 +487,7 @@ const EMPTY_POLICY = {
   chain: [],
 };
 
-const PolicyModal = ({ initial, jumpHosts, onClose, onSaved }) => {
+const PolicyModal = ({ initial, jumpHosts, hasJumpHosts, onClose, onSaved }) => {
   const [form, setForm] = useState(initial);
   const [add, setAdd] = useState('');
   const [saving, setSaving] = useState(false);
@@ -507,10 +514,12 @@ const PolicyModal = ({ initial, jumpHosts, onClose, onSaved }) => {
       max_retries: numbers[2],
     };
     setSaving(true);
+    let isPolicySaved = false;
     try {
       let id = initial.id;
       if (isEdit) await updateRoutePolicyApi(id, body);
       else id = (await createRoutePolicyApi(body)).policy_id;
+      isPolicySaved = true;
       // Sync the jump host chain: remove dropped/re-ordered, then add in order
       const savedChain = initial.chain || [];
       const newChain = form.chain.map((c, i) => ({ ...c, order_num: i }));
@@ -526,7 +535,13 @@ const PolicyModal = ({ initial, jumpHosts, onClose, onSaved }) => {
       toast.success(`Route policy "${body.name}" ${isEdit ? 'updated' : 'created'}`);
       onSaved();
     } catch (e) {
-      toast.error(errorMessage(e, 'Saving the route policy failed'));
+      if (isPolicySaved) {
+        toast.error(
+          `Route policy "${body.name}" was only partly saved: its jump hosts are not complete. Open it again and check them. (${errorMessage(e)})`,
+          { duration: 15000 }
+        );
+        onSaved(); // the saved part is different from this form: start again from what is stored
+      } else toast.error(errorMessage(e, 'Saving the route policy failed'));
     } finally {
       setSaving(false);
     }
@@ -576,7 +591,7 @@ const PolicyModal = ({ initial, jumpHosts, onClose, onSaved }) => {
               })}
               <div className={local.chainAdd}>
                 <select className={styles.nativeSelect} value={add} onChange={(e) => setAdd(e.target.value)} disabled={!available.length}>
-                  <option value="">{available.length ? 'Add a jump host…' : jumpHosts.length ? 'All jump hosts added' : 'Create a jump host first'}</option>
+                  <option value="">{available.length ? 'Add a jump host…' : !hasJumpHosts ? 'The jump hosts are not loaded' : jumpHosts.length ? 'All jump hosts added' : 'Create a jump host first'}</option>
                   {available.map((j) => (
                     <option key={j.id} value={j.id}>
                       {j.name} ({j.hostname}:{j.port}){j.enabled ? '' : ' — disabled'}
@@ -615,15 +630,17 @@ const PolicyModal = ({ initial, jumpHosts, onClose, onSaved }) => {
   );
 };
 
-const PoliciesTab = ({ policiesState, jumpHosts, ask, setFooter, openDevices, createRequest }) => {
+const PoliciesTab = ({ policiesState, jumpHosts, hasJumpHosts, ask, setFooter, openDevices, isCreating, onCreateOpened }) => {
   const isAdmin = useNcmAdmin();
   const { data, loading, error, reload } = policiesState;
   const [search, setSearch] = useState('');
   const [form, setForm] = useState(null);
   const policies = useMemo(() => data?.items || [], [data]);
   useEffect(() => {
-    if (createRequest) setForm({ ...EMPTY_POLICY });
-  }, [createRequest]);
+    if (!isCreating) return;
+    setForm({ ...EMPTY_POLICY });
+    onCreateOpened();
+  }, [isCreating, onCreateOpened]);
 
   const rows = policies.filter(
     (p) => !search || [p.name, p.description].filter(Boolean).some((v) => v.toLowerCase().includes(search.toLowerCase()))
@@ -656,7 +673,7 @@ const PoliciesTab = ({ policiesState, jumpHosts, ask, setFooter, openDevices, cr
       warning: p.device_count
         ? `${p.device_count} device(s) use this policy. Move them to another policy or to Direct first — the delete will be refused.`
         : 'No device uses this policy.',
-      changes: [`Delete policy ${p.name} and its jump host order (the jump hosts themselves are kept)`, 'Nothing is changed on any device'],
+      changes: [`Policy ${p.name} and its jump host order move to Settings > Recycle Bin and can be restored there (the jump hosts themselves are kept)`, 'Nothing is changed on any device'],
       confirmLabel: 'Delete policy',
       onConfirm: async () => {
         try {
@@ -770,13 +787,14 @@ const PoliciesTab = ({ policiesState, jumpHosts, ask, setFooter, openDevices, cr
         renderCell={renderCell}
         onRowClick={isAdmin ? openEdit : undefined}
         isLoading={loading && !data}
-        emptyTitle={policies.length ? 'No policy matches' : 'No route policies'}
-        emptyMessage={policies.length ? 'Clear the search.' : 'Not needed while NCM reaches the devices directly.'}
+        emptyTitle={!data ? 'Route policies could not be loaded' : policies.length ? 'No policy matches' : 'No route policies'}
+        emptyMessage={!data ? 'Use Refresh to try again.' : policies.length ? 'Clear the search.' : 'Not needed while NCM reaches the devices directly.'}
       />
       {form && (
         <PolicyModal
           initial={form}
           jumpHosts={jumpHosts}
+          hasJumpHosts={hasJumpHosts}
           onClose={() => setForm(null)}
           onSaved={() => {
             setForm(null);
@@ -792,7 +810,7 @@ const PoliciesTab = ({ policiesState, jumpHosts, ask, setFooter, openDevices, cr
 
 const EMPTY_JUMP_HOST = { name: '', hostname: '', port: 22, username: '', password: '', site: '', enabled: true };
 
-const JumpHostsTab = ({ jumpHostsState, ask, setFooter, onChanged, createRequest }) => {
+const JumpHostsTab = ({ jumpHostsState, ask, setFooter, onChanged, isCreating, onCreateOpened }) => {
   const isAdmin = useNcmAdmin();
   const { data, loading, error, reload } = jumpHostsState;
   const [search, setSearch] = useState('');
@@ -801,8 +819,10 @@ const JumpHostsTab = ({ jumpHostsState, ask, setFooter, onChanged, createRequest
   const [tests, setTests] = useState({});
   const hosts = useMemo(() => data?.items || [], [data]);
   useEffect(() => {
-    if (createRequest) setForm({ ...EMPTY_JUMP_HOST });
-  }, [createRequest]);
+    if (!isCreating) return;
+    setForm({ ...EMPTY_JUMP_HOST });
+    onCreateOpened();
+  }, [isCreating, onCreateOpened]);
   const rows = hosts.filter(
     (j) => !search || [j.name, j.hostname, j.site, j.username].filter(Boolean).some((v) => v.toLowerCase().includes(search.toLowerCase()))
   );
@@ -870,7 +890,7 @@ const JumpHostsTab = ({ jumpHostsState, ask, setFooter, onChanged, createRequest
       warning: j.policies?.length
         ? `Used by ${j.policies.length} route polic${j.policies.length > 1 ? 'ies' : 'y'} (${j.policies.map((p) => p.name).join(', ')}). It is removed from them; a policy left without jump hosts cannot be used.`
         : 'Not used by any route policy.',
-      changes: [`Delete ${j.name} (${j.hostname}:${j.port}) and its encrypted password`, 'Nothing is changed on any device'],
+      changes: [`${j.name} (${j.hostname}:${j.port}) moves to Settings > Recycle Bin and can be restored there`, 'Nothing is changed on any device'],
       confirmLabel: 'Delete jump host',
       onConfirm: async () => {
         try {
@@ -967,8 +987,8 @@ const JumpHostsTab = ({ jumpHostsState, ask, setFooter, onChanged, createRequest
             : undefined
         }
         isLoading={loading && !data}
-        emptyTitle={hosts.length ? 'No jump host matches' : 'No jump hosts'}
-        emptyMessage={hosts.length ? 'Clear the search.' : 'Not needed while NCM reaches the devices directly.'}
+        emptyTitle={!data ? 'Jump hosts could not be loaded' : hosts.length ? 'No jump host matches' : 'No jump hosts'}
+        emptyMessage={!data ? 'Use Refresh to try again.' : hosts.length ? 'Clear the search.' : 'Not needed while NCM reaches the devices directly.'}
       />
       <Modal isOpen={Boolean(form)} onClose={() => !saving && setForm(null)} title={form?.id ? 'Edit Jump Host' : 'New Jump Host'}>
         {form && (
@@ -1015,12 +1035,23 @@ const JumpHostsTab = ({ jumpHostsState, ask, setFooter, onChanged, createRequest
 
 /* ═════════════════════════════ Page ═════════════════════════════ */
 
+/** Data of another tab that this tab needs and that could not be loaded. */
+const LoadNotice = ({ what, state }) => (
+  <div className={styles.notice}>
+    Could not load the {what}: {errorMessage(state.error)}{' '}
+    <button type="button" className={styles.linkButton} onClick={() => state.reload()}>
+      Retry
+    </button>
+  </div>
+);
+
 const Routing = () => {
   const [params, setParams] = useUrlParams();
   const tab = TABS.some((t) => t.key === params.tab) ? params.tab : 'devices';
   const [ask, confirmDialog] = useConfirm();
   const [footer, setFooter] = useState({});
-  const [createRequests, setCreateRequests] = useState({ policies: 0, 'jump-hosts': 0 });
+  const [createIn, setCreateIn] = useState(null); // the tab whose empty form has to open
+  const clearCreate = useCallback(() => setCreateIn(null), []);
   const policiesState = useLoader(() => listRoutePoliciesApi({ page_size: 500 }), []);
   const jumpHostsState = useLoader(() => listJumpHostsApi({ page_size: 500 }), []);
   const policies = useMemo(() => policiesState.data?.items || [], [policiesState.data]);
@@ -1036,13 +1067,13 @@ const Routing = () => {
   const newButton =
     tab === 'policies' ? (
       <AdminOnly>
-        <Button variant="primary" size="sm" onClick={() => setCreateRequests((r) => ({ ...r, policies: r.policies + 1 }))}>
+        <Button variant="primary" size="sm" onClick={() => setCreateIn('policies')}>
           <Icon icon="lucide:plus" width={14} /> New route policy
         </Button>
       </AdminOnly>
     ) : tab === 'jump-hosts' ? (
       <AdminOnly>
-        <Button variant="primary" size="sm" onClick={() => setCreateRequests((r) => ({ ...r, 'jump-hosts': r['jump-hosts'] + 1 }))}>
+        <Button variant="primary" size="sm" onClick={() => setCreateIn('jump-hosts')}>
           <Icon icon="lucide:plus" width={14} /> New jump host
         </Button>
       </AdminOnly>
@@ -1058,14 +1089,22 @@ const Routing = () => {
       tabs={<PageTabs tabs={tabs} value={tab} onChange={openTab} />}
       footer={footer}
     >
-      {tab === 'devices' && <DevicesTab policies={policies} ask={ask} setFooter={setFooter} initialPolicy={params.policy} />}
+      {tab === 'devices' && policiesState.error && (
+        <LoadNotice what="route policies" state={policiesState} />
+      )}
+      {tab === 'policies' && jumpHostsState.error && (
+        <LoadNotice what="jump hosts" state={jumpHostsState} />
+      )}
+      {tab === 'devices' && <DevicesTab policies={policies} hasPolicies={Boolean(policiesState.data)} ask={ask} setFooter={setFooter} initialPolicy={params.policy} />}
       {tab === 'policies' && (
         <PoliciesTab
           policiesState={policiesState}
           jumpHosts={jumpHosts}
+          hasJumpHosts={Boolean(jumpHostsState.data)}
           ask={ask}
           setFooter={setFooter}
-          createRequest={createRequests.policies}
+          isCreating={createIn === 'policies'}
+          onCreateOpened={clearCreate}
           openDevices={(id) => openTab('devices', { policy: id })}
         />
       )}
@@ -1074,7 +1113,8 @@ const Routing = () => {
           jumpHostsState={jumpHostsState}
           ask={ask}
           setFooter={setFooter}
-          createRequest={createRequests['jump-hosts']}
+          isCreating={createIn === 'jump-hosts'}
+          onCreateOpened={clearCreate}
           onChanged={() => policiesState.reload(true)}
         />
       )}

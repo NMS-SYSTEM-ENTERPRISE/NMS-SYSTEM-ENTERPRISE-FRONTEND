@@ -22,6 +22,10 @@ export const getSsoStatusApi = async () =>
 export const startSsoSessionApi = async (token) =>
   authApi.post(SSO_ENDPOINTS.SESSION, { token });
 
-/** A page of the server, not a request: it opens the company login, which then comes back to this page */
-export const getSsoLoginUrl = () =>
-  `${BASE_URLS.AUTH_API}${SSO_ENDPOINTS.LOGIN}?return_to=${encodeURIComponent(window.location.origin)}`;
+/** Pages of the server, not requests: they open the company login, which then comes back to this page */
+const getPageUrl = (endpoint) =>
+  `${BASE_URLS.AUTH_API}${endpoint}?return_to=${encodeURIComponent(window.location.origin)}`;
+
+export const getSsoLoginUrl = () => getPageUrl(SSO_ENDPOINTS.LOGIN);
+
+export const getSsoLogoutUrl = () => getPageUrl(SSO_ENDPOINTS.LOGOUT);

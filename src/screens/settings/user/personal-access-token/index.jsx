@@ -32,8 +32,9 @@ const TOKEN_LIST = {
   }),
   buildPayload: ({ name, description, token, user, validity }, row) => {
     if (!row) return { name, description, token, user_id: Number(user), validity_days: Number(validity) };
-    // The validity counts from today, so it is sent only when it was changed
-    return { name, description, ...(Number(validity) !== row.validity && { validity_days: Number(validity) }) };
+    // The validity counts from today, so it is sent only when it was changed or the token has expired
+    const isRenewed = Number(validity) !== row.validity || row.status === 'Expired';
+    return { name, description, ...(isRenewed && { validity_days: Number(validity) }) };
   },
 };
 

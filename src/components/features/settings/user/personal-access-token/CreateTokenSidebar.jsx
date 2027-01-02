@@ -111,6 +111,11 @@ export const CreateTokenSidebar = ({
           placeholder="Select"
           error={getFieldError('validity')}
         />
+        {isEditing && token.status === 'Expired' && (
+          <p className={classNames(mainStyles.helpText, localStyles.helpTextSub)}>
+            This token has expired. After saving it works again, for this time from today.
+          </p>
+        )}
       </FormField>
 
       {/* Only when it is made: the NMS does not keep the token itself */}

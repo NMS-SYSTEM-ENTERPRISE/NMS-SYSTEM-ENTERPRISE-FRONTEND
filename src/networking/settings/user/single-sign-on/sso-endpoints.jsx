@@ -5,5 +5,6 @@ export const SSO_ENDPOINTS = {
   READ_METADATA: 'user-settings/sso/metadata',
   STATUS: 'user-settings/sso/status',
   LOGIN: 'user-settings/sso/login',
+  LOGOUT: 'user-settings/sso/logout',
   SESSION: 'user-settings/sso/session',
 };

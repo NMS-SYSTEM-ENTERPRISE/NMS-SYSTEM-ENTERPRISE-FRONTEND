@@ -1,5 +1,6 @@
 import { useToast } from '@/hooks/useToast';
 import { logoutApi } from '@/networking/auth/auth-apis';
+import { getSsoLogoutUrl } from '@/networking/settings/user/single-sign-on/sso-apis';
 import { getMyAccountApi } from '@/networking/settings/user/users/my-account-apis';
 import { setAxiosSession } from '@/services/auth';
 import { clearUserData } from '@/services/axios';
@@ -82,14 +83,18 @@ const AuthProvider = (props) => {
     if (savedUser) setUserData(JSON.parse(savedUser));
   }, []);
 
-  //  Sign Out: the server ends the session too, which frees the licensed seat
+  //  Sign Out: the server ends the session too, which frees the licensed seat. Users of single sign-on
+  //  are also signed out at the company login, which then opens the login page again
   const signOut = useCallback(async () => {
+    let hasCompanyLogout = false;
     try {
-      await logoutApi();
+      const { data } = await logoutApi();
+      hasCompanyLogout = data.company_logout;
     } catch (error) {
       console.error('The server could not end the session:', error);
     }
     logOut();
+    if (hasCompanyLogout) window.location.assign(getSsoLogoutUrl());
   }, [logOut]);
 
   //  Login: `request` is the password, the two-factor code or the new password after an expired one.

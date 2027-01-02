@@ -725,7 +725,7 @@ const Templates = () => {
                   className={styles.pill}
                   title={
                     selected.template_type === 'FULL'
-                      ? 'Full: replaces the whole configuration (preview shows a diff against the device)'
+                      ? 'Full: its lines are added or changed, other lines on the device stay (preview shows a diff)'
                       : 'Partial: these lines are added to the configuration'
                   }
                 >
@@ -838,7 +838,7 @@ const Templates = () => {
               </FormRow>
               <FormRow
                 label="Type"
-                hint="Partial templates are appended; full templates replace the whole configuration"
+                hint="Both only add or change lines; nothing is removed from the device. Full also shows a diff with the latest backup"
               >
                 <select
                   className={styles.nativeSelect}
@@ -1924,7 +1924,7 @@ const TestPanel = ({
             label="Compare with device (optional)"
             hint={
               template.template_type === 'FULL'
-                ? 'Diff against its latest backup; compatibility is checked'
+                ? 'Diff against its latest backup; lines marked − stay on the device'
                 : 'Checks compatibility; partial templates show no diff'
             }
           >

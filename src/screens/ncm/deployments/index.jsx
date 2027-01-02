@@ -1302,7 +1302,7 @@ const DeploymentWizard = ({
     if (d.template_type === 'PARTIAL')
       return 'partial template: lines are appended';
     if (d.unified_diff !== undefined)
-      return `+${d.lines_added} / −${d.lines_removed} lines vs latest backup`;
+      return `+${d.lines_added} lines vs latest backup; ${d.lines_removed} lines only on the device are not removed`;
     return d.info || '—';
   };
 
@@ -1365,7 +1365,7 @@ const DeploymentWizard = ({
                     title={
                       template.template_type !== 'FULL'
                         ? 'Lines are appended to the running configuration'
-                        : 'The rendered configuration is applied as a whole'
+                        : 'All lines of the template are sent; other lines on the device stay'
                     }
                   >
                     {template.template_type !== 'FULL'
@@ -1646,7 +1646,7 @@ const DeploymentWizard = ({
         message={`Push this configuration to ${deviceIds.length} device${deviceIds.length === 1 ? '' : 's'}.`}
         warning={`This changes the running and saved configuration of ${deviceIds.length} device${deviceIds.length === 1 ? '' : 's'}.`}
         changes={[
-          `Template: ${template?.name} v${activeVersion?.version_number} (ACTIVE · ${template?.template_type !== 'FULL' ? 'partial, lines appended' : 'full configuration'}) — exactly the version you previewed`,
+          `Template: ${template?.name} v${activeVersion?.version_number} (ACTIVE · ${template?.template_type !== 'FULL' ? 'partial, lines appended' : 'full, other lines on the device stay'}) — exactly the version you previewed`,
           'On each device: validate → pre-deployment backup (rollback point) → lock → apply & save → verify with a post-deployment backup',
           meta.change_reason && `Reason / ticket: ${meta.change_reason}`,
         ]}

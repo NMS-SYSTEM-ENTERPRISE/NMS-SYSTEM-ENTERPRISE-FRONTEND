@@ -358,7 +358,7 @@ export const JobStatusCell = ({ job }) => {
 };
 
 /** Pipeline stepper: ✓ done, current stage, ✕ the stage a job failed in. */
-export const StageProgress = ({ status, errorCode }) => {
+export const StageProgress = ({ status, errorCode, isBackupDone }) => {
   const terminal = JOB_TERMINAL.includes(status);
   const failedStageIndex =
     ['FAILED', 'TIMEOUT'].includes(status) && FAIL_STAGE[errorCode]
@@ -367,7 +367,7 @@ export const StageProgress = ({ status, errorCode }) => {
   const idx = STAGES.indexOf(status);
   const getStageState = (i) => {
     if (status === 'COMPLETED') return 'done';
-    if (status === 'NO_CHANGE') return i <= 1 ? 'done' : 'skip';
+    if (status === 'NO_CHANGE') return i <= (isBackupDone ? 2 : 1) ? 'done' : 'skip';
     if (failedStageIndex >= 0)
       return i < failedStageIndex ? 'done' : i === failedStageIndex ? 'fail' : 'skip';
     if (terminal) return 'skip'; // cancelled / failed at an unknown stage

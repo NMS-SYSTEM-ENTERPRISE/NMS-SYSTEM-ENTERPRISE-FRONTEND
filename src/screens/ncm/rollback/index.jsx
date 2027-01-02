@@ -481,7 +481,11 @@ const RollbackDetail = ({
         </div>
       </div>
 
-      <StageProgress status={job.status} errorCode={job.error_code} />
+      <StageProgress
+        status={job.status}
+        errorCode={job.error_code}
+        isBackupDone={Boolean(job.pre_rollback_backup_config_version_id)}
+      />
       <ErrorBox job={job} />
 
       <dl className={styles.kv}>
@@ -660,7 +664,8 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
     preview &&
     preview.device_id === deviceId &&
     preview.target_config_version_id === targetId;
-  const canRestore = Boolean(previewValid && preview.will_change && !busy);
+  // Also without a difference: the job reads the device itself, which may have been changed by hand
+  const canRestore = Boolean(previewValid && !busy);
 
   const restore = async () => {
     setBusy(true);
@@ -904,13 +909,14 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
               )}
               {previewValid && !preview.will_change && (
                 <div className={clsx(styles.notice, styles.noticeInfo)}>
-                  ✓ The device&apos;s latest backup already matches {targetLabel}.
-                  Nothing to restore.
+                  The newest backup already matches {targetLabel}. If the device was
+                  changed by hand since then, you can still restore: the device is read
+                  first, and nothing is sent when it has no difference.
                 </div>
               )}
-              {previewValid && preview.will_change && (
+              {previewValid && (
                 <>
-                  <DiffView diff={preview.diff} />
+                  {preview.will_change && <DiffView diff={preview.diff} />}
                   <FormRow
                     label="Change reason / ticket"
                     hint="Saved on the rollback job"
@@ -923,8 +929,8 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
                     />
                   </FormRow>
                   <div className={styles.notice}>
-                    The red (−) lines are removed and {targetLabel} is re-applied, then
-                    a new backup verifies the result. Removal works on Aruba,
+                    Lines added after {targetLabel} are removed and {targetLabel} is re-applied,
+                    then a new backup verifies the result. Removal works on Aruba,
                     Cisco, Arista and HP; login / SSH / management lines are never
                     removed (their old values are re-applied instead).
                   </div>
@@ -969,6 +975,7 @@ const RollbackWizard = ({ initial, deviceNames, onClose, onDone }) => {
             ? `Restore point: pre-deployment backup of deployment #${deploymentJobId} (${targetLabel})`
             : `Restore point: backup ${targetLabel}${targetVersion ? ` · ${formatSource(targetVersion.source)}` : ''}`,
           previewValid &&
+            preview.will_change &&
             `Change vs ${currentLabel} (newest backup): +${preview.lines_added} / −${preview.lines_removed} lines — the diff you reviewed`,
           changeReason.trim() && `Reason / ticket: ${changeReason.trim()}`,
           'A backup of the current configuration is taken first, so this rollback can be undone',

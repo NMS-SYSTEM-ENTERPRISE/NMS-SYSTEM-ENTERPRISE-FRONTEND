@@ -5,10 +5,9 @@ import clsx from 'clsx';
 import { TicketingCharts } from '@/components/features/ticketing/ticketing-charts';
 import sharedStyles from '@/components/features/ticketing/shared/styles.module.css';
 import { useTicketing } from '@/hooks/ticketing';
-import { NoDataFound } from '@/components/ui/no-data-found';
 
 export const TicketingAnalyticsAccordion = () => {
-  const { expandedSections, toggleSection, totalTickets } = useTicketing();
+  const { expandedSections, toggleSection } = useTicketing();
   const isOpen = expandedSections.has('analytics');
 
   return (

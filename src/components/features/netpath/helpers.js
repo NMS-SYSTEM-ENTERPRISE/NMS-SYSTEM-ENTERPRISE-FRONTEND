@@ -2,7 +2,7 @@ import { getIconDataUri } from '@/utils/network-topology/utils';
 
 // Formatting shared by the Path Analysis views. A value that was not measured is shown as "—".
 
-export const STATUS_STYLES = {
+const STATUS_STYLES = {
   UP: { label: 'Up', color: 'var(--color-success)' },
   DOWN: { label: 'Down', color: 'var(--color-danger)' },
   UNKNOWN: { label: 'Unknown', color: 'var(--color-text-muted)' },

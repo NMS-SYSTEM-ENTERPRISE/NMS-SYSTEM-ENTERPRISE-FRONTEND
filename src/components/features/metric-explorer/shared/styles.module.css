@@ -49,12 +49,6 @@
   letter-spacing: -0.5px;
 }
 
-.headerActions {
-  display: flex;
-  align-items: center;
-  gap: var(--gap-sm);
-}
-
 /* Content Container */
 .content {
   display: flex;

@@ -56,5 +56,3 @@ export const useAppData = () => {
   }
   return context;
 };
-
-export default AppDataContext;

@@ -11,7 +11,7 @@ import { licenseInfoApiService } from '@/services/license-info-api';
 import { useAuthContext } from '@/hooks/useauth';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useDeploymentMode } from '@/hooks/use-deployment-mode';
-import { apiError, copyToClipboard, formatDate, formatDateTime, formatLicenseDay } from '@/components/features/settings/license-info/utils';
+import { apiError, formatDate, formatDateTime, formatLicenseDay } from '@/components/features/settings/license-info/utils';
 import { formatTimesInText } from '@/utils/time';
 import styles from './styles.module.css';
 

@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import { CATEGORY_CONFIGS } from '@/utils/constants/network-monitoring';
-import { getProgressBarColor } from '@/utils/dummy-data/network-monitoring';
+import { getProgressBarColor } from '@/utils/network-monitoring/progress-bar-color';
 import { getAllDevices } from '@/networking/network-monitoring/network-monitoring-apis';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
@@ -53,7 +53,6 @@ export const NetworkMonitoringProvider = ({ children }) => {
   const [metadata, setMetadata] = useState(null);
   const [loadError, setLoadError] = useState('');
 
-  const categories = useMemo(() => Object.keys(CATEGORY_CONFIGS), []);
   const currentConfig = CATEGORY_CONFIGS[activeCategory];
 
   const saveGroupStats = useCallback((category, groupStats) => {
@@ -257,7 +256,6 @@ export const NetworkMonitoringProvider = ({ children }) => {
     setIsCollapsed,
     filters,
     setFilters,
-    categories,
     currentConfig,
     filteredData,
     metadata: dynamicMetadata,

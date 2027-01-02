@@ -1,4 +1,4 @@
-export const ALERT_SEVERITY_SUFFIX = {
+const ALERT_SEVERITY_SUFFIX = {
   down: 'Down',
   critical: 'Critical',
   major: 'Major',

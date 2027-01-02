@@ -160,15 +160,6 @@
   cursor: pointer;
 }
 
-.checkboxLabel {
-  display: flex;
-  align-items: center;
-  gap: var(--gap-sm);
-  color: var(--color-text-primary);
-  font-size: var(--font-sm);
-  cursor: pointer;
-}
-
 .infoBox {
   padding: var(--padding-md);
   background: var(--color-bg-tertiary);

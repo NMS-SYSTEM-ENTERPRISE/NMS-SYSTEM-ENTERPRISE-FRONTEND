@@ -22,12 +22,6 @@
   gap: 16px;
 }
 
-.dashboardName {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-}
-
 .iconBtn {
   padding: 8px;
   background: transparent;
@@ -128,13 +122,6 @@
   padding: 16px 16px 40px 16px; /* Reduced from 24px to 16px */
 }
 
-.dashboard_row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-  align-items: stretch;
-}
-
 .widgetCard {
   background: var(--color-bg-secondary);
   border: 1px solid var(--color-border-light);
@@ -203,59 +190,10 @@
   margin: 0;
 }
 
-.badge {
-  background: var(--color-accent-cyan);
-  color: #fff;
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  text-transform: uppercase;
-}
-
 .chartContainer {
   flex: 1;
   width: 100%;
   min-height: 200px;
-}
-
-/* Stats */
-.statItem {
-  margin-bottom: 8px;
-}
-
-.statLabel {
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  margin-bottom: 4px;
-}
-
-.statValue {
-  font-size: 24px;
-  font-weight: bold;
-}
-
-/* List */
-.listContainer {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.listItem {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.listValue {
-  font-size: 18px;
-  font-weight: bold;
-  color: #fff;
-}
-
-.listLabel {
-  font-size: 12px;
-  color: var(--color-text-secondary);
 }
 
 /* Table */
@@ -285,44 +223,6 @@
 
 .dataTable tr:last-child td {
   border-bottom: none;
-}
-
-/* Add Widget Button */
-.addWidgetBtn {
-  position: fixed;
-  bottom: 40px;
-  right: 40px;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--color-accent-blue);
-  border: none;
-  color: #fff;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 12px rgba(var(--color-accent-blue-rgb), 0.4);
-  transition: all 0.2s;
-  z-index: 100;
-}
-
-.addWidgetBtn:hover {
-  transform: scale(1.05);
-  box-shadow: 0 6px 16px rgba(var(--color-accent-blue-rgb), 0.5);
-}
-
-/* Responsive */
-@media (max-width: 1280px) {
-  .dashboard_row {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 768px) {
-  .dashboard_row {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Interface View Styles */
@@ -473,12 +373,6 @@
   font-size: 14px;
 }
 
-.viewIcon {
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  font-size: 18px;
-}
-
 .tableWrapper {
   overflow-x: auto;
 }
@@ -514,12 +408,6 @@
 .textWhite {
   color: var(--color-text-primary);
 }
-.textGreen {
-  color: var(--color-success);
-}
-.textRed {
-  color: var(--color-danger);
-}
 
 .statusCell {
   display: flex;
@@ -532,252 +420,6 @@
 }
 .iconRed {
   color: var(--color-danger);
-}
-.iconOrange {
-  color: var(--color-chart-orange);
-}
-.iconYellow {
-  color: var(--color-warning);
-}
-
-.progressBarWrapper {
-  width: 100%;
-  height: 6px;
-  background: var(--color-border-light);
-  border-radius: 3px;
-  overflow: hidden;
-  margin-bottom: 4px;
-}
-
-.progressBar {
-  height: 100%;
-  background: var(--color-accent-cyan);
-  border-radius: 3px;
-}
-
-.progressText {
-  font-size: 11px;
-  color: var(--color-text-secondary);
-}
-
-.iconCell {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #fff;
-}
-
-/* --- Accordion Groups Layout --- */
-.accordionContainer {
-  display: flex;
-  flex-direction: column;
-  background: var(--color-bg-secondary);
-  border-radius: 8px;
-  box-shadow:
-    0 4px 6px -1px rgba(0, 0, 0, 0.1),
-    0 2px 4px -1px rgba(0, 0, 0, 0.06);
-  margin-bottom: 24px;
-  border: 1px solid var(--color-border-light);
-  gap: 0; /* Connected sequence */
-}
-
-.accordionItem {
-  display: flex;
-  flex-direction: column;
-  border-bottom: 1px solid var(--color-border-light);
-  background: transparent;
-  border-radius: 0 !important;
-  position: relative;
-}
-
-.accordionItem:last-child {
-  border-bottom: none;
-  border-bottom-left-radius: 8px;
-  border-bottom-right-radius: 8px;
-}
-
-.accordionItem:first-child {
-  border-top-left-radius: 8px;
-  border-top-right-radius: 8px;
-}
-
-.accordionHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 24px;
-  background: transparent; /* Inherits from container or item */
-  cursor: pointer;
-  transition: all 0.2s ease;
-  user-select: none;
-  min-height: 56px;
-  border-bottom: 1px solid transparent; /* default no border */
-}
-
-/* Add separator when open */
-.accordionItem[data-open='true'] .accordionHeader {
-  border-bottom: 1px solid var(--color-border-light);
-}
-
-.headerLeft {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.iconWrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
-  background: rgba(
-    var(--color-accent-cyan-rgb),
-    0.1
-  ); /* Subtle Cyan Tint Standard */
-  color: var(--color-accent-cyan); /* Standard Theme Cyan */
-}
-
-.headerTitle {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  letter-spacing: 0.3px;
-}
-
-.headerRight {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.statBadge {
-  font-size: 10px;
-  padding: 4px 10px;
-  border-radius: 4px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  min-width: 60px;
-  text-align: center;
-  color: #fff;
-  text-transform: uppercase;
-  background: var(--color-accent-blue); /* Default Blue Badge */
-  border: none;
-}
-
-/* Optional: Status based override classes can be added if needed, but keeping simple for now */
-
-.chevron {
-  color: var(--color-text-secondary);
-  transition: transform 0.3s ease;
-}
-
-.accordionItem[data-open='true'] .chevron {
-  transform: rotate(180deg);
-}
-
-/* Content Area */
-.accordionContent {
-  background: var(--color-bg-primary); /* Darker inner bg */
-  padding: 0; /* Remove padding to let widgets touch edges */
-  display: flex; /* Flex to handle dividers easier than grid gap */
-  flex-wrap: wrap;
-  align-items: stretch;
-}
-
-/* Widget Card Integration inside Accordion */
-.accordionContent .widgetCard {
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  border-radius: 0;
-  flex: 1; /* Distribute evenly */
-  min-width: 300px;
-  border-right: 1px solid var(--color-border-light); /* Vertical Divider */
-  height: 320px;
-  padding: 24px; /* Internal padding */
-}
-
-.accordionContent .widgetCard:last-child {
-  border-right: none;
-}
-
-/* Remove separate card headers styling inside seamless view */
-.accordionContent .widgetCard .cardHeader {
-  margin-bottom: 24px;
-}
-
-/* Responsive adjustment */
-@media (max-width: 1280px) {
-  .accordionContent .widgetCard {
-    flex: 1 0 50%; /* 2 per row */
-    border-bottom: 1px solid var(--color-border-light);
-  }
-  .accordionContent .widgetCard:nth-child(2n) {
-    border-right: none;
-  }
-}
-
-@media (max-width: 768px) {
-  .accordionContent .widgetCard {
-    flex: 1 0 100%; /* 1 per row */
-    border-right: none;
-  }
-}
-
-/* --- Service Stats Widget Styling --- */
-.statsGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  height: 100%;
-  align-content: start;
-}
-
-.statBox {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--color-border-light);
-  border-radius: 6px;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  transition: background 0.2s;
-}
-
-.statBox:hover {
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.statBoxLabel {
-  font-size: 11px;
-  color: var(--color-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-bottom: 6px;
-  font-weight: 600;
-}
-
-.statBoxValue {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--color-text-primary);
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-}
-
-.statBoxSub {
-  font-size: 11px;
-  color: var(--color-text-muted);
-  font-weight: 400;
-}
-
-@media (max-width: 768px) {
-  .accordionContent {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* --- Widget Title Icon Highlighting --- */
@@ -818,14 +460,6 @@
   padding: 10px;
 }
 
-.widgetBodyCentered {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  text-align: center;
-}
-
 .dragIcon {
   color: var(--color-text-secondary);
   font-size: 18px;
@@ -834,18 +468,6 @@
 
 .dragIcon:active {
   cursor: grabbing;
-}
-
-.kpiValue {
-  font-size: clamp(36px, 5vw, 48px);
-  line-height: 1;
-  font-weight: 700;
-}
-
-.kpiSubtext {
-  color: #9ca3af;
-  margin-top: 8px;
-  font-size: 13px;
 }
 
 /* Tooltip Styles for Port Information - Viewport Aware */

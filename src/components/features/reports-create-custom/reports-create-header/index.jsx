@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import sharedStyles from '@/components/features/reports-create-custom/shared/styles.module.css';
-import { useReportsCreateCustom } from '@/hooks/reports-create-custom';
 
 export const ReportsCreateHeader = () => {
   const router = useRouter();

@@ -39,12 +39,6 @@
   user-select: none;
 }
 
-.headerSelect {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 /* ── Scrollable row body ────────────────────────────────────── */
 .listBody {
   flex: 1;
@@ -95,12 +89,6 @@
   height: 52px;
   cursor: pointer;
   gap: 0;
-}
-
-.rowSelect {
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 /* ── Identity column ────────────────────────────────────────── */
@@ -486,44 +474,4 @@
   height: 48px;
   background: var(--color-bg-tertiary);
   border-top: 1px solid var(--color-border);
-}
-
-.paginationLeft {
-  display: flex;
-  gap: 3px;
-  align-items: center;
-}
-
-.paginationBtn {
-  width: 30px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  transition: all 0.15s;
-  font-size: 13px;
-}
-
-.paginationBtn:hover:not(:disabled) {
-  background: var(--color-accent-cyan);
-  color: #000;
-  border-color: var(--color-accent-cyan);
-}
-
-.paginationBtnActive {
-  background: var(--color-accent-cyan);
-  color: #000;
-  border-color: var(--color-accent-cyan);
-  font-weight: 700;
-}
-
-.paginationCount {
-  font-size: 11.5px;
-  color: var(--color-text-muted);
-  font-family: var(--font-geist-mono), monospace;
 }

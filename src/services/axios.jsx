@@ -74,4 +74,4 @@ const API_URLS = {
 const authApi = createAxiosInstance(API_URLS.auth);
 const ncmApi = createAxiosInstance(API_URLS.ncm);
 
-export { authApi, ncmApi, createAxiosInstance };
+export { authApi, ncmApi };

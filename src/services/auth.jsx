@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 
 let expiryTimer; // one for the page: the timer of an earlier login must not end the next one
 
-export const scheduleSessionExpiry = (exp, token) => {
+const scheduleSessionExpiry = (exp, token) => {
   const currentTime = Date.now();
   const timeLeft = exp * 1000 - currentTime;
   clearTimeout(expiryTimer);

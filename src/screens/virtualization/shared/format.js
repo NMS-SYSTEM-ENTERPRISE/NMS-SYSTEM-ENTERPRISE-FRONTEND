@@ -85,7 +85,7 @@ export const JOB_STATE = {
   failed: { label: 'Failed', tone: 'critical' },
   unknown: { label: 'Not known', tone: 'neutral' },
 };
-export const TOOLS_VERSION = {
+const TOOLS_VERSION = {
   current: 'current version',
   old: 'update available',
   unmanaged: 'managed by the guest system',

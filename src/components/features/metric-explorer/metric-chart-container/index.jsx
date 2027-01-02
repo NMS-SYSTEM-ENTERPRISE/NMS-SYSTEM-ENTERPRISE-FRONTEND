@@ -1,6 +1,5 @@
 import { Icon } from '@iconify/react';
 import { MetricChart } from '../metric-chart';
-import { NoDataFound } from '@/components/ui/no-data-found';
 import styles from './styles.module.css';
 
 export const MetricChartContainer = ({

@@ -205,7 +205,7 @@ export const useNcmLayout = () => useContext(NcmLayoutContext);
 /** Width class from the width of the NCM page. */
 export const breakpointOf = (w) =>
   w >= 1600 ? 'xl' : w >= 1440 ? 'l' : w >= 1280 ? 'm' : w >= 1024 ? 's' : 'xs';
-export const BP_RANK = { xs: 0, s: 1, m: 2, l: 3, xl: 4 };
+const BP_RANK = { xs: 0, s: 1, m: 2, l: 3, xl: 4 };
 /** bpAtLeast('m', bp) → true when bp is M or wider. */
 export const bpAtLeast = (min, bp) => BP_RANK[bp] >= BP_RANK[min];
 

@@ -94,41 +94,6 @@
   color: var(--color-text-primary);
 }
 
-/* ── Tab Toggle ──────────────────────────────────────────────── */
-.viewToggle {
-  display: flex;
-  background: var(--color-bg-secondary);
-  border-bottom: 1px solid var(--color-border);
-  flex-shrink: 0;
-}
-
-.viewToggleBtn {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 11px 16px;
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: var(--font-weight-medium);
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s, background 0.15s;
-}
-
-.viewToggleBtn:hover {
-  color: var(--color-text-primary);
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.viewToggleBtnActive {
-  color: var(--color-accent-cyan);
-  border-bottom-color: var(--color-accent-cyan);
-}
-
 /* ── Scrollable Content ──────────────────────────────────────── */
 .content {
   flex: 1;
@@ -200,23 +165,6 @@
 
 .searchClear:hover { color: var(--color-danger); }
 
-.searchSubmitBtn {
-  background: var(--color-accent-cyan);
-  border: none;
-  color: #0a0f1a;
-  font-size: 12px;
-  font-weight: var(--font-weight-semibold);
-  padding: 0 14px;
-  height: 100%;
-  min-height: 38px;
-  cursor: pointer;
-  letter-spacing: 0.02em;
-  transition: background 0.15s;
-  flex-shrink: 0;
-}
-
-.searchSubmitBtn:hover { background: #0891b2; }
-
 /* ── Filters Section ─────────────────────────────────────────── */
 .filtersSection {
   padding: 20px 20px 8px;
@@ -260,60 +208,6 @@
   color: var(--color-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-}
-
-/* plain text input (source IP) */
-.textInput {
-  width: 100%;
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
-  border-radius: 7px;
-  color: var(--color-text-primary);
-  font-size: 13px;
-  padding: 8px 12px;
-  outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
-  box-sizing: border-box;
-}
-
-.textInput:focus {
-  border-color: var(--color-accent-cyan);
-  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.08);
-}
-
-.textInput::placeholder { color: var(--color-text-muted); }
-
-/* count range row */
-.rangeRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.rangeInput {
-  flex: 1;
-  background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
-  border-radius: 7px;
-  color: var(--color-text-primary);
-  font-size: 13px;
-  padding: 8px 10px;
-  outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
-  min-width: 0;
-}
-
-.rangeInput:focus {
-  border-color: var(--color-accent-cyan);
-  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.08);
-}
-
-.rangeInput::placeholder { color: var(--color-text-muted); }
-
-.rangeDash {
-  color: var(--color-text-muted);
-  font-size: 14px;
-  flex-shrink: 0;
 }
 
 /* ── Footer ──────────────────────────────────────────────────── */

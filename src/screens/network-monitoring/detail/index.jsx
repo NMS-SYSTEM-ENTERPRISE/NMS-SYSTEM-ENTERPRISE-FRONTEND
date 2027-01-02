@@ -1,10 +1,10 @@
 'use client';
-import CCTVDetail from '@/components/features/networkmonitoring/detail-dashboards/CCTVDetail';
-import CloudDetail from '@/components/features/networkmonitoring/detail-dashboards/CloudDetail';
-import NetworkDetail from '@/components/features/networkmonitoring/detail-dashboards/NetworkDetail';
-import NetworkInterface from '@/components/features/networkmonitoring/detail-dashboards/NetworkInterface';
-import ServerDetail from '@/components/features/networkmonitoring/detail-dashboards/ServerDetail';
-import UPSDetail from '@/components/features/networkmonitoring/detail-dashboards/UPSDetail';
+import CCTVDetail from '@/components/features/network-monitoring/detail-dashboards/CCTVDetail';
+import CloudDetail from '@/components/features/network-monitoring/detail-dashboards/CloudDetail';
+import NetworkDetail from '@/components/features/network-monitoring/detail-dashboards/NetworkDetail';
+import NetworkInterface from '@/components/features/network-monitoring/detail-dashboards/NetworkInterface';
+import ServerDetail from '@/components/features/network-monitoring/detail-dashboards/ServerDetail';
+import UPSDetail from '@/components/features/network-monitoring/detail-dashboards/UPSDetail';
 import { NoDataFound } from '@/components/ui/no-data-found';
 import { NetworkMonitoringSkeleton } from '@/components/ui/skeleton-loaders/network-monitoring-skeleton';
 import { getDeviceById } from '@/networking/network-monitoring/network-monitoring-apis';

@@ -23,14 +23,3 @@ div.fullPanel {
   max-width: 280px;
   white-space: normal;
 }
-
-.previewHead {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.previewTable {
-  margin-top: 8px;
-}

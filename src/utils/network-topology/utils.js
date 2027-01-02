@@ -2,7 +2,7 @@ import { ROUTE_PATHS } from '@/utils/constants/route-paths';
 
 const NETWORK_KINDS = ['switch', 'router', 'firewall', 'gateway', 'access-point', 'controller', 'network'];
 /** View of a device: its type. */
-export const getDeviceView = (device) => device.type.trim().toLowerCase();
+const getDeviceView = (device) => device.type.trim().toLowerCase();
 
 /** The tabs: all devices, then one per device type, the largest first. */
 export const getTopologyViews = (devices) => {

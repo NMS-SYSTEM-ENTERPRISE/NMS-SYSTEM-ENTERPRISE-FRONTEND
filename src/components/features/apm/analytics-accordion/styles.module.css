@@ -118,249 +118,6 @@
   /* Remove default padding */
 }
 
-.column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap-md);
-  padding: 16px;
-  min-width: 0;
-  width: 100%;
-  flex: 1;
-}
-
-/* Remove padding for columns inside fullLayout (Active Services) */
-.fullLayout .column {
-  padding: 0;
-}
-
-.columnHeader {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--color-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 1.2px;
-  margin-bottom: 12px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-/* Gauges List (Grid 2 per row for balance) */
-.gaugeGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0;
-  /* Use borders for separation */
-  flex: 1;
-  align-content: start;
-}
-
-.gaugeItem {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 12px;
-  background: transparent;
-  border-radius: 0;
-  border: none;
-  border-bottom: 1px solid var(--color-border);
-  transition: all 0.2s ease;
-}
-
-.gaugeItem:hover {
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.gaugeItem:hover .gaugeLabel {
-  color: var(--color-primary);
-}
-
-.gaugeWrapper {
-  width: 50px;
-  height: 50px;
-  flex-shrink: 0;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.gaugeText {
-  position: absolute;
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--color-text-primary);
-}
-
-.gaugeInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.gaugeLabel {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.gaugeValue {
-  font-size: 11px;
-  color: var(--color-text-secondary);
-}
-
-/* Monitor List Styling */
-.monitorList {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  flex: 1;
-  width: 100%;
-}
-
-.monitorRow {
-  display: grid;
-  grid-template-columns: 1fr auto 120px;
-  align-items: center;
-  padding: 12px 0;
-  background: transparent;
-  border-bottom: 1px solid var(--color-border);
-  gap: 16px;
-  transition: all 0.2s;
-  min-height: 52px;
-}
-
-.monitorRow:last-child {
-  border-bottom: none;
-}
-
-.monitorRow:hover {
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.monitorRow:hover .monitorName span:first-child {
-  color: var(--color-primary);
-}
-
-.monitorName {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-  gap: 4px;
-}
-
-.monitorName span:first-child {
-  font-size: 13px;
-  color: var(--color-text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 500;
-  transition: color 0.2s;
-}
-
-.monitorSub {
-  font-size: 10px;
-  color: var(--color-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-/* Visualization Containers */
-.vizContainer {
-  height: 32px;
-  width: 100px;
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  justify-self: end;
-}
-
-/* History Strip Styling */
-.historyStrip {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 28px;
-  padding: 0 4px;
-  width: 100%;
-}
-
-.historyBlock {
-  flex: 1;
-  height: 12px;
-  border-radius: 2px;
-  opacity: 0.6;
-  background-color: var(--color-bg-tertiary);
-  transition: all 0.2s ease;
-  min-width: 4px;
-}
-
-.historyBlock:hover {
-  opacity: 1;
-  transform: scaleY(1.4);
-}
-
-/* Bar Sparkline Styling */
-.barSparkline {
-  width: 100%;
-  height: 100%;
-  opacity: 0.9;
-}
-
-.monitorValue {
-  text-align: right;
-  font-size: 14px;
-  font-weight: 700;
-  white-space: nowrap;
-  min-width: 80px;
-  justify-self: end;
-}
-
-/* Specialized Split Layout */
-.splitLayout {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  width: 100%;
-  gap: var(--gap-lg);
-  align-items: stretch;
-}
-
-/* Unique Splitter Divider */
-.verticalDivider {
-  width: 1px;
-  background: linear-gradient(to bottom,
-      transparent,
-      var(--color-border),
-      var(--color-border),
-      transparent);
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 12px 0;
-}
-
-/* Optional: Add a diamond or icon in the middle of divider for uniqueness */
-.verticalDivider::after {
-  content: '';
-  width: 6px;
-  height: 6px;
-  background: var(--color-border);
-  transform: rotate(45deg);
-  border-radius: 1px;
-}
-
 /* Responsive */
 @media (max-width: 1200px) {
   .accordionContent {
@@ -371,27 +128,6 @@
   .accordionContent::after {
     display: none;
   }
-
-  /* Split layout shifts to stack on mobile */
-  .splitLayout {
-    grid-template-columns: 1fr;
-    gap: var(--gap-md);
-  }
-
-  .verticalDivider {
-    width: 100%;
-    height: 1px;
-    margin: 12px 0;
-    background: linear-gradient(to right, transparent, var(--color-border), transparent);
-  }
-
-  .verticalDivider::after {
-    display: none;
-  }
-
-  .column:last-child {
-    border-bottom: none;
-  }
 }
 
 /* Service-specific layouts */
@@ -400,57 +136,6 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-}
-
-.metricsGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 12px;
-  width: 100%;
-}
-
-.metricCard {
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: 0;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  transition: all 0.2s ease;
-  min-height: 140px;
-}
-
-.metricCard:hover {
-  border-color: var(--color-primary);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  transform: translateY(-2px);
-}
-
-.metricHeader {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.serviceIcon {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.serviceInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-  flex: 1;
 }
 
 .serviceName {
@@ -469,116 +154,11 @@
   letter-spacing: 0.5px;
 }
 
-.metricStats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-  flex: 1;
-}
-
-.statItem {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  justify-content: center;
-}
-
-.statLabel {
-  font-size: 10px;
-  color: var(--color-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  font-weight: 600;
-}
-
-.statValue {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--color-text-primary);
-  line-height: 1;
-}
-
-.trendChart {
-  height: 40px;
-  width: 100%;
-  margin-top: auto;
-  opacity: 0.8;
-}
-
-/* Specialized Split Layout */
-.splitLayout {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  width: 100%;
-  gap: 0;
-  align-items: stretch;
-}
-
-/* Unique Splitter Divider */
-.verticalDivider {
-  width: 1px;
-  background: linear-gradient(to bottom,
-      transparent,
-      var(--color-border),
-      var(--color-border),
-      transparent);
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 20px 0;
-}
-
-/* Optional: Add a diamond or icon in the middle of divider for uniqueness */
-.verticalDivider::after {
-  content: '';
-  width: 6px;
-  height: 6px;
-  background: var(--color-border);
-  transform: rotate(45deg);
-  border-radius: 1px;
-}
-
 /* Responsive adjustments */
-@media (max-width: 1400px) {
-  .metricsGrid {
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  }
-}
-
-@media (max-width: 1200px) {
-  .metricsGrid {
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  }
-
-  /* Split layout shifts to stack on mobile */
-  .splitLayout {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-
-  .verticalDivider {
-    width: 100%;
-    height: 1px;
-    margin: 16px 0;
-    background: linear-gradient(to right, transparent, var(--color-border), transparent);
-  }
-
-  .verticalDivider::after {
-    display: none;
-  }
-}
 
 @media (max-width: 768px) {
-  .metricsGrid {
-    grid-template-columns: 1fr;
-  }
 
   .fullLayout {
-    padding: 16px;
-  }
-
-  .column {
     padding: 16px;
   }
 }
@@ -593,105 +173,7 @@
   /* Optional bottom border for the section */
 }
 
-.metricWidget {
-  background: transparent;
-  border: none;
-  border-right: 1px solid var(--color-border);
-  border-radius: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  transition: all 0.2s ease;
-  overflow: hidden;
-  min-height: 200px;
-}
-
-.metricWidget:last-child {
-  border-right: none;
-}
-
-.metricWidget:hover {
-  background: rgba(255, 255, 255, 0.02);
-  /* Subtle hover effect */
-  transform: none;
-  box-shadow: none;
-}
-
-.widgetHeader {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 16px 24px;
-  background: transparent;
-  border-bottom: none;
-}
-
-.widgetIcon {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.widgetTitle {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--color-text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-}
-
-.widgetChartContainer {
-  position: relative;
-  flex: 1;
-  width: 100%;
-  min-height: 150px;
-  padding: 16px;
-}
-
-.widgetValueOverlay {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 10;
-  pointer-events: none;
-  text-align: center;
-}
-
-.widgetValue {
-  font-size: 32px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--color-text-primary);
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-  display: block;
-}
-
-.widgetUnit {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--color-text-muted);
-  margin-left: 4px;
-}
-
-.widgetChart {
-  height: 60px;
-  width: 100%;
-  margin-top: auto;
-}
-
 /* Enhanced Trace Table */
-.tableWrapper {
-  width: 100%;
-  overflow-x: auto;
-  border-radius: 0;
-  border: none;
-  border-top: 1px solid var(--color-border);
-}
 
 .traceTable {
   width: 100%;
@@ -739,14 +221,6 @@
   vertical-align: middle;
 }
 
-.timestampCell {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--color-text-muted);
-  font-size: 12px;
-}
-
 .serviceCell {
   display: flex;
   flex-direction: column;
@@ -765,47 +239,9 @@
   letter-spacing: 0.3px;
 }
 
-.resourceCell {
-  font-family: var(--font-geist-mono), monospace;
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  max-width: 300px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .durationValue {
   font-weight: 700;
   font-size: 13px;
-}
-
-.spansCell {
-  text-align: center;
-}
-
-.spanBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 32px;
-  padding: 4px 8px;
-  background: var(--color-bg-tertiary);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--color-text-primary);
-}
-
-.statusBadge {
-  display: inline-block;
-  padding: 4px 10px;
-  border-radius: 12px;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
 }
 
 /* Responsive for widgets */
@@ -959,15 +395,6 @@
 .legendValue {
   color: var(--color-text-primary);
   font-weight: 700;
-}
-
-.widgetTrend {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  margin-top: 4px;
 }
 
 .analyticsTable {

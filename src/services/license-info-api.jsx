@@ -31,5 +31,3 @@ export const licenseInfoApiService = {
   downloadRequest: async () => (await authApi.get('license/request/file', { responseType: 'text' })).data,
   installKey: async (licenseText) => (await authApi.post('license/key', { license_key: licenseText })).data,
 };
-
-export default licenseInfoApiService;

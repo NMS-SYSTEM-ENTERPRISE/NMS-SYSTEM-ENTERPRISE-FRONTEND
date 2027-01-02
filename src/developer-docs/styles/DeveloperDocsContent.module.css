@@ -157,25 +157,6 @@
   );
 }
 
-.docBody {
-  padding: 24px 40px 40px;
-}
-
-.panelGrid {
-  display: grid;
-  grid-template-columns: 1.3fr 0.9fr;
-  gap: 14px;
-  padding: 24px 40px 0;
-}
-
-.panelCard {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 18px;
-  padding: 20px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
-}
-
 .panelHeader {
   display: flex;
   align-items: center;
@@ -391,29 +372,11 @@
   padding: 24px 40px 0;
 }
 
-.panelHeaderTitle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .panelHeader h3 {
   margin: 0;
   font-size: 0.92rem;
   font-weight: 700;
   color: #0f172a;
-}
-
-.panelList {
-  margin: 0;
-  padding-left: 1.2rem;
-  color: #475569;
-  font-size: 0.92rem;
-  line-height: 1.7;
-}
-
-.panelList li {
-  margin-bottom: 10px;
 }
 
 .tablePanel {
@@ -423,165 +386,6 @@
 .tableWrapper {
   border-radius: 18px;
   overflow: hidden;
-}
-
-.accordionContainer {
-  padding: 20px 40px 0;
-}
-
-.accordionItem {
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  overflow: hidden;
-  margin-bottom: 12px;
-  background: #ffffff;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.04);
-}
-
-.accordionHeader {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 20px;
-  font-size: 0.98rem;
-  font-weight: 700;
-  color: #0f172a;
-  background: #f8fafc;
-  border: none;
-  text-align: left;
-  cursor: pointer;
-}
-
-.accordionHeaderOpen {
-  background: #eef2ff;
-}
-
-.accordionBody {
-  padding: 16px 20px 20px;
-  color: #475569;
-  line-height: 1.7;
-}
-
-.stepper {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.stepItem {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-}
-
-.stepNumber {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: #eff6ff;
-  color: #1e40af;
-  font-weight: 700;
-  font-size: 0.85rem;
-}
-
-.stepText {
-  flex: 1;
-  font-size: 0.92rem;
-  color: #475569;
-  line-height: 1.6;
-}
-
-.stepPlaceholder {
-  margin: 0;
-  color: #64748b;
-  font-size: 0.95rem;
-}
-
-.markdown {
-  font-size: 1rem;
-  line-height: 1.8;
-  color: #334155;
-}
-
-.markdown h1 {
-  font-size: 2rem;
-  font-weight: 800;
-  color: #0f172a;
-  margin: 2rem 0 1rem;
-}
-
-.markdown h2 {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #0f172a;
-  margin: 1.8rem 0 0.9rem;
-  padding-top: 1rem;
-}
-
-.markdown h3 {
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: #1e293b;
-  margin: 1.5rem 0 0.75rem;
-}
-
-.markdown p {
-  margin: 0.9rem 0;
-}
-
-.markdown strong {
-  color: #0f172a;
-  font-weight: 700;
-}
-
-.markdown em {
-  color: #475569;
-  font-style: italic;
-}
-
-.markdown ul,
-.markdown ol {
-  margin: 1.2rem 0;
-  padding-left: 1.9rem;
-}
-
-.markdown li {
-  margin: 0.55rem 0;
-}
-
-.markdown code {
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  padding: 3px 7px;
-  font-family: 'Courier New', monospace;
-  font-size: 0.92rem;
-  color: #175b8f;
-}
-
-.markdown pre {
-  background: #0f172a;
-  color: #e2e8f0;
-  padding: 1.5rem;
-  border-radius: 12px;
-  overflow-x: auto;
-  margin: 1.75rem 0;
-  font-family: 'Courier New', monospace;
-  font-size: 0.92rem;
-  line-height: 1.6;
-}
-
-.markdown pre code {
-  background: none;
-  border: none;
-  color: inherit;
-  padding: 0;
 }
 
 .diagramSection {
@@ -878,12 +682,6 @@
   align-items: center;
 }
 
-.benefitsBullet {
-  color: #10b981;
-  font-weight: 700;
-  font-size: 1.1rem;
-}
-
 /* Architecture Principles */
 .principlesGrid {
   display: grid;
@@ -1042,23 +840,19 @@
 
 @media (max-width: 1280px) {
   .summaryGrid,
-  .panelGrid,
   .tablePanel,
-  .accordionContainer,
   .updateNote,
   .diagramSection {
     padding: 24px 28px 0;
   }
 
-  .summaryGrid,
-  .panelGrid {
+  .summaryGrid {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 1024px) {
-  .hero,
-  .docBody {
+  .hero {
     padding: 18px 28px;
   }
 
@@ -1118,10 +912,6 @@
 
   .detailGuideSection {
     margin: 12px 16px 0;
-  }
-
-  .docBody {
-    padding: 16px;
   }
 
   .diagramPlaceholder {

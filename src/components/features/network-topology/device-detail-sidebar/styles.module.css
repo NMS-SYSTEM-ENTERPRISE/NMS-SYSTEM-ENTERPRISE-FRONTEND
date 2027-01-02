@@ -503,8 +503,7 @@
   justify-content: flex-end;
 }
 
-.btnSecondary,
-.btnPrimary {
+.btnSecondary {
   padding: var(--padding-sm) var(--padding-lg);
   border-radius: var(--radius-sm);
   font-size: var(--font-sm);
@@ -526,21 +525,9 @@
   background-color: var(--color-bg-hover);
 }
 
-.btnPrimary {
-  background-color: var(--color-chart-cyan);
-  border: 1px solid var(--color-chart-cyan);
-  color: var(--color-bg-primary);
-}
-
-.btnPrimary:hover {
-  background-color: var(--color-chart-cyan-light);
-}
-
 @media (max-width: 768px) {
   .sidebar {
     right: -100%;
     width: 100%;
   }
 }
-
-

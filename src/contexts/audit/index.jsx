@@ -169,7 +169,6 @@ export const AuditProvider = ({ children }) => {
     setShowActionSidebar,
     activeActionTab,
     selectedEvent,
-    setSelectedEvent,
     expandedSections,
     toggleSection,
     isSidebarOpen,

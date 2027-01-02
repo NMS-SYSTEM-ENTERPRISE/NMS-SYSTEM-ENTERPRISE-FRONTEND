@@ -1,0 +1,12 @@
+/* Target preview of a backup schedule or compliance policy */
+
+.previewHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.previewTable {
+  margin-top: 8px;
+}

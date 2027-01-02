@@ -14,9 +14,3 @@ export const WIDGET_ICON_COLOR_CLASS = {
   purple: 'widgetIconPurple',
   fuchsia: 'widgetIconFuchsia',
 };
-
-export const SEVERITY_BADGE_CLASS = {
-  Critical: 'statusBadgeCritical',
-  Major: 'statusBadgeMajor',
-  Normal: 'statusBadgeNormal',
-};

@@ -46,7 +46,7 @@ import {
   mergeOptions,
   splitIps,
   TargetPreview,
-} from '../backup-schedules';
+} from '@/screens/ncm/shared/device-targets';
 
 /** Who a policy checks: every enrolled device, one device, or devices matching filters. */
 const TARGET_MODES = [

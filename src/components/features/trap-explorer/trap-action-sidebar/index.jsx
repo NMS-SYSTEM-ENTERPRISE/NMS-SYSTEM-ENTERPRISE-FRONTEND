@@ -1,7 +1,6 @@
 'use client';
 
 import { TrapLiveStream } from '@/components/features/trap-explorer/trap-live-stream';
-import { Button } from '@/components/ui/button';
 import { SelectComponent } from '@/components/ui/select';
 import { Icon } from '@iconify/react';
 import { useState } from 'react';

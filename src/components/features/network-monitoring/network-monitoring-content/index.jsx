@@ -1,11 +1,11 @@
 'use client';
 import clsx from 'clsx';
 
-import CategoryFilterSidebar from '@/components/features/networkmonitoring/CategoryFilterSidebar';
-import { DetailsView } from '@/components/features/networkmonitoring/DetailsView';
-import LeftSidebar from '@/components/features/networkmonitoring/LeftSidebar';
+import CategoryFilterSidebar from '@/components/features/network-monitoring/CategoryFilterSidebar';
+import { DetailsView } from '@/components/features/network-monitoring/DetailsView';
+import LeftSidebar from '@/components/features/network-monitoring/LeftSidebar';
 import { NetworkMonitoringHeader } from '@/components/features/network-monitoring/network-monitoring-header';
-import sharedStyles from '@/components/features/networkmonitoring/styles.module.css';
+import sharedStyles from '@/components/features/network-monitoring/styles.module.css';
 import { useNetworkMonitoring } from '@/hooks/network-monitoring';
 import { NetworkMonitoringSkeleton } from '@/components/ui/skeleton-loaders/network-monitoring-skeleton';
 import { NoDataFound } from '@/components/ui/no-data-found';

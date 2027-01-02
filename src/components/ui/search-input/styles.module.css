@@ -21,11 +21,6 @@
   border-color: var(--color-chart-cyan);
 }
 
-.icon {
-  color: var(--color-text-muted);
-  flex-shrink: 0;
-}
-
 .input {
   flex: 1;
   background: transparent;

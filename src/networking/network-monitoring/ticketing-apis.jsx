@@ -1,6 +1,6 @@
 import { authApi } from '@/services/axios';
 
-export const TICKETING_ENDPOINTS = {
+const TICKETING_ENDPOINTS = {
   TICKETS: 'ticketing/tickets',
   ASSIGNEES: 'ticketing/assignees',
 };

@@ -149,12 +149,6 @@
   color: #ef4444;
 }
 
-.typeContainer {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .deviceNameContainer {
   display: flex;
   align-items: center;

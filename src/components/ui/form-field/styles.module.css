@@ -26,9 +26,3 @@
   color: var(--color-text-muted);
   margin: 0;
 }
-
-.inputRow {
-  display: flex;
-  gap: var(--gap-sm);
-  align-items: center;
-}

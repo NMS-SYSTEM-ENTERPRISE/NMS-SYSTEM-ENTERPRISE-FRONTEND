@@ -9,7 +9,7 @@ import { ncmApi } from '@/services/axios';
 const getResponseData = (promise) => promise.then((res) => res.data);
 
 // Drop empty filter values so they are not sent as "" / null query params
-export const cleanParams = (params = {}) =>
+const cleanParams = (params = {}) =>
   Object.fromEntries(
     Object.entries(params).filter(
       ([, v]) =>

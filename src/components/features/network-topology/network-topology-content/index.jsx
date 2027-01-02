@@ -1,8 +1,8 @@
 'use client';
 
 import sharedStyles from '@/components/features/network-topology/shared/styles.module.css';
-import { DeviceDetailSidebar } from '@/components/features/topology/device-detail-sidebar';
-import { LinkDetailSidebar } from '@/components/features/topology/link-detail-sidebar';
+import { DeviceDetailSidebar } from '@/components/features/network-topology/device-detail-sidebar';
+import { LinkDetailSidebar } from '@/components/features/network-topology/link-detail-sidebar';
 import { Button } from '@/components/ui/button';
 import { NoDataFound } from '@/components/ui/no-data-found';
 import { SelectComponent as Select } from '@/components/ui/select';

@@ -160,23 +160,7 @@
   min-width: 0;
   flex: 1; /* Expand to fill full layout */
 }
-
-.splitColumnWrapper {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  width: 100%;
-}
 /* Ensure children of split wrapper fill space */
-.splitColumnWrapper > .column {
-  flex: 1;
-  border-bottom: 1px solid var(--color-border); /* Separator between top/bottom */
-  justify-content: center; /* Center content vertically */
-  padding: 32px; /* Balanced padding */
-}
-.splitColumnWrapper > .column:last-child {
-  border-bottom: none;
-}
 
 .columnHeader {
   font-size: 11px;

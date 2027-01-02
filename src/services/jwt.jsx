@@ -33,22 +33,6 @@ export const getDataFromToken = async (token) => {
   return decoded;
 };
 
-export const getUserIdFromToken = async (token) => {
-  if (!token || typeof token !== 'string') {
-    throw new Error('Invalid token provided');
-  }
-  const user = jwtDecode(token);
-  return user.id;
-};
-
-export const getUserTypeFromToken = async (token) => {
-  if (!token || typeof token !== 'string') {
-    throw new Error('Invalid token provided');
-  }
-  const user = jwtDecode(token);
-  return user.user_type;
-};
-
 export const isTokenExpired = (token) => {
   if (!token || typeof token !== 'string') {
     return true;

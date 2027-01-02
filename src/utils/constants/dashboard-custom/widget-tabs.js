@@ -13,6 +13,6 @@ export const WIDGET_TABS = [
   'Event History',
 ];
 
-export const TABLE_PREVIEW_TABS = ['Grid', 'Active Alerts', 'Event History'];
+
 
 export const DEFAULT_ACTIVE_WIDGET_TAB = 'Chart';

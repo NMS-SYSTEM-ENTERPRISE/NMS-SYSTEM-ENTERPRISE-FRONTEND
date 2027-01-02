@@ -18,21 +18,6 @@ import { getBatteryColor, getLoadColor } from '@/utils/network-monitoring/ups-fo
 // Row status (the latest ping) -> badge style; Unknown: never pinged
 const STATUS_BADGE = { Up: 'statusBadgeUp', Down: 'statusBadgeDown' };
 
-const MetricBar = ({ label, value, color }) => (
-  <div className={styles.metricItem}>
-    <div className={styles.metricLabel}>
-      <span>{label}</span>
-      <span className={styles.metricValue}>{value}%</span>
-    </div>
-    <div className={styles.miniBarTrack}>
-      <div
-        className={styles.miniBarFill}
-        style={{ width: `${value}%`, backgroundColor: color }}
-      />
-    </div>
-  </div>
-);
-
 // Table columns per category: Identity | Type | IP | Status | metrics... | Actions
 const ROW_GRIDS = {
   UPS: '2fr 60px 1.2fr 100px 1fr 1fr 1.4fr 110px',                 // Battery | Load | Voltage
@@ -168,54 +153,6 @@ const AccordionRow = ({
           >
             {`${Math.round(value)}%`}
           </span>
-        </div>
-      </div>
-    );
-  };
-
-  const renderMiniBar = (
-    label,
-    value,
-    max = 300,
-    color = 'var(--color-accent-cyan)'
-  ) => {
-    const percent = Math.min((value / max) * 100, 100);
-    return (
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          width: '100%',
-          gap: '4px',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            fontSize: '11px',
-            color: 'var(--color-text-secondary)',
-          }}
-        >
-          <span>{label}</span>
-          <span style={{ color: 'var(--color-text-primary)' }}>{value}V</span>
-        </div>
-        <div
-          style={{
-            height: '4px',
-            background: 'rgba(255,255,255,0.1)',
-            borderRadius: '2px',
-            overflow: 'hidden',
-          }}
-        >
-          <div
-            style={{
-              height: '100%',
-              width: `${percent}%`,
-              background: color,
-              borderRadius: '2px',
-            }}
-          />
         </div>
       </div>
     );

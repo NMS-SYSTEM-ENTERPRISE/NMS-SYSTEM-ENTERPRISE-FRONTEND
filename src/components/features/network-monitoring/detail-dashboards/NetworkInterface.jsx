@@ -5,8 +5,6 @@ import {
   FiAlertCircle,
   FiCheckCircle,
   FiSearch,
-  FiServer,
-  FiTrash2,
   FiXCircle,
 } from 'react-icons/fi';
 import { Tooltip } from 'react-tooltip';
@@ -148,22 +146,6 @@ const NetworkInterface = ({ data }) => {
   for (let i = 0; i < visualPorts.length; i += 24) {
     chunkedPorts.push(visualPorts.slice(i, i + 24));
   }
-
-  const renderEmptyBadge = (label = 'Unassigned') => (
-    <span
-      style={{
-        background: 'rgba(255, 255, 255, 0.04)',
-        color: '#6b7280',
-        padding: '4px 8px',
-        borderRadius: '4px',
-        fontSize: '11px',
-        fontWeight: '500',
-        letterSpacing: '0.5px',
-      }}
-    >
-      {label}
-    </span>
-  );
 
   return (
     <div className={styles.interfaceContainer}>

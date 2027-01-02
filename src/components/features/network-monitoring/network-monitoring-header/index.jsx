@@ -1,7 +1,6 @@
 'use client';
 
-import sharedStyles from '@/components/features/networkmonitoring/styles.module.css';
-import { Button } from '@/components/ui/button';
+import sharedStyles from '@/components/features/network-monitoring/styles.module.css';
 import { useNetworkMonitoring } from '@/hooks/network-monitoring';
 import { Icon } from '@iconify/react';
 import clsx from 'clsx';

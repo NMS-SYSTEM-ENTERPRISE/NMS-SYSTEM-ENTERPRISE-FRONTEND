@@ -35,28 +35,9 @@
   font-weight: var(--font-weight-medium);
 }
 
-.headerCenter {
-  display: flex;
-  align-items: center;
-  gap: var(--gap-xl);
-  flex: 1;
-  justify-content: center;
-}
-
 .timeRange {
   display: flex;
   gap: var(--gap-sm);
-}
-
-.dateTime {
-  display: flex;
-  align-items: center;
-  gap: var(--gap-sm);
-}
-
-.dateLabel {
-  font-size: var(--font-xs);
-  color: var(--color-text-muted);
 }
 
 .headerRight {
@@ -64,10 +45,6 @@
   align-items: center;
   gap: var(--gap-md);
   position: relative;
-}
-
-.searchInput {
-  width: 200px;
 }
 
 .userButton {

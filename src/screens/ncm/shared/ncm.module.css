@@ -432,12 +432,6 @@ button.tab {
 }
 
 /* Filter bar */
-.filterBar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-}
 
 .filterItem {
   min-width: 170px;
@@ -1287,22 +1281,6 @@ a.subTab {
   padding: 0 8px;
 }
 
-/* Bulk bar */
-.bulkBar {
-  flex: none;
-  min-height: var(--ncm-toolbar-h);
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 var(--ncm-s4) 0 calc(var(--ncm-s4) - 2px);
-  background: var(--ncm-selected);
-  border-left: 2px solid var(--color-chart-cyan);
-  border-bottom: 1px solid var(--color-border);
-  flex-wrap: wrap;
-  font-size: var(--ncm-fs-body);
-}
-
 /* Body variants */
 .pageBody > .fill {
   flex: 1 1 0;
@@ -1551,36 +1529,7 @@ button.stPill:focus-visible {
   font-size: var(--ncm-fs-body);
 }
 
-/* Drawer */
-.drawer {
-  position: fixed;
-  top: var(--size-header-height, 56px);
-  right: 0;
-  bottom: 0;
-  z-index: 81;
-  width: var(--ncm-drawer-w, 480px);
-  max-width: 60vw;
-  min-width: min(400px, 100vw);
-  display: flex;
-  flex-direction: column;
-  background: var(--ncm-panel);
-  border-left: 1px solid var(--color-border);
-  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.35);
-  color: var(--color-text-primary);
-  font-size: var(--ncm-fs-body);
-}
-.shell[data-bp='s'] .drawer,
-.shell[data-bp='xs'] .drawer {
-  max-width: 90vw;
-}
-
 /* Device link */
-.deviceCell {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.25;
-}
 .link {
   color: var(--color-chart-cyan);
   text-decoration: none;
@@ -1606,17 +1555,6 @@ button.stPill:focus-visible {
   border-color: var(--color-border);
 }
 
-/* Facet rail */
-.rail {
-  overflow-y: auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--ncm-radius-lg);
-  background: var(--ncm-panel);
-  padding: 8px 0;
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-border-light) transparent;
-}
-
 /* Confirm tiers */
 .confirm {
   display: flex;
@@ -1624,12 +1562,6 @@ button.stPill:focus-visible {
   gap: var(--ncm-s4);
   width: min(440px, 86vw);
   font-size: var(--ncm-fs-body);
-}
-.sectionLabel {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  margin-bottom: 6px;
 }
 
 /* Diff viewer */
@@ -1641,9 +1573,6 @@ button.stPill:focus-visible {
   border-radius: var(--ncm-radius-md);
   background: var(--ncm-canvas);
   overflow: hidden;
-}
-.diffFill {
-  flex: 1 1 auto;
 }
 .diffToolbar {
   flex: none;
@@ -1901,22 +1830,6 @@ button.stPill:focus-visible {
 }
 
 /* Wizard */
-.wizard {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  flex: 1 1 0;
-}
-.stepper {
-  flex: none;
-  height: 56px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 var(--ncm-s4);
-  border-bottom: 1px solid var(--color-border);
-  overflow-x: auto;
-}
 .step {
   display: inline-flex;
   align-items: center;
@@ -1930,15 +1843,6 @@ button.stPill:focus-visible {
   font-size: var(--ncm-fs-body);
   white-space: nowrap;
   cursor: default;
-}
-.stepDone {
-  color: var(--color-text-secondary);
-}
-.wizardBody {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  padding: var(--ncm-s4);
 }
 
 /* Job tracker */
@@ -1970,11 +1874,6 @@ button.stPill:focus-visible {
 }
 .jobChipBarBad {
   background: var(--color-danger);
-}
-.jobList {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 /* Command palette */

@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { formatDay, formatDayTime, formatTimesInText } from '@/utils/time';
 
 /** Readable message from an API error (axios interceptor rejects with response.data). */
@@ -28,17 +27,6 @@ export const formatDateTime = formatDayTime;
 /** The last day of a license ends at 23:59 UTC, which is already the next day in India */
 export const formatLicenseDay = (value) => formatDay(value?.slice(0, 10));
 
-/** 'just now', '5 min ago', '3 h ago', '2 d ago' */
-export const timeAgo = (value) => {
-  if (!value) return 'never';
-  const diff = (Date.now() - new Date(value).getTime()) / 1000;
-  if (Number.isNaN(diff)) return '—';
-  if (diff < 60) return 'just now';
-  if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)} h ago`;
-  return `${Math.floor(diff / 86400)} d ago`;
-};
-
 /** status → tone used by <StatusBadge> */
 const STATUS_TONES = {
   APPROVED: 'success',
@@ -62,31 +50,3 @@ const STATUS_TONES = {
 export const statusTone = (status) => STATUS_TONES[String(status || '').toUpperCase()] || 'muted';
 
 export const titleCase = (s) => (s ? String(s).charAt(0) + String(s).slice(1).toLowerCase() : '');
-
-/** Value that follows `value` after `delay` ms without changes (for search boxes). */
-export const useDebouncedValue = (value, delay = 400) => {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(t);
-  }, [value, delay]);
-  return debounced;
-};
-
-export const copyToClipboard = async (text) => {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // Fallback for http:// pages where the Clipboard API is unavailable
-    const el = document.createElement('textarea');
-    el.value = text;
-    el.style.position = 'fixed';
-    el.style.opacity = '0';
-    document.body.appendChild(el);
-    el.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(el);
-    return ok;
-  }
-};

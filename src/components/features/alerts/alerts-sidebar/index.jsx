@@ -46,9 +46,6 @@ export const AlertsSidebar = () => {
                 <Icon icon={cat.icon} width={18} />
               </div>
               <span className={sharedStyles.navText}>{cat.name}</span>
-              {cat.beta && isSidebarOpen && (
-                <span className={sharedStyles.betaBadge}>BETA</span>
-              )}
             </div>
           ))}
         </div>

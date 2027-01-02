@@ -1,7 +1,6 @@
 'use client';
 
 import { Icon } from '@iconify/react';
-import clsx from 'clsx';
 import sharedStyles from '@/components/features/audit/shared/styles.module.css';
 import { useAudit } from '@/hooks/audit';
 import { NoDataFound } from '@/components/ui/no-data-found';
